@@ -9,6 +9,8 @@
 #include "duop_string.h"
 #include "duop_sys.h"
 
+enum { VFS_IFCHR = 0020000 };                                          /* a whiteout of a container layer is shown the way overlayfs stores it: a character device */
+
 static ArcVfs *vfs_of(const DirModel *m) { return (ArcVfs *)m->arc_ctx; }
 
 const char *arc_vfs_sub(const DirModel *m) { return vfs_of(m)->sub; }
@@ -39,7 +41,7 @@ static int populate_cb(void *ctx, const char *comp, size_t clen, bool is_dir, co
         if (it) st.mtime = it->mtime;
     } else {
         bool link = it->flags & ARC_F_SYMLINK;
-        st.mode = (link ? S_IFLNK : S_IFREG) | (it->mode ? (it->mode & 0777) : 0644);
+        st.mode = (link ? S_IFLNK : (it->flags & ARC_F_WHITEOUT) ? VFS_IFCHR : S_IFREG) | (it->mode ? (it->mode & 0777) : 0644);
         st.size = (int64_t)it->size;
         st.mtime = it->mtime;
     }

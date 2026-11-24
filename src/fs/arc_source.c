@@ -176,5 +176,7 @@ int arc_parse_source(const ArcSource *s, const char *path, ArcIndex *x, ArcParse
     if (s->type == ARC_AR) return arc_ar_parse(x, s->data, s->len, info);
     if (s->type == ARC_CPIO || s->type == ARC_CPIOZ || s->type == ARC_RPM) return arc_cpio_parse(x, s->data, s->len, info);
     if (s->type == ARC_GZ || s->type == ARC_ZST || s->type == ARC_XZ || s->type == ARC_BZ || s->type == ARC_LZMA) return single_member(x, s, path);
-    return arc_tar_parse(x, s->data, s->len, info);
+    int r = arc_tar_parse(x, s->data, s->len, info);
+    if (r == 0) arc_oci_mark(x);                                                  /* the whiteouts of an image layer */
+    return r;
 }

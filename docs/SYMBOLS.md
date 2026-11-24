@@ -7,7 +7,7 @@
 - **Structs (`.struct`)**: 16
 - **OOP Classes (`CLASS_BEGIN`)**: 25
 - **Vtable Contracts (`VTBL_*`)**: 3
-- **Exported `.global` Symbols**: 742
+- **Exported `.global` Symbols**: 743
 
 ## Structs (`include/*.inc`)
 
@@ -410,6 +410,8 @@
   - `arc_idx_list` — `int arc_idx_list(const ArcIndex *x, const char *prefix, ArcListFn fn, void *ctx)`
 - **`src/fs/arc_limits.c`**
   - `arc_limits_set` — `void arc_limits_set(uint32_t open_max_mb, uint32_t mem_limit_mb, uint32_t bomb_ratio)`
+- **`src/fs/arc_oci.c`**
+  - `arc_oci_mark` — `void arc_oci_mark(ArcIndex *x)`
 - **`src/fs/arc_open_bg.c`**
   - `arc_enter_begin` — `int arc_enter_begin(DirModel *m, const FileEntry *ent, ArcOpening *o)`
   - `arc_enter_finish` — `int arc_enter_finish(DirModel *m, ArcOpening *o, int64_t result)`

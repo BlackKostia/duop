@@ -1,5 +1,5 @@
 /* Freestanding harness for the archive parsers (src/fs/arc_tar.c, arc_zip.c). Script on stdin:
- *   T <path>   parse a tar with arc_tar_parse          Z <path>   parse a zip with arc_zip_parse          A <path>   an ar with arc_ar_parse          C <path>   a cpio with arc_cpio_parse
+ *   T <path>   parse a tar with arc_tar_parse          Z <path>   parse a zip with arc_zip_parse          A <path>   an ar with arc_ar_parse          C <path>   a cpio with arc_cpio_parse          O <path>   a tar with arc_tar_parse + arc_oci_mark (layer whiteouts)
  * The file is copied to the END of a mapping with a PROT_NONE page on both sides, so a read before or behind it faults; the parser runs
  * under the fault guard. Output: "<kind> rc=<r> n=<unique> dmg=<damaged> skip=<skipped> uns=<unsupported> enc=<encrypted> ov=<overlap>" or "<kind> fault",
  * then one line per distinct name in order: "<hexname> <flags> <size> <comp_size> <off> <mtime> <mode> <method> <crc> <hexlink|->". */
@@ -37,6 +37,13 @@ static intptr_t do_parse(char kind, ArcIndex *x, const uint8_t *d, size_t n, Arc
 #endif
 #ifdef WITH_ZIP
     if (kind == 'Z') return arc_zip_parse(x, d, n, info);
+#endif
+#ifdef WITH_OCI
+    if (kind == 'O') {
+        intptr_t r = arc_tar_parse(x, d, n, info);
+        if (r == 0) arc_oci_mark(x);
+        return r;
+    }
 #endif
 #ifdef WITH_CPIO
     if (kind == 'C') return arc_cpio_parse(x, d, n, info);
@@ -93,7 +100,7 @@ int duop_main(int argc, char **argv, char **envp, const uintptr_t *auxv)
     (void)argc; (void)argv; (void)envp; (void)auxv;
     char *script = sc_read_all();
     for (char *line; (line = sc_next_line(&script));)
-        if ((line[0] == 'T' || line[0] == 'Z' || line[0] == 'A' || line[0] == 'C') && line[1] == ' ') parse_file(line[0], line + 2);
+        if ((line[0] == 'T' || line[0] == 'Z' || line[0] == 'A' || line[0] == 'C' || line[0] == 'O') && line[1] == ' ') parse_file(line[0], line + 2);
     sc_flush();
     return 0;
 }

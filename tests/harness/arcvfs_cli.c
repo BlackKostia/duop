@@ -1,7 +1,7 @@
 /* Freestanding harness for the archive virtual folder (src/fs/archive_vfs.c + arc_source.c + arc_extract.c) on the C DirModel stack.
  * Script on stdin (names as shown in the pane):
  *   N <dir>   a pane model of dir     E <name>  arc_enter_model on the visible entry      U   arc_nav_up_model
- *   X <name>  arc_extract_entry: "X r=<rc> len=<bytes> crc=<crc32>" (the temp file is removed)      L   the listing
+ *   M <name>  the mode of the visible entry ("M mode=<n>")     X <name>  arc_extract_entry: "X r=<rc> len=<bytes> crc=<crc32>" (the temp file is removed)      L   the listing
  * The listing is " path=<p> vm=<mode> n=<count> sub=<folder> name:flags:size ..." (flags: 1 dir, 32 parent; names escaped). */
 #include "script_cli.h"
 #include "duop_arcvfs.h"
@@ -82,6 +82,7 @@ int duop_main(int argc, char **argv, char **envp, const uintptr_t *auxv)
             if (r == 0) hash_extracted();
             break;
         }
+        case 'M': { if (!g_m || n < 2) continue; FileEntry *e = find_visible(f[1]); sc_put("M mode="); sc_num(e ? (int64_t)e->mode : -1); break; }
         case 'L': if (!g_m) continue; sc_put("L"); put_listing(); break;
         default: continue;
         }

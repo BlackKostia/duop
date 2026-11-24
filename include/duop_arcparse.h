@@ -39,3 +39,5 @@ bool arc_cpio_plausible(const uint8_t *h, size_t n);           /* the head of a 
 intptr_t arc_unwrap_decode(const void *src, uint64_t len, uint64_t max_out, const CodecSink *sink, CodecResult *res);
 intptr_t arc_rpm_decode(const void *src, uint64_t len, uint64_t max_out, const CodecSink *sink, CodecResult *res);
 bool arc_rpm_plausible(const uint8_t *h, size_t n);            /* the head of a file is an rpm lead */
+/* the whiteouts of a container image layer in a tar index (after arc_tar_parse): ".wh.<name>" becomes <name> flagged ARC_F_WHITEOUT | ARC_F_SPECIAL, ".wh..wh..opq" stays. */
+void arc_oci_mark(ArcIndex *x);
