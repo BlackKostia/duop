@@ -44,6 +44,7 @@ static bool known_unsupported(const uint8_t *h, size_t n)
     static const struct { uint8_t len; uint8_t m[8]; } tab[] = {
         {6, {'7', 'z', 0xBC, 0xAF, 0x27, 0x1C}},        /* 7z */
         {6, {'R', 'a', 'r', '!', 0x1A, 0x07}},          /* rar */
+        {8, {'!', '<', 't', 'h', 'i', 'n', '>', '\n'}},  /* a thin ar archive: its members are other files */
         {4, {0x04, 0x22, 0x4D, 0x18}},                  /* lz4 */
         {8, {'M', 'S', 'C', 'F', 0, 0, 0, 0}},          /* cab */
     };
@@ -95,6 +96,7 @@ static int classify(int fd, const uint8_t *h, size_t n, int by_ext)
     if (n >= 4 && ((h[0] == 0x28 && h[1] == 0xB5 && h[2] == 0x2F && h[3] == 0xFD) || ((h[0] & 0xF0) == 0x50 && h[1] == 0x2A && h[2] == 0x4D && h[3] == 0x18)))
         return classify_packed(fd, h, n, ZST_PEEK, zstd_decode, ARC_TZST, ARC_ZST, by_ext);       /* a frame, or a skippable frame first */
     if (lzma_alone_plausible(h, n)) return classify_packed(fd, h, n, LZMA_PEEK, lzma_alone_decode, ARC_TLZ, ARC_LZMA, by_ext);   /* no magic: a plausible header and a zero first byte */
+    if (arc_ar_plausible(h, n)) return ARC_AR;
     if (known_unsupported(h, n)) return ARC_UNSUPPORTED;
     if (n >= 512 && h[0] && arc_tar_checksum_ok(h)) return ARC_TAR;
     return -1;                                                      /* the contents say nothing: the extension decides */
@@ -116,6 +118,7 @@ static int ext_type(const char *path)
     if (ends_ci(path, ".tar.bz2") || ends_ci(path, ".tbz2") || ends_ci(path, ".tbz")) return ARC_TBZ;
     if (ends_ci(path, ".tar.lzma") || ends_ci(path, ".tlz")) return ARC_TLZ;
     if (ends_ci(path, ".lzma")) return ARC_LZMA;
+    if (ends_ci(path, ".deb") || ends_ci(path, ".udeb") || ends_ci(path, ".a") || ends_ci(path, ".ar")) return ARC_AR;
     if (ends_ci(path, ".bz2")) return ARC_BZ;
     if (ends_ci(path, ".zst")) return ARC_ZST;
     return ends_ci(path, ".xz") ? ARC_XZ : 0;

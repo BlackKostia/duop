@@ -25,6 +25,7 @@ from pathlib import Path
 import c_harness as H
 import test_c_arc_open_bg as B
 import test_c_arc_vfs as V
+from test_c_arc_ar import Ar
 from archive_fixtures import Expect, many_entries, tar_bytes, zip_bytes, zip_encrypted_flag
 from xz_support import xz
 
@@ -75,6 +76,12 @@ def fixtures(d: Path) -> None:
              "many.tar": tar_bytes([*many_entries(5000), *[Expect(f"zz/../u{i}", data=b"1") for i in range(30)]]), "odd.zip": odd_method_zip(), "long.tar": tar_bytes([Expect("n" * 300 + ".txt", data=b"1")]), "text.txt": b"just text\n" * 50, "junk.zip": os.urandom(400), "x.7z": b"7z\xbc\xaf\x27\x1c" + bytes(60)}
     if shutil.which("zstd"):
         files["a.tar.zst"] = subprocess.run(["zstd", "-q", "-c", "-3"], input=tar, capture_output=True, check=True).stdout
+    deb, lib = Ar(), Ar()
+    for name, size in ((b"debian-binary/", 4), (b"control.tar.xz/", 100), (b"data.tar.xz/", 5000)):
+        deb.add(name, bytes(size))
+    lib.add(b"x.o/", bytes(30))
+    lib.add(b"y.o/", bytes(40))
+    files["p.deb"], files["l.a"] = bytes(deb.buf), bytes(lib.buf)
     for n, b in files.items():
         (d / n).write_bytes(b)
     os.mkfifo(d / "pipe.zip")
@@ -140,6 +147,14 @@ def test_facts(exe: Path, d: Path) -> None:
     print("[PASS] PV5. damage, encrypted members and the zip methods are reported")
 
 
+def test_ar(exe: Path, d: Path) -> None:
+    _, _, lines = preview(exe, d / "p.deb")
+    assert lines[0].startswith("DEB · files: 3 · folders: 0 · ") and entries(lines) == ["   100 B  control.tar.xz", "   4.8 K  data.tar.xz", "     4 B  debian-binary"], lines
+    _, _, lines = preview(exe, d / "l.a")
+    assert lines[0].startswith("AR · files: 2 · ") and entries(lines) == ["    30 B  x.o", "    40 B  y.o"], lines
+    print("[PASS] PV10. .deb and .a: the info line names DEB (debian-binary present) or AR, the members are listed in name order")
+
+
 def test_not_archives(exe: Path, d: Path) -> None:
     for name in ("text.txt", "junk.zip", "x.7z", "missing.tar", "pipe.zip"):
         n, guard, lines = preview(exe, d / name)
@@ -192,12 +207,13 @@ MUTANTS = [
     ("symlink target lost", "put(o, \" -> \");", ""),
     ("summary info newline kept", "info[oi.len > 0 ? oi.len - 1 : 0] = 0;", ""),
     ("summary facts newline kept", "facts[of.len > 0 ? of.len - 1 : 0] = 0;", ""),
+    ("deb label", 'arc_idx_find(x, "debian-binary") ? "DEB" : "AR"', '"AR"'),
     ("name not cut", "for (size_t i = 0; i < n && i < max; i++) {", "for (size_t i = 0; i < n; i++) {"),
 ]
 
 
 def test_mutants(w: Path, d: Path) -> None:
-    script = "".join(f"P {d / n}\n" for n in ("a.zip", "a.tar", "evil.tar", "big.tar.gz", "cut.tar", "enc.zip", "mixed.zip", "e.gz", "long.tar", "odd.zip")) + f"Q {d / 'many.tar'} 6000\nQ {d / 'a.zip'} 100\n" + "".join(f"S {d / n}\n" for n in ("a.zip", "mixed.zip", "a.tar", "text.txt"))
+    script = "".join(f"P {d / n}\n" for n in ("a.zip", "a.tar", "evil.tar", "big.tar.gz", "cut.tar", "enc.zip", "mixed.zip", "e.gz", "long.tar", "odd.zip", "p.deb", "l.a")) + f"Q {d / 'many.tar'} 6000\nQ {d / 'a.zip'} 100\n" + "".join(f"S {d / n}\n" for n in ("a.zip", "mixed.zip", "a.tar", "text.txt"))
     base = V.run(B.build(w / "pbase"), script)
     survivors: list[str] = []
 
@@ -234,6 +250,7 @@ def main() -> None:
         test_single_and_partial(exe, d)
         test_budget(exe, d)
         test_facts(exe, d)
+        test_ar(exe, d)
         test_not_archives(exe, d)
         test_summary(exe, d)
         test_aarch64(exe, d)

@@ -93,6 +93,7 @@ C_SRCS := \
 	src/fs/zstd_dec.c \
 	src/fs/arc_index.c \
 	src/fs/arc_tar.c \
+	src/fs/arc_ar.c \
 	src/fs/arc_zip.c \
 	src/fs/arc_source.c \
 	src/fs/arc_detect.c \
@@ -416,6 +417,7 @@ test-serial: $(TARGET)
 	python3 tests/test_c_arc_bzip2.py
 	python3 tests/test_c_arc_index.py
 	python3 tests/test_c_arc_tar.py
+	python3 tests/test_c_arc_ar.py
 	python3 tests/test_c_arc_zip.py
 	python3 tests/test_c_arc_vfs.py
 	python3 tests/test_c_arc_detect.py

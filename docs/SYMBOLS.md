@@ -7,7 +7,7 @@
 - **Structs (`.struct`)**: 16
 - **OOP Classes (`CLASS_BEGIN`)**: 25
 - **Vtable Contracts (`VTBL_*`)**: 3
-- **Exported `.global` Symbols**: 734
+- **Exported `.global` Symbols**: 736
 
 ## Structs (`include/*.inc`)
 
@@ -387,6 +387,9 @@
 
 ### Filesystem & Codecs (`src/fs/`)
 
+- **`src/fs/arc_ar.c`**
+  - `arc_ar_parse` — `int arc_ar_parse(ArcIndex *x, const uint8_t *data, uint64_t len, ArcParseInfo *info)`
+  - `arc_ar_plausible` — `bool arc_ar_plausible(const uint8_t *h, size_t n)`
 - **`src/fs/arc_detect.c`**
   - `arc_detect_file` — `int arc_detect_file(const char *path)`
 - **`src/fs/arc_extract.c`**

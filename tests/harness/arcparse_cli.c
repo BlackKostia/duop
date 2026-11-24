@@ -1,5 +1,5 @@
 /* Freestanding harness for the archive parsers (src/fs/arc_tar.c, arc_zip.c). Script on stdin:
- *   T <path>   parse a tar with arc_tar_parse          Z <path>   parse a zip with arc_zip_parse
+ *   T <path>   parse a tar with arc_tar_parse          Z <path>   parse a zip with arc_zip_parse          A <path>   an ar with arc_ar_parse
  * The file is copied to the END of a mapping with a PROT_NONE page on both sides, so a read before or behind it faults; the parser runs
  * under the fault guard. Output: "<kind> rc=<r> n=<unique> dmg=<damaged> skip=<skipped> uns=<unsupported> enc=<encrypted> ov=<overlap>" or "<kind> fault",
  * then one line per distinct name in order: "<hexname> <flags> <size> <comp_size> <off> <mtime> <mode> <method> <crc> <hexlink|->". */
@@ -38,6 +38,9 @@ static intptr_t do_parse(char kind, ArcIndex *x, const uint8_t *d, size_t n, Arc
 #ifdef WITH_ZIP
     if (kind == 'Z') return arc_zip_parse(x, d, n, info);
 #endif
+#ifdef WITH_AR
+    if (kind == 'A') return arc_ar_parse(x, d, n, info);
+#endif
     (void)x; (void)d; (void)n; (void)info;
     return -EOPNOTSUPP;
 }
@@ -67,7 +70,8 @@ static void parse_file(char kind, const char *path)
         rc = do_parse(kind, &x, data, len, &info);
         os_try_end(&f);
     } else {
-        sc_put(kind == 'T' ? "T fault\n" : "Z fault\n");
+        char fl[2] = {kind, 0};
+        sc_put(fl); sc_put(" fault\n");
         arc_idx_free(&x);
         (void)os_munmap_raw((void *)m, total + 8192);
         return;
@@ -86,7 +90,7 @@ int duop_main(int argc, char **argv, char **envp, const uintptr_t *auxv)
     (void)argc; (void)argv; (void)envp; (void)auxv;
     char *script = sc_read_all();
     for (char *line; (line = sc_next_line(&script));)
-        if ((line[0] == 'T' || line[0] == 'Z') && line[1] == ' ') parse_file(line[0], line + 2);
+        if ((line[0] == 'T' || line[0] == 'Z' || line[0] == 'A') && line[1] == ' ') parse_file(line[0], line + 2);
     sc_flush();
     return 0;
 }

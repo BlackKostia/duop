@@ -62,7 +62,8 @@ static void put_size(Out *o, uint64_t v, int width)
     put_n(o, t, n);
 }
 
-static const char *kind_name(int type)
+/* the format as the info line names it: an ar archive that holds debian-binary is a .deb */
+static const char *kind_name(int type, const ArcIndex *x)
 {
     switch (type) {
     case ARC_TAR: return "TAR";
@@ -76,6 +77,7 @@ static const char *kind_name(int type)
     case ARC_TBZ: return "TAR.BZ2";
     case ARC_TLZ: return "TAR.LZMA";
     case ARC_LZMA: return "LZMA";
+    case ARC_AR: return arc_idx_find(x, "debian-binary") ? "DEB" : "AR";
     default: return "BZIP2";
     }
 }
@@ -122,9 +124,9 @@ static void part(Out *o, bool *first, const char *s)
     put(o, s);
 }
 
-static void emit_info(Out *o, int type, const Stats *st, const LangStrings *ls)
+static void emit_info(Out *o, int type, const ArcIndex *x, const Stats *st, const LangStrings *ls)
 {
-    put(o, kind_name(type));
+    put(o, kind_name(type, x));
     put(o, " · ");
     put(o, ls->s[LS_arc_pv_files]);
     put_dec(o, st->files);
@@ -325,7 +327,7 @@ int arc_preview_try(const char *path, char *out, int max_len)
     if (arc_load(a, path) == 0) {
         const LangStrings *ls = i18n_get();
         Out o = {out, max_len, 0, false};
-        emit_info(&o, a->type, &a->st, ls);
+        emit_info(&o, a->type, &a->x, &a->st, ls);
         emit_facts(&o, &a->st, &a->info, a->src.partial, ls);
         emit_comment(&o, a->src.src.data, &a->info, ls);
         put(&o, "\n");
@@ -348,7 +350,7 @@ int arc_summary_try(const char *path, char *info, int icap, char *facts, int fca
     if (arc_load(a, path) == 0) {
         const LangStrings *ls = i18n_get();
         Out oi = {info, icap - 1, 0, false}, of = {facts, fcap - 1, 0, false};
-        emit_info(&oi, a->type, &a->st, ls);
+        emit_info(&oi, a->type, &a->x, &a->st, ls);
         emit_facts(&of, &a->st, &a->info, a->src.partial, ls);
         info[oi.len > 0 ? oi.len - 1 : 0] = 0;                                /* both end in the newline of the preview: cut it */
         facts[of.len > 0 ? of.len - 1 : 0] = 0;

@@ -24,3 +24,7 @@ int arc_tar_parse(ArcIndex *x, const uint8_t *data, uint64_t len, ArcParseInfo *
 /* zip: the end record is searched from the back (an exact comment length wins), ZIP64 and a prefix (self-extractor stub, offsets relative
  * to the zip) are handled, members whose local header is missing are dropped (damaged), a multi-disk archive is -EOPNOTSUPP */
 int arc_zip_parse(ArcIndex *x, const uint8_t *data, uint64_t len, ArcParseInfo *info);
+/* ar (.a, .ar, .deb): members in place (off = the data); GNU / BSD long names, symbol tables skipped. 0, -EINVAL when data is no ar (magic or first header),
+ * -EOPNOTSUPP for a thin archive, -ENOMEM, -EFBIG */
+int arc_ar_parse(ArcIndex *x, const uint8_t *data, uint64_t len, ArcParseInfo *info);
+bool arc_ar_plausible(const uint8_t *h, size_t n);             /* the head of a file is an ar: the magic and, when more follows, a valid first header */

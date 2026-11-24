@@ -171,6 +171,7 @@ static int single_member(ArcIndex *x, const ArcSource *s, const char *path)
 int arc_parse_source(const ArcSource *s, const char *path, ArcIndex *x, ArcParseInfo *info)
 {
     if (s->type == ARC_ZIP) return arc_zip_parse(x, s->data, s->len, info);
+    if (s->type == ARC_AR) return arc_ar_parse(x, s->data, s->len, info);
     if (s->type == ARC_GZ || s->type == ARC_ZST || s->type == ARC_XZ || s->type == ARC_BZ || s->type == ARC_LZMA) return single_member(x, s, path);
     return arc_tar_parse(x, s->data, s->len, info);
 }
