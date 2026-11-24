@@ -5,6 +5,7 @@
  * the caller's) and report what they could not use in ArcParseInfo. */
 #pragma once
 #include "duop_arcidx.h"
+#include "duop_codec.h"
 
 typedef struct ArcParseInfo {
     uint32_t damaged;               /* the archive ends early or a header is invalid: what was read before is in the index */
@@ -28,3 +29,13 @@ int arc_zip_parse(ArcIndex *x, const uint8_t *data, uint64_t len, ArcParseInfo *
  * -EOPNOTSUPP for a thin archive, -ENOMEM, -EFBIG */
 int arc_ar_parse(ArcIndex *x, const uint8_t *data, uint64_t len, ArcParseInfo *info);
 bool arc_ar_plausible(const uint8_t *h, size_t n);             /* the head of a file is an ar: the magic and, when more follows, a valid first header */
+/* cpio (.cpio, the payload of an rpm, an initramfs): newc / crc, odc and the old binary format; concatenated archives and their zero padding; a hard-link group is
+ * one member with the data of its last link. A part behind a trailer that is compressed is counted as unsupported. 0, -EINVAL (the first header is none),
+ * -EOPNOTSUPP (stripped rpm payload), -ENOMEM, -EFBIG */
+int arc_cpio_parse(ArcIndex *x, const uint8_t *data, uint64_t len, ArcParseInfo *info);
+bool arc_cpio_plausible(const uint8_t *h, size_t n);           /* the head of a file is a cpio archive (a header that parses, a sane first name) */
+/* decoders for archives that wrap another: the compression of a whole file (.cpio.gz / .xz / .zst / .bz2 / .lzma) and an rpm (lead, two headers, a compressed cpio) -
+ * the cpio comes out through the sink. -EOPNOTSUPP for a codec that is not implemented */
+intptr_t arc_unwrap_decode(const void *src, uint64_t len, uint64_t max_out, const CodecSink *sink, CodecResult *res);
+intptr_t arc_rpm_decode(const void *src, uint64_t len, uint64_t max_out, const CodecSink *sink, CodecResult *res);
+bool arc_rpm_plausible(const uint8_t *h, size_t n);            /* the head of a file is an rpm lead */

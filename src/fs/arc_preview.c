@@ -77,6 +77,9 @@ static const char *kind_name(int type, const ArcIndex *x)
     case ARC_TBZ: return "TAR.BZ2";
     case ARC_TLZ: return "TAR.LZMA";
     case ARC_LZMA: return "LZMA";
+    case ARC_CPIO:
+    case ARC_CPIOZ: return "CPIO";
+    case ARC_RPM: return "RPM";
     case ARC_AR: return arc_idx_find(x, "debian-binary") ? "DEB" : "AR";
     default: return "BZIP2";
     }

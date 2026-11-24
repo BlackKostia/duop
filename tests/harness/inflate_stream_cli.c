@@ -16,6 +16,27 @@
 
 static uint8_t g_in[48u << 20], g_ref[24u << 20];
 
+#ifdef CLI_GUARD                                     /* the stream is copied to the END of a mapping with a PROT_NONE page behind it: a read past the stream faults */
+static void *g_gmap;
+static size_t g_gsize;
+
+static const uint8_t *guarded(const uint8_t *s, size_t len)
+{
+    if (g_gmap) (void)os_munmap_raw(g_gmap, g_gsize);
+    size_t body = (len + 4095) & ~(size_t)4095;
+    g_gsize = body + 4096;
+    intptr_t m = os_mmap(nullptr, g_gsize, PROT_RW, MAP_PRIVATE_ANON, -1, 0);
+    if (os_is_err(m) || os_is_err(os_mmap((void *)(m + (intptr_t)body), 4096, 0, MAP_PRIVATE_ANON | MAP_FIXED, -1, 0))) return s;
+    g_gmap = (void *)m;
+    uint8_t *d = (uint8_t *)m + body - len;
+    __builtin_memcpy(d, s, len);
+    return d;
+}
+#define CLI_STREAM(s, len) guarded(s, len)
+#else
+#define CLI_STREAM(s, len) (s)
+#endif
+
 typedef struct {
     uint64_t hash, delivered, fail_after, chunks, shorts;
     bool last_short;
@@ -45,8 +66,8 @@ int duop_main(int argc, char **argv, char **envp, const uintptr_t *auxv)
     for (size_t off = 0; off + 28 <= n;) {
         uint32_t mode = load_le32(g_in + off), flags = load_le32(g_in + off + 4), len = load_le32(g_in + off + 24);
         uint64_t max_out = load_le64(g_in + off + 8), fail_after = load_le64(g_in + off + 16);
-        const uint8_t *stream = g_in + off + 28;
         if (len > n - off - 28) return 2;
+        const uint8_t *stream = CLI_STREAM(g_in + off + 28, len);
         Probe p = {0xFFFFFFFFu, 0, fail_after, 0, 0, false};
         CodecSink sink = {probe_write, &p};
         CodecResult res = {0, 0};

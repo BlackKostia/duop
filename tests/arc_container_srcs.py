@@ -1,4 +1,4 @@
 """The parsers of the container formats (docs/ARCHIVE_ROADMAP_2026-11-24.md, phase 5) that src/fs/arc_source.c dispatches to: every harness that
 links arc_source.c links these too (one list to extend per format, not one per test)."""
 
-CONTAINERS = ["src/fs/arc_ar.c"]
+CONTAINERS = ["src/fs/arc_ar.c", "src/fs/arc_cpio_hdr.c", "src/fs/arc_cpio.c", "src/fs/arc_unwrap.c", "src/fs/arc_rpm.c"]

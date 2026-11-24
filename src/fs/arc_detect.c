@@ -80,6 +80,7 @@ static int classify_packed(int fd, const uint8_t *head, size_t have, size_t cap,
     (void)decode(buf, n, 512, &sink, &res);                         /* -EFBIG once the 512 bytes are out: that is the intended stop */
     mem_free(buf);
     if (pk.n == 512 && (arc_tar_checksum_ok(pk.blk) || (by_ext == tar_type && all_zero(pk.blk, 512)))) return tar_type;
+    if (pk.n >= 26 && arc_cpio_plausible(pk.blk, pk.n)) return ARC_CPIOZ;                        /* a cpio of any size (an empty one is a trailer: 124 bytes) */
     return single_type;                                             /* under 512 bytes it cannot be a tar; a cut stream fails on open either way */
 }
 
@@ -97,6 +98,8 @@ static int classify(int fd, const uint8_t *h, size_t n, int by_ext)
         return classify_packed(fd, h, n, ZST_PEEK, zstd_decode, ARC_TZST, ARC_ZST, by_ext);       /* a frame, or a skippable frame first */
     if (lzma_alone_plausible(h, n)) return classify_packed(fd, h, n, LZMA_PEEK, lzma_alone_decode, ARC_TLZ, ARC_LZMA, by_ext);   /* no magic: a plausible header and a zero first byte */
     if (arc_ar_plausible(h, n)) return ARC_AR;
+    if (arc_rpm_plausible(h, n)) return ARC_RPM;
+    if (arc_cpio_plausible(h, n)) return ARC_CPIO;
     if (known_unsupported(h, n)) return ARC_UNSUPPORTED;
     if (n >= 512 && h[0] && arc_tar_checksum_ok(h)) return ARC_TAR;
     return -1;                                                      /* the contents say nothing: the extension decides */
@@ -118,6 +121,9 @@ static int ext_type(const char *path)
     if (ends_ci(path, ".tar.bz2") || ends_ci(path, ".tbz2") || ends_ci(path, ".tbz")) return ARC_TBZ;
     if (ends_ci(path, ".tar.lzma") || ends_ci(path, ".tlz")) return ARC_TLZ;
     if (ends_ci(path, ".lzma")) return ARC_LZMA;
+    if (ends_ci(path, ".rpm")) return ARC_RPM;
+    if (ends_ci(path, ".cpio")) return ARC_CPIO;
+    if (ends_ci(path, ".cpio.gz") || ends_ci(path, ".cpio.xz") || ends_ci(path, ".cpio.zst") || ends_ci(path, ".cpio.bz2") || ends_ci(path, ".cpio.lzma") || ends_ci(path, ".cpgz")) return ARC_CPIOZ;
     if (ends_ci(path, ".deb") || ends_ci(path, ".udeb") || ends_ci(path, ".a") || ends_ci(path, ".ar")) return ARC_AR;
     if (ends_ci(path, ".bz2")) return ARC_BZ;
     if (ends_ci(path, ".zst")) return ARC_ZST;

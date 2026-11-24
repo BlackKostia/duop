@@ -26,6 +26,8 @@ ArcDecodeFn arc_decoder_of(int type)
     if (type == ARC_TXZ || type == ARC_XZ) return xz_decode;
     if (type == ARC_TLZ || type == ARC_LZMA) return lzma_alone_decode;
     if (type == ARC_TBZ || type == ARC_BZ) return bzip2_decode;
+    if (type == ARC_CPIOZ) return arc_unwrap_decode;
+    if (type == ARC_RPM) return arc_rpm_decode;
     return nullptr;
 }
 
@@ -172,6 +174,7 @@ int arc_parse_source(const ArcSource *s, const char *path, ArcIndex *x, ArcParse
 {
     if (s->type == ARC_ZIP) return arc_zip_parse(x, s->data, s->len, info);
     if (s->type == ARC_AR) return arc_ar_parse(x, s->data, s->len, info);
+    if (s->type == ARC_CPIO || s->type == ARC_CPIOZ || s->type == ARC_RPM) return arc_cpio_parse(x, s->data, s->len, info);
     if (s->type == ARC_GZ || s->type == ARC_ZST || s->type == ARC_XZ || s->type == ARC_BZ || s->type == ARC_LZMA) return single_member(x, s, path);
     return arc_tar_parse(x, s->data, s->len, info);
 }

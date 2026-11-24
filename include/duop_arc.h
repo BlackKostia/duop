@@ -19,6 +19,9 @@
 #define ARC_TLZ 11                   /* a tar compressed with LZMA1 (.tar.lzma, .tlz) */
 #define ARC_LZMA 12                  /* a single .lzma file (not a tar): one virtual member */
 #define ARC_AR 13                    /* an ar archive: .a, .ar, .deb (members in place, arc_ar.c) */
+#define ARC_CPIO 14                  /* a cpio archive: .cpio, an initramfs (members in place, arc_cpio.c) */
+#define ARC_CPIOZ 15                 /* a cpio compressed as a whole: .cpio.gz / .xz / .zst / .bz2 / .lzma (unpacked to a temporary file) */
+#define ARC_RPM 16                   /* an rpm package: its payload is a compressed cpio (unpacked to a temporary file) */
 #define ARC_UNSUPPORTED 99           /* arc_detect_file: a known format that is not implemented yet */
 
 typedef struct ArcEntry {            /* 288 bytes */

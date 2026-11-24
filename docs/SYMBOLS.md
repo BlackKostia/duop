@@ -7,7 +7,7 @@
 - **Structs (`.struct`)**: 16
 - **OOP Classes (`CLASS_BEGIN`)**: 25
 - **Vtable Contracts (`VTBL_*`)**: 3
-- **Exported `.global` Symbols**: 736
+- **Exported `.global` Symbols**: 742
 
 ## Structs (`include/*.inc`)
 
@@ -390,6 +390,11 @@
 - **`src/fs/arc_ar.c`**
   - `arc_ar_parse` — `int arc_ar_parse(ArcIndex *x, const uint8_t *data, uint64_t len, ArcParseInfo *info)`
   - `arc_ar_plausible` — `bool arc_ar_plausible(const uint8_t *h, size_t n)`
+- **`src/fs/arc_cpio.c`**
+  - `arc_cpio_parse` — `int arc_cpio_parse(ArcIndex *x, const uint8_t *data, uint64_t len, ArcParseInfo *info)`
+- **`src/fs/arc_cpio_hdr.c`**
+  - `arc_cpio_header` — `int arc_cpio_header(const uint8_t *h, uint64_t avail, CpioHdr *c)`
+  - `arc_cpio_plausible` — `bool arc_cpio_plausible(const uint8_t *h, size_t n)`
 - **`src/fs/arc_detect.c`**
   - `arc_detect_file` — `int arc_detect_file(const char *path)`
 - **`src/fs/arc_extract.c`**
@@ -422,6 +427,9 @@
 - **`src/fs/arc_preview.c`**
   - `arc_preview_try` — `int arc_preview_try(const char *path, char *out, int max_len)`
   - `arc_summary_try` — `int arc_summary_try(const char *path, char *info, int icap, char *facts, int fcap)`
+- **`src/fs/arc_rpm.c`**
+  - `arc_rpm_plausible` — `bool arc_rpm_plausible(const uint8_t *h, size_t n)`
+  - `arc_rpm_decode` — `intptr_t arc_rpm_decode(const void *src, uint64_t len, uint64_t max_out, const CodecSink *sink, CodecResult *res)`
 - **`src/fs/arc_source.c`**
   - `arc_decoder_of` — `ArcDecodeFn arc_decoder_of(int type)`
   - `arc_source_adopt` — `int arc_source_adopt(ArcSource *s, int fd, int type, int64_t mtime)`
@@ -443,6 +451,8 @@
   - `arc_xfer_progress` — `intptr_t arc_xfer_progress(void *ctx, uint64_t n)`
   - `arc_put_member` — `int arc_put_member(ArcUnp *u, const ArcItem *it, const char *rel)`
   - `arc_put_dir_times` — `void arc_put_dir_times(ArcUnp *u)`
+- **`src/fs/arc_unwrap.c`**
+  - `arc_unwrap_decode` — `intptr_t arc_unwrap_decode(const void *src, uint64_t len, uint64_t max_out, const CodecSink *sink, CodecResult *res)`
 - **`src/fs/arc_zip.c`**
   - `arc_zip_parse` — `int arc_zip_parse(ArcIndex *x, const uint8_t *data, uint64_t len, ArcParseInfo *info)`
 - **`src/fs/archive_parse.c`**

@@ -1,0 +1,45 @@
+"""Mutants of the cpio parser for tests/test_c_arc_cpio.py: (name, file, old text, new text). Not mutated, being behaviourally equal: the size bound of the pending table
+(PEND_MAX; a full table adds the link as an empty file, the same as a link whose data never comes) and the 4096 / printable-name bounds of arc_cpio_plausible
+(detection only: tests/test_c_arc_cpio.py CP5 covers them through the folder)."""
+
+HDR, PAR = "src/fs/arc_cpio_hdr.c", "src/fs/arc_cpio.c"
+MUT_SRC = [HDR, PAR]
+MUTANTS = [
+    ("crc magic", HDR, "(h[5] == '1' || h[5] == '2')", "(h[5] == '1')"),
+    ("stripped magic", HDR, 'if (avail >= 110 && !__builtin_memcmp(h, "07070X", 6)) return -EOPNOTSUPP;', ""),
+    ("odc format", HDR, 'avail >= 76 && !__builtin_memcmp(h, "070707", 6)', "false"),
+    ("bin byte order", HDR, "bin_header(h, h[0] == 0x71, c)", "bin_header(h, false, c)"),
+    ("bin mtime words", HDR, "(int64_t)((uint64_t)w[8] << 16 | w[9])", "(int64_t)w[9]"),
+    ("bin size words", HDR, "(uint64_t)w[11] << 16 | w[12]", "(uint64_t)w[12]"),
+    ("upper hex", HDR, "base == 16 && c >= 'A' && c <= 'F'", "false"),
+    ("lower hex", HDR, "base == 16 && c >= 'a' && c <= 'f'", "false"),
+    ("octal digit", HDR, "if (d >= base) return false;", ""),
+    ("newc device", HDR, "f[7] << 32 | f[8]", "f[7]"),
+    ("odc nlink", HDR, "!digits(h + 36, 6, 8, &nlink)", "!digits(h + 36, 6, 8, &skip)"),
+    ("newc align", HDR, "*c = (CpioHdr){110, 4,", "*c = (CpioHdr){110, 1,"),
+    ("bin align", HDR, "*c = (CpioHdr){26, 2,", "*c = (CpioHdr){26, 1,"),
+    ("zero padding", PAR, "while (off < len && !data[off]) off++;", ""),
+    ("archive base", PAR, "base = off;\n        }", "}"),
+    ("trailer", PAR, 'if (nl == 10 && !__builtin_memcmp(nm, "TRAILER!!!", 10)) return ONE_END;', ""),
+    ("name nul", PAR, "if (nl == c->namesize) return ONE_DAMAGED;", ""),
+    ("name size bound", PAR, "if (c->namesize > len - nm_off) return ONE_DAMAGED;", ""),
+    ("name align", PAR, "doff += (c->align - (doff - base) % c->align) % c->align;", ""),
+    ("data align", PAR, "*next += (c->align - (*next - base) % c->align) % c->align;", ""),
+    ("size clamp", PAR, "        size = avail;\n", ""),
+    ("folder flag", PAR, "pr.flags |= ARC_F_DIR;", ""),
+    ("symlink flag", PAR, "pr.flags |= ARC_F_SYMLINK;", ""),
+    ("symlink target", PAR, "while (ll < size && link[ll]) ll++;", ""),
+    ("special flag", PAR, "pr.flags |= ARC_F_SPECIAL;", ""),
+    ("hard link parked", PAR, "} else if (c->nlink > 1 && !size && park(p, name, nl, c, &pr)) {", "} else if (false) {"),
+    ("hard link key", PAR, "e->dev != dev || e->ino != ino", "e->ino != ino"),
+    ("hard link data", PAR, "e->proto.off = off;", "e->proto.off = 0;"),
+    ("hard link size", PAR, "e->proto.size = e->proto.comp_size = size;", ""),
+    ("link group released", PAR, "if (!r && type == 0100000 && size && p->npend) r = release(p, true, c->dev, c->ino, doff, size);", ""),
+    ("leftover links", PAR, "if (!rc) rc = release(&p, false, 0, 0, 0, 0);", ""),
+    ("compressed tail", PAR, "(between && compressed_start(data + off, len - off))", "false"),
+    ("junk after archive", PAR, "else if (!between) info->damaged = 1;", "else info->damaged = 1;"),
+    ("mtime", PAR, "pr.mtime = c->mtime;", ""),
+    ("mode", PAR, "pr.mode = c->mode & 07777;", ""),
+    ("truncated flag", PAR, "if (torn) pr.flags |= ARC_F_TRUNCATED;", ""),
+    ("skipped", PAR, "if (r) p->info->skipped++;", ""),
+]
