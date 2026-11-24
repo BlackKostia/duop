@@ -99,6 +99,10 @@ C_SRCS := \
 	src/fs/arc_unpack_item.c \
 	src/fs/arc_unpack.c \
 	src/fs/arc_task.c \
+	src/fs/arc_limits.c \
+	src/fs/arc_open_task.c \
+	src/fs/arc_open_bg.c \
+	src/fs/arc_preview.c \
 	src/tui/theme.c \
 	src/tui/kbd_map.c \
 	src/tui/kbd_layout.c \
@@ -231,6 +235,7 @@ C_SRCS := \
 	src/app/app_choosedir.c \
 	src/app/app_arc.c \
 	src/app/app_arc_cmds.c \
+	src/app/app_arc_open.c \
 	src/app/app_pack_cmds.c \
 	src/app/app_view.c \
 	src/app/app_toggles.c \
@@ -412,6 +417,11 @@ test-serial: $(TARGET)
 	python3 tests/test_arc_unpack_ui.py
 	python3 tests/test_arc_pack_ui.py
 	python3 tests/test_arc_enter_ui.py
+	python3 tests/test_c_arc_open_bg.py
+	python3 tests/test_c_arc_preview.py
+	python3 tests/test_arc_open_ui.py
+	python3 tests/test_arc_preview_ui.py
+	python3 tests/test_c_config_arc.py
 	python3 tests/test_c_string.py
 	python3 tests/test_c_syscall.py
 	python3 tests/test_c_fsmeta.py

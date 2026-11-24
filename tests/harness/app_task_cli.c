@@ -187,6 +187,9 @@ void App_reload_panes(App *app, const char *focus)
     sc_put("call App_reload_panes "); sc_num(app != nullptr); sc_put(" k="); sc_num(focus != nullptr); sc_nl();
 }
 
+void App_arc_open_done(App *app, int64_t result);                /* the background archive open: not part of the frozen assembly (tests/test_arc_open_ui.py) */
+void App_arc_open_done(App *app, int64_t result) { (void)app; (void)result; }
+
 void App_close_dialog(App *app, int result)
 {
     sc_put("call App_close_dialog "); sc_num(app != nullptr); sc_put(" r="); sc_num(result); sc_nl();

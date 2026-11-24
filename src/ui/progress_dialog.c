@@ -76,6 +76,7 @@ const char *ProgressDialog_title_for(int op)
     if (op == TASK_OP_UNPACK) return ls->s[LS_task_title_unpack];
     if (op == TASK_OP_ARCTEST) return ls->s[LS_task_title_arctest];
     if (op == TASK_OP_PACK) return ls->s[LS_task_title_pack];
+    if (op == TASK_OP_ARCOPEN) return ls->s[LS_task_title_arcopen];
     return ls->s[LS_task_title_copy];
 }
 
@@ -95,6 +96,11 @@ static void pd_format_state(const TaskSnap *s, char *buf)
         pd_cat_u64(buf, s->total_files);
         return;
     }
+    if (s->op == TASK_OP_ARCOPEN) {                                  /* the end is not known: only the speed */
+        pd_cat_size(buf, (int64_t)s->speed_bps);
+        pd_cat(buf, "/s");
+        return;
+    }
     if (s->op != TASK_OP_DELETE) {
         pd_cat_size(buf, (int64_t)s->speed_bps);
         pd_cat(buf, "/s");
@@ -112,9 +118,11 @@ void ProgressDialog_format_summary(const void *snap, char *buf)
     (void)str_copy(buf, " ⟳ ", PD_BUF);
     pd_cat(buf, ProgressDialog_title_for((int)s->op));
     pd_cat(buf, " ");
-    pd_cat_u64(buf, s->percent);
-    pd_cat(buf, "%");
-    pd_cat(buf, "  ·  ");
+    if (s->op != TASK_OP_ARCOPEN) {                                  /* an archive that is being opened has no percentage */
+        pd_cat_u64(buf, s->percent);
+        pd_cat(buf, "%");
+        pd_cat(buf, "  ·  ");
+    }
     pd_format_state(s, buf);
 }
 
@@ -166,10 +174,31 @@ static void pd_layout_buttons(ProgressDialog *d)
     }
 }
 
+/* what an archive unpacks to is unknown until it is done: a block runs to and fro in the bar instead of a percentage */
+static void pd_draw_marquee(const ProgressDialog *d, ScreenBuffer *scr, const Theme *th, const TaskSnap *s, int bar_w)
+{
+    int x = d->base.base.x + 3, y = d->base.base.y + 3;
+    int blk = bar_w / 5 > 3 ? bar_w / 5 : 3;
+    if (blk > bar_w) blk = bar_w;
+    int span = bar_w - blk, pos = 0;
+    if (span > 0) {
+        int period = 2 * span, t = (int)((s->elapsed_ms / 40u) % (uint64_t)period);
+        pos = t <= span ? t : period - t;
+    }
+    ScreenBuffer_set_pen(scr, th->muted, th->dialog_bg, ATTR_NONE);
+    ScreenBuffer_fill_rect(scr, x, y, bar_w, 1, CH_SHADE_LIGHT);
+    ScreenBuffer_set_pen(scr, th->accent, th->dialog_bg, ATTR_NONE);
+    ScreenBuffer_fill_rect(scr, x + pos, y, blk, 1, CH_BLOCK_FULL);
+}
+
 static void pd_draw_bar(ProgressDialog *d, ScreenBuffer *scr, const Theme *th, const TaskSnap *s)
 {
     int x = d->base.base.x, y = d->base.base.y, bar_w = d->base.base.w - 11;
     if (bar_w <= 0) return;
+    if (s->op == TASK_OP_ARCOPEN) {
+        pd_draw_marquee(d, scr, th, s, bar_w);
+        return;
+    }
     uint32_t pct = s->percent > 100u ? 100u : s->percent;
     int filled = (int)((pct * (uint32_t)bar_w) / 100u);
     ScreenBuffer_set_pen(scr, th->accent, th->dialog_bg, ATTR_NONE);
@@ -188,6 +217,12 @@ static void pd_draw_counts(ProgressDialog *d, ScreenBuffer *scr, const Theme *th
 {
     char line[PD_BUF];
     line[0] = 0;
+    if (s->op == TASK_OP_ARCOPEN) {                                  /* no totals: how much is unpacked so far */
+        pd_cat_size(line, (int64_t)s->done_bytes);
+        ScreenBuffer_set_pen(scr, th->text, th->dialog_bg, ATTR_NONE);
+        (void)ScreenBuffer_draw_text(scr, d->base.base.x + 3, d->base.base.y + 4, line, d->base.base.w - 6);
+        return;
+    }
     if (s->op != TASK_OP_DELETE) {
         pd_cat_size(line, (int64_t)s->done_bytes);
         if (s->total_bytes) {

@@ -10,6 +10,8 @@
 #include "duop_pal.h"
 #include "duop_xz_int.h"
 
+uint32_t g_xz_dict_max = XZ_DICT_MAX;          /* writable on purpose: arc_limits_set (arc_mem_limit_mb) changes it */
+
 enum { CHECK_NONE = 0, CHECK_CRC32 = 1, CHECK_CRC64 = 4, CHECK_SHA256 = 10, FILTER_LZMA2 = 0x21, MAX_BLOCK_HEADER = 1024 };
 
 typedef struct Check {
@@ -126,7 +128,7 @@ static int block_header(const uint8_t *p, size_t n, BlockHdr *h)
     h->dict = 0;
     int r = filter_chain(p, end, (flags & 3) + 1, h, pos);
     if (r) return r;
-    return h->dict > XZ_DICT_MAX ? -EOPNOTSUPP : 0;
+    return h->dict > g_xz_dict_max ? -EOPNOTSUPP : 0;
 }
 
 typedef struct Dec {

@@ -302,6 +302,14 @@ i18n_keys:
     LK pack_exists, LangStrings.pack_exists
     LK pack_format, LangStrings.pack_format
     LK pack_nothing, LangStrings.pack_nothing
+    LK task_title_arcopen, LangStrings.task_title_arcopen
+    LK arc_pv_files, LangStrings.arc_pv_files
+    LK arc_pv_dirs, LangStrings.arc_pv_dirs
+    LK arc_pv_enc, LangStrings.arc_pv_enc
+    LK arc_pv_damaged, LangStrings.arc_pv_damaged
+    LK arc_pv_partial, LangStrings.arc_pv_partial
+    LK arc_pv_comment, LangStrings.arc_pv_comment
+    LK arc_pv_more, LangStrings.arc_pv_more
     .short 0xFFFF
 .if lk_slots * 8 != LangStrings._size
     .error "i18n_keys: every LangStrings slot needs exactly one key"

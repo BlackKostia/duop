@@ -1,0 +1,74 @@
+/* src/fs/arc_open_bg.c - the UI's half of opening a compressed archive in the background (freestanding C23; the worker's half is arc_open_task.c).
+ *
+ * arc_enter_begin decides what the Enter on a file of a pane needs: everything but a compressed archive is arc_enter_model's business (it is
+ * entered or refused at once). For a compressed archive it only creates the unlinked temporary file - the UI keeps the descriptor, the forked
+ * worker inherits it and unpacks into it. arc_enter_finish then maps the file, indexes it (archive_vfs.c) and enters the archive, or turns the
+ * worker's failure into the code of arc_enter_model (5 too large, 4 not readable) or the -errno to report (-ECANCELED, -ENOSPC ...).
+ * A pane that went elsewhere while the worker ran is left alone. */
+#include "duop_arcvfs.h"
+#include "duop_pal.h"
+#include "duop_string.h"
+#include "duop_sys.h"
+
+static void close_fd(ArcOpening *o)
+{
+    if (o->fd >= 0) (void)os_close(o->fd);
+    o->fd = -1;
+}
+
+void arc_opening_abort(ArcOpening *o) { close_fd(o); }
+
+int arc_enter_begin(DirModel *m, const FileEntry *ent, ArcOpening *o)
+{
+    o->fd = -1;
+    if (!ent || m->virtual_mode != 0 || (ent->flags & (FE_IS_DIR | FE_IS_PARENT))) return arc_enter_model(m, ent);
+    if (path_join(o->file, m->path, DirModel_entry_name(m, ent), PATH_MAX) < 0) return arc_enter_model(m, ent);   /* it says 4 */
+    int type = arc_detect_file(o->file);                                       /* by contents */
+    if (type <= 0 || type == ARC_UNSUPPORTED || !arc_decoder_of(type)) return arc_enter_model(m, ent);
+    char tmp[160];
+    intptr_t fd = tmp_open_unique("arc_tar", ".tmp", tmp, sizeof tmp);
+    if (os_is_err(fd)) return 4;
+    (void)os_unlinkat(AT_FDCWD, tmp, 0);                                       /* it lives as long as its descriptors: nothing to clean up after a crash */
+    (void)str_copy(o->dir, m->path, PATH_MAX);
+    o->fd = (int)fd;
+    o->type = type;
+    o->mtime = 0;
+    uint8_t head[10];
+    size_t got = 0;
+    if (type == ARC_GZ && fs_read_file_head(o->file, head, sizeof head, &got) >= 0 && got == sizeof head) o->mtime = (int64_t)load_le32(head + 4);   /* the gzip header time */
+    return ARC_ENTER_BACKGROUND;
+}
+
+/* the worker's failure as the code of arc_enter_model, or the -errno worth telling the user */
+static int map_error(int64_t r)
+{
+    if (r == -EFBIG) return 5;
+    if (r == -EINVAL || r == -EBADMSG || r == -EOPNOTSUPP) return 4;
+    return (int)r;
+}
+
+int arc_enter_finish(DirModel *m, ArcOpening *o, int64_t result)
+{
+    if (result != 0) {
+        close_fd(o);
+        return map_error(result);
+    }
+    if (m->virtual_mode != 0 || str_cmp(m->path, o->dir) != 0) {                  /* the user went somewhere else: nobody waits for this archive */
+        close_fd(o);
+        return 0;
+    }
+    ArcVfs *v = mem_alloc(sizeof *v);
+    if (!v) {
+        close_fd(o);
+        return -ENOMEM;
+    }
+    mem_zero(v, sizeof *v);
+    int fd = o->fd;
+    o->fd = -1;
+    int rc = arc_source_adopt(&v->src, fd, o->type, o->mtime);                 /* closes fd */
+    if (rc != 0) {
+        mem_free(v);
+        return map_error(rc);
+    }
+    return arc_vfs_enter(m, v, o->file);
+}

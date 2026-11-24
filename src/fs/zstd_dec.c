@@ -9,6 +9,8 @@
 #include "duop_pal.h"
 #include "duop_zstd_int.h"
 
+uint64_t g_zstd_window_max = 1ull << ZSTD_WINDOW_LOG_LIMIT;   /* writable on purpose: arc_limits_set (arc_mem_limit_mb) changes it */
+
 typedef struct FrameInfo {
     uint64_t window, fcs;              /* Window_Size; Frame_Content_Size when has_fcs */
     bool has_fcs, checksum;
@@ -54,7 +56,7 @@ static int64_t frame_header(const uint8_t *p, size_t n, FrameInfo *f)
     f->fcs = fcs;
     f->window = single ? fcs : window;
     if (dict_id) return -EOPNOTSUPP;                               /* a dictionary the stream does not carry */
-    if (f->window > (1ull << ZSTD_WINDOW_LOG_LIMIT)) return -EOPNOTSUPP;
+    if (f->window > g_zstd_window_max) return -EOPNOTSUPP;
     return (int64_t)i;
 }
 

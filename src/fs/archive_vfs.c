@@ -102,11 +102,9 @@ int arc_nav_up_model(DirModel *m)
     return (int32_t)cur >= 0 ? (int)cur : 0;
 }
 
-/* maps and indexes the archive into v (the fault guard around the parsers): 0 or -errno */
-static int arc_index_file(ArcVfs *v, const char *path, int type)
+/* indexes v->src (the fault guard around the parsers) and makes v the archive of m's pane: 1, 3 (damaged), or 4 / 5 with v freed */
+int arc_vfs_enter(DirModel *m, ArcVfs *v, const char *path)
 {
-    int r = arc_source_open(&v->src, path, type);
-    if (r) return r;
     arc_idx_init(&v->idx);
     TryFrame f;
     volatile int rc = -EIO;
@@ -115,7 +113,17 @@ static int arc_index_file(ArcVfs *v, const char *path, int type)
         os_try_end(&f);
     }
     if (rc == 0) rc = arc_idx_finish(&v->idx);
-    return rc;
+    if (rc != 0) {
+        arc_idx_free(&v->idx);
+        arc_source_close(&v->src);
+        mem_free(v);
+        return rc == -EFBIG ? 5 : 4;
+    }
+    (void)str_copy(v->orig, m->path, PATH_MAX);
+    (void)str_copy(v->file, path, PATH_MAX);
+    m->arc_ctx = v;
+    arc_populate(m);
+    return v->info.damaged ? 3 : 1;
 }
 
 /* enters the archive `name` of the folder shown: 1 / 3 (damaged) entered, 0 not an archive, 4 unreadable, 5 too large, 6 a format not supported yet */
@@ -135,20 +143,15 @@ static int arc_open(DirModel *m, const char *name)
     ArcVfs *v = mem_alloc(sizeof *v);
     if (!v) { mem_free(path); return 4; }
     mem_zero(v, sizeof *v);
-    int rc = arc_index_file(v, path, type);
+    int rc = arc_source_open(&v->src, path, type);
     if (rc != 0) {
-        arc_idx_free(&v->idx);
-        arc_source_close(&v->src);
         mem_free(v);
         mem_free(path);
         return rc == -EFBIG ? 5 : 4;
     }
-    (void)str_copy(v->orig, m->path, PATH_MAX);
-    (void)str_copy(v->file, path, PATH_MAX);
+    rc = arc_vfs_enter(m, v, path);
     mem_free(path);
-    m->arc_ctx = v;
-    arc_populate(m);
-    return v->info.damaged ? 3 : 1;
+    return rc;
 }
 
 int arc_enter_model(DirModel *m, const FileEntry *ent)

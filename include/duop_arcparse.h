@@ -13,6 +13,8 @@ typedef struct ArcParseInfo {
     uint32_t encrypted;             /* zip members with the encryption flag */
     uint32_t overlap;               /* zip members whose data overlaps an earlier member (a zip bomb): flagged ARC_F_UNSAFE */
     uint64_t end;                   /* tar: offset of the end-of-archive block (or the data length) */
+    uint64_t comment_off;           /* zip: the archive comment of the end record, comment_len bytes at data + comment_off */
+    uint32_t comment_len, pad;
 } ArcParseInfo;
 
 /* a 512-byte block is a valid tar header: the checksum (unsigned or signed sum) matches */

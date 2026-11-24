@@ -24,7 +24,7 @@ typedef struct Config {
     uint32_t color_mask;                       /* bit i set when colors[i] came from the file */
     uint32_t bind_cnt, open_cnt, menu_cnt;
     uint32_t colors[CFG_COLOR_FIELDS];         /* 0x01RRGGBB */
-    uint8_t pad[12];
+    uint32_t arc_open_max_mb, arc_mem_limit_mb, arc_bomb_ratio;   /* the archive limits (the old padding; 0 = the default): src/fs/arc_limits.c */
     struct { int32_t key, mods, action, pad; } binds[CFG_MAX_BINDS];
     struct { char ext[16]; char cmd[240]; } opens[CFG_MAX_OPENS];
     struct { char label[64]; char cmd[192]; } menus[CFG_MAX_MENUS];

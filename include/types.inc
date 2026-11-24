@@ -226,5 +226,13 @@ LangStrings.app_ok_pack:        .space 8
 LangStrings.pack_exists:        .space 8
 LangStrings.pack_format:        .space 8
 LangStrings.pack_nothing:       .space 8
+LangStrings.task_title_arcopen: .space 8
+LangStrings.arc_pv_files:       .space 8
+LangStrings.arc_pv_dirs:        .space 8
+LangStrings.arc_pv_enc:         .space 8
+LangStrings.arc_pv_damaged:     .space 8
+LangStrings.arc_pv_partial:     .space 8
+LangStrings.arc_pv_comment:     .space 8
+LangStrings.arc_pv_more:        .space 8
 LangStrings._size:
 .section .text

@@ -5,6 +5,7 @@
 #include "duop_app_int.h"
 #include "duop_classes.h"
 #include "duop_fs.h"
+#include "duop_preview.h"
 #include "duop_tui.h"
 #include "duop_ui.h"
 #include "i18n_slots.h"
@@ -54,6 +55,7 @@ void App_cmd_toggle_lang(App *app)
     app->lang_idx = next;
 
     const LangStrings *ls = i18n_set_lang((int)next);
+    fs_preview_stop();                                           /* the preview helper builds archive listings in the language it was forked with: start a new one */
     app->lang = (uint64_t)(uintptr_t)ls;
     App_layout(app);
     App_set_status(app, ls->s[LS_msg_lang_switched], MSG_INFO);

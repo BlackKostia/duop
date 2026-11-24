@@ -1,5 +1,6 @@
 /* src/fs/arc_source.c - opening an archive for the virtual folder: a read-only mapping of the file (tar, zip), or of the unpacked data
  * (.tar.gz / .tar.zst / .tar.xz / .tar.bz2 and a plain .gz / .zst / .xz / .bz2: decompressed once into an unlinked temporary file, so a crash can never leave it behind).
+ * The decompression runs here (arc_source_open) or in the TaskWorker (arc_open_task.c); arc_source_adopt takes the file the worker filled.
  * A plain .gz / .zst / .xz / .bz2 is an archive of one member, the file it unpacks to. Freestanding C23. */
 #include "duop_arcvfs.h"
 #include "duop_bzip2.h"
@@ -17,10 +18,8 @@ static intptr_t temp_write(void *ctx, const uint8_t *buf, size_t len)
     return r < 0 ? r : 0;
 }
 
-typedef intptr_t (*DecodeFn)(const void *src, uint64_t len, uint64_t max_out, const CodecSink *sink, CodecResult *res);
-
 /* the decompressor of a compressed type, NULL for tar and zip */
-static DecodeFn decoder_of(int type)
+ArcDecodeFn arc_decoder_of(int type)
 {
     if (type == ARC_TGZ || type == ARC_GZ) return gzip_decode;
     if (type == ARC_TZST || type == ARC_ZST) return zstd_decode;
@@ -29,7 +28,25 @@ static DecodeFn decoder_of(int type)
     return nullptr;
 }
 
-static int map_decoded(ArcSource *s, DecodeFn decode, const uint8_t *gz, uint64_t gz_len, uint64_t max)
+static bool is_single(int type) { return type == ARC_GZ || type == ARC_ZST || type == ARC_XZ || type == ARC_BZ; }
+
+/* the `produced` bytes of the unpacked data in ifd become the source's data (ifd is closed) */
+static int map_unpacked(ArcSource *s, int ifd, uint64_t produced)
+{
+    if (!produced) {
+        (void)os_close(ifd);
+        return 0;                                                              /* data stays empty: nothing to map */
+    }
+    void *m = os_mmap_file_ro(ifd, (size_t)produced);
+    (void)os_close(ifd);
+    if (!m) return -ENOMEM;
+    s->data = m;
+    s->map = m;
+    s->len = s->map_len = produced;
+    return 0;
+}
+
+static int map_decoded(ArcSource *s, ArcDecodeFn decode, const uint8_t *gz, uint64_t gz_len, uint64_t max)
 {
     char path[PATH_MAX];
     intptr_t fd = tmp_open_unique("arc_tar", ".tmp", path, sizeof path);
@@ -39,24 +56,28 @@ static int map_decoded(ArcSource *s, DecodeFn decode, const uint8_t *gz, uint64_
     CodecSink sink = {temp_write, &ifd};
     CodecResult res;
     intptr_t r = decode(gz, gz_len, max, &sink, &res);
-    if (r < 0 || (!res.produced && s->type != ARC_GZ && s->type != ARC_ZST && s->type != ARC_XZ && s->type != ARC_BZ)) {   /* an empty tar is damaged, an empty file is a file */
+    if (r < 0 || (!res.produced && !is_single(s->type))) {                    /* an empty tar is damaged, an empty file is a file */
         (void)os_close(ifd);
         return r < 0 ? (int)r : -EINVAL;
     }
-    if (!res.produced) {
-        (void)os_close(ifd);
-        return 0;                                                              /* data stays empty: nothing to map */
-    }
-    void *m = os_mmap_file_ro(ifd, (size_t)res.produced);
-    (void)os_close(ifd);
-    if (!m) return -ENOMEM;
-    s->data = m;
-    s->map = m;
-    s->len = s->map_len = res.produced;
-    return 0;
+    return map_unpacked(s, ifd, res.produced);
 }
 
-/* the open is synchronous (the pane waits), so a slower decoder may unpack less: bzip2 a quarter of the limit, xz half, the rest all of it */
+int arc_source_adopt(ArcSource *s, int fd, int type, int64_t mtime)
+{
+    mem_zero(s, sizeof *s);
+    s->type = type;
+    s->mtime = mtime;
+    FileStat st;
+    int r = os_fstat(fd, &st);
+    if (r < 0 || st.size < 0 || (!st.size && !is_single(type))) {
+        (void)os_close(fd);
+        return r < 0 ? r : -EINVAL;
+    }
+    return map_unpacked(s, fd, (uint64_t)st.size);
+}
+
+/* the synchronous open decodes in the UI process, so a slower decoder may unpack less: bzip2 a quarter of the limit, xz half, the rest all of it */
 static uint64_t open_cap(int type)
 {
     return type == ARC_TBZ || type == ARC_BZ ? ARC_OPEN_TGZ_MAX >> 2 : type == ARC_TXZ || type == ARC_XZ ? ARC_OPEN_TGZ_MAX >> 1 : ARC_OPEN_TGZ_MAX;
@@ -64,36 +85,53 @@ static uint64_t open_cap(int type)
 
 int arc_source_open(ArcSource *s, const char *path, int type) { return arc_source_open_max(s, path, type, open_cap(type)); }
 
-int arc_source_open_max(ArcSource *s, const char *path, int type, uint64_t max_unpacked)
+void *arc_map_file(const char *path, uint64_t *len, int *err)
 {
-    mem_zero(s, sizeof *s);
-    s->type = type;
     intptr_t fd = os_openat(AT_FDCWD, path, O_RDONLY | O_CLOEXEC | O_NONBLOCK, 0);   /* a FIFO named like an archive must not block */
-    if (os_is_err(fd)) return (int)fd;
+    if (os_is_err(fd)) {
+        *err = (int)fd;
+        return nullptr;
+    }
     FileStat st;
     int r = os_fstat((int)fd, &st);
     if (r < 0 || (st.mode & S_IFMT) != S_IFREG || st.size <= 0) {
         (void)os_close((int)fd);
-        return r < 0 ? r : -EINVAL;
+        *err = r < 0 ? r : -EINVAL;
+        return nullptr;
     }
     void *m = os_mmap_file_ro((int)fd, (size_t)st.size);
     (void)os_close((int)fd);
-    if (!m) return -ENOMEM;
-    DecodeFn decode = decoder_of(type);
+    if (!m) {
+        *err = -ENOMEM;
+        return nullptr;
+    }
+    *len = (uint64_t)st.size;
+    return m;
+}
+
+int arc_source_open_max(ArcSource *s, const char *path, int type, uint64_t max_unpacked)
+{
+    mem_zero(s, sizeof *s);
+    s->type = type;
+    uint64_t len = 0;
+    int err = 0;
+    void *m = arc_map_file(path, &len, &err);
+    if (!m) return err;
+    ArcDecodeFn decode = arc_decoder_of(type);
     if (!decode) {
         s->data = m;
         s->map = m;
-        s->len = s->map_len = (uint64_t)st.size;
+        s->len = s->map_len = len;
         return 0;
     }
     TryFrame f;
     volatile int rc = -EIO;
     if (os_try_begin(&f) == 0) {                                              /* the file may be cut short under the mapping */
-        if (type == ARC_GZ && st.size >= 10) s->mtime = load_le32((const uint8_t *)m + 4);   /* the gzip header time */
-        rc = map_decoded(s, decode, m, (uint64_t)st.size, max_unpacked);
+        if (type == ARC_GZ && len >= 10) s->mtime = load_le32((const uint8_t *)m + 4);   /* the gzip header time */
+        rc = map_decoded(s, decode, m, len, max_unpacked);
         os_try_end(&f);
     }
-    os_munmap(m, (size_t)st.size);
+    os_munmap(m, (size_t)len);
     return rc;
 }
 

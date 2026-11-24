@@ -102,6 +102,7 @@ static void start_archive_task(App *app, uint32_t op, const char *dst)
         task_status_errno(app, -EBUSY);
         return;
     }
+    App_arc_limits_init();                                                      /* the worker inherits the limits of duoprc */
     bool inside = m->virtual_mode == 2;
     size_t cap = inside ? members_size(m) : 0;
     const char *sub = inside ? arc_vfs_sub(m) : "";

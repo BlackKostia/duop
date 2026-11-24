@@ -4,7 +4,7 @@
  * pv_helper_main serves {seq, path, thumb request} messages from fs_preview_request: it reads the file head without ever blocking
  * (O_NONBLOCK: a FIFO under the cursor cannot hang it) and, for images, decodes the whole file and puts the thumbnail payload
  * (IMG_THUMB_HDR + RGBA pixels for block output, a ready Sixel / Kitty stream for pixel protocols) into the shared slot of the
- * request. pv_make_thumb is also called by the UI itself when no helper is available. */
+ * request. pv_make_thumb is also called by the UI itself when no helper is available. The head of an archive is its listing (arc_preview.c). */
 #include "duop_preview.h"
 #include "duop_pal.h"
 #include "duop_string.h"
@@ -104,6 +104,7 @@ static void pv_read_head(uint8_t *head, int32_t *err, uint32_t *len)
 {
     *len = 0;
     int n = pkg_preview_try(g_envp, g_ph_path, (char *)head, PREVIEW_BUF_SIZE);
+    if (n < 0) n = arc_preview_try(g_ph_path, (char *)head, PREVIEW_BUF_SIZE);          /* an installed previewer wins over the built-in archive listing */
     if (n >= 0) { *err = 0; *len = (uint32_t)n; return; }
     intptr_t fd = os_openat(AT_FDCWD, g_ph_path, O_RDONLY | O_NONBLOCK | O_CLOEXEC, 0);
     *err = (int32_t)fd;

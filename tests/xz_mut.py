@@ -49,7 +49,7 @@ MUTANTS: list[tuple[str, str, str]] = [
     ("header padding", "if (p[pos]) return -EINVAL;                                 /* the header padding is zero */", ""),
     ("filter props", "if (k != nf - 1 || ps != 1 || p[pos] > 40) return -EINVAL;", "if (k != nf - 1 || p[pos] > 40) return -EINVAL;"),
     ("dictionary code", "(2u | (p[pos] & 1u)) << (p[pos] / 2 + 11)", "(2u | (p[pos] & 1u)) << (p[pos] / 2 + 10)"),
-    ("dictionary limit", "return h->dict > XZ_DICT_MAX ? -EOPNOTSUPP : 0;", "return 0;"),
+    ("dictionary limit", "return h->dict > g_xz_dict_max ? -EOPNOTSUPP : 0;", "return 0;"),
     ("block padding", "if (p[h.size + used + k]) return -EINVAL;", ""),
     ("check crc32", "if (c->kind == CHECK_CRC32) return load_le32(field) == ~c->crc32;", "if (c->kind == CHECK_CRC32) return true;"),
     ("check crc64", "if (c->kind == CHECK_CRC64) return load_le64(field) == ~c->crc64;", "if (c->kind == CHECK_CRC64) return true;"),

@@ -295,6 +295,11 @@ int arc_zip_parse(ArcIndex *x, const uint8_t *data, uint64_t len, ArcParseInfo *
     mem_zero(info, sizeof *info);
     int64_t eocd = find_eocd(data, len);
     if (eocd < 0) return (int)eocd;
+    uint64_t clen = load_le16(data + eocd + 20);
+    if ((uint64_t)eocd + 22 + clen <= len) {
+        info->comment_off = (uint64_t)eocd + 22;
+        info->comment_len = (uint32_t)clen;
+    }
     ZipDir z;
     int r = zip_dir(data, len, (uint64_t)eocd, &z);
     if (r) return r;

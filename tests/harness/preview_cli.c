@@ -36,6 +36,12 @@ int pkg_preview_try(char **envp, const char *path, char *out, int max_len)
     return -1;
 }
 
+int arc_preview_try(const char *path, char *out, int max_len)       /* the archive listing is tested on its own (tests/test_c_arc_preview.py) */
+{
+    (void)path; (void)out; (void)max_len;
+    return -1;
+}
+
 static uint64_t fnv(const uint8_t *p, size_t n)
 {
     uint64_t h = 1469598103934665603ull;

@@ -9,6 +9,7 @@ typedef struct Event Event;
 typedef struct FilePane FilePane;
 typedef struct ViewAsDialog ViewAsDialog;
 struct TaskJob;
+struct FileEntry;
 
 /* app_choosedir.c */
 void App_write_choosedir(App *app, const char *out_path);
@@ -19,6 +20,12 @@ int arc_nav_up(FilePane *fp);
 int arc_handle_enter(App *app);
 int arc_open_entry(App *app, FilePane *pane);                 /* the entry under pane's cursor as an archive (Enter and double click): 1 when handled */
 int arc_extract_selected(FilePane *fp, char *out_tmp_path);
+int arc_entered(App *app, FilePane *pane, int r);             /* the pane / status line after an archive was entered (arc_enter_model codes, or a negative errno): 0 when r is 0 (not an archive) */
+
+/* app_arc_open.c: compressed archives are unpacked by a worker (TASK_OP_ARCOPEN) while the UI keeps running */
+int App_arc_enter(App *app, FilePane *pane, const struct FileEntry *ent);   /* arc_enter_model, or ARC_ENTER_BACKGROUND once the worker runs: App_arc_open_done follows */
+void App_arc_open_done(App *app, int64_t result);                           /* the worker was reaped: enter the archive, or say why not */
+void App_arc_limits_init(void);                                             /* arc_open_max_mb, arc_mem_limit_mb and arc_bomb_ratio of duoprc, once */
 
 /* app_view.c */
 void App_open_viewer(App *app, const char *path);

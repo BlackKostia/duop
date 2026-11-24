@@ -3,6 +3,7 @@
 #include "duop_app.h"
 #include "duop_app_int.h"
 #include "duop_arc.h"
+#include "duop_arcvfs.h"
 #include "duop_classes.h"
 #include "duop_fs.h"
 #include "duop_tui.h"
@@ -19,12 +20,16 @@ int arc_nav_up(FilePane *fp)
     return 1;
 }
 
-/* the entry under the cursor of `ap` as an archive: 1 when the archive layer took it (entered a folder / archive, went up, or said why not) */
-int arc_open_entry(App *app, FilePane *ap)
+/* what the archive layer's answer r means for the pane and the status line: 1 when it was an archive's business (entered a folder / archive, went up, said why not,
+ * started the background open), 0 when the entry is no archive. A negative r is the -errno of a failed background open. */
+int arc_entered(App *app, FilePane *ap, int r)
 {
-    FileEntry *e = FilePane_get_selected_entry(ap);
-    int r = arc_enter_model((DirModel *)(uintptr_t)ap->model, e);
     if (r == 0) return 0;
+    if (r < 0) {
+        task_status_errno(app, r);
+        return 1;
+    }
+    if (r == ARC_ENTER_BACKGROUND) return 1;                         /* the worker runs: the progress dialog and arc_enter_finish follow */
     if (r >= 4) {                                                    /* an archive that cannot be entered: say why instead of opening it as a file */
         const LangStrings *lang = i18n_get();
         App_set_status(app, r == 5 ? lang->s[LS_arc_too_big] : r == 6 ? lang->s[LS_arc_format_unsupported] : lang->s[LS_arc_not_archive], MSG_WARN);
@@ -40,6 +45,13 @@ int arc_open_entry(App *app, FilePane *ap)
     }
     app->need_redraw = 1;
     return 1;
+}
+
+/* the entry under the cursor of `ap` as an archive: 1 when the archive layer took it (entered a folder / archive, went up, said why not), 0 when it is no archive */
+int arc_open_entry(App *app, FilePane *ap)
+{
+    FileEntry *e = FilePane_get_selected_entry(ap);
+    return arc_entered(app, ap, App_arc_enter(app, ap, e));
 }
 
 int arc_handle_enter(App *app) { return arc_open_entry(app, (FilePane *)(uintptr_t)app->active_pane); }

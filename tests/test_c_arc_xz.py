@@ -168,7 +168,7 @@ MUTANTS = [
     ("xz name", 'return ends_ci(path, ".xz") ? ARC_XZ : 0;', "return 0;"),
     ("single member name", 'static const char *const sfx[] = {".gz", ".zst", ".xz", ".bz2", ".tgz", ".tzst", ".txz", ".tbz2", ".tbz"};', 'static const char *const sfx[] = {".gz", ".zst", ".bz2", ".tgz", ".tzst", ".txz", ".tbz2", ".tbz"};'),
     ("xz decoder", "if (type == ARC_TXZ || type == ARC_XZ) return xz_decode;", "if (type == ARC_TXZ) return xz_decode;"),
-    ("empty xz", "&& s->type != ARC_XZ && s->type != ARC_BZ)", "&& s->type != ARC_BZ)"),
+    ("empty xz", "|| type == ARC_ZST || type == ARC_XZ || type == ARC_BZ;", "|| type == ARC_ZST || type == ARC_BZ;"),
     ("zip method 95", "} else if (it->method == 95) {", "} else if (0) {"),
 ]
 MUT_SRC = ["src/fs/arc_detect.c", "src/fs/arc_source.c", "src/fs/arc_extract.c"]

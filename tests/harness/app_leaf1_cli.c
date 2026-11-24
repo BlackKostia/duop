@@ -74,6 +74,14 @@ int fake_arc_enter_model(DirModel *m, const FileEntry *e)
     sc_put("call arc_enter_model "); sc_num(m == &g_dm_l); sc_put(" "); sc_num(e == &g_ent); sc_put("\n");
     return g_arc_enter_rc;
 }
+void fs_preview_stop(void);
+void fs_preview_stop(void) {}                                    /* the helper restart on a language switch: not part of the frozen assembly */
+
+/* app_arc_open.c / app_task.c: the background open is tested on its own (tests/test_arc_open_ui.py); here the archive layer answers as arc_enter_model does */
+int App_arc_enter(App *app, FilePane *ap, const FileEntry *e);
+int App_arc_enter(App *app, FilePane *ap, const FileEntry *e) { (void)app; return fake_arc_enter_model((DirModel *)(uintptr_t)ap->model, e); }
+void task_status_errno(App *app, int64_t neg_errno);
+void task_status_errno(App *app, int64_t neg_errno) { (void)app; (void)neg_errno; }
 int fake_arc_extract_entry(DirModel *m, const FileEntry *e, char *out);
 int fake_arc_extract_entry(DirModel *m, const FileEntry *e, char *out)
 {

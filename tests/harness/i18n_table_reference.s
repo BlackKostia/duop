@@ -321,9 +321,9 @@ en_app_ok_unpack: .asciz "Unpacked successfully"
 en_app_ok_arctest: .asciz "Archive is OK: every member decoded and verified"
 en_arc_issues_pfx: .asciz "Finished, but "
 en_arc_issues_sfx: .asciz " member(s) could not be used (unsafe, encrypted, unsupported or damaged)"
-en_arc_bomb: .asciz "Refused: the archive would expand more than 1000 times (decompression bomb?)"
+en_arc_bomb: .asciz "Refused: the archive would expand more than arc_bomb_ratio times (decompression bomb?)"
 en_arc_not_archive: .asciz "Not a readable archive"
-en_arc_too_big: .asciz "Archive is too large to browse here (unpacked size at most: .tar.gz / .tar.zst 512 MiB, .tar.xz 256 MiB, .tar.bz2 128 MiB): unpack it with Alt+F9"
+en_arc_too_big: .asciz "Archive is too large to browse here (it unpacks to more than the arc_open_max_mb limit): unpack it with Alt+F9 or raise the limit in duoprc"
 en_arc_format_unsupported: .asciz "This archive format cannot be browsed yet (supported: .tar, .gz, .zst, .xz, .bz2, .tar.gz, .tar.zst, .tar.xz, .tar.bz2, .zip and zip-based files); F3 shows the raw file"
 en_err_cmd_long:       .asciz "Command too long: not executed"
 en_cfg_truncated:      .asciz "Config file too large: the rest was ignored"
@@ -335,6 +335,14 @@ en_app_ok_pack:         .asciz "Archive created"
 en_pack_exists:         .asciz "That archive already exists: it is not replaced"
 en_pack_format:         .asciz "Unknown archive type: use a .tar.gz, .tgz, .tar or .zip name"
 en_pack_nothing:        .asciz "Nothing to pack: mark files or put the cursor on one"
+en_task_title_arcopen:  .asciz "Opening archive"
+en_arc_pv_files:        .asciz "files: "
+en_arc_pv_dirs:         .asciz "folders: "
+en_arc_pv_enc:          .asciz "encrypted: "
+en_arc_pv_damaged:      .asciz "damaged or incomplete"
+en_arc_pv_partial:      .asciz "only the beginning was read"
+en_arc_pv_comment:      .asciz "Comment: "
+en_arc_pv_more:         .asciz "… more entries: "
 
 .align 8
 .global lang_en_table
@@ -389,6 +397,7 @@ lang_en_table:
     .quad en_arc_too_big, en_arc_format_unsupported
     .quad en_err_cmd_long, en_cfg_truncated, en_err_special
     .quad en_app_title_pack, en_app_prm_pack, en_task_title_pack, en_app_ok_pack, en_pack_exists, en_pack_format, en_pack_nothing
+    .quad en_task_title_arcopen, en_arc_pv_files, en_arc_pv_dirs, en_arc_pv_enc, en_arc_pv_damaged, en_arc_pv_partial, en_arc_pv_comment, en_arc_pv_more
 .if (. - lang_en_table) != LangStrings._size
     .error "lang_en_table size does not match LangStrings._size"
 .endif

@@ -2,6 +2,7 @@
  *   theme = 0|1|2|tokyo|catppuccin|emerald     lang = <pack id>      show_hidden = 1|0|on|off|true|false
  *   sort = name|size|mtime|ext                 color <field> #RRGGBB
  *   bind <key> <action>                        open <.ext> <command>   menu "<label>" <command>
+ *   arc_open_max_mb = <MiB>   arc_mem_limit_mb = <MiB>   arc_bomb_ratio = <n>      the archive limits (0 or absent: the default)
  * Unknown keywords, bad values and full tables are ignored silently. */
 #include "duop_config.h"
 #include "duop_string.h"
@@ -48,6 +49,15 @@ static void set_sort(Config *c, const char *v)
     else if (is(v, "size")) c->sort = SORT_SIZE;
     else if (is(v, "mtime")) c->sort = SORT_MTIME;
     else if (is(v, "ext")) c->sort = SORT_EXT;
+}
+
+/* a plain decimal number of at most nine digits; anything else leaves the field as it was */
+static void set_uint(uint32_t *field, const char *v)
+{
+    uint32_t n = 0;
+    int digits = 0;
+    for (; *v >= '0' && *v <= '9'; v++, digits++) n = n * 10 + (uint32_t)(*v - '0');
+    if (digits && digits <= 9 && !*v) *field = n;
 }
 
 static void add_color(Config *c, char *rest)
@@ -123,4 +133,7 @@ void parse_config_line(char *line)
     else if (is(kw.tok, "lang")) str_copy(c->lang_id, v.tok, I18N_ID_LEN);
     else if (is(kw.tok, "show_hidden")) set_hidden(c, v.tok);
     else if (is(kw.tok, "sort")) set_sort(c, v.tok);
+    else if (is(kw.tok, "arc_open_max_mb")) set_uint(&c->arc_open_max_mb, v.tok);
+    else if (is(kw.tok, "arc_mem_limit_mb")) set_uint(&c->arc_mem_limit_mb, v.tok);
+    else if (is(kw.tok, "arc_bomb_ratio")) set_uint(&c->arc_bomb_ratio, v.tok);
 }

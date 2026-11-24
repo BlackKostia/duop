@@ -182,8 +182,13 @@ static void task_finalize(App *app, int64_t result)
         app->active_dialog = 0;
         Object_free((Object *)ad);
     }
-    App_reload_panes(app, nullptr);
     uint32_t op = app_snap(app)->op;
+    if (op == TASK_OP_ARCOPEN) {                                   /* the pane shows the folder already: enter the unpacked archive, no reload */
+        App_arc_open_done(app, result);
+        app->need_redraw = 1;
+        return;
+    }
+    App_reload_panes(app, nullptr);
     if (op == TASK_OP_UNPACK || op == TASK_OP_ARCTEST || op == TASK_OP_PACK) {
         task_finish_archive(app, op, result);
     } else if (result != 0) {

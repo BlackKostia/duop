@@ -7,7 +7,7 @@ XZ1 streams from liblzma (presets 0-9 and extreme, checks none / CRC-32 / CRC-64
 XZ2 several blocks (xz --block-size, threads), several streams, zero stream padding decode as one; bytes that start no stream are -EINVAL
 XZ3 every proper prefix of small streams and sampled prefixes of large ones: -EINVAL, never success
 XZ4 differential fuzz: flipped / rewritten / cut streams are accepted by liblzma exactly when we accept them, with the same bytes
-XZ5 limits and errors: max_out is exact (-EFBIG), a sink error passes, a dictionary beyond XZ_DICT_MAX and the BCJ / Delta filters are -EOPNOTSUPP,
+XZ5 limits and errors: max_out is exact (-EFBIG), a sink error passes, a dictionary beyond g_xz_dict_max and the BCJ / Delta filters are -EOPNOTSUPP,
     wrong sizes / check / index / footer are -EINVAL / -EBADMSG
 XZ6 scale: 40 MiB through a 4 KiB dictionary (the ring wraps thousands of times), a match 20 MiB back in a 32 MiB dictionary
 XZ7 aarch64 (qemu-user) gives the x86_64 results;  XZ8 mutation check

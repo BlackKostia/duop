@@ -229,7 +229,7 @@ MUTANTS = [
     ("source nonblocking", "O_RDONLY | O_CLOEXEC | O_NONBLOCK, 0);   /* a FIFO named like an archive must not block */", "O_RDONLY | O_CLOEXEC, 0);"),
     ("gz suffix", "name[n - k] = 0;", "name[n] = 0;"),
     ("gz out suffix", 'if (!cut) (void)str_cat(name, ".out", sizeof name);', ""),
-    ("empty gz", "(!res.produced && s->type != ARC_GZ && s->type != ARC_ZST && s->type != ARC_XZ && s->type != ARC_BZ)", "!res.produced"),
+    ("empty gz", "(!res.produced && !is_single(s->type))", "!res.produced"),
 ]
 MUT_SRC = ["src/fs/arc_detect.c", "src/fs/arc_source.c"]
 

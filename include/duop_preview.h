@@ -38,3 +38,4 @@ size_t pv_make_thumb(const char *path, const uint8_t *head, size_t head_len, con
 
 /* other layers */
 int pkg_preview_try(char **envp, const char *path, char *out, int max_len);   /* bytes, or -1 when path is no package */
+int arc_preview_try(const char *path, char *out, int max_len);                /* the listing of an archive (src/fs/arc_preview.c): bytes, or -1 when path is no readable archive */

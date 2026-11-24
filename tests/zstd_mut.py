@@ -51,7 +51,7 @@ MUTANTS: list[tuple[str, str | tuple[str, ...], str | tuple[str, ...]]] = [
     ("seq rest", "size_t rest = c->lit_len - lpos;", "size_t rest = 0;"),
     ("seq no sequences", "} else if (pos != n) {", "} else if (0) {"),
     ("dec reserved bit", "if (d & 0x08) return -EINVAL;", ""),
-    ("dec window limit", "if (f->window > (1ull << ZSTD_WINDOW_LOG_LIMIT)) return -EOPNOTSUPP;", ""),
+    ("dec window limit", "if (f->window > g_zstd_window_max) return -EOPNOTSUPP;", ""),
     ("dec dictionary", "if (dict_id) return -EOPNOTSUPP;", ""),
     ("dec fcs 2 bytes", "if (fcsf == 1) fcs += 256;", ""),
     ("dec mantissa", "base + (base >> 3) * (wd & 7)", "base + (base >> 3) * (wd & 3)"),
