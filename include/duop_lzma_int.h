@@ -22,6 +22,7 @@ typedef struct Lzma {
     uint32_t range, code;
     const uint8_t *in, *end;
     bool bad;                                  /* the input ran out */
+    bool allow_end;                            /* LZMA1: the end marker is a valid end of the data (lzma_run returns 1); LZMA2: an error */
     /* dictionary / output ring */
     uint8_t *buf;
     size_t size, pos, done;
@@ -34,4 +35,5 @@ void lzma_reset_state(Lzma *z);                       /* probabilities, state an
 int lzma_rc_init(Lzma *z, const uint8_t *in, size_t n);   /* starts the range decoder on a chunk's bytes: 0, -EINVAL */
 bool lzma_rc_finished(const Lzma *z);                 /* the chunk's bytes are used up exactly and the code is 0 */
 /* decodes symbols until pos reaches `limit` (<= size) or the chunk's bytes end: 0, -EINVAL (bad data, end marker, distance beyond the history) */
-int lzma_run(Lzma *z, size_t limit);
+int lzma_run(Lzma *z, size_t limit);                  /* 1 instead of 0 when allow_end and the end marker came */
+int lzma_end_marker(Lzma *z);                         /* the next symbol must be the end marker: 0, or -EINVAL */

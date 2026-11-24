@@ -78,6 +78,8 @@ C_SRCS := \
 	src/fs/bzip2_dec.c \
 	src/fs/lzma_dec.c \
 	src/fs/lzma2_dec.c \
+	src/fs/xz_filter.c \
+	src/fs/lzma_alone.c \
 	src/fs/xz_dec.c \
 	src/fs/tar_write.c \
 	src/fs/zip_write.c \
@@ -403,6 +405,9 @@ test-serial: $(TARGET)
 	python3 tests/test_c_gzip_dec.py
 	python3 tests/test_c_zstd_dec.py
 	python3 tests/test_c_xz_dec.py
+	python3 tests/test_c_xz_filters.py
+	python3 tests/test_c_lzma_alone.py
+	python3 tests/test_c_arc_lzma.py
 	python3 tests/test_c_bzip2_dec.py
 	python3 tests/test_c_deflate.py
 	python3 tests/test_c_arc_pack.py

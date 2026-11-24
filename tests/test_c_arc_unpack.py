@@ -21,6 +21,7 @@ import random
 import resource
 import signal
 import stat
+import struct
 import subprocess
 import sys
 import tarfile
@@ -37,7 +38,7 @@ from arcunp_support import (EFBIG, OVERWRITE, RENAME, ROOT, SKIP, SRCS_ENGINE, U
 
 def test_fixtures(exe: Path, work: Path) -> None:
     fx = build_corpus(work / "corpus", many=2000)
-    names = [n for n, f in fx.items() if f.fmt in ("tar", "tgz", "zip") and f.entries and n not in ("tree_bzip2.zip", "tree_lzma.zip")]
+    names = [n for n, f in fx.items() if f.fmt in ("tar", "tgz", "zip") and f.entries and n not in ("tree_bzip2.zip",)]
     script = ""
     for n in names:
         (work / "o" / n).mkdir(parents=True)
@@ -169,7 +170,11 @@ def test_damage(exe: Path, work: Path) -> None:
     (base / "cut.tar").write_bytes(tar_bytes(ents)[:512 + 3072 + 512 + 6144 - 100])
     fx = build_corpus(base / "c")
     script = ""
-    for n, a in (("crc", base / "crc.zip"), ("cut", base / "cut.tar"), ("lzma", fx["tree_lzma.zip"].path), ("enc", fx["encrypted.zip"].path)):
+    lzma_bad = bytearray(fx["tree_lzma.zip"].path.read_bytes())                             # a flipped byte in the first member's LZMA data
+    first = lzma_bad.index(b"PK\x03\x04")
+    lzma_bad[first + 30 + struct.unpack_from("<H", lzma_bad, first + 26)[0] + 9 + 8] ^= 0x55
+    (base / "lzma_bad.zip").write_bytes(bytes(lzma_bad))
+    for n, a in (("crc", base / "crc.zip"), ("cut", base / "cut.tar"), ("lzma", base / "lzma_bad.zip"), ("enc", fx["encrypted.zip"].path)):
         (base / n).mkdir()
         script += U(a, base / n)
     out = run(exe, script)
@@ -177,11 +182,11 @@ def test_damage(exe: Path, work: Path) -> None:
     assert crc["rc"] == 0 and crc["skipped"] == 1 and crc["err"] == -74 and crc["files"] == 2, crc
     assert sorted(os.listdir(base / "crc")) == ["b.txt", "c.txt"] and (base / "crc" / "b.txt").read_bytes() == ents[1].data, os.listdir(base / "crc")
     assert cut["rc"] == 0 and (base / "cut" / "a.txt").read_bytes() == ents[0].data and cut["files"] >= 1, cut
-    assert lz["skipped"] == 10 and lz["err"] == -95 and lz["files"] == 0, lz            # every file member of tree_lzma.zip uses method 14
+    assert lz["skipped"] == 1 and lz["err"] in (-22, -74) and lz["files"] == 9, lz       # tree_lzma.zip: ten members of method 14, one of them damaged
     assert en["skipped"] == 2 and en["err"] == -13, en
     for n in ("crc", "cut", "lzma", "enc"):
         no_residue(base / n, n)
-    print("[PASS] UP5. a flipped byte, a torn tar, lzma and encrypted members: only the member is skipped, nothing partial is left")
+    print("[PASS] UP5. a flipped byte, a torn tar, a damaged lzma member and encrypted members: only the member is skipped, nothing partial is left")
 
 
 def test_limits(exe: Path, work: Path) -> None:

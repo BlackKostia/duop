@@ -14,3 +14,10 @@
 extern uint32_t g_xz_dict_max;                  /* the largest dictionary decoded: XZ_DICT_MAX unless arc_mem_limit_mb says otherwise (arc_limits.c) */
 
 intptr_t xz_decode(const void *src, uint64_t src_len, uint64_t max_out, const CodecSink *sink, CodecResult *res);
+
+/* LZMA1 (src/fs/lzma_alone.c). lzma_alone_decode: a .lzma file (13-byte header, then the stream; max_out as in the contract). lzma_zip_decode: the data of zip method 14
+ * (version, properties size 5, properties, stream) of an entry of `usize` bytes. The stream ends with the end marker (required when the size is unknown, optional
+ * when it is known) and the range coder must use up the input exactly: anything else is -EINVAL. lc + lp > 4 and a dictionary beyond g_xz_dict_max: -EOPNOTSUPP. */
+intptr_t lzma_alone_decode(const void *src, uint64_t src_len, uint64_t max_out, const CodecSink *sink, CodecResult *res);
+intptr_t lzma_zip_decode(const void *src, uint64_t src_len, uint64_t usize, const CodecSink *sink, CodecResult *res);
+bool lzma_alone_plausible(const uint8_t *head, size_t n);   /* the first bytes of a file look like a .lzma header (detection by contents) */

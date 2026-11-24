@@ -24,11 +24,12 @@ ArcDecodeFn arc_decoder_of(int type)
     if (type == ARC_TGZ || type == ARC_GZ) return gzip_decode;
     if (type == ARC_TZST || type == ARC_ZST) return zstd_decode;
     if (type == ARC_TXZ || type == ARC_XZ) return xz_decode;
+    if (type == ARC_TLZ || type == ARC_LZMA) return lzma_alone_decode;
     if (type == ARC_TBZ || type == ARC_BZ) return bzip2_decode;
     return nullptr;
 }
 
-static bool is_single(int type) { return type == ARC_GZ || type == ARC_ZST || type == ARC_XZ || type == ARC_BZ; }
+static bool is_single(int type) { return type == ARC_GZ || type == ARC_ZST || type == ARC_XZ || type == ARC_BZ || type == ARC_LZMA; }
 
 /* the `produced` bytes of the unpacked data in ifd become the source's data (ifd is closed) */
 static int map_unpacked(ArcSource *s, int ifd, uint64_t produced)
@@ -80,7 +81,7 @@ int arc_source_adopt(ArcSource *s, int fd, int type, int64_t mtime)
 /* the synchronous open decodes in the UI process, so a slower decoder may unpack less: bzip2 a quarter of the limit, xz half, the rest all of it */
 static uint64_t open_cap(int type)
 {
-    return type == ARC_TBZ || type == ARC_BZ ? ARC_OPEN_TGZ_MAX >> 2 : type == ARC_TXZ || type == ARC_XZ ? ARC_OPEN_TGZ_MAX >> 1 : ARC_OPEN_TGZ_MAX;
+    return type == ARC_TBZ || type == ARC_BZ ? ARC_OPEN_TGZ_MAX >> 2 : type == ARC_TXZ || type == ARC_XZ || type == ARC_TLZ || type == ARC_LZMA ? ARC_OPEN_TGZ_MAX >> 1 : ARC_OPEN_TGZ_MAX;
 }
 
 int arc_source_open(ArcSource *s, const char *path, int type) { return arc_source_open_max(s, path, type, open_cap(type)); }
@@ -141,10 +142,10 @@ void arc_source_close(ArcSource *s)
     mem_zero(s, sizeof *s);
 }
 
-/* the one member of a plain .gz / .zst: the file name without the suffix (or with ".out" when it has another name), the unpacked bytes in place */
+/* the one member of a plain .gz / .zst / .xz / .bz2 / .lzma: the file name without the suffix (or with ".out" when it has another name), the unpacked bytes in place */
 static int single_member(ArcIndex *x, const ArcSource *s, const char *path)
 {
-    static const char *const sfx[] = {".gz", ".zst", ".xz", ".bz2", ".tgz", ".tzst", ".txz", ".tbz2", ".tbz"};
+    static const char *const sfx[] = {".gz", ".zst", ".xz", ".bz2", ".lzma", ".tgz", ".tzst", ".txz", ".tbz2", ".tbz", ".tlz"};
     char name[300];
     const char *base = path_basename(path);
     size_t n = str_len(base);
@@ -170,6 +171,6 @@ static int single_member(ArcIndex *x, const ArcSource *s, const char *path)
 int arc_parse_source(const ArcSource *s, const char *path, ArcIndex *x, ArcParseInfo *info)
 {
     if (s->type == ARC_ZIP) return arc_zip_parse(x, s->data, s->len, info);
-    if (s->type == ARC_GZ || s->type == ARC_ZST || s->type == ARC_XZ || s->type == ARC_BZ) return single_member(x, s, path);
+    if (s->type == ARC_GZ || s->type == ARC_ZST || s->type == ARC_XZ || s->type == ARC_BZ || s->type == ARC_LZMA) return single_member(x, s, path);
     return arc_tar_parse(x, s->data, s->len, info);
 }

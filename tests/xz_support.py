@@ -12,7 +12,7 @@ import c_harness as H
 from zstd_support import corpus as zstd_corpus, text
 
 ROOT = H.ROOT
-SRCS = ["tests/harness/xz_cli.c", "src/fs/xz_dec.c", "src/fs/lzma2_dec.c", "src/fs/lzma_dec.c", "src/fs/inflate.c", "src/core/hash.c", "src/core/hash_crc64.c",
+SRCS = ["tests/harness/xz_cli.c", "src/fs/xz_dec.c", "src/fs/xz_filter.c", "src/fs/lzma2_dec.c", "src/fs/lzma_dec.c", "src/fs/inflate.c", "src/core/hash.c", "src/core/hash_crc64.c",
         "src/core/string.c", "src/core/utf8.c", "src/core/memory.c", "src/core/syscall.c", "src/core/try_rt.c", "src/core/mem_prims.c"]
 MAGIC = bytes.fromhex("fd377a585a00")
 CHECKS = {"none": lzma.CHECK_NONE, "crc32": lzma.CHECK_CRC32, "crc64": lzma.CHECK_CRC64, "sha256": lzma.CHECK_SHA256}

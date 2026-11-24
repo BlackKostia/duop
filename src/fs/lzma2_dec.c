@@ -9,7 +9,7 @@
 #include "duop_oop.h"
 #include "duop_xz_int.h"
 
-int xz_out_write(XzOut *o, const uint8_t *p, size_t n)
+int xz_out_deliver(XzOut *o, const uint8_t *p, size_t n)
 {
     o->block_out += n;
     if (o->check) o->check(o->check_ctx, p, n);
@@ -30,8 +30,10 @@ int xz_out_write(XzOut *o, const uint8_t *p, size_t n)
     return 0;
 }
 
+int xz_out_write(XzOut *o, const uint8_t *p, size_t n) { return o->flt ? xzf_push(o, p, n) : xz_out_deliver(o, p, n); }
+
 /* delivers [done, pos) and wraps the ring when it is full */
-static int flush(Lzma *z, XzOut *o)
+int lzma_ring_flush(Lzma *z, XzOut *o)
 {
     int r = xz_out_write(o, z->buf + z->done, z->pos - z->done);
     z->done = z->pos;
@@ -46,7 +48,7 @@ static int lzma_chunk(Lzma *z, XzOut *o, size_t usize)
         int r = lzma_run(z, z->pos + step);
         if (r) return r;
         usize -= z->pos - before;
-        r = flush(z, o);
+        r = lzma_ring_flush(z, o);
         if (r) return r;
     }
     return z->pending || !lzma_rc_finished(z) ? -EINVAL : 0;      /* a match may not cross the chunk; the range coder must end with it */
@@ -61,7 +63,7 @@ static int stored_chunk(Lzma *z, XzOut *o, const uint8_t *p, size_t n)
         if (z->full < z->pos) z->full = z->pos;
         p += take;
         n -= take;
-        int r = flush(z, o);
+        int r = lzma_ring_flush(z, o);
         if (r) return r;
     }
     return 0;
@@ -112,6 +114,7 @@ int lzma2_decode(Lzma *z, XzOut *o, uint32_t dict_size, const uint8_t *src, size
     z->size = size;
     z->pos = z->done = z->full = 0;
     z->pending = 0;
+    z->allow_end = false;                                         /* LZMA2 has no end marker inside a chunk */
     bool need_dict = true, need_props = true;
     size_t i = 0;
     int r = -EINVAL;                                              /* the end mark is required */

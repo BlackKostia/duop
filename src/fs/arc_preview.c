@@ -74,6 +74,8 @@ static const char *kind_name(int type)
     case ARC_TXZ: return "TAR.XZ";
     case ARC_XZ: return "XZ";
     case ARC_TBZ: return "TAR.BZ2";
+    case ARC_TLZ: return "TAR.LZMA";
+    case ARC_LZMA: return "LZMA";
     default: return "BZIP2";
     }
 }

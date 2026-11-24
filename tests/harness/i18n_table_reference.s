@@ -324,7 +324,7 @@ en_arc_issues_sfx: .asciz " member(s) could not be used (unsafe, encrypted, unsu
 en_arc_bomb: .asciz "Refused: the archive would expand more than arc_bomb_ratio times (decompression bomb?)"
 en_arc_not_archive: .asciz "Not a readable archive"
 en_arc_too_big: .asciz "Archive is too large to browse here (it unpacks to more than the arc_open_max_mb limit): unpack it with Alt+F9 or raise the limit in duoprc"
-en_arc_format_unsupported: .asciz "This archive format cannot be browsed yet (supported: .tar, .gz, .zst, .xz, .bz2, .tar.gz, .tar.zst, .tar.xz, .tar.bz2, .zip and zip-based files); F3 shows the raw file"
+en_arc_format_unsupported: .asciz "This archive format cannot be browsed yet (supported: .tar, .gz, .zst, .xz, .bz2, .lzma, .tar.gz, .tar.zst, .tar.xz, .tar.bz2, .tar.lzma, .zip and zip-based files); F3 shows the raw file"
 en_err_cmd_long:       .asciz "Command too long: not executed"
 en_cfg_truncated:      .asciz "Config file too large: the rest was ignored"
 en_err_special:        .asciz "Special file (pipe/socket/device) cannot be copied or moved this way"

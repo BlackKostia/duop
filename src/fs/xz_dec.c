@@ -3,8 +3,8 @@
  * Streams are decoded one after another from the whole input in memory. Every field is verified as liblzma verifies it: the CRC-32 of
  * the stream flags and of each block header, reserved bits, the sizes the block header may state, the zero padding of the block and of
  * the stream, the check of the uncompressed data (CRC-32, CRC-64, SHA-256; a type of check that is not known is skipped, as `xz` does),
- * and the index and footer against the blocks that were really decoded. The filter chain must be LZMA2 alone: BCJ and Delta are
- * known but not implemented (-EOPNOTSUPP), anything else is -EINVAL. */
+ * and the index and footer against the blocks that were really decoded. The filter chain is up to three filters (Delta, the BCJ converters:
+ * xz_filter.c) and LZMA2 last; RISC-V is known but not implemented (-EOPNOTSUPP), anything else is -EINVAL. */
 #include "duop_hash.h"
 #include "duop_oop.h"
 #include "duop_pal.h"
@@ -76,9 +76,10 @@ typedef struct BlockHdr {
     bool has_c, has_u;
     uint64_t csize, usize;
     uint32_t dict;
+    XzFilters *flt;                    /* the filters before LZMA2, NULL when there are none (the caller frees it) */
 } BlockHdr;
 
-/* the LZMA2 filter only: BCJ / Delta are -EOPNOTSUPP, other ids -EINVAL */
+/* the chain: Delta / BCJ filters (xz_filter.c) and LZMA2 as the last one; RISC-V is -EOPNOTSUPP, other ids -EINVAL */
 static int filter_chain(const uint8_t *p, size_t end, uint32_t nf, BlockHdr *h, size_t pos)
 {
     for (uint32_t k = 0; k < nf; k++) {
@@ -93,8 +94,10 @@ static int filter_chain(const uint8_t *p, size_t end, uint32_t nf, BlockHdr *h, 
             if (k != nf - 1 || ps != 1 || p[pos] > 40) return -EINVAL;
             h->dict = p[pos] == 40 ? 0xFFFFFFFFu : (2u | (p[pos] & 1u)) << (p[pos] / 2 + 11);
         } else if (id == 3 || (id >= 4 && id <= 0xB)) {
-            if (k == nf - 1) return -EINVAL;
-            return -EOPNOTSUPP;
+            if (k == nf - 1) return -EINVAL;                        /* LZMA2 must be last */
+            if (!h->flt && !(h->flt = xzf_new())) return -ENOMEM;
+            int r = xzf_add(h->flt, (uint32_t)id, p + pos, (size_t)ps);
+            if (r) return r;
         } else {
             return -EINVAL;
         }
@@ -107,6 +110,7 @@ static int filter_chain(const uint8_t *p, size_t end, uint32_t nf, BlockHdr *h, 
 
 static int block_header(const uint8_t *p, size_t n, BlockHdr *h)
 {
+    h->flt = nullptr;
     h->size = ((size_t)p[0] + 1) * 4;
     if (h->size < 8 || h->size > n || h->size > MAX_BLOCK_HEADER) return -EINVAL;
     if (load_le32(p + h->size - 4) != ~crc32_update(0xFFFFFFFFu, p, h->size - 4)) return -EINVAL;
@@ -154,18 +158,21 @@ static int add_record(Dec *d, uint64_t unpadded, uint64_t usize)
     return 0;
 }
 
-/* one block at p[0, n): its length with the padding and the check, or an error */
-static int64_t block(Dec *d, uint32_t check_id, const uint8_t *p, size_t n)
+/* one block at p[0, n): its length with the padding and the check, or an error (h.flt is the caller's to free) */
+static int64_t block_body(Dec *d, uint32_t check_id, const uint8_t *p, size_t n, BlockHdr *hp)
 {
     BlockHdr h;
     int r = block_header(p, n, &h);
+    hp->flt = h.flt;
     if (r) return r;
+    d->out.flt = h.flt;
     check_begin(&d->chk, check_id == CHECK_CRC32 || check_id == CHECK_CRC64 || check_id == CHECK_SHA256 ? check_id : CHECK_NONE);
     d->out.block_out = 0;
     d->out.check = check_feed;
     d->out.check_ctx = &d->chk;
     size_t used;
     r = lzma2_decode(d->z, &d->out, h.dict, p + h.size, n - h.size, &used);
+    if (!r && h.flt) r = xzf_finish(&d->out);                        /* the bytes that waited for an operand pass on unconverted */
     if (r) return r;
     if ((h.has_c && h.csize != used) || (h.has_u && h.usize != d->out.block_out)) return -EINVAL;
     size_t pad = (4 - used % 4) % 4, cs = check_size(check_id), total = h.size + used + pad + cs;
@@ -175,6 +182,15 @@ static int64_t block(Dec *d, uint32_t check_id, const uint8_t *p, size_t n)
     if (!check_ok(&d->chk, p + h.size + used + pad)) return -EBADMSG;
     r = add_record(d, h.size + used + cs, d->out.block_out);
     return r ? r : (int64_t)total;
+}
+
+static int64_t block(Dec *d, uint32_t check_id, const uint8_t *p, size_t n)
+{
+    BlockHdr h = {0};
+    int64_t r = block_body(d, check_id, p, n, &h);
+    d->out.flt = nullptr;
+    xzf_free(h.flt);
+    return r;
 }
 
 /* the index at p[0, n) (its indicator byte first): its length, verified against the blocks decoded */
@@ -240,6 +256,7 @@ intptr_t xz_decode(const void *src, uint64_t src_len, uint64_t max_out, const Co
     d->z = z;
     d->out.sink = sink;
     d->out.max_out = max_out;
+    d->out.flt = nullptr;
     const uint8_t *p = src;
     uint64_t pos = 0;
     intptr_t rc = src_len ? 0 : -EINVAL;

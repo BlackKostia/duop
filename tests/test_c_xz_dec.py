@@ -7,7 +7,7 @@ XZ1 streams from liblzma (presets 0-9 and extreme, checks none / CRC-32 / CRC-64
 XZ2 several blocks (xz --block-size, threads), several streams, zero stream padding decode as one; bytes that start no stream are -EINVAL
 XZ3 every proper prefix of small streams and sampled prefixes of large ones: -EINVAL, never success
 XZ4 differential fuzz: flipped / rewritten / cut streams are accepted by liblzma exactly when we accept them, with the same bytes
-XZ5 limits and errors: max_out is exact (-EFBIG), a sink error passes, a dictionary beyond g_xz_dict_max and the BCJ / Delta filters are -EOPNOTSUPP,
+XZ5 limits and errors: max_out is exact (-EFBIG), a sink error passes, a dictionary beyond g_xz_dict_max is -EOPNOTSUPP (BCJ / Delta decode: tests/test_c_xz_filters.py),
     wrong sizes / check / index / footer are -EINVAL / -EBADMSG
 XZ6 scale: 40 MiB through a 4 KiB dictionary (the ring wraps thousands of times), a match 20 MiB back in a 32 MiB dictionary
 XZ7 aarch64 (qemu-user) gives the x86_64 results;  XZ8 mutation check
@@ -102,14 +102,16 @@ def test_limits(exe: Path, smp: list[tuple[str, bytes, bytes]]) -> None:
     badidx = bytearray(s)
     badidx[len(s) - 12 - 6] ^= 0x01                                                          # a byte of the index
     res = run_records(exe, [record(bcj), record(delta), record(huge), record(unknown), record(bytes(flipped)), record(bytes(badidx))])
-    assert res[0]["rc"] == EOPNOTSUPP and res[1]["rc"] == EOPNOTSUPP and res[2]["rc"] == EOPNOTSUPP, res[:3]
+    for r in res[:2]:                                                                        # BCJ and Delta decode since v2.13.0 (tests/test_c_xz_filters.py)
+        assert r["rc"] == 0 and r["out"] == n and r["h"] == crc(plain), r
+    assert res[2]["rc"] == EOPNOTSUPP, res[2]
     assert res[3]["rc"] == EINVAL and res[4]["rc"] == EINVAL and res[5]["rc"] in (EINVAL, EBADMSG), res[3:]
     badsum = bytearray(xz(plain, "crc64"))
     pos = len(badsum) - 12 - 8 - 8 - 4                                                       # inside the CRC-64 of the block
     badsum[pos] ^= 0x01
     got = run_records(exe, [record(bytes(badsum))])[0]
     assert got["rc"] in (EBADMSG, EINVAL) and xz_d(bytes(badsum)) is None, got
-    print("[PASS] XZ5. max_out exact (-EFBIG), sink errors pass, BCJ / Delta / huge dictionary are -EOPNOTSUPP, damaged footer / index / check are refused")
+    print("[PASS] XZ5. max_out exact (-EFBIG), sink errors pass, a huge dictionary is -EOPNOTSUPP, BCJ / Delta decode, damaged footer / index / check are refused")
 
 
 def crafted_cases() -> list[tuple[str, bytes]]:

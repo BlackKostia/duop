@@ -7,7 +7,7 @@
 - **Structs (`.struct`)**: 16
 - **OOP Classes (`CLASS_BEGIN`)**: 25
 - **Vtable Contracts (`VTBL_*`)**: 3
-- **Exported `.global` Symbols**: 725
+- **Exported `.global` Symbols**: 734
 
 ## Structs (`include/*.inc`)
 
@@ -616,13 +616,19 @@
 - **`src/fs/inflate_stream.c`**
   - `inflate_stream` — `intptr_t inflate_stream(const void *src, uint64_t src_len, uint32_t flags, uint64_t max_out, const CodecSink *sink, CodecResult *res)`
 - **`src/fs/lzma2_dec.c`**
-  - `xz_out_write` — `int xz_out_write(XzOut *o, const uint8_t *p, size_t n)`
+  - `xz_out_deliver` — `int xz_out_deliver(XzOut *o, const uint8_t *p, size_t n)`
+  - `lzma_ring_flush` — `int lzma_ring_flush(Lzma *z, XzOut *o)`
   - `lzma2_decode` — `int lzma2_decode(Lzma *z, XzOut *o, uint32_t dict_size, const uint8_t *src, size_t n, size_t *used)`
+- **`src/fs/lzma_alone.c`**
+  - `lzma_alone_decode` — `intptr_t lzma_alone_decode(const void *src, uint64_t src_len, uint64_t max_out, const CodecSink *sink, CodecResult *res)`
+  - `lzma_zip_decode` — `intptr_t lzma_zip_decode(const void *src, uint64_t src_len, uint64_t usize, const CodecSink *sink, CodecResult *res)`
+  - `lzma_alone_plausible` — `bool lzma_alone_plausible(const uint8_t *h, size_t n)`
 - **`src/fs/lzma_dec.c`**
   - `lzma_set_props` — `bool lzma_set_props(Lzma *z, uint32_t props)`
   - `lzma_reset_state` — `void lzma_reset_state(Lzma *z)`
   - `lzma_rc_init` — `int lzma_rc_init(Lzma *z, const uint8_t *in, size_t n)`
   - `lzma_run` — `int lzma_run(Lzma *z, size_t limit)`
+  - `lzma_end_marker` — `int lzma_end_marker(Lzma *z)`
 - **`src/fs/nav_persist.c`**
   - `nav_bookmarks_remove` — `void nav_bookmarks_remove(int idx)`
 - **`src/fs/nav_state.c`**
@@ -734,6 +740,11 @@
   - `undo_pop_and_apply` — `int undo_pop_and_apply(void)`
 - **`src/fs/xz_dec.c`**
   - `xz_decode` — `intptr_t xz_decode(const void *src, uint64_t src_len, uint64_t max_out, const CodecSink *sink, CodecResult *res)`
+- **`src/fs/xz_filter.c`**
+  - `xzf_new` — `XzFilters *xzf_new(void)`
+  - `xzf_free` — `void xzf_free(XzFilters *f)`
+  - `xzf_add` — `int xzf_add(XzFilters *f, uint32_t id, const uint8_t *props, size_t n)`
+  - `xzf_finish` — `int xzf_finish(XzOut *o)`
 - **`src/fs/zip_write.c`**
   - `zip_new` — `ZipWriter *zip_new(const CodecSink *out, int level)`
   - `zip_free` — `void zip_free(ZipWriter *z)`

@@ -1,6 +1,6 @@
 /* src/fs/arc_detect.c - what an archive file is, decided by its contents (freestanding C23).
  *
- * A file is read for at most one KiB (and, for gzip, zstd, xz and bzip2, enough input to see the first 512 bytes of what it unpacks to): zip, gzip,
+ * A file is read for at most one KiB (and, for gzip, zstd, xz, bzip2 and lzma, enough input to see the first 512 bytes of what it unpacks to): zip, gzip,
  * zstd, xz and bzip2 by their magic, a tar by a valid header checksum, a gzip / zstd file as a tar.gz / tar.zst when it unpacks to a tar and as a
  * one-member archive otherwise. Formats that are known but not implemented yet (7z, rar, ...) are recognised by magic too,
  * so that Enter says why instead of opening a hex dump. Where the contents say nothing the extension decides (self-extracting zips, v7 tars,
@@ -19,6 +19,7 @@
 #define GZ_PEEK (96u << 10)                 /* gzip input handed to the decoder: one 64 KiB window of output needs no more */
 #define BZ_PEEK ((1u << 20) + (128u << 10))   /* bzip2 decodes a whole block before it outputs a byte: one of at most 900000 symbols, packed */
 #define XZ_PEEK (96u << 10)                 /* xz: the headers and the first LZMA2 chunk (at most 64 KiB packed) */
+#define LZMA_PEEK (16u << 10)               /* .lzma: 512 bytes of output need at most a few hundred bytes of input (a literal costs at most nine bits) */
 #define ZST_PEEK (144u << 10)               /* zstd: the frame header and the whole first block (at most 128 KiB, stored when it does not compress) */
 
 typedef struct {
@@ -93,6 +94,7 @@ static int classify(int fd, const uint8_t *h, size_t n, int by_ext)
     if (starts(h, n, xz_magic, 6)) return classify_packed(fd, h, n, XZ_PEEK, xz_decode, ARC_TXZ, ARC_XZ, by_ext);
     if (n >= 4 && ((h[0] == 0x28 && h[1] == 0xB5 && h[2] == 0x2F && h[3] == 0xFD) || ((h[0] & 0xF0) == 0x50 && h[1] == 0x2A && h[2] == 0x4D && h[3] == 0x18)))
         return classify_packed(fd, h, n, ZST_PEEK, zstd_decode, ARC_TZST, ARC_ZST, by_ext);       /* a frame, or a skippable frame first */
+    if (lzma_alone_plausible(h, n)) return classify_packed(fd, h, n, LZMA_PEEK, lzma_alone_decode, ARC_TLZ, ARC_LZMA, by_ext);   /* no magic: a plausible header and a zero first byte */
     if (known_unsupported(h, n)) return ARC_UNSUPPORTED;
     if (n >= 512 && h[0] && arc_tar_checksum_ok(h)) return ARC_TAR;
     return -1;                                                      /* the contents say nothing: the extension decides */
@@ -112,6 +114,8 @@ static int ext_type(const char *path)
     if (ends_ci(path, ".tar.zst") || ends_ci(path, ".tzst")) return ARC_TZST;
     if (ends_ci(path, ".tar.xz") || ends_ci(path, ".txz")) return ARC_TXZ;
     if (ends_ci(path, ".tar.bz2") || ends_ci(path, ".tbz2") || ends_ci(path, ".tbz")) return ARC_TBZ;
+    if (ends_ci(path, ".tar.lzma") || ends_ci(path, ".tlz")) return ARC_TLZ;
+    if (ends_ci(path, ".lzma")) return ARC_LZMA;
     if (ends_ci(path, ".bz2")) return ARC_BZ;
     if (ends_ci(path, ".zst")) return ARC_ZST;
     return ends_ci(path, ".xz") ? ARC_XZ : 0;

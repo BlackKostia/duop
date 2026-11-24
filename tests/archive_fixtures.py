@@ -157,6 +157,17 @@ def zip_with_prefix(entries: list[Expect], prefix: bytes) -> bytes:
     return prefix + zip_bytes(entries)
 
 
+def zip_odd_method(entries: list[Expect], method: int = 6) -> bytes:
+    """a stored zip whose members claim a compression method that is not implemented (6: imploded): listed, never extracted"""
+    z = bytearray(zip_bytes(entries, zipfile.ZIP_STORED))
+    for sig, off in ((b"PK\x03\x04", 8), (b"PK\x01\x02", 10)):
+        i = 0
+        while (i := z.find(sig, i)) >= 0:
+            z[i + off] = method
+            i += 4
+    return bytes(z)
+
+
 def zip_encrypted_flag(entries: list[Expect]) -> bytes:
     z = bytearray(zip_bytes(entries, zipfile.ZIP_STORED))
     for sig, off in ((b"PK\x03\x04", 6), (b"PK\x01\x02", 8)):

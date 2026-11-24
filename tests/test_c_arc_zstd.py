@@ -161,9 +161,9 @@ MUTANTS = [
     ("tzst name", 'ends_ci(path, ".tzst")', 'ends_ci(path, ".tzs")'),
     ("zst name", 'if (ends_ci(path, ".zst")) return ARC_ZST;', ""),
     ("zero block of tar.zst", "(by_ext == tar_type && all_zero(pk.blk, 512))", "false"),
-    ("single member name", 'static const char *const sfx[] = {".gz", ".zst", ".xz", ".bz2", ".tgz", ".tzst", ".txz", ".tbz2", ".tbz"};', 'static const char *const sfx[] = {".gz", ".xz", ".bz2", ".tgz", ".tzst", ".txz", ".tbz2", ".tbz"};'),
+    ("single member name", 'static const char *const sfx[] = {".gz", ".zst", ".xz", ".bz2", ".lzma", ".tgz", ".tzst", ".txz", ".tbz2", ".tbz", ".tlz"};', 'static const char *const sfx[] = {".gz", ".xz", ".bz2", ".lzma", ".tgz", ".tzst", ".txz", ".tbz2", ".tbz", ".tlz"};'),
     ("zstd decoder of zst", "if (type == ARC_TZST || type == ARC_ZST) return zstd_decode;", "if (type == ARC_TZST) return zstd_decode;"),
-    ("empty zst", "type == ARC_GZ || type == ARC_ZST || type == ARC_XZ || type == ARC_BZ;", "type == ARC_GZ || type == ARC_XZ || type == ARC_BZ;"),
+    ("empty zst", "type == ARC_GZ || type == ARC_ZST || type == ARC_XZ", "type == ARC_GZ || type == ARC_XZ"),
     ("zip method 93", "} else if (it->method == 93) {", "} else if (0) {"),
 ]
 MUT_SRC = ["src/fs/arc_detect.c", "src/fs/arc_source.c", "src/fs/arc_extract.c"]

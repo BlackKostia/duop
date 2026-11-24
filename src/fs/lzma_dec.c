@@ -222,7 +222,10 @@ int lzma_run(Lzma *z, size_t limit)
                 len = decode_len(z, &z->mlen, pos_state);
                 z->state = z->state < 7 ? 7 : 10;
                 z->rep0 = decode_dist(z, len);
-                if (z->rep0 == END_MARK) return -EINVAL;           /* LZMA2 has no end marker */
+                if (z->rep0 == END_MARK) {                         /* LZMA1 ends with it when the size is not known; LZMA2 has none */
+                    norm(z);
+                    return z->allow_end && !z->bad ? 1 : -EINVAL;
+                }
             }
             if (z->rep0 >= z->full || z->bad) return -EINVAL;      /* a distance beyond the history */
             copy_match(z, len, limit);
@@ -230,5 +233,16 @@ int lzma_run(Lzma *z, size_t limit)
         if (z->bad) return -EINVAL;
     }
     norm(z);                                                       /* leave the range decoder normalised, as the chunk end test expects */
+    return z->bad ? -EINVAL : 0;
+}
+
+/* the next symbol must be the end marker (a match of any length whose distance is 0xFFFFFFFF): 0, or -EINVAL */
+int lzma_end_marker(Lzma *z)
+{
+    uint32_t pos_state = (uint32_t)z->pos & ((1u << z->pb) - 1);
+    if (!bit(z, &z->is_match[z->state][pos_state]) || bit(z, &z->is_rep[z->state])) return -EINVAL;
+    uint32_t len = decode_len(z, &z->mlen, pos_state);
+    if (decode_dist(z, len) != END_MARK) return -EINVAL;
+    norm(z);
     return z->bad ? -EINVAL : 0;
 }

@@ -16,6 +16,8 @@
 #define ARC_XZ 8                     /* a single xz-compressed file (not a tar): one virtual member */
 #define ARC_TBZ 9                    /* a tar compressed with bzip2 (.tar.bz2) */
 #define ARC_BZ 10                    /* a single bzip2-compressed file (not a tar): one virtual member */
+#define ARC_TLZ 11                   /* a tar compressed with LZMA1 (.tar.lzma, .tlz) */
+#define ARC_LZMA 12                  /* a single .lzma file (not a tar): one virtual member */
 #define ARC_UNSUPPORTED 99           /* arc_detect_file: a known format that is not implemented yet */
 
 typedef struct ArcEntry {            /* 288 bytes */
