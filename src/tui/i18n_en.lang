@@ -300,3 +300,4 @@ arc_pv_damaged      = damaged or incomplete
 arc_pv_partial      = only the beginning was read
 arc_pv_comment      = "Comment: "
 arc_pv_more         = "… more entries: "
+dlg_lbl_archive     = "Format: "

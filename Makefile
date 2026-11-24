@@ -102,6 +102,7 @@ C_SRCS := \
 	src/fs/arc_limits.c \
 	src/fs/arc_open_task.c \
 	src/fs/arc_open_bg.c \
+	src/fs/arc_temp.c \
 	src/fs/arc_preview.c \
 	src/tui/theme.c \
 	src/tui/kbd_map.c \
@@ -419,6 +420,7 @@ test-serial: $(TARGET)
 	python3 tests/test_arc_enter_ui.py
 	python3 tests/test_c_arc_open_bg.py
 	python3 tests/test_c_arc_preview.py
+	python3 tests/test_c_arc_temp.py
 	python3 tests/test_arc_open_ui.py
 	python3 tests/test_arc_preview_ui.py
 	python3 tests/test_c_config_arc.py

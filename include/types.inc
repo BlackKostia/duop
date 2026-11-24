@@ -234,5 +234,6 @@ LangStrings.arc_pv_damaged:     .space 8
 LangStrings.arc_pv_partial:     .space 8
 LangStrings.arc_pv_comment:     .space 8
 LangStrings.arc_pv_more:        .space 8
+LangStrings.dlg_lbl_archive:    .space 8
 LangStrings._size:
 .section .text

@@ -280,41 +280,79 @@ static void free_source(Source *s)
     mem_free(s->buf);
 }
 
+typedef struct {
+    Source src;
+    ArcIndex x;
+    ArcParseInfo info;
+    Stats st;
+    int type;
+} Arc;
+
+/* the archive at path read and counted (a is zeroed by the caller): 0, or -1 when it is no readable archive. arc_unload follows in every case */
+static int arc_load(Arc *a, const char *path)
+{
+    a->type = arc_detect_file(path);
+    if (a->type <= 0 || a->type == ARC_UNSUPPORTED) return -1;
+    arc_idx_init(&a->x);
+    if (load_source(&a->src, path, a->type) != 0) return -1;
+    TryFrame f;
+    volatile int rc = -EIO;
+    if (os_try_begin(&f) == 0) {                                              /* a corrupt archive must not take the helper down */
+        rc = arc_parse_source(&a->src.src, path, &a->x, &a->info);
+        os_try_end(&f);
+    }
+    if (rc != 0 || arc_idx_finish(&a->x) != 0) return -1;
+    a->st.packed = a->src.packed;
+    collect(&a->x, &a->st, a->type == ARC_ZIP);
+    return 0;
+}
+
+static void arc_unload(Arc *a)
+{
+    arc_idx_free(&a->x);
+    free_source(&a->src);
+}
+
 int arc_preview_try(const char *path, char *out, int max_len)
 {
     if (max_len < 512) return -1;
-    int type = arc_detect_file(path);
-    if (type <= 0 || type == ARC_UNSUPPORTED) return -1;
-    Source *s = mem_alloc(sizeof *s);
-    if (!s) return -1;
-    mem_zero(s, sizeof *s);
-    ArcIndex x;
-    ArcParseInfo info = {0};
-    arc_idx_init(&x);
+    Arc *a = mem_alloc(sizeof *a);
+    if (!a) return -1;
+    mem_zero(a, sizeof *a);
     int n = -1;
-    if (load_source(s, path, type) == 0) {
-        TryFrame f;
-        volatile int rc = -EIO;
-        if (os_try_begin(&f) == 0) {                                          /* a corrupt archive must not take the helper down */
-            rc = arc_parse_source(&s->src, path, &x, &info);
-            os_try_end(&f);
-        }
-        if (rc == 0 && arc_idx_finish(&x) == 0) {
-            const LangStrings *ls = i18n_get();
-            Stats st = {0};
-            st.packed = s->packed;
-            collect(&x, &st, type == ARC_ZIP);
-            Out o = {out, max_len, 0, false};
-            emit_info(&o, type, &st, ls);
-            emit_facts(&o, &st, &info, s->partial, ls);
-            emit_comment(&o, s->src.data, &info, ls);
-            put(&o, "\n");
-            emit_entries(&o, &x, ls);
-            n = o.len;
-        }
+    if (arc_load(a, path) == 0) {
+        const LangStrings *ls = i18n_get();
+        Out o = {out, max_len, 0, false};
+        emit_info(&o, a->type, &a->st, ls);
+        emit_facts(&o, &a->st, &a->info, a->src.partial, ls);
+        emit_comment(&o, a->src.src.data, &a->info, ls);
+        put(&o, "\n");
+        emit_entries(&o, &a->x, ls);
+        n = o.len;
     }
-    arc_idx_free(&x);
-    free_source(s);
-    mem_free(s);
+    arc_unload(a);
+    mem_free(a);
     return n;
+}
+
+/* the info line and the line of facts of an archive, each one line without a line break (the Properties dialog): 1, or 0 when path is no readable archive */
+int arc_summary_try(const char *path, char *info, int icap, char *facts, int fcap)
+{
+    if (icap < 64 || fcap < 64) return 0;
+    Arc *a = mem_alloc(sizeof *a);
+    if (!a) return 0;
+    mem_zero(a, sizeof *a);
+    int ok = 0;
+    if (arc_load(a, path) == 0) {
+        const LangStrings *ls = i18n_get();
+        Out oi = {info, icap - 1, 0, false}, of = {facts, fcap - 1, 0, false};
+        emit_info(&oi, a->type, &a->st, ls);
+        emit_facts(&of, &a->st, &a->info, a->src.partial, ls);
+        info[oi.len > 0 ? oi.len - 1 : 0] = 0;                                /* both end in the newline of the preview: cut it */
+        facts[of.len > 0 ? of.len - 1 : 0] = 0;
+        ok = 1;
+    }
+    arc_unload(a);
+    mem_free(a);
+    return ok;
 }

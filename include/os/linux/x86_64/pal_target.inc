@@ -4,7 +4,6 @@
 .intel_syntax noprefix
 .ifndef PAL_TARGET_INCLUDED
 .equ PAL_TARGET_INCLUDED, 1
-
 # --- Linux x86-64 Kernel Syscall Numbers (private to OS PAL) ---
 .equ OS_SYS_read,           0
 .equ OS_SYS_write,          1
@@ -77,6 +76,7 @@
 .equ O_NONBLOCK,            0x800
 .equ O_DIRECTORY,           0x10000
 .equ O_NOFOLLOW,            0x20000
+.equ O_TMPFILE,             0x410000      # __O_TMPFILE (020000000) | O_DIRECTORY
 .equ O_CLOEXEC,             0x80000
 
 # --- Memory Mapping Flags ---

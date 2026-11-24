@@ -3,10 +3,14 @@
 #include "duop_classes.h"
 #include "duop_hash.h"
 #include "duop_pal.h"
+#include "duop_preview.h"
 #include "duop_string.h"
 #include "duop_tui.h"
 #include "duop_ui.h"
 #include "i18n_slots.h"
+
+/* the Properties of an archive: its info line and facts (arc_summary_try), kept for the one dialog that is open; empty for any other file */
+static char g_arc_info[200], g_arc_facts[200];
 
 static void InfoDialog_layout(Widget *self, int x, int y, int w, int h);
 static void InfoDialog_render(Widget *self, void *screen, void *theme);
@@ -27,9 +31,11 @@ InfoDialog *InfoDialog_new(App *app, const char *path)
     (void)str_copy((char *)d->target_path, path, sizeof d->target_path);
 
     FileStat st;
+    g_arc_info[0] = g_arc_facts[0] = 0;
     if (os_statat(AT_FDCWD, path, &st, 0) >= 0) {
         mem_copy(d->st, &st, sizeof st);
         if ((st.mode & S_IFMT) == S_IFREG) {
+            (void)arc_summary_try(path, g_arc_info, sizeof g_arc_info, g_arc_facts, sizeof g_arc_facts);   /* an archive: what is in it */
             uint32_t crc = 0;
             char sha[68];
             if (hash_file(path, &crc, sha) == 0) {
@@ -117,6 +123,10 @@ static void InfoDialog_render(Widget *self, void *screen, void *theme)
         id_draw_kv(d, scr, 8, "SHA256: ", (const char *)d->sha_hex);
     } else {
         id_draw_kv(d, scr, 7, "CRC32:  ", "(dir/n/a)");
+    }
+    if (g_arc_info[0]) {                                              /* an archive: the info line of the F9 preview, then its facts */
+        id_draw_kv(d, scr, 9, ls->s[LS_dlg_lbl_archive], g_arc_info);
+        if (g_arc_facts[0]) id_draw_kv(d, scr, 10, "", g_arc_facts);
     }
 }
 

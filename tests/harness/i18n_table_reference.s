@@ -343,6 +343,7 @@ en_arc_pv_damaged:      .asciz "damaged or incomplete"
 en_arc_pv_partial:      .asciz "only the beginning was read"
 en_arc_pv_comment:      .asciz "Comment: "
 en_arc_pv_more:         .asciz "… more entries: "
+en_dlg_lbl_archive:     .asciz "Format: "
 
 .align 8
 .global lang_en_table
@@ -398,6 +399,7 @@ lang_en_table:
     .quad en_err_cmd_long, en_cfg_truncated, en_err_special
     .quad en_app_title_pack, en_app_prm_pack, en_task_title_pack, en_app_ok_pack, en_pack_exists, en_pack_format, en_pack_nothing
     .quad en_task_title_arcopen, en_arc_pv_files, en_arc_pv_dirs, en_arc_pv_enc, en_arc_pv_damaged, en_arc_pv_partial, en_arc_pv_comment, en_arc_pv_more
+    .quad en_dlg_lbl_archive
 .if (. - lang_en_table) != LangStrings._size
     .error "lang_en_table size does not match LangStrings._size"
 .endif

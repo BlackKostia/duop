@@ -26,7 +26,7 @@ from test_c_arc_detect import ENTRIES, kids
 from xz_support import xz
 
 ROOT = H.ROOT
-NEWSRC = ["src/fs/arc_open_bg.c", "src/fs/arc_open_task.c", "src/fs/arc_limits.c", "src/fs/arc_preview.c", "src/core/string_format.c"]
+NEWSRC = ["src/fs/arc_open_bg.c", "src/fs/arc_open_task.c", "src/fs/arc_limits.c", "src/fs/arc_preview.c", "src/fs/arc_temp.c", "src/core/string_format.c"]
 EBADMSG, EINVAL, EFBIG, ENOSPC, ECANCELED = -74, -22, -27, -28, -125
 BIG = tar_bytes([Expect("zeros.bin", data=bytes(3 << 20)), Expect("t.txt", data=b"text")])      # 3 MiB unpacked, a few KiB packed
 

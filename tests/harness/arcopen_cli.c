@@ -7,6 +7,8 @@
  *   W [c]              the worker (arc_open_decode) in this process, "c": the UI asked for a cancel first: "W rc=<rc> done=<bytes> phase=<n> name=<shown>"
  *   D                  swap the temporary file of the open for /dev/full (a write fails with -ENOSPC)
  *   F                  arc_enter_finish with the worker's result: "F r=<rc>" and the listing           A   arc_opening_abort
+ *   Y <archive> <need> arc_temp_open (the scratch file of an open; need = bytes it should have room for): "Y fd=<1|-errno> nlink=<n> at=<where it lives>"
+ *   S <file>           arc_summary_try (the info and facts lines of the Properties dialog): "S r=<0|1> info=<line> facts=<line>"
  *   P <file>           arc_preview_try: "P n=<bytes>", then one "| <line>" per line (bytes \xNN-escaped)   Q <file> <cap>   the same into a buffer of cap bytes */
 #include "script_cli.h"
 #include "duop_arclimits.h"
@@ -15,6 +17,7 @@
 #include "duop_pal.h"
 #include "duop_preview.h"
 #include "duop_xz.h"
+#include "duop_sys.h"
 #include "duop_zstd.h"
 
 int git_refresh(DirModel *m) { (void)m; return 0; }
@@ -92,8 +95,9 @@ static void preview(const char *path, int cap)
 
 int duop_main(int argc, char **argv, char **envp, const uintptr_t *auxv)
 {
-    (void)argc; (void)argv; (void)envp; (void)auxv;
+    (void)argc; (void)argv; (void)auxv;
     os_fault_guard_install();
+    g_envp = envp;                                                     /* arc_temp_open reads $TMPDIR */
     g_op.fd = -1;
     char *script = sc_read_all();
     for (char *line; (line = sc_next_line(&script));) {
@@ -131,6 +135,30 @@ int duop_main(int argc, char **argv, char **envp, const uintptr_t *auxv)
         case 'U': { if (!g_m) continue; int r = arc_nav_up_model(g_m); while (g_m->is_loading) (void)DirModel_step_load(g_m, 0);
                     sc_put("U r="); sc_num(r); put_listing(); break; }
         case 'L': if (!g_m) continue; sc_put("L"); put_listing(); break;
+        case 'Y': if (n > 2) {
+            uint64_t need = 0;
+            for (const char *p = f[2]; *p; p++) need = need * 10 + (uint64_t)(*p - '0');
+            intptr_t fd = arc_temp_open(f[1], need);
+            sc_put("Y fd="); sc_num(fd >= 0 ? 1 : fd);
+            if (fd >= 0) {
+                char link[PATH_MAX], where[PATH_MAX];
+                size_t k = str_copy(link, "/proc/self/fd/", sizeof link);
+                (void)u64_to_dec((uint64_t)fd, link + k);
+                intptr_t len = os_readlinkat(AT_FDCWD, link, where, sizeof where - 1);
+                where[len > 0 ? len : 0] = 0;
+                FileStat st = {0};
+                (void)os_fstat((int)fd, &st);
+                sc_put(" nlink="); sc_num((int64_t)st.nlink); sc_put(" cloexec="); sc_num(os_fcntl((int)fd, 1 /* F_GETFD */, 0) == 1); sc_put(" at="); sc_esc(where);
+                (void)os_close((int)fd);
+            }
+            break;
+        } else continue;
+        case 'S': if (n > 1) {
+            char info[200], facts[200];
+            int r = arc_summary_try(f[1], info, sizeof info, facts, sizeof facts);
+            sc_put("S r="); sc_num(r); sc_put(" info="); sc_esc(r ? info : ""); sc_put(" facts="); sc_esc(r ? facts : "");
+            break;
+        } else continue;
         case 'P': if (n > 1) preview(f[1], (int)sizeof g_text); break;
         case 'Q': if (n > 2) { int cap = 0; for (const char *p = f[2]; *p; p++) cap = cap * 10 + (*p - '0'); preview(f[1], cap); } break;
         default: continue;

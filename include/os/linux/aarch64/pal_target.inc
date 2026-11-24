@@ -82,6 +82,7 @@
 .equ O_APPEND,                0x400
 .equ O_NOFOLLOW,              0x8000    // 0100000 on arm64/arm (0x10000 is O_DIRECT here)
 .equ O_CLOEXEC,               0x80000
+.equ O_TMPFILE,               0x404000  // __O_TMPFILE (020000000) | O_DIRECTORY
 .equ EINTR,                   4
 .equ F_SETFD,                 2
 .equ FD_CLOEXEC,              1

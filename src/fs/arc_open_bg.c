@@ -1,10 +1,11 @@
 /* src/fs/arc_open_bg.c - the UI's half of opening a compressed archive in the background (freestanding C23; the worker's half is arc_open_task.c).
  *
  * arc_enter_begin decides what the Enter on a file of a pane needs: everything but a compressed archive is arc_enter_model's business (it is
- * entered or refused at once). For a compressed archive it only creates the unlinked temporary file - the UI keeps the descriptor, the forked
- * worker inherits it and unpacks into it. arc_enter_finish then maps the file, indexes it (archive_vfs.c) and enters the archive, or turns the
+ * entered or refused at once). For a compressed archive it only creates the anonymous scratch file (arc_temp.c: $TMPDIR, the archive's folder or the
+ * private /tmp folder, whichever has the room) - the UI keeps the descriptor, the forked worker inherits it and unpacks into it. arc_enter_finish then maps the file, indexes it (archive_vfs.c) and enters the archive, or turns the
  * worker's failure into the code of arc_enter_model (5 too large, 4 not readable) or the -errno to report (-ECANCELED, -ENOSPC ...).
  * A pane that went elsewhere while the worker ran is left alone. */
+#include "duop_arclimits.h"
 #include "duop_arcvfs.h"
 #include "duop_pal.h"
 #include "duop_string.h"
@@ -25,10 +26,13 @@ int arc_enter_begin(DirModel *m, const FileEntry *ent, ArcOpening *o)
     if (path_join(o->file, m->path, DirModel_entry_name(m, ent), PATH_MAX) < 0) return arc_enter_model(m, ent);   /* it says 4 */
     int type = arc_detect_file(o->file);                                       /* by contents */
     if (type <= 0 || type == ARC_UNSUPPORTED || !arc_decoder_of(type)) return arc_enter_model(m, ent);
-    char tmp[160];
-    intptr_t fd = tmp_open_unique("arc_tar", ".tmp", tmp, sizeof tmp);
-    if (os_is_err(fd)) return 4;
-    (void)os_unlinkat(AT_FDCWD, tmp, 0);                                       /* it lives as long as its descriptors: nothing to clean up after a crash */
+    FileStat st;
+    uint64_t need = 64ull << 20;                                               /* room to ask for: the packed size times 4 (a typical tarball) and a little more, at most the limit */
+    if (os_statat(AT_FDCWD, o->file, &st, 0) >= 0 && st.size > 0 && (uint64_t)st.size < g_arc_open_max / 4) need += 4 * (uint64_t)st.size;
+    else need = g_arc_open_max;
+    if (need > g_arc_open_max) need = g_arc_open_max;
+    intptr_t fd = arc_temp_open(o->file, need);                                /* anonymous: nothing to clean up after a crash */
+    if (os_is_err(fd)) return (int)fd;                                         /* -ENOSPC, -EMFILE ...: the -errno is reported */
     (void)str_copy(o->dir, m->path, PATH_MAX);
     o->fd = (int)fd;
     o->type = type;

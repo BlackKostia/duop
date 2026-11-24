@@ -310,6 +310,7 @@ i18n_keys:
     LK arc_pv_partial, LangStrings.arc_pv_partial
     LK arc_pv_comment, LangStrings.arc_pv_comment
     LK arc_pv_more, LangStrings.arc_pv_more
+    LK dlg_lbl_archive, LangStrings.dlg_lbl_archive
     .short 0xFFFF
 .if lk_slots * 8 != LangStrings._size
     .error "i18n_keys: every LangStrings slot needs exactly one key"

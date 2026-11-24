@@ -59,6 +59,10 @@ intptr_t arc_extract_item(const ArcSource *s, const ArcItem *it, int fd);
 /* indexes v->src (already open) and makes v the archive of m's pane: 1, 3 (damaged: what was readable is listed), or 4 / 5 (unreadable / too many members) with v freed */
 int arc_vfs_enter(DirModel *m, ArcVfs *v, const char *path);
 
+/* The anonymous scratch file an archive is unpacked into (arc_temp.c): in $TMPDIR, the archive's folder or the private /tmp folder, the first with `need` bytes free
+ * (the roomiest when none has): the descriptor, or -errno. It has no name (O_TMPFILE, else created and unlinked); the descriptor is close-on-exec. */
+intptr_t arc_temp_open(const char *archive, uint64_t need);
+
 /* ---- the open in the background (arc_open_bg.c: the UI's half; arc_open_task.c: the worker's). The UI creates an unlinked temporary file, the forked
  * worker (TASK_OP_ARCOPEN: job->src_dir = the archive, job->count = the descriptor, job->join_dst = the type) unpacks into it with progress and
  * Esc, and arc_enter_finish maps the result and enters the archive. A crash of either process leaves no file behind. ---- */

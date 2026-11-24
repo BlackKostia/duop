@@ -45,9 +45,11 @@
 #if defined(__x86_64__)
 #define O_DIRECTORY 0x10000
 #define O_NOFOLLOW 0x20000
+#define O_TMPFILE 0x410000                   /* __O_TMPFILE (020000000) | O_DIRECTORY */
 #else                                       /* arm64 / arm generic values */
 #define O_DIRECTORY 0x4000
 #define O_NOFOLLOW 0x8000
+#define O_TMPFILE 0x404000
 #endif
 
 #define PROT_READ 0x1
