@@ -38,6 +38,7 @@ typedef struct Pack {
     Frame frames[MAX_DEPTH];
     int depth;
     bool dry;                          /* the first pass: totals only */
+    PackLinks links;                   /* tar: files with hard links already stored */
     uint64_t tot_files, tot_bytes;
     size_t plen;                       /* length of the archive path of the current folder, "" or "a/b/" */
     char path[PATH_MAX], ent[PATH_MAX], link[PATH_MAX];
@@ -154,9 +155,26 @@ static int put_link(Pack *p, int dfd, const char *name, const FileStat *st)
     return r;
 }
 
+/* a further name of a file a tar already holds: a link entry naming the first */
+static int put_hardlink(Pack *p, const FileStat *st, const char *first)
+{
+    if (p->dry) return 0;
+    (void)str_copy(p->link, first, sizeof p->link);
+    PackEntry e = {p->ent, p->link, 0, 0, 0, 0, 0, '1'};
+    meta(p, st, &e, '1');
+    int r = begin(p, &e);
+    if (!r) r = end(p);
+    p->r->links++;
+    return r;
+}
+
 static int put_file(Pack *p, int dfd, const char *name, const FileStat *st)
 {
+    bool linked = st->nlink > 1 && p->o->format != ARC_PACK_ZIP;
+    const char *first = linked ? pack_link_find(&p->links, st->dev, st->ino) : nullptr;
+    if (first) return put_hardlink(p, st, first);
     if (p->dry) {
+        if (linked) pack_link_add(&p->links, st->dev, st->ino, p->ent);
         p->tot_files++;
         p->tot_bytes += (uint64_t)st->size;
         return 0;
@@ -191,6 +209,7 @@ static int put_file(Pack *p, int dfd, const char *name, const FileStat *st)
         fs_progress_bytes((uint64_t)n);
     }
     if (!r) r = end(p);
+    if (!r && linked) pack_link_add(&p->links, now.dev, now.ino, p->ent);  /* stored: its other names may point here */
     if (!r && !left && os_fstat((int)fd, &now) == 0 && (uint64_t)now.size != e.size) p->r->changed++;     /* it grew meanwhile */
     (void)os_close((int)fd);
     p->r->files++;
@@ -230,6 +249,10 @@ static int visit(Pack *p, int dfd, const char *name)
     __builtin_memcpy(p->ent, p->path, base);
     __builtin_memcpy(p->ent + base, name, nl + 1);
     uint32_t type = st.mode & S_IFMT;
+    if (p->o->exclude && pack_excluded(p->o->exclude, p->ent, base + nl, type == S_IFDIR)) {
+        p->r->excluded += !p->dry;                                   /* counted once, in the pass that writes */
+        return 0;
+    }
     if (type == S_IFDIR) {
         p->ent[base + nl] = '/';
         p->ent[base + nl + 1] = 0;
@@ -305,6 +328,7 @@ static int run(Pack *p, int base_fd, const char *names, uint32_t count, uint32_t
     int rc = walk(p, base_fd, names, count);
     if (rc) return rc;
     publish_totals(p);
+    pack_links_free(&p->links);                                      /* the dry pass filled it: the writing pass starts over */
     p->dry = false;
     p->r->skipped = 0;
     p->r->first_error = 0;
@@ -350,6 +374,7 @@ intptr_t arc_pack(const char *dst, const char *names, uint32_t count, const ArcP
     }
     r->bytes_out = p->out.bytes_out;
     zip_free(p->zip);
+    pack_links_free(&p->links);
     mem_free(p->tar);
     mem_free(p->buf);
     mem_free(p);

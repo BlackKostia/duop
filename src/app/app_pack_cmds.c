@@ -1,10 +1,10 @@
 /* src/app/app_pack_cmds.c - the pack command of the archive layer (freestanding C23).
  *
- * Alt+F5 opens the Pack dialog on the marked entries of the active pane (the entry under the cursor when none is marked), prefilled with the
- * other pane's folder and a name made from the selection (the entry's name, or the folder's when several are marked) plus ".tar.zst". The
- * extension of the name picked in the dialog chooses the format (.tar, .tar.gz / .tgz, .tar.zst / .tzst, .zip); confirming starts the TaskWorker with
- * TASK_OP_PACK (base folder = job->src_dir, entries = job->names, archive = job->dst, format = job->join_dst). An archive that exists is
- * never replaced. The engine is src/fs/arc_pack.c; the result message comes from app_task.c. */
+ * Alt+F5 opens the Pack dialog (pack_dialog.c) on the marked entries of the active pane (the entry under the cursor when none is marked), prefilled
+ * with the other pane's folder and a name made from the selection (the entry's name, or the folder's when several are marked) plus ".tar.zst", and
+ * with the level and the patterns chosen last (normal and none at first). The extension of the name picked in the dialog chooses the format (.tar,
+ * .tar.gz / .tgz, .tar.zst / .tzst, .zip); confirming starts the TaskWorker with TASK_OP_PACK (base folder = job->src_dir, entries = job->names
+ * followed by the patterns, archive = job->dst, format and level + 1 = job->join_dst, see arc_task.c). An archive that exists is never replaced. The engine is src/fs/arc_pack.c; the result message comes from app_task.c. */
 #include "duop_app.h"
 #include "duop_app_int.h"
 #include "duop_arcpack.h"
@@ -20,6 +20,23 @@
 #include "i18n_slots.h"
 
 void task_status_errno(App *app, int64_t neg_errno);
+
+static uint32_t g_pack_level = 2;                                    /* the dialog's last choice: 0 store, 1 fast, 2 normal, 3 best */
+static char g_pack_exclude[INPUT_MAX];
+static const uint8_t k_levels[4] = {0, 1, 6, 9};                     /* the dialog's levels as ArcPackOpts.level */
+
+/* the patterns of the dialog ("*.o .git", separated by spaces, commas or semicolons) as "pattern\0pattern\0" at out: the bytes */
+static size_t split_patterns(const char *s, char *out)
+{
+    size_t n = 0;
+    while (*s) {
+        while (*s == ' ' || *s == ',' || *s == ';' || *s == '\t') s++;
+        if (!*s) break;
+        while (*s && *s != ' ' && *s != ',' && *s != ';' && *s != '\t') out[n++] = *s++;
+        out[n++] = 0;
+    }
+    return n;
+}
 
 /* the entries to pack: the marked ones, else the one under the cursor; "name\0name\0..." into out (cap bytes), the count, and the bytes used */
 static size_t selected_names(DirModel *m, FilePane *pane, char *out, size_t cap, uint32_t *count)
@@ -87,13 +104,19 @@ void App_cmd_pack(App *app)
         task_status_errno(app, -ENAMETOOLONG);
         return;
     }
-    app->active_dialog = (uint64_t)(uintptr_t)InputDialog_new(app, lang->s[LS_app_title_pack], lang->s[LS_app_prm_pack], full, OP_PACK);
+    app->active_dialog = (uint64_t)(uintptr_t)PackDialog_new(app, lang->s[LS_app_title_pack], lang->s[LS_app_prm_pack], full, g_pack_level, g_pack_exclude);
     app->need_redraw = 1;
 }
 
 void App_pack_confirm(App *app, const char *text)
 {
     if (!text || !text[0]) return;
+    uint32_t level = g_pack_level;
+    const char *exclude = g_pack_exclude;
+    if (PackDialog_choice(text, &level, &exclude)) {                  /* remembered for the next Alt+F5 */
+        g_pack_level = level;
+        if (exclude != g_pack_exclude) (void)str_copy(g_pack_exclude, exclude, sizeof g_pack_exclude);
+    }
     FilePane *pane = (FilePane *)(uintptr_t)app->active_pane;
     DirModel *m = (DirModel *)(uintptr_t)pane->model;
     const LangStrings *lang = i18n_get();
@@ -114,7 +137,7 @@ void App_pack_confirm(App *app, const char *text)
         return;
     }
     size_t cap = names_size(m);
-    TaskJob *job = mem_alloc(sizeof *job + cap + 16);
+    TaskJob *job = mem_alloc(sizeof *job + cap + 2 * str_len(g_pack_exclude) + 16);
     if (!job) {
         task_status_errno(app, -ENOMEM);
         return;
@@ -128,8 +151,9 @@ void App_pack_confirm(App *app, const char *text)
         mem_free(job);
         return;
     }
+    job->names_len += split_patterns(g_pack_exclude, job->names + job->names_len);
     job->op = TASK_OP_PACK;
-    job->join_dst = (uint32_t)fmt;
+    job->join_dst = (uint32_t)fmt | (k_levels[g_pack_level] + 1u) << 4;
     g_task_run_hook = arc_task_run;
     App_task_launch(app, job);
     mem_free(job);

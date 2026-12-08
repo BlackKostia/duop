@@ -21,6 +21,15 @@ typedef struct PackEntry {
     char type;                         /* '0' file, '5' folder, '2' symlink */
 } PackEntry;
 
+/* ---- what a run leaves out and stores once (arc_pack_sel.c) ---- */
+#define PACK_LINKS_MAX (1u << 20)              /* files with hard links remembered; beyond, their other names hold the data again */
+typedef struct PackLink { uint64_t dev, ino; uint32_t off, used; } PackLink;
+typedef struct PackLinks { PackLink *slot; char *arena; size_t alen, acap; uint32_t cap, n; } PackLinks;
+bool pack_excluded(const char *list, const char *path, size_t n, bool dir);         /* path[0, n): the archive path without a trailing '/' */
+const char *pack_link_find(const PackLinks *t, uint64_t dev, uint64_t ino);         /* the first archive name of that file, or NULL */
+void pack_link_add(PackLinks *t, uint64_t dev, uint64_t ino, const char *name);     /* best effort: out of memory or past the limit, nothing */
+void pack_links_free(PackLinks *t);
+
 /* ---- tar (tar_write.c): ustar headers, PAX extended headers for what ustar cannot say ---- */
 typedef struct TarWriter {
     const CodecSink *out;

@@ -313,6 +313,12 @@ i18n_keys:
     LK dlg_lbl_archive, LangStrings.dlg_lbl_archive
     LK task_queued, LangStrings.task_queued
     LK err_verify, LangStrings.err_verify
+    LK pack_lbl_level, LangStrings.pack_lbl_level
+    LK pack_lbl_exclude, LangStrings.pack_lbl_exclude
+    LK pack_lvl_store, LangStrings.pack_lvl_store
+    LK pack_lvl_fast, LangStrings.pack_lvl_fast
+    LK pack_lvl_normal, LangStrings.pack_lvl_normal
+    LK pack_lvl_best, LangStrings.pack_lvl_best
     .short 0xFFFF
 .if lk_slots * 8 != LangStrings._size
     .error "i18n_keys: every LangStrings slot needs exactly one key"

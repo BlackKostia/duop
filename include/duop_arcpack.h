@@ -4,7 +4,10 @@
  * symlink: links are stored as links) and writes a .tar, .tar.gz, .tar.zst or .zip into a temporary sibling of dst that is renamed to dst only when
  * the archive is complete (and fsynced); an existing dst is never replaced (-EEXIST). Devices, fifos and sockets, files that cannot be read
  * and names that do not exist are counted as skipped and do not stop the run; the archive being written is never packed into itself. A
- * file that changes size while it is read is stored as the header said (padded with zeros in a tar) and counted as changed.
+ * file that changes size while it is read is stored as the header said (padded with zeros in a tar) and counted as changed. In a tar, every
+ * further name of a file with hard links is a link entry naming the first one (a zip stores the data again). Exclude patterns: a pattern without
+ * '/' matches the last part of a path at any depth, one with '/' the end of the path at a part boundary (a leading '/': the whole path), a trailing
+ * '/' only folders; '*' and '?' stay within one part, case counts; an excluded folder is not walked.
  * With ARC_PACK_FIXED the result depends only on the contents and names: owners are zero, all times are opts.mtime, modes are normalised, so two
  * runs give the same bytes (reproducible builds). Runs inside the TaskWorker: progress and cancellation (-ECANCELED) via the fs_progress_* hooks. */
 #pragma once
@@ -22,6 +25,7 @@ typedef struct ArcPackOpts {
     uint32_t flags;
     uint32_t pad;
     int64_t mtime;                     /* with ARC_PACK_FIXED */
+    const char *exclude;               /* "pattern\0pattern\0\0" or NULL: what to leave out (arc_pack_sel.c) */
 } ArcPackOpts;
 
 typedef struct ArcPackReport {
@@ -30,6 +34,7 @@ typedef struct ArcPackReport {
     uint64_t skipped;                  /* specials, unreadable or vanished names */
     uint64_t changed;                  /* files whose size changed while they were read */
     int64_t first_error;               /* the -errno of the first skipped item (0: none) */
+    uint64_t excluded;                 /* names left out by a pattern (an excluded folder counts once) */
 } ArcPackReport;
 
 /* names: "<base folder>\0<name>\0<name>..." (count names, each one name inside the base folder). 0, -ECANCELED, -EEXIST (dst exists), -ENOSPC, other -errno

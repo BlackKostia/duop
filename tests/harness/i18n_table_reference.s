@@ -329,7 +329,7 @@ en_err_cmd_long:       .asciz "Command too long: not executed"
 en_cfg_truncated:      .asciz "Config file too large: the rest was ignored"
 en_err_special:        .asciz "Special file (pipe/socket/device) cannot be copied or moved this way"
 en_app_title_pack:      .asciz "Pack"
-en_app_prm_pack:        .asciz "Archive to create (.tar, .tar.gz, .tgz or .zip):"
+en_app_prm_pack:        .asciz "Archive to create (.tar.zst, .tar.gz, .tar or .zip):"
 en_task_title_pack:     .asciz "Packing"
 en_app_ok_pack:         .asciz "Archive created"
 en_pack_exists:         .asciz "That archive already exists: it is not replaced"
@@ -346,6 +346,12 @@ en_arc_pv_more:         .asciz "… more entries: "
 en_dlg_lbl_archive:     .asciz "Format: "
 en_task_queued:         .asciz "Queued: starts when the running task ends; waiting: "
 en_err_verify:          .asciz "Verification failed: the data does not match its source or checksum (the copy was not kept)"
+en_pack_lbl_level:      .asciz "Compression: "
+en_pack_lbl_exclude:    .asciz "Leave out (patterns such as *.o .git build/):"
+en_pack_lvl_store:      .asciz "store"
+en_pack_lvl_fast:       .asciz "fast"
+en_pack_lvl_normal:     .asciz "normal"
+en_pack_lvl_best:       .asciz "best"
 
 .align 8
 .global lang_en_table
@@ -402,6 +408,7 @@ lang_en_table:
     .quad en_app_title_pack, en_app_prm_pack, en_task_title_pack, en_app_ok_pack, en_pack_exists, en_pack_format, en_pack_nothing
     .quad en_task_title_arcopen, en_arc_pv_files, en_arc_pv_dirs, en_arc_pv_enc, en_arc_pv_damaged, en_arc_pv_partial, en_arc_pv_comment, en_arc_pv_more
     .quad en_dlg_lbl_archive, en_task_queued, en_err_verify
+    .quad en_pack_lbl_level, en_pack_lbl_exclude, en_pack_lvl_store, en_pack_lvl_fast, en_pack_lvl_normal, en_pack_lvl_best
 .if (. - lang_en_table) != LangStrings._size
     .error "lang_en_table size does not match LangStrings._size"
 .endif

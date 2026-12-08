@@ -20,7 +20,7 @@ MT = 1_600_000_000
 SRCS = ["tests/harness/arcpack_cli.c", "src/fs/arc_pack.c", "src/fs/arc_pack_out.c", "src/fs/tar_write.c", "src/fs/zip_write.c", "src/fs/deflate.c", "src/fs/deflate_huff.c", "src/fs/huff_len.c",
         "src/fs/task.c", "src/fs/task_conflict.c", "src/fs/file_ops_overwrite.c", "src/fs/file_ops.c", "src/fs/file_ops_delete.c", "src/fs/file_ops_copy.c",
         "src/fs/file_ops_read.c", "src/core/string.c", "src/core/string_path.c", "src/core/utf8.c", "src/core/memory.c", "src/core/syscall.c", "src/core/try_rt.c",
-        "src/core/mem_prims.c", "src/core/tmpfile.c", "src/core/hash.c", "build/i18n_en.c", "src/fs/zstd_enc.c", "src/fs/zstd_enc_match.c", "src/fs/zstd_enc_fse.c",
+        "src/core/mem_prims.c", "src/core/tmpfile.c", "src/core/hash.c", "build/i18n_en.c", "src/fs/arc_pack_sel.c", "src/fs/zstd_enc.c", "src/fs/zstd_enc_match.c", "src/fs/zstd_enc_fse.c",
         "src/fs/zstd_enc_lit.c", "src/fs/zstd_enc_seq.c", "src/fs/zstd_fse.c", "src/core/hash_xxh.c"]
 TAR, TGZ, ZIP, TZST = 0, 1, 2, 3
 FIXED = 1

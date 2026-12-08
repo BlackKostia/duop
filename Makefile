@@ -86,6 +86,7 @@ C_SRCS := \
 	src/fs/zip_write.c \
 	src/fs/arc_pack.c \
 	src/fs/arc_pack_out.c \
+	src/fs/arc_pack_sel.c \
 	src/fs/deflate.c \
 	src/fs/deflate_huff.c \
 	src/fs/huff_len.c \
@@ -230,6 +231,7 @@ C_SRCS := \
 	src/ui/attr_dialogs.c \
 	src/ui/info_dialog.c \
 	src/ui/view_as_dialog.c \
+	src/ui/pack_dialog.c \
 	src/ui/bookmark_dlg.c \
 	src/ui/search_dialog.c \
 	src/ui/fuzzy_dialog.c \
@@ -435,6 +437,7 @@ test-serial: $(TARGET)
 	python3 tests/test_c_bzip2_dec.py
 	python3 tests/test_c_deflate.py
 	python3 tests/test_c_zstd_enc.py
+	python3 tests/test_c_arc_pack_sel.py
 	python3 tests/test_c_arc_pack.py
 	python3 tests/test_c_arc_zstd.py
 	python3 tests/test_c_arc_xz.py

@@ -237,5 +237,11 @@ LangStrings.arc_pv_more:        .space 8
 LangStrings.dlg_lbl_archive:    .space 8
 LangStrings.task_queued:        .space 8
 LangStrings.err_verify:         .space 8
+LangStrings.pack_lbl_level:   .space 8
+LangStrings.pack_lbl_exclude: .space 8
+LangStrings.pack_lvl_store:   .space 8
+LangStrings.pack_lvl_fast:    .space 8
+LangStrings.pack_lvl_normal:  .space 8
+LangStrings.pack_lvl_best:    .space 8
 LangStrings._size:
 .section .text

@@ -250,6 +250,10 @@ ConfirmDialog *ConfirmDialog_new(App *app, const char *title, const char *messag
 void ConfirmDialog_layout(Widget *self, int x, int y, int w, int h);
 void ConfirmDialog_render(Widget *self, void *screen, void *theme);
 InputDialog *InputDialog_new(App *app, const char *title, const char *prompt, const char *initial_text, uint32_t op_tag);
+/* the Alt+F5 dialog (pack_dialog.c): an InputDialog with OP_PACK whose line is the archive, plus the level (0 store, 1 fast, 2 normal, 3 best) and the
+ * patterns to leave out; PackDialog_choice reads both back from the text OP_PACK confirms (false when that text is not a Pack dialog's) */
+InputDialog *PackDialog_new(App *app, const char *title, const char *prompt, const char *name, uint32_t level, const char *exclude);
+bool PackDialog_choice(const char *text, uint32_t *level, const char **exclude);
 ConflictDialog *ConflictDialog_new(App *app, const char *name, uint64_t src_sz, uint64_t dst_sz);
 ChmodDialog *ChmodDialog_new(App *app, const char *path);
 InfoDialog *InfoDialog_new(App *app, const char *path);

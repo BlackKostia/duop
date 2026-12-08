@@ -7,6 +7,8 @@ AK1 marked entries and a folder: Alt+F5, Enter -> <other pane>/<name>.tar.zst (t
 AK2 one entry under the cursor gives its own name as the default; the name can be edited: ".zip" makes a zip, ".tar.gz" a gzip tar
 AK3 an archive that exists is not replaced: "already exists", the file is untouched;  AK4 an unknown extension: the message lists the formats, nothing is made
 AK5 inside an archive pane: the read-only message;  AK6 on ".." and with nothing to pack: a message, no dialog
+AK7 the dialog's other rows: Tab to "Compression", Left to "store" (raw zstd blocks), Tab to "Leave out", "*.bin": the archive holds no .bin and is
+    not compressed; AK8 the next Alt+F5 shows the same level and patterns;  AK9 a mouse click on the level row steps the level, on a row focuses it
 """
 
 import io
@@ -107,6 +109,55 @@ def test_exists_and_unknown():
     print("[PASS] AK3/AK4. an existing archive is kept ('already exists'); an unknown extension names the formats and makes nothing")
 
 
+TAB, LEFT, RIGHT = b"\t", b"\x1b[D", b"\x1b[C"
+
+
+def row_of(sess, text: str) -> tuple[int, int]:
+    for y, line in enumerate(sess.vt.full_text().splitlines()):
+        if text in line:
+            return y, line.index(text)
+    raise AssertionError(f"{text!r} not on screen:\n{sess.vt.full_text()}")
+
+
+def test_level_and_excludes():
+    c = case_with_tree()
+    try:
+        c.keys(DOWN, wait=0.12)                                    # sub
+        c.keys(ALT_F5, wait=0.5)
+        wait_for(c.sess, "Compression:")
+        assert "normal" in c.sess.vt.full_text() and "Leave out" in c.sess.vt.full_text(), c.sess.vt.full_text()
+        c.keys(TAB, LEFT, LEFT, wait=0.12)                         # normal -> fast -> store
+        wait_for(c.sess, "store")
+        c.keys(TAB, wait=0.12)
+        c.keys(*[bytes([ch]) for ch in b"*.bin"], wait=0.05)
+        c.keys(ENTER, wait=0.4)
+        wait_until(lambda: os.path.exists(os.path.join(c.right, "sub.tar.zst")), "sub.tar.zst appears")
+        wait_for(c.sess, "Archive created")
+        path = Path(c.right, "sub.tar.zst")
+        plain = subprocess.run(["zstd", "-dqc", str(path)], check=True, capture_output=True).stdout
+        with tarfile.open(fileobj=io.BytesIO(plain)) as tf:
+            assert sorted(tf.getnames()) == ["sub", "sub/c.txt"], tf.getnames()
+        assert path.stat().st_size > len(plain), "level 'store' keeps the tar as it is (raw blocks)"
+        print("[PASS] AK7. Tab / Left choose 'store', Tab / typing set '*.bin': the archive leaves .bin out and is not compressed")
+        c.keys(ALT_F5, wait=0.5)
+        wait_for(c.sess, "Compression:")
+        y, _ = row_of(c.sess, "Leave out")
+        assert "store" in c.sess.vt.full_text() and "*.bin" in c.sess.vt.full_text().splitlines()[y + 1], c.sess.vt.full_text()
+        print("[PASS] AK8. the next Alt+F5 shows the level and the patterns chosen last")
+        y, x = row_of(c.sess, "store")
+        c.sess.send_mouse(0, x, y, "M", wait=0.05)
+        c.sess.send_mouse(0, x, y, "m", wait=0.2)
+        wait_for(c.sess, "fast")
+        y, x = row_of(c.sess, "Leave out")
+        c.sess.send_mouse(0, x + 2, y + 1, "M", wait=0.05)
+        c.sess.send_mouse(0, x + 2, y + 1, "m", wait=0.2)
+        c.keys(b"x", wait=0.2)
+        assert "*.binx" in c.sess.vt.full_text(), "a click on the patterns row must focus it"
+        print("[PASS] AK9. a click on the level row steps it, a click on the patterns row focuses it")
+    finally:
+        c.close()
+
+
 def test_refusals():
     c = Case({"a.zip": zip_bytes([Expect("x.txt", data=b"x")])})
     try:
@@ -126,6 +177,7 @@ def main():
     test_name_and_format()
     test_exists_and_unknown()
     test_refusals()
+    test_level_and_excludes()
     print("ALL ARCHIVE PACK UI TESTS PASSED.")
 
 
