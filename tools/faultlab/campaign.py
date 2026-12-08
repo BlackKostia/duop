@@ -35,7 +35,7 @@ SYS = {0: "read", 1: "write", 3: "close", 5: "fstat", 9: "mmap", 11: "munmap", 1
        79: "getcwd", 80: "chdir", 202: "futex", 217: "getdents64", 254: "inotify_add_watch",
        257: "openat", 258: "mkdirat", 260: "fchownat", 262: "newfstatat", 263: "unlinkat",
        264: "renameat", 265: "linkat", 266: "symlinkat", 267: "readlinkat", 268: "fchmodat",
-       271: "ppoll", 293: "pipe2", 294: "inotify_init1", 326: "copy_file_range", 332: "statx",
+       271: "ppoll", 293: "pipe2", 294: "inotify_init1", 316: "renameat2", 326: "copy_file_range", 332: "statx",
        425: "io_uring_setup", 426: "io_uring_enter"}
 # syscall -> [(errno, fdsel)] realistic failure modes
 PLAN = {0: [("EIO", "file"), ("EINTR", "any"), ("EAGAIN", "tty")], 1: [("ENOSPC", "file"), ("EIO", "any"), ("EINTR", "any"), ("EAGAIN", "tty")],
@@ -47,7 +47,7 @@ PLAN = {0: [("EIO", "file"), ("EINTR", "any"), ("EAGAIN", "tty")], 1: [("ENOSPC"
         257: [("EMFILE", "any"), ("ENOMEM", "any"), ("EINTR", "any"), ("EIO", "any")], 258: [("ENOSPC", "any"), ("EIO", "any")],
         262: [("EIO", "any"), ("ENOMEM", "any")], 263: [("EIO", "any"), ("EBUSY", "any")], 264: [("EIO", "any")],
         266: [("ENOSPC", "any")], 267: [("EIO", "any")], 271: [("EINTR", "any"), ("ENOMEM", "any")],
-        293: [("EMFILE", "any")], 294: [("EMFILE", "any")], 326: [("EIO", "any"), ("ENOSPC", "any"), ("EINTR", "any")],
+        293: [("EMFILE", "any")], 294: [("EMFILE", "any")], 316: [("EIO", "any"), ("ENOSPC", "any"), ("EROFS", "any")], 326: [("EIO", "any"), ("ENOSPC", "any"), ("EINTR", "any")],
         332: [("EIO", "any")], 425: [("ENOMEM", "any")], 426: [("EINTR", "any"), ("EIO", "any")]}
 
 SCEN = {"ui": ("ui", False), "copy": ("copy", False), "copy_x": ("copy", True), "tree": ("tree", False),
