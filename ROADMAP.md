@@ -173,7 +173,7 @@
 ### 4.3 Безпека екосистеми, кросплатформність і техборг (не реалізовано)
 - [ ] **Криптографічний підпис реєстру пакетів (`registry.tsv`)**: перевірка Ed25519/minisign-підпису індексу розширень (на додачу до наявного SHA-256 архівів) та курировані VFS-пакети (`docker://`, `systemd://`, `s3://`).
 - [ ] **Порт під Windows (`duop.exe` через MSYS2 / Cygwin POSIX PAL) та FreeBSD**: окремий ізольований compile-time PAL у `src/os/windows/x86_64/` (~520 рядків C, 0 змін у 171 прикладному модулі, детальний план у [WINDOWS_PORT_PLAN.md](docs/WINDOWS_PORT_PLAN.md)) та `src/os/freebsd/` (після підтвердження попиту від спільноти).
-- [ ] **Закриття техборгу в [`lean_baseline.json`](.agents/skills/duop-lean-modules/scripts/lean_baseline.json)**: декомпозиція 5 великих модулів (зокрема [file_pane_render.c](src/ui/file_pane_render.c) — 1223 рядки) і 39 функцій понад бюджет у 80 рядків (`StatusBar_render`, `ScreenBuffer_flush`, `DirModel_step_load` тощо).
+- [ ] **Закриття техборгу в [`lean_baseline.json`](.agents/skills/duop-lean-modules/scripts/lean_baseline.json)**: модулі понад 500 рядків і довгі тести розбито (`v2.17.1`: `pal_uring.s` — кроки `os_uring_init__*` / `os_batch_stat__*`, `test_pty.py`, `test_fs_reliability.py` + `fs_reliability_support.py`); лишилися SIMD-цикл `os_str_contains_ci_fast` (92 рядки) і 17 експортів `pal_os.s` на обох архітектурах.
 
 ---
 

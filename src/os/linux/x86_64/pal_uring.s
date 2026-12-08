@@ -41,20 +41,10 @@ copy_statx_to_filestat:
     mov eax, [rsi + KSTATX_DEV_MAJOR]
     mov ecx, [rsi + KSTATX_DEV_MINOR]
     # gnu_dev_makedev(maj, min)
-    mov r8d, eax
-    and r8d, 0xfff
-    shl r8, 8
-    and eax, 0xfffff000
-    mov edx, eax
-    shl rdx, 32
-    or r8, rdx
-    mov r9d, ecx
-    and r9d, 0xff
-    or r8, r9
-    and ecx, 0xffffff00
-    mov edx, ecx
-    shl rdx, 12
-    or r8, rdx
+    mov r8d, eax; and r8d, 0xfff; shl r8, 8                         # (maj & 0xfff) << 8
+    and eax, 0xfffff000; mov edx, eax; shl rdx, 32; or r8, rdx      # | (maj & ~0xfff) << 32
+    mov r9d, ecx; and r9d, 0xff; or r8, r9                          # | (min & 0xff)
+    and ecx, 0xffffff00; mov edx, ecx; shl rdx, 12; or r8, rdx      # | (min & ~0xff) << 12
     mov [rdi + FileStat.dev], r8
 
     mov rax, [rsi + KSTATX_INO]
@@ -77,41 +67,22 @@ copy_statx_to_filestat:
 
 # void os_uring_shutdown(void)
 os_uring_shutdown:
-    mov rdi, [g_uring_statx_buf]
-    test rdi, rdi
-    jz .Lous_sqes
+    lea rdi, [g_uring_statx_buf]
     mov rsi, STATX_ARENA_SZ
-    mov eax, OS_SYS_munmap
-    syscall
-    mov qword ptr [g_uring_statx_buf], 0
-.Lous_sqes:
-    mov rdi, [g_uring_sqes_ptr]
-    test rdi, rdi
-    jz .Lous_cq
+    call uring_unmap
+    lea rdi, [g_uring_sqes_ptr]
     mov rsi, [g_uring_sqes_sz]
-    mov eax, OS_SYS_munmap
-    syscall
-    mov qword ptr [g_uring_sqes_ptr], 0
-.Lous_cq:
-    mov rdi, [g_uring_cq_ptr]
-    test rdi, rdi
-    jz .Lous_sq
+    call uring_unmap
+    lea rdi, [g_uring_cq_ptr]
     mov rsi, [g_uring_cq_sz]
-    test rsi, rsi
+    test rsi, rsi                     # 0: the CQ ring lives in the SQ mapping
     jz .Lous_sq
-    mov eax, OS_SYS_munmap
-    syscall
-    mov qword ptr [g_uring_cq_ptr], 0
+    call uring_unmap
 .Lous_sq:
-    mov rdi, [g_uring_sq_ptr]
-    test rdi, rdi
-    jz .Lous_fd
+    lea rdi, [g_uring_sq_ptr]
     mov rsi, [g_uring_sq_sz]
-    mov eax, OS_SYS_munmap
-    syscall
-    mov qword ptr [g_uring_sq_ptr], 0
+    call uring_unmap
     mov qword ptr [g_uring_cq_ptr], 0
-.Lous_fd:
     cmp dword ptr [g_uring_state], 1
     jne .Lous_done
     mov edi, [g_uring_fd]
@@ -127,6 +98,18 @@ os_uring_shutdown:
 # void os_uring_atfork_reset(void) - drop inherited ring mappings/fd in a forked child
 os_uring_atfork_reset:
     jmp os_uring_shutdown
+
+# Internal: munmap(*rdi, rsi) when *rdi is set, then *rdi = 0 (clobbers rax, rcx, rdx, rdi, r11)
+uring_unmap:
+    mov rdx, rdi
+    mov rdi, [rdx]
+    test rdi, rdi
+    jz .Luu_done
+    mov eax, OS_SYS_munmap
+    syscall
+    mov qword ptr [rdx], 0
+.Luu_done:
+    ret
 
 # Internal: mmap(NULL, rsi, RW, MAP_SHARED|MAP_POPULATE, ring fd r12d, offset r9) -> rax; "jae" = failed
 uring_map:
@@ -151,6 +134,7 @@ uring_slots_init:
     ret
 
 # int os_uring_init(void) -> returns 0 on success, -1 on failure
+# The io_uring_params live at [rsp] of its frame; its __steps run on that frame and see them at [rsp + 16].
 os_uring_init:
     push rbx; push r12; push r13; push r14; sub rsp, 136
     xor eax, eax; mov ecx, 15; mov rdi, rsp; rep stosq   # setup flags stay 0: io_uring fds are always O_CLOEXEC
@@ -165,91 +149,65 @@ os_uring_init:
     # sq_off.array == 0 means the ring has no SQ index array (IORING_SETUP_NO_SQARRAY): unusable here
     cmp dword ptr [rsp + KIOU_P_SQ_OFF + KIOU_SQO_ARRAY], 0
     je .Loui_fail_cleanup
+    call os_uring_init__maps
+    test eax, eax
+    js .Loui_fail_cleanup
+    call os_uring_init__ptrs
+    mov dword ptr [g_uring_state], 1
+    xor eax, eax
+    jmp .Loui_ret
+.Loui_fail_cleanup:
+    mov dword ptr [g_uring_state], 1
+    call os_uring_shutdown
+.Loui_fail:
+    mov dword ptr [g_uring_state], -1
+    mov eax, -1
+.Loui_ret:
+    add rsp, 136
+    pop r14; pop r13; pop r12; pop rbx
+    ret
 
-    # sring_sz = sq_off.array + sq_entries * 4
-    mov r13d, [rsp + KIOU_P_SQ_OFF + KIOU_SQO_ARRAY]
-    mov ecx, [rsp + KIOU_P_SQ_ENT]
+# os_uring_init step: the SQ and CQ rings (one mapping with IORING_FEAT_SINGLE_MMAP), the SQE array and the scratch statx arena;
+# eax = 0, or -1 when a mapping failed
+os_uring_init__maps:
+    lea rsp, [rsp - 8]
+    mov r13d, [rsp + 16 + KIOU_P_SQ_OFF + KIOU_SQO_ARRAY]       # sring_sz = sq_off.array + sq_entries * 4
+    mov ecx, [rsp + 16 + KIOU_P_SQ_ENT]
     shl rcx, 2
     add r13, rcx
-
-    # cring_sz = cq_off.cqes + cq_entries * 16
-    mov r14d, [rsp + KIOU_P_CQ_OFF + KIOU_CQO_CQES]
-    mov ecx, [rsp + KIOU_P_CQ_ENT]
+    mov r14d, [rsp + 16 + KIOU_P_CQ_OFF + KIOU_CQO_CQES]        # cring_sz = cq_off.cqes + cq_entries * 16
+    mov ecx, [rsp + 16 + KIOU_P_CQ_ENT]
     imul rcx, rcx, KCQE_SIZE
     add r14, rcx
-
-    # Handle IORING_FEAT_SINGLE_MMAP
-    mov eax, [rsp + KIOU_P_FEAT]
-    test eax, IORING_FEAT_SINGLE_MMAP
-    jz .Loui_map_sq
+    test dword ptr [rsp + 16 + KIOU_P_FEAT], IORING_FEAT_SINGLE_MMAP
+    jz .Loir_sq
     cmp r14, r13
     cmova r13, r14
-    mov r14, r13
-
-.Loui_map_sq:
+.Loir_sq:
     mov rsi, r13
     mov r9, IORING_OFF_SQ_RING
     call uring_map
-    jae .Loui_fail_cleanup
+    jae .Loir_fail
     mov [g_uring_sq_ptr], rax
     mov [g_uring_sq_sz], r13
-    mov rbx, rax
-
-    test dword ptr [rsp + KIOU_P_FEAT], IORING_FEAT_SINGLE_MMAP
-    jz .Loui_map_cq
-    mov [g_uring_cq_ptr], rax
+    mov [g_uring_cq_ptr], rax         # the CQ ring in the same mapping until it gets its own (size 0: not unmapped by itself)
     mov qword ptr [g_uring_cq_sz], 0
-    mov rcx, rax
-    jmp .Loui_setup_ptrs
-
-.Loui_map_cq:
+    test dword ptr [rsp + 16 + KIOU_P_FEAT], IORING_FEAT_SINGLE_MMAP
+    jnz .Loir_sqes
     mov rsi, r14
     mov r9, IORING_OFF_CQ_RING
     call uring_map
-    jae .Loui_fail_cleanup
+    jae .Loir_fail
     mov [g_uring_cq_ptr], rax
     mov [g_uring_cq_sz], r14
-    mov rcx, rax
-
-.Loui_setup_ptrs:
-    # SQ offsets relative to rbx
-    mov eax, [rsp + KIOU_P_SQ_OFF + KIOU_SQO_HEAD]
-    add rax, rbx
-    mov [g_uring_sq_head], rax
-    mov eax, [rsp + KIOU_P_SQ_OFF + KIOU_SQO_TAIL]
-    add rax, rbx
-    mov [g_uring_sq_tail], rax
-    mov eax, [rsp + KIOU_P_SQ_OFF + KIOU_SQO_MASK]
-    mov eax, [rbx + rax]
-    mov [g_uring_sq_mask], eax
-    mov eax, [rsp + KIOU_P_SQ_OFF + KIOU_SQO_ARRAY]
-    add rax, rbx
-    mov [g_uring_sq_array], rax
-
-    # CQ offsets relative to rcx
-    mov eax, [rsp + KIOU_P_CQ_OFF + KIOU_CQO_HEAD]
-    add rax, rcx
-    mov [g_uring_cq_head], rax
-    mov eax, [rsp + KIOU_P_CQ_OFF + KIOU_CQO_TAIL]
-    add rax, rcx
-    mov [g_uring_cq_tail], rax
-    mov eax, [rsp + KIOU_P_CQ_OFF + KIOU_CQO_MASK]
-    mov eax, [rcx + rax]
-    mov [g_uring_cq_mask], eax
-    mov eax, [rsp + KIOU_P_CQ_OFF + KIOU_CQO_CQES]
-    add rax, rcx
-    mov [g_uring_cqes], rax
-
-    # Map SQEs
-    mov esi, [rsp + KIOU_P_SQ_ENT]
+.Loir_sqes:
+    mov esi, [rsp + 16 + KIOU_P_SQ_ENT]
     imul rsi, rsi, KSQE_SIZE
     mov [g_uring_sqes_sz], rsi
     mov r9, IORING_OFF_SQES
     call uring_map
-    jae .Loui_fail_cleanup
+    jae .Loir_fail
     mov [g_uring_sqes_ptr], rax
-
-    # Map scratch statx arena
     xor edi, edi
     mov rsi, STATX_ARENA_SZ
     mov edx, PROT_READ | PROT_WRITE
@@ -259,29 +217,46 @@ os_uring_init:
     mov eax, OS_SYS_mmap
     syscall
     cmp rax, -4096
-    jae .Loui_fail_cleanup
+    jae .Loir_fail
     mov [g_uring_statx_buf], rax
-
-    mov dword ptr [g_uring_state], 1
     xor eax, eax
-    add rsp, 136
-    pop r14
-    pop r13
-    pop r12
-    pop rbx
+    jmp .Loir_ret
+.Loir_fail:
+    mov eax, -1
+.Loir_ret:
+    lea rsp, [rsp + 8]
     ret
 
-.Loui_fail_cleanup:
-    mov dword ptr [g_uring_state], 1
-    call os_uring_shutdown
-.Loui_fail:
-    mov dword ptr [g_uring_state], -1
-    mov eax, -1
-    add rsp, 136
-    pop r14
-    pop r13
-    pop r12
-    pop rbx
+# os_uring_init step: the head / tail / mask / array / CQE pointers from the ring offsets in the params
+os_uring_init__ptrs:
+    lea rsp, [rsp - 8]
+    mov rbx, [g_uring_sq_ptr]
+    mov rcx, [g_uring_cq_ptr]
+    mov eax, [rsp + 16 + KIOU_P_SQ_OFF + KIOU_SQO_HEAD]
+    add rax, rbx
+    mov [g_uring_sq_head], rax
+    mov eax, [rsp + 16 + KIOU_P_SQ_OFF + KIOU_SQO_TAIL]
+    add rax, rbx
+    mov [g_uring_sq_tail], rax
+    mov eax, [rsp + 16 + KIOU_P_SQ_OFF + KIOU_SQO_MASK]
+    mov eax, [rbx + rax]
+    mov [g_uring_sq_mask], eax
+    mov eax, [rsp + 16 + KIOU_P_SQ_OFF + KIOU_SQO_ARRAY]
+    add rax, rbx
+    mov [g_uring_sq_array], rax
+    mov eax, [rsp + 16 + KIOU_P_CQ_OFF + KIOU_CQO_HEAD]
+    add rax, rcx
+    mov [g_uring_cq_head], rax
+    mov eax, [rsp + 16 + KIOU_P_CQ_OFF + KIOU_CQO_TAIL]
+    add rax, rcx
+    mov [g_uring_cq_tail], rax
+    mov eax, [rsp + 16 + KIOU_P_CQ_OFF + KIOU_CQO_MASK]
+    mov eax, [rcx + rax]
+    mov [g_uring_cq_mask], eax
+    mov eax, [rsp + 16 + KIOU_P_CQ_OFF + KIOU_CQO_CQES]
+    add rax, rcx
+    mov [g_uring_cqes], rax
+    lea rsp, [rsp + 8]
     ret
 
 # int os_batch_stat(int dirfd, const char * const *names, FileStat *out_stats,
@@ -290,13 +265,13 @@ os_uring_init:
 # io_uring path keeps up to URING_DEPTH statx requests in flight as a rolling window: every
 # io_uring_enter submits the newly prepared SQEs and returns as soon as >= 1 completes; each
 # reaped CQE frees its arena slot, which is immediately reused (no drain barrier per batch).
+# Frame: [rsp+0]=count [8]=next [16]=out_stats [24]=out_errs [32]=follow(d) [36]=statx_flags(d)
+#        [40]=done [48]=dirfd(d) [52]=in_flight(d) [56]=unsubmitted [64]=free_top(d); the __steps see it 16 bytes higher; r12 = names.
 # Returns 0 when the batch finishes.
 os_batch_stat:
     test r8, r8
     jz .Lobs_ret_zero
     push rbx; push rbp; push r12; push r13; push r14; push r15; sub rsp, 72
-    # [rsp+0]=count [8]=next [16]=out_stats [24]=out_errs [32]=follow(d) [36]=statx_flags(d)
-    # [40]=done [48]=dirfd(d) [52]=in_flight(d) [56]=unsubmitted [64]=free_top(d)
     mov [rsp + 0], r8
     mov [rsp + 16], rdx
     mov [rsp + 24], rcx
@@ -313,10 +288,9 @@ os_batch_stat:
 .Lobs_flags_ok:
     mov [rsp + 36], eax
     mov r12, rsi                      # names**
-
     cmp r8, URING_BATCH_MIN
     jb .Lobs_fallback
-    mov eax, [g_uring_state]
+    mov eax, [g_uring_state]          # the ring of this process, set up on first use (a forked child drops the parent's)
     cmp eax, -1
     je .Lobs_fallback
     test eax, eax
@@ -329,28 +303,48 @@ os_batch_stat:
     call os_uring_init
     test eax, eax
     js .Lobs_fallback
-
 .Lobs_init_free:
     call uring_slots_init
     mov dword ptr [rsp + 64], URING_DEPTH
-
 .Lobs_roll:
     mov rax, [rsp + 40]
     cmp rax, [rsp + 0]
     jae .Lobs_done_ok
+    call os_batch_stat__submit
+    test rax, rax
+    js .Lobs_uring_err
+    call os_batch_stat__reap
+    test eax, eax
+    jns .Lobs_roll
+.Lobs_uring_err:
+    # Disable the ring and redo the whole batch synchronously (always correct)
+    call os_uring_shutdown
+    mov dword ptr [g_uring_state], -1
+    mov qword ptr [rsp + 8], 0
+.Lobs_fallback:
+    call os_batch_stat__sync
+.Lobs_done_ok:
+    add rsp, 72
+    pop r15; pop r14; pop r13; pop r12; pop rbp; pop rbx
+.Lobs_ret_zero:
+    xor eax, eax
+    ret
 
-    # ---- fill free window slots with new SQEs ----
+# os_batch_stat step: a STATX SQE in every free window slot while items remain, the new SQ tail published, the pending SQEs submitted with
+# a wait for >= 1 completion while any is in flight; rax < 0 when the ring failed (-EINTR counts as 0)
+os_batch_stat__submit:
+    lea rsp, [rsp - 8]
     mov rax, [g_uring_sq_tail]
     mov r14d, [rax]                   # local sq tail
     xor ebp, ebp                      # prepared this round
-.Lobs_fill:
-    mov rax, [rsp + 8]
-    cmp rax, [rsp + 0]
-    jae .Lobs_publish
-    cmp dword ptr [rsp + 52], URING_DEPTH
-    jae .Lobs_publish
-    dec dword ptr [rsp + 64]
-    mov ecx, [rsp + 64]
+.Lobsf_loop:
+    mov rax, [rsp + 24]               # next
+    cmp rax, [rsp + 16]               # count
+    jae .Lobsf_publish
+    cmp dword ptr [rsp + 68], URING_DEPTH
+    jae .Lobsf_publish
+    dec dword ptr [rsp + 80]
+    mov ecx, [rsp + 80]
     lea rdx, [g_uring_free]
     movzx r13d, byte ptr [rdx + rcx]  # arena slot
     mov edx, r14d
@@ -362,65 +356,68 @@ os_batch_stat:
     add rdi, rax
     xor eax, eax; mov ecx, 8; rep stosq; sub rdi, KSQE_SIZE
     mov byte ptr [rdi + KSQE_OP], IORING_OP_STATX
-    mov eax, [rsp + 48]
+    mov eax, [rsp + 64]               # dirfd
     mov [rdi + KSQE_FD], eax
     mov rax, r13
     shl rax, 8                        # slot * KSTATX_SIZE
     add rax, [g_uring_statx_buf]
     mov [rdi + KSQE_OFF], rax
-    mov rax, [rsp + 8]
+    mov rax, [rsp + 24]
     mov rcx, [r12 + rax * 8]
     mov [rdi + KSQE_ADDR], rcx
     mov dword ptr [rdi + KSQE_LEN], STATX_BASIC_STATS
-    mov ecx, [rsp + 36]; or ecx, 0x4000 # AT_STATX_DONT_SYNC
+    mov ecx, [rsp + 52]; or ecx, 0x4000 # statx flags | AT_STATX_DONT_SYNC
     mov [rdi + KSQE_STATX_FLAGS], ecx
     shl rax, 8
     or rax, r13                       # udata = item << 8 | slot
     mov [rdi + KSQE_UDATA], rax
     mov rax, [g_uring_sq_array]
     mov [rax + rdx * 4], edx
-    inc qword ptr [rsp + 8]
-    inc dword ptr [rsp + 52]
+    inc qword ptr [rsp + 24]
+    inc dword ptr [rsp + 68]
     inc ebp
-    jmp .Lobs_fill
-
-.Lobs_publish:
+    jmp .Lobsf_loop
+.Lobsf_publish:
     sfence
     add r14d, ebp
     mov rax, [g_uring_sq_tail]
     mov [rax], r14d
-    add [rsp + 56], rbp
-
-    # ---- submit pending SQEs, wait for at least one completion ----
-.Lobs_enter:
+    add [rsp + 72], rbp               # unsubmitted
     mov edi, [g_uring_fd]
-    mov esi, [rsp + 56]               # to_submit
+    mov esi, [rsp + 72]               # to_submit
     xor edx, edx
-    cmp dword ptr [rsp + 52], 0
-    je .Lobs_enter_go
+    cmp dword ptr [rsp + 68], 0
+    je .Lobse_go
     mov edx, 1                        # min_complete
-.Lobs_enter_go:
+.Lobse_go:
     mov r10d, IORING_ENTER_GETEVENTS
     xor r8d, r8d
     xor r9d, r9d
     mov eax, OS_SYS_io_uring_enter
     syscall
     cmp rax, -EINTR
-    je .Lobs_reap
+    je .Lobse_intr
     test rax, rax
-    js .Lobs_uring_err
-    sub [rsp + 56], rax
+    js .Lobse_done
+    sub [rsp + 72], rax
+    jmp .Lobse_done
+.Lobse_intr:
+    xor eax, eax
+.Lobse_done:
+    lea rsp, [rsp + 8]
+    ret
 
-    # ---- reap every available completion, recycle slots ----
-.Lobs_reap:
+# os_batch_stat step: reap every available completion into out_stats / out_errs and recycle its arena slot; eax < 0 for a CQE outside the batch
+os_batch_stat__reap:
+    lea rsp, [rsp - 8]
     mov rax, [g_uring_cq_head]
     mov r13d, [rax]                   # head
     mov rax, [g_uring_cq_tail]
     mov r15d, [rax]                   # tail
     lfence
-.Lobs_cq_loop:
+.Lobsp_loop:
     cmp r13d, r15d
-    je .Lobs_cq_done
+    je .Lobsp_done
     mov eax, r13d
     and eax, [g_uring_cq_mask]
     shl rax, 4
@@ -430,73 +427,66 @@ os_batch_stat:
     mov r14, rbx
     shr r14, 8                        # item index
     and ebx, 0xFF                     # slot
-    cmp r14, [rsp + 0]                # foreign/corrupted CQE must never index outside the batch
-    jae .Lobs_uring_err
-    mov rax, [rsp + 24]
+    cmp r14, [rsp + 16]               # foreign/corrupted CQE must never index outside the batch
+    jae .Lobsp_bad
+    mov rax, [rsp + 40]               # out_errs
     test rax, rax
-    jz .Lobs_no_err
+    jz .Lobsp_no_err
     mov [rax + r14 * 4], ebp
-.Lobs_no_err:
+.Lobsp_no_err:
     test ebp, ebp
-    jnz .Lobs_slot_free
+    jnz .Lobsp_slot_free
     imul rdi, r14, FileStat._size
-    add rdi, [rsp + 16]
+    add rdi, [rsp + 32]               # out_stats
     mov rsi, rbx
     shl rsi, 8
     add rsi, [g_uring_statx_buf]
     call copy_statx_to_filestat
-.Lobs_slot_free:
-    mov ecx, [rsp + 64]
+.Lobsp_slot_free:
+    mov ecx, [rsp + 80]
     lea rdx, [g_uring_free]
     mov [rdx + rcx], bl
-    inc dword ptr [rsp + 64]
-    dec dword ptr [rsp + 52]
-    inc qword ptr [rsp + 40]
+    inc dword ptr [rsp + 80]
+    dec dword ptr [rsp + 68]
+    inc qword ptr [rsp + 56]          # done
     inc r13d
-    jmp .Lobs_cq_loop
-.Lobs_cq_done:
+    jmp .Lobsp_loop
+.Lobsp_done:
     sfence
     mov rax, [g_uring_cq_head]
     mov [rax], r13d
-    jmp .Lobs_roll
+    xor eax, eax
+    lea rsp, [rsp + 8]
+    ret
+.Lobsp_bad:
+    mov eax, -1
+    lea rsp, [rsp + 8]
+    ret
 
-.Lobs_uring_err:
-    # Disable the ring and redo the whole batch synchronously (always correct)
-    call os_uring_shutdown
-    mov dword ptr [g_uring_state], -1
-    mov qword ptr [rsp + 8], 0
-
-.Lobs_fallback:
-    mov rbx, [rsp + 8]
-    mov r13, [rsp + 0]
+# os_batch_stat step: os_statat for every item from `next` on (no ring, a small batch, or a ring that failed)
+os_batch_stat__sync:
+    lea rsp, [rsp - 8]
+    mov rbx, [rsp + 24]               # next
+    mov r13, [rsp + 16]               # count
     cmp rbx, r13
-    jae .Lobs_done_ok
+    jae .Lobsy_done
     imul r14, rbx, FileStat._size
-    add r14, [rsp + 16]
-    mov r15, [rsp + 24]
-.Lobs_fb_loop:
-    mov edi, [rsp + 48]
+    add r14, [rsp + 32]
+    mov r15, [rsp + 40]
+.Lobsy_loop:
+    mov edi, [rsp + 64]
     mov rsi, [r12 + rbx * 8]
     mov rdx, r14
-    mov ecx, [rsp + 32]
+    mov ecx, [rsp + 48]               # follow
     call os_statat
     test r15, r15
-    jz .Lobs_fb_next
+    jz .Lobsy_next
     mov [r15 + rbx * 4], eax
-.Lobs_fb_next:
+.Lobsy_next:
     add r14, FileStat._size
     inc rbx
     cmp rbx, r13
-    jb .Lobs_fb_loop
-
-.Lobs_done_ok:
-    add rsp, 72
-    pop r15
-    pop r14
-    pop r13
-    pop r12
-    pop rbp
-    pop rbx
-.Lobs_ret_zero:
-    xor eax, eax
+    jb .Lobsy_loop
+.Lobsy_done:
+    lea rsp, [rsp + 8]
     ret
