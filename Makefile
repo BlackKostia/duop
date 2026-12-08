@@ -178,6 +178,7 @@ C_SRCS := \
 	src/fs/task.c \
 	src/fs/task_worker.c \
 	src/fs/task_queue.c \
+	src/fs/ops_log.c \
 	src/fs/task_control.c \
 	src/fs/task_conflict.c \
 	src/fs/pkg_verify.c \
@@ -553,6 +554,8 @@ test-serial: $(TARGET)
 	python3 tests/test_c_task_queue.py
 	python3 tests/test_task_queue_ui.py
 	python3 tests/test_copy_verify_ui.py
+	python3 tests/test_c_ops_log.py
+	python3 tests/test_ops_log_ui.py
 	python3 tests/test_c_app_menu_open.py
 	python3 tests/test_c_app_cmds.py
 	python3 tests/test_c_app_attr.py

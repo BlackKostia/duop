@@ -134,7 +134,7 @@ MUTANTS = [
     ("src/fs/task_worker.c", "busy", "if (g_task_pid) return -EBUSY;", ""),
     ("src/fs/task_worker.c", "rename scanned", "&& st.dev == dev) shm->total_files++;", "&& false) shm->total_files++;"),
     ("src/fs/task_worker.c", "no resync", "        shm->done_bytes = cum[i].bytes;                               /* exact resync after each item */\n", ""),
-    ("src/fs/task_worker.c", "run goes on", "if ((r = tw_item(job, name)) < 0) task_worker_exit(shm, r);", "(void)tw_item(job, name);"),
+    ("src/fs/task_worker.c", "run goes on", "        if (r < 0) task_worker_exit(shm, r);\n", "\n"),
     ("src/fs/task_worker.c", "dst verbatim joined", "    if (job->join_dst) {", "    if (true) {"),
     ("src/fs/task_worker.c", "cancel at exit", "if (res != -ECANCELED && fs_progress_cancelled()) res = -ECANCELED;", ""),
     ("src/fs/task_worker.c", "write end kept", "    (void)os_close(g_task_pipe[1]);                                   /* only the worker", "    (void)0;                                   /* only the worker"),

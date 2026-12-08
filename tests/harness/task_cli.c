@@ -14,6 +14,9 @@ int g_task_pid, g_task_paused;
 int64_t g_task_pause_ms, g_task_cancel_at;
 TaskShared *g_task_shm;
 int g_copy_had_skip;
+/* the journal of operations (ops_log.c: not part of the frozen assembly): silent here; tests/test_c_ops_log.py and test_ops_log_ui.py */
+intptr_t ops_log_item(uint32_t op, intptr_t result, uint64_t bytes, const char *src, const char *dst);
+intptr_t ops_log_item(uint32_t op, intptr_t result, uint64_t bytes, const char *src, const char *dst) { (void)op; (void)result; (void)bytes; (void)src; (void)dst; return 0; }
 static int64_t g_cancel_at_conflict;
 static bool g_ref;
 

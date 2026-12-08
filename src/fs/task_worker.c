@@ -5,7 +5,8 @@
  * global buffers stay race-free) and publishes progress into a MAP_SHARED page; a CLOEXEC pipe whose write end only the worker
  * holds hangs up the instant it exits, which wakes the UI event loop. Phase SCAN measures every item (live totals), phase RUN
  * executes them in order and stops at the first failure; after each item the counters are resynchronised to the scan's exact
- * cumulative totals. A move within one file system is a rename: its tree is not scanned. */
+ * cumulative totals. A move within one file system is a rename: its tree is not scanned. Every item, and every archive job but an
+ * open for browsing, leaves a line in the journal of operations (ops_log.c), whatever its result. */
 #include "duop_task.h"
 #include "duop_pal.h"
 #include "duop_string.h"
@@ -84,7 +85,11 @@ static intptr_t tw_item(const TaskJob *job, const char *name)
     os_raise_nofile(4096);
     g_measure_bytes = job->op != TASK_OP_DELETE;
     if (fs_progress_cancelled()) task_worker_exit(shm, -ECANCELED);
-    if (job->op > TASK_OP_DELETE) task_worker_exit(shm, g_task_run_hook ? g_task_run_hook(job, shm) : -ENOSYS);   /* archive unpack / test */
+    if (job->op > TASK_OP_DELETE) {                                   /* archive unpack / test / pack / open */
+        intptr_t ar = g_task_run_hook ? g_task_run_hook(job, shm) : -ENOSYS;
+        if (job->op != TASK_OP_ARCOPEN) (void)ops_log_item(job->op, ar, shm->done_bytes, job->src_dir, job->dst);   /* best effort */
+        task_worker_exit(shm, ar);
+    }
     TwCum *cum = mem_alloc((size_t)job->count * sizeof(TwCum) + 16);
     if (!cum) task_worker_exit(shm, -ENOMEM);
     intptr_t r = tw_scan(job, shm, cum);
@@ -93,7 +98,9 @@ static intptr_t tw_item(const TaskJob *job, const char *name)
     const char *name = job->names;
     for (uint32_t i = 0; i < job->count; i++, name += str_len(name) + 1) {
         if (fs_progress_cancelled()) task_worker_exit(shm, -ECANCELED);
-        if ((r = tw_item(job, name)) < 0) task_worker_exit(shm, r);
+        r = tw_item(job, name);
+        (void)ops_log_item(job->op, r, cum[i].bytes - (i ? cum[i - 1].bytes : 0), g_tw_src, job->op == TASK_OP_DELETE ? nullptr : g_tw_dst);   /* best effort */
+        if (r < 0) task_worker_exit(shm, r);
         shm->done_bytes = cum[i].bytes;                               /* exact resync after each item */
         shm->done_files = cum[i].files;
     }

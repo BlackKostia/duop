@@ -7,7 +7,7 @@
 - **Structs (`.struct`)**: 16
 - **OOP Classes (`CLASS_BEGIN`)**: 25
 - **Vtable Contracts (`VTBL_*`)**: 3
-- **Exported `.global` Symbols**: 756
+- **Exported `.global` Symbols**: 757
 
 ## Structs (`include/*.inc`)
 
@@ -666,6 +666,8 @@
   - `nav_hist_push` — `void nav_hist_push(NavTab *tab, const char *path)`
   - `nav_hist_back` — `const char *nav_hist_back(NavTab *tab)`
   - `nav_hist_fwd` — `const char *nav_hist_fwd(NavTab *tab)`
+- **`src/fs/ops_log.c`**
+  - `ops_log_item` — `intptr_t ops_log_item(uint32_t op, intptr_t result, uint64_t bytes, const char *src, const char *dst)`
 - **`src/fs/pkg_actions.c`**
   - `pkg_action_parse` — `void pkg_action_parse(const char *buf, int len, PkgAction *out)`
   - `pkg_action_find` — `int pkg_action_find(char **envp, const char *name, PkgAction *out)`

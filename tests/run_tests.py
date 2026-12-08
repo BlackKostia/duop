@@ -13,11 +13,14 @@ more on its own; passing on that retry is reported as FLAKY (the suite stays gre
 usage: run_tests.py [-j N] [--pty-jobs M] [--only SUBSTR ...] [--serial] [--no-tmpfs] [--no-retry] [--list]   exit 0 only when every test passes"""
 
 import argparse
+import atexit
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -122,6 +125,9 @@ def main() -> int:
     if not args.no_tmpfs:
         setup_scratch()
     CHILD_ENV["DUOP_TEST_JOBS"] = "2"                                             # unified cap: total workers * 2 <= host threads
+    state = Path(tempfile.mkdtemp(prefix="duop-test-state-"))                    # the journal of operations of the tests (src/fs/ops_log.c) stays
+    CHILD_ENV["XDG_STATE_HOME"] = str(state)                                      # out of the user's ~/.local/state/duop/ops.log
+    atexit.register(shutil.rmtree, state, True)
     t_start, failed, durations = time.monotonic(), [], {}
     total_workers = 1 if args.serial else max(1, args.jobs)
     pty_sem = threading.Semaphore(1 if args.serial else max(1, min(args.pty_jobs, total_workers)))
