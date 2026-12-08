@@ -1,5 +1,6 @@
 /* Freestanding harness for the archive parsers (src/fs/arc_tar.c, arc_zip.c). Script on stdin:
- *   T <path>   parse a tar with arc_tar_parse          Z <path>   parse a zip with arc_zip_parse          A <path>   an ar with arc_ar_parse          C <path>   a cpio with arc_cpio_parse          O <path>   a tar with arc_tar_parse + arc_oci_mark (layer whiteouts)
+ *   D <n>      (WITH_ISO) at most n folders per ISO image (g_iso_dirs_max)
+ *   T <path>   parse a tar with arc_tar_parse          Z <path>   parse a zip with arc_zip_parse          A <path>   an ar with arc_ar_parse          C <path>   a cpio with arc_cpio_parse          I <path>   an ISO 9660 image with arc_iso_parse          O <path>   a tar with arc_tar_parse + arc_oci_mark (layer whiteouts)
  * The file is copied to the END of a mapping with a PROT_NONE page on both sides, so a read before or behind it faults; the parser runs
  * under the fault guard. Output: "<kind> rc=<r> n=<unique> dmg=<damaged> skip=<skipped> uns=<unsupported> enc=<encrypted> ov=<overlap>" or "<kind> fault",
  * then one line per distinct name in order: "<hexname> <flags> <size> <comp_size> <off> <mtime> <mode> <method> <crc> <hexlink|->". */
@@ -37,6 +38,9 @@ static intptr_t do_parse(char kind, ArcIndex *x, const uint8_t *d, size_t n, Arc
 #endif
 #ifdef WITH_ZIP
     if (kind == 'Z') return arc_zip_parse(x, d, n, info);
+#endif
+#ifdef WITH_ISO
+    if (kind == 'I') return arc_iso_parse(x, d, n, info);
 #endif
 #ifdef WITH_OCI
     if (kind == 'O') {
@@ -89,7 +93,11 @@ static void parse_file(char kind, const char *path)
     (void)arc_idx_finish(&x);
     char head[2] = {kind, 0};
     sc_put(head); sc_put(" rc="); sc_num(rc); sc_put(" n="); sc_num(x.unique); sc_put(" dmg="); sc_num(info.damaged);
-    sc_put(" skip="); sc_num(info.skipped); sc_put(" uns="); sc_num(info.unsupported); sc_put(" enc="); sc_num(info.encrypted); sc_put(" ov="); sc_num(info.overlap); sc_put("\n");
+    sc_put(" skip="); sc_num(info.skipped); sc_put(" uns="); sc_num(info.unsupported); sc_put(" enc="); sc_num(info.encrypted); sc_put(" ov="); sc_num(info.overlap);
+#ifdef WITH_ISO
+    if (kind == 'I') { sc_put(" pl="); sc_num(len >= 0x8008 && arc_iso_plausible(data + 0x8000, len - 0x8000)); }      /* what arc_detect asks of sector 16 */
+#endif
+    sc_put("\n");
     dump(&x);
     arc_idx_free(&x);
     (void)os_munmap_raw((void *)m, total + 8192);
@@ -100,7 +108,14 @@ int duop_main(int argc, char **argv, char **envp, const uintptr_t *auxv)
     (void)argc; (void)argv; (void)envp; (void)auxv;
     char *script = sc_read_all();
     for (char *line; (line = sc_next_line(&script));)
-        if ((line[0] == 'T' || line[0] == 'Z' || line[0] == 'A' || line[0] == 'C' || line[0] == 'O') && line[1] == ' ') parse_file(line[0], line + 2);
+#ifdef WITH_ISO
+        if (line[0] == 'D' && line[1] == ' ') {
+            uint64_t v = 0;
+            (void)sc_dec(line + 2, &v);
+            g_iso_dirs_max = (uint32_t)v;
+        } else
+#endif
+        if ((line[0] == 'T' || line[0] == 'Z' || line[0] == 'A' || line[0] == 'C' || line[0] == 'O' || line[0] == 'I') && line[1] == ' ') parse_file(line[0], line + 2);
     sc_flush();
     return 0;
 }

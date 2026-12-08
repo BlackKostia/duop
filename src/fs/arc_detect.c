@@ -121,6 +121,7 @@ static int ext_type(const char *path)
     if (ends_ci(path, ".tar.bz2") || ends_ci(path, ".tbz2") || ends_ci(path, ".tbz")) return ARC_TBZ;
     if (ends_ci(path, ".tar.lzma") || ends_ci(path, ".tlz")) return ARC_TLZ;
     if (ends_ci(path, ".lzma")) return ARC_LZMA;
+    if (ends_ci(path, ".iso")) return ARC_ISO;
     if (ends_ci(path, ".rpm")) return ARC_RPM;
     if (ends_ci(path, ".cpio")) return ARC_CPIO;
     if (ends_ci(path, ".cpio.gz") || ends_ci(path, ".cpio.xz") || ends_ci(path, ".cpio.zst") || ends_ci(path, ".cpio.bz2") || ends_ci(path, ".cpio.lzma") || ends_ci(path, ".cpgz")) return ARC_CPIOZ;
@@ -128,6 +129,15 @@ static int ext_type(const char *path)
     if (ends_ci(path, ".bz2")) return ARC_BZ;
     if (ends_ci(path, ".zst")) return ARC_ZST;
     return ends_ci(path, ".xz") ? ARC_XZ : 0;
+}
+
+/* a disc image has its primary descriptor in sector 16, behind a system area that is often all zeros (which no other format may be asked about); the offset is put back to `back` */
+static bool is_disc_image(int fd, int64_t size, intptr_t back)
+{
+    uint8_t vd[8];
+    if (size < 0x8000 + 2048 || os_lseek(fd, 0x8000, 0) != 0x8000) return false;
+    bool ok = sys_read_retry(fd, vd, sizeof vd) == (intptr_t)sizeof vd && arc_iso_plausible(vd, sizeof vd);
+    return os_lseek(fd, back, 0) == back && ok;                                  /* classify() reads on from where the head ended */
 }
 
 int arc_detect_file(const char *path)
@@ -141,7 +151,7 @@ int arc_detect_file(const char *path)
     int kind = -1;
     if (os_fstat((int)fd, &st) == 0 && (st.mode & S_IFMT) == S_IFREG && st.size > 0) {
         intptr_t n = sys_read_retry((int)fd, head, sizeof head);
-        if (n > 0) kind = classify((int)fd, head, (size_t)n, by_ext);
+        if (n > 0) kind = is_disc_image((int)fd, st.size, n) ? ARC_ISO : classify((int)fd, head, (size_t)n, by_ext);
     }
     (void)os_close((int)fd);
     return kind < 0 ? fallback : kind;

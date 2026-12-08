@@ -94,6 +94,9 @@ C_SRCS := \
 	src/fs/arc_index.c \
 	src/fs/arc_tar.c \
 	src/fs/arc_oci.c \
+	src/fs/arc_iso_name.c \
+	src/fs/arc_iso_rr.c \
+	src/fs/arc_iso.c \
 	src/fs/arc_ar.c \
 	src/fs/arc_cpio_hdr.c \
 	src/fs/arc_cpio.c \
@@ -426,6 +429,7 @@ test-serial: $(TARGET)
 	python3 tests/test_c_arc_cpio.py
 	python3 tests/test_c_arc_rpm.py
 	python3 tests/test_c_arc_oci.py
+	python3 tests/test_c_arc_iso.py
 	python3 tests/test_c_arc_zip.py
 	python3 tests/test_c_arc_vfs.py
 	python3 tests/test_c_arc_detect.py

@@ -7,7 +7,7 @@
 - **Structs (`.struct`)**: 16
 - **OOP Classes (`CLASS_BEGIN`)**: 25
 - **Vtable Contracts (`VTBL_*`)**: 3
-- **Exported `.global` Symbols**: 743
+- **Exported `.global` Symbols**: 750
 
 ## Structs (`include/*.inc`)
 
@@ -408,6 +408,16 @@
   - `arc_idx_find_raw` — `const ArcItem *arc_idx_find_raw(const ArcIndex *x, const char *raw, size_t len)`
   - `arc_idx_find` — `const ArcItem *arc_idx_find(const ArcIndex *x, const char *path)`
   - `arc_idx_list` — `int arc_idx_list(const ArcIndex *x, const char *prefix, ArcListFn fn, void *ctx)`
+- **`src/fs/arc_iso.c`**
+  - `arc_iso_parse` — `int arc_iso_parse(ArcIndex *x, const uint8_t *data, uint64_t len, ArcParseInfo *info)`
+  - `arc_iso_plausible` — `bool arc_iso_plausible(const uint8_t *vd, size_t n)`
+- **`src/fs/arc_iso_name.c`**
+  - `iso_name_plain` — `size_t iso_name_plain(const uint8_t *id, size_t n, char *out, size_t cap)`
+  - `iso_name_ucs2` — `size_t iso_name_ucs2(const uint8_t *id, size_t n, char *out, size_t cap)`
+  - `iso_date7` — `int64_t iso_date7(const uint8_t *d)`
+- **`src/fs/arc_iso_rr.c`**
+  - `iso_rr_has_sp` — `bool iso_rr_has_sp(const uint8_t *su, size_t n, unsigned *skip)`
+  - `iso_rr_scan` — `void iso_rr_scan(const uint8_t *data, uint64_t len, uint64_t bs, const uint8_t *su, size_t n, IsoRr *rr)`
 - **`src/fs/arc_limits.c`**
   - `arc_limits_set` — `void arc_limits_set(uint32_t open_max_mb, uint32_t mem_limit_mb, uint32_t bomb_ratio)`
 - **`src/fs/arc_oci.c`**

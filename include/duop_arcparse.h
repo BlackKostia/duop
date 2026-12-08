@@ -41,3 +41,8 @@ intptr_t arc_rpm_decode(const void *src, uint64_t len, uint64_t max_out, const C
 bool arc_rpm_plausible(const uint8_t *h, size_t n);            /* the head of a file is an rpm lead */
 /* the whiteouts of a container image layer in a tar index (after arc_tar_parse): ".wh.<name>" becomes <name> flagged ARC_F_WHITEOUT | ARC_F_SPECIAL, ".wh..wh..opq" stays. */
 void arc_oci_mark(ArcIndex *x);
+/* ISO 9660 (.iso): the tree of the primary descriptor with Rock Ridge names / permissions / symlinks when announced, else Joliet, else the plain names; members in place. Iterative, each folder
+ * extent is read once. 0, -EINVAL (no primary descriptor, a block size that is none), -ENOMEM, -EFBIG */
+int arc_iso_parse(ArcIndex *x, const uint8_t *data, uint64_t len, ArcParseInfo *info);
+bool arc_iso_plausible(const uint8_t *vd, size_t n);           /* the 8 bytes at offset 32768 begin a primary volume descriptor */
+extern uint32_t g_iso_dirs_max;                                 /* the folders one image may have (-EFBIG beyond): 2^21, lowered by tests */
