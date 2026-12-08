@@ -190,7 +190,7 @@ size_t arc_pack_tar_header_test(uint8_t *out, size_t cap, uint64_t size, uint32_
     TarWriter *t = mem_alloc(sizeof *t);
     if (!t) return 0;
     t->out = &s;
-    PackEntry e = {name, link && link[0] ? link : nullptr, size, mtime, mode, uid, uid, type};
+    PackEntry e = {name, link && link[0] ? link : nullptr, size, mtime, mode, uid, uid, type, false};
     if (tar_begin(t, &e)) c.n = 0;
     mem_free(t);
     return c.n;

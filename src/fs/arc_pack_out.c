@@ -49,12 +49,17 @@ static int gz_header(PackOut *o, uint32_t level)
     return (int)o->file.write(o, h, sizeof h);
 }
 
-int pack_out_open(PackOut *o, const char *dst, uint32_t format, uint32_t level)
+enum { ESTALE_ = 116 };                                            /* the archive being rewritten changed meanwhile */
+
+void (*g_pack_before_commit)(const char *dst);
+
+int pack_out_open(PackOut *o, const char *dst, uint32_t format, uint32_t level, const FileStat *replace)
 {
     mem_zero(o, sizeof *o);
     o->fd = -1;
+    o->replace = replace;
     FileStat st;
-    if (os_statat(AT_FDCWD, dst, &st, 0) == 0) return -EEXIST;
+    if (!replace && os_statat(AT_FDCWD, dst, &st, 0) == 0) return -EEXIST;
     if (str_len(dst) + 32 >= PATH_MAX) return -ENAMETOOLONG;
     str_copy(o->dst, dst, PATH_MAX);
     char dir[PATH_MAX];
@@ -98,6 +103,19 @@ int pack_out_open(PackOut *o, const char *dst, uint32_t format, uint32_t level)
     return gz_header(o, level);
 }
 
+/* the rewritten archive takes the place of the old one - only while the old one is still the file that was read */
+static int replace_dst(PackOut *o)
+{
+    if (g_pack_before_commit) g_pack_before_commit(o->dst);
+    FileStat now;
+    const FileStat *was = o->replace;
+    if (os_statat(AT_FDCWD, o->dst, &now, 0) < 0 || now.dev != was->dev || now.ino != was->ino || now.size != was->size || now.mtime != was->mtime ||
+        now.mtime_nsec != was->mtime_nsec)
+        return -ESTALE_;
+    intptr_t m = os_renameat2(AT_FDCWD, o->part, AT_FDCWD, o->dst, 0);
+    return (int)m;
+}
+
 int pack_out_close(PackOut *o, bool commit)
 {
     int r = 0;
@@ -113,10 +131,12 @@ int pack_out_close(PackOut *o, bool commit)
     o->def = nullptr;
     zstd_enc_free(o->zst);
     o->zst = nullptr;
+    if (commit && !r && o->replace && os_fchmodat(AT_FDCWD, o->part, o->replace->mode & 07777) < 0) r = -EIO;   /* the archive keeps its permissions */
     if (commit && !r && os_fsync(o->fd) < 0) r = -EIO;
     if (o->fd >= 0 && os_close(o->fd) < 0 && !r && commit) r = -EIO;
     o->fd = -1;
-    if (commit && !r) {
+    if (commit && !r && o->replace) r = replace_dst(o);
+    else if (commit && !r) {
         intptr_t m = os_renameat2(AT_FDCWD, o->part, AT_FDCWD, o->dst, RENAME_NOREPLACE);
         if (m == -EINVAL) {                                         /* a file system without RENAME_NOREPLACE: look first */
             FileStat st;

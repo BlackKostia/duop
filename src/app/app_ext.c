@@ -111,6 +111,9 @@ intptr_t App_close_dialog_ext(App *app, Dialog *dlg, FilePane *pane, DirModel *m
     case OP_VIEWAS: App_view_as_done(app, (ViewAsDialog *)dlg); break;
     case OP_UNPACK: App_unpack_confirm(app, (const char *)((InputDialog *)dlg)->buf); break;
     case OP_PACK: App_pack_confirm(app, (const char *)((InputDialog *)dlg)->buf); break;
+    case OP_ARCDEL: App_arc_delete_confirm(app); break;
+    case OP_ARCREN: App_arc_rename_confirm(app, (const char *)((InputDialog *)dlg)->buf); break;
+    case OP_ARCADD: App_arc_add_confirm(app); break;
     default: break;
     }
     return 0;

@@ -105,12 +105,11 @@ def test_archive_member_errors(exe: Path) -> None:
 
 
 def test_archive_pane_commands(exe: Path) -> None:
-    """In an archive pane F5 hands over to the unpack command; F6 and F8 are refused with the read-only message (C side only)."""
+    """In an archive pane F5 hands over to the unpack command, F6 to renaming and F8 to deleting in the archive (app_arc_edit.c; C side only)."""
     out = H.run_impl("x86_64", exe, "c", stdin=b"A 0\nA 1\nA 2\n").stdout.decode()
-    assert out.count("call App_cmd_unpack") == 1, out
-    assert out.count("Archive is read-only") == 2, out
-    assert "call App_set_status" in out and "call InputDialog_new" not in out, out
-    print("[PASS] AC1c. F5 in an archive pane is the unpack command; F6 / F8 there are refused as read-only")
+    assert out.count("call App_cmd_unpack") == 1 and out.count("call App_cmd_arc_rename") == 1 and out.count("call App_cmd_arc_delete") == 1, out
+    assert "Alt+F5 packs real files" not in out and "call InputDialog_new" not in out and "call ConfirmDialog_new" not in out, out
+    print("[PASS] AC1c. in an archive pane F5 is the unpack command, F6 renames and F8 deletes in the archive")
 
 
 def test_asm_abi_bug(exe: Path) -> None:

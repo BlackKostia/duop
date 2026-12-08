@@ -331,6 +331,21 @@ i18n_keys:
     LK cli_arc_cancelled, LangStrings.cli_arc_cancelled
     LK cli_arc_bad_name, LangStrings.cli_arc_bad_name
     LK cli_arc_bad_option, LangStrings.cli_arc_bad_option
+    LK arc_edit_title_del, LangStrings.arc_edit_title_del
+    LK arc_edit_msg_del, LangStrings.arc_edit_msg_del
+    LK arc_edit_title_ren, LangStrings.arc_edit_title_ren
+    LK arc_edit_prm_ren, LangStrings.arc_edit_prm_ren
+    LK arc_edit_title_add, LangStrings.arc_edit_title_add
+    LK arc_edit_msg_add, LangStrings.arc_edit_msg_add
+    LK arc_edit_done, LangStrings.arc_edit_done
+    LK arc_edit_kept, LangStrings.arc_edit_kept
+    LK arc_edit_rofmt, LangStrings.arc_edit_rofmt
+    LK arc_edit_nested, LangStrings.arc_edit_nested
+    LK arc_edit_stale, LangStrings.arc_edit_stale
+    LK arc_edit_damaged, LangStrings.arc_edit_damaged
+    LK arc_edit_unsup, LangStrings.arc_edit_unsup
+    LK arc_edit_exists, LangStrings.arc_edit_exists
+    LK task_title_arcedit, LangStrings.task_title_arcedit
     .short 0xFFFF
 .if lk_slots * 8 != LangStrings._size
     .error "i18n_keys: every LangStrings slot needs exactly one key"

@@ -41,7 +41,7 @@ int duop_main(int argc, char **argv, char **envp, const uintptr_t *auxv)
         char *f[256];
         int n = split_tabs(line, f, 256);
         if (n >= 8 && f[0][0] == 'P') {
-            ArcPackOpts o = {(uint32_t)num(f[2]), (uint32_t)num(f[3]), (uint32_t)num(f[4]), 0, (int64_t)num(f[5]), have_excl ? excl : nullptr};
+            ArcPackOpts o = {(uint32_t)num(f[2]), (uint32_t)num(f[3]), (uint32_t)num(f[4]), 0, (int64_t)num(f[5]), have_excl ? excl : nullptr, nullptr, nullptr};
             size_t k = 0;
             for (const char *p = f[6]; *p; p++) names[k++] = *p;
             names[k++] = 0;

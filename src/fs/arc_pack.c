@@ -132,10 +132,26 @@ static int begin(Pack *p, const PackEntry *e) { return p->tar ? tar_begin(p->tar
 static int data(Pack *p, const uint8_t *b, size_t n) { return p->tar ? tar_data(p->tar, b, n) : zip_data(p->zip, b, n); }
 static int end(Pack *p) { return p->tar ? tar_end(p->tar) : zip_end(p->zip); }
 
+int arc_pack_put(Pack *p, const PackEntry *e) { return begin(p, e); }
+int arc_pack_put_data(Pack *p, const uint8_t *b, size_t n) { return data(p, b, n); }
+int arc_pack_put_end(Pack *p) { return end(p); }
+
+/* editing: a name the archive already holds is not added (its folder is still walked) */
+static bool taken(Pack *p, size_t n)
+{
+    const ArcPackEdit *ed = p->o->edit;
+    if (!ed || !ed->taken) return false;
+    char c = p->ent[n];
+    p->ent[n] = 0;
+    bool t = ed->taken(ed->ctx, p->ent);
+    p->ent[n] = c;
+    return t;
+}
+
 static int put_dir(Pack *p, const FileStat *st)
 {
     if (p->dry) return 0;
-    PackEntry e = {p->ent, nullptr, 0, 0, 0, 0, 0, '5'};
+    PackEntry e = {p->ent, nullptr, 0, 0, 0, 0, 0, '5', false};
     meta(p, st, &e, '5');
     int r = begin(p, &e);
     if (!r) r = end(p);
@@ -149,7 +165,7 @@ static int put_link(Pack *p, int dfd, const char *name, const FileStat *st)
     if (n < 0) return skip(p, n);
     p->link[n] = 0;
     if (p->dry) return 0;
-    PackEntry e = {p->ent, p->link, (uint64_t)n, 0, 0, 0, 0, '2'};
+    PackEntry e = {p->ent, p->link, (uint64_t)n, 0, 0, 0, 0, '2', false};
     meta(p, st, &e, '2');
     int r = begin(p, &e);
     if (!r && p->zip) r = data(p, (const uint8_t *)p->link, (size_t)n);
@@ -163,7 +179,7 @@ static int put_hardlink(Pack *p, const FileStat *st, const char *first)
 {
     if (p->dry) return 0;
     (void)str_copy(p->link, first, sizeof p->link);
-    PackEntry e = {p->ent, p->link, 0, 0, 0, 0, 0, '1'};
+    PackEntry e = {p->ent, p->link, 0, 0, 0, 0, 0, '1', false};
     meta(p, st, &e, '1');
     int r = begin(p, &e);
     if (!r) r = end(p);
@@ -190,7 +206,7 @@ static int put_file(Pack *p, int dfd, const char *name, const FileStat *st)
         p->r->changed++;
         return skip(p, -EAGAIN);
     }
-    PackEntry e = {p->ent, nullptr, (uint64_t)now.size, 0, 0, 0, 0, '0'};
+    PackEntry e = {p->ent, nullptr, (uint64_t)now.size, 0, 0, 0, 0, '0', false};
     meta(p, &now, &e, '0');
     fs_progress_begin(p->ent);
     int r = begin(p, &e);
@@ -256,10 +272,15 @@ static int visit(Pack *p, int dfd, const char *name)
         p->r->excluded += !p->dry;                                   /* counted once, in the pass that writes */
         return 0;
     }
+    bool have = taken(p, base + nl);
+    if (have && type != S_IFDIR) {
+        p->r->kept += !p->dry;
+        return 0;
+    }
     if (type == S_IFDIR) {
         p->ent[base + nl] = '/';
         p->ent[base + nl + 1] = 0;
-        r = put_dir(p, &st);
+        r = have ? 0 : put_dir(p, &st);
         if (r) return r;
         int before = p->depth;
         r = push_dir(p, dfd, name, base);
@@ -279,8 +300,7 @@ static int visit(Pack *p, int dfd, const char *name)
 static int walk(Pack *p, int base_fd, const char *names, uint32_t count)
 {
     int rc = 0;
-    p->plen = 0;
-    p->path[0] = 0;
+    p->plen = str_copy(p->path, p->o->prefix ? p->o->prefix : "", sizeof p->path);
     for (uint32_t k = 0; !rc && k < count; k++, names += str_len(names) + 1) {
         rc = visit(p, base_fd, names);
         while (!rc && p->depth > 0) {
@@ -328,8 +348,12 @@ static void publish_totals(const Pack *p)
 static int run(Pack *p, int base_fd, const char *names, uint32_t count, uint32_t format)
 {
     p->dry = true;
-    int rc = walk(p, base_fd, names, count);
+    int rc = count ? walk(p, base_fd, names, count) : 0;
     if (rc) return rc;
+    if (p->o->edit) {                                                /* the members the edit keeps count too */
+        p->tot_files += p->o->edit->total_files;
+        p->tot_bytes += p->o->edit->total_bytes;
+    }
     publish_totals(p);
     pack_links_free(&p->links);                                      /* the dry pass filled it: the writing pass starts over */
     p->dry = false;
@@ -343,7 +367,8 @@ static int run(Pack *p, int base_fd, const char *names, uint32_t count, uint32_t
         if (!p->tar) return -ENOMEM;
         p->tar->out = &p->out.top;
     }
-    rc = walk(p, base_fd, names, count);
+    if (p->o->edit) rc = p->o->edit->copy(p->o->edit->ctx, p);         /* what the old archive keeps comes first */
+    if (!rc && count) rc = walk(p, base_fd, names, count);
     if (!rc) rc = p->tar ? tar_finish(p->tar) : zip_finish(p->zip);
     return rc;
 }
@@ -351,26 +376,26 @@ static int run(Pack *p, int base_fd, const char *names, uint32_t count, uint32_t
 intptr_t arc_pack(const char *dst, const char *names, uint32_t count, const ArcPackOpts *o, ArcPackReport *r)
 {
     mem_zero(r, sizeof *r);
-    if (o->format > ARC_PACK_TZST || !count) return -EINVAL;
-    intptr_t base = os_openat(AT_FDCWD, names, O_RDONLY | O_DIRECTORY | O_CLOEXEC, 0);
-    if (os_is_err(base)) return base;
+    if (o->format > ARC_PACK_TZST || (!count && !o->edit)) return -EINVAL;
+    intptr_t base = count ? os_openat(AT_FDCWD, names, O_RDONLY | O_DIRECTORY | O_CLOEXEC, 0) : -1;
+    if (count && os_is_err(base)) return base;
     Pack *p = mem_alloc(sizeof *p);
     if (!p) {
-        (void)os_close((int)base);
+        if (base >= 0) (void)os_close((int)base);
         return -ENOMEM;
     }
     p->buf = mem_alloc(READ_BUF);
     if (!p->buf) {
         mem_free(p);
-        (void)os_close((int)base);
+        if (base >= 0) (void)os_close((int)base);
         return -ENOMEM;
     }
     ArcPackOpts opts = *o;
     if (opts.level > 9) opts.level = 6;
     p->o = &opts;
     p->r = r;
-    int rc = pack_out_open(&p->out, dst, opts.format, opts.level);
-    if (!rc) rc = run(p, (int)base, names + str_len(names) + 1, count, opts.format);
+    int rc = pack_out_open(&p->out, dst, opts.format, opts.level, o->edit ? &o->edit->lock : nullptr);
+    if (!rc) rc = run(p, (int)base, count ? names + str_len(names) + 1 : nullptr, count, opts.format);
     if (p->out.fd >= 0 || p->out.def || p->out.zst) {
         int cr = pack_out_close(&p->out, rc == 0);
         if (!rc) rc = cr;
@@ -381,6 +406,6 @@ intptr_t arc_pack(const char *dst, const char *names, uint32_t count, const ArcP
     mem_free(p->tar);
     mem_free(p->buf);
     mem_free(p);
-    (void)os_close((int)base);
+    if (base >= 0) (void)os_close((int)base);
     return rc;
 }

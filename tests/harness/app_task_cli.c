@@ -189,6 +189,7 @@ void App_reload_panes(App *app, const char *focus)
 
 void App_arc_open_done(App *app, int64_t result);                /* the background archive open: not part of the frozen assembly (tests/test_arc_open_ui.py) */
 void App_arc_open_done(App *app, int64_t result) { (void)app; (void)result; }
+void App_arc_edit_done(App *app, int64_t result) { (void)app; (void)result; }     /* archive editing: not part of the frozen assembly (tests/test_arc_edit_ui.py) */
 
 void App_close_dialog(App *app, int result)
 {

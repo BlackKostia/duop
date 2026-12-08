@@ -26,7 +26,7 @@ MUTANTS: list[tuple[str, str, str]] = [
     ("dos year", "if (year > 2107) year = 2107;", "if (year > 2106) year = 2106;"),
     ("dos time", "*dt = (uint16_t)(rem / 3600 << 11 | rem % 3600 / 60 << 5 | rem % 60 / 2);", "*dt = (uint16_t)(rem / 3600 << 11 | rem % 3600 / 60 << 5 | rem % 60);"),
     ("zip64 entry", "c->z64 = expect >= ARC_PACK_ZIP64_AT;", "c->z64 = expect > ARC_PACK_ZIP64_AT;"),
-    ("zip method", "c->method = z->level > 0 && !dir && expect > 0 ? 8 : 0;", "c->method = z->level > 0 && !dir ? 8 : 0;"),
+    ("zip method", "c->method = z->level > 0 && !dir && expect > 0 && !e->stored ? 8 : 0;", "c->method = z->level > 0 && !dir && !e->stored ? 8 : 0;"),
     ("zip attr", "(link ? 0120000u : dir ? 040000u : 0100000u) | (e->mode & 07777)", "(link ? 0100000u : dir ? 040000u : 0100000u) | (e->mode & 07777)"),
     ("zip descriptor", "put64(d + 8, c->csize);\n        put64(d + 16, c->usize);", "put64(d + 8, c->usize);\n        put64(d + 16, c->csize);"),
     ("zip central sizes", "put64(zx + zn, c->usize);\n        put64(zx + zn + 8, c->csize);", "put64(zx + zn, c->csize);\n        put64(zx + zn + 8, c->usize);"),

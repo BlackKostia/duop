@@ -203,6 +203,7 @@ enum {
     OP_NEWFILE = 6, OP_FILTER = 7, OP_GOTO = 8, OP_CHMOD = 9, OP_PROGRESS = 10, OP_QUIT = 11,
     OP_USERMENU = 12, OP_BOOKMARKS = 13, OP_FRECENCY = 14, OP_CONFLICT = 15, OP_SEARCH = 16,
     OP_INFO = 17, OP_SYMLINK = 18, OP_HARDLINK = 19, OP_PALETTE = 20, OP_FUZZY = 21, OP_VIEWAS = 22, OP_UNPACK = 23, OP_PACK = 24,
+    OP_PKG_INSTALL = 25, OP_ARCDEL = 26, OP_ARCREN = 27, OP_ARCADD = 28,      /* 25: the package install line (pkg_dialog.c); 26..: C only, not in classes.inc */
 };
 enum { PV_MODE_AUTO = 0, PV_MODE_IMAGE = 1, PV_MODE_HEX = 2, PV_MODE_TEXT = 3 };
 /* Configurable action IDs (config.inc: ACT_*) */

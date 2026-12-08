@@ -311,7 +311,7 @@ en_pkg_err:            .asciz " Package operation failed "
 en_pkg_tab_inst:       .asciz " Installed "
 en_pkg_tab_avail:      .asciz " Available "
 en_arc_truncated:      .asciz "Archive is damaged or incomplete: showing what could be read"
-en_arc_readonly:       .asciz "Archive is read-only: copy, move and delete are not available inside it"
+en_arc_readonly:        .asciz "Alt+F5 packs real files: to add files to this archive, use F5 in the other pane"
 en_arc_member_unsupported: .asciz "This archive member is encrypted or uses an unsupported compression method"
 en_arc_member_bad:     .asciz "Cannot read this archive member: its data is damaged or fails the checksum"
 en_app_title_unpack: .asciz "Unpack"
@@ -365,6 +365,21 @@ en_cli_arc_damaged:     .asciz "The archive is damaged or ends early: what could
 en_cli_arc_cancelled:   .asciz "Interrupted: nothing half-done is left behind"
 en_cli_arc_bad_name:    .asciz "Names to pack must be relative and stay inside the folder (use -C FOLDER): %1"
 en_cli_arc_bad_option:  .asciz "Wrong option or argument: %1 (duop a --help)"
+en_arc_edit_title_del:  .asciz "Delete from the archive"
+en_arc_edit_msg_del:    .asciz "Delete from the archive (it is written again):"
+en_arc_edit_title_ren:  .asciz "Rename in the archive"
+en_arc_edit_prm_ren:    .asciz "New name (a '/' moves it into a folder of the archive):"
+en_arc_edit_title_add:  .asciz "Add to the archive"
+en_arc_edit_msg_add:    .asciz "Add to the archive (names it holds are kept):"
+en_arc_edit_done:       .asciz "Archive updated"
+en_arc_edit_kept:       .asciz "Archive updated; already in it and kept: "
+en_arc_edit_rofmt:      .asciz "This archive cannot be changed: only .tar, .tar.gz, .tar.zst and .zip are written back"
+en_arc_edit_nested:     .asciz "An archive inside an archive cannot be changed: unpack it first"
+en_arc_edit_stale:      .asciz "The archive changed while it was being written again: it was left as it is"
+en_arc_edit_damaged:    .asciz "The archive is damaged: it is not written again, so nothing in it is lost"
+en_arc_edit_unsup:      .asciz "The archive holds members that cannot be written back (devices, encrypted or unknown compression)"
+en_arc_edit_exists:     .asciz "That name is already in the archive"
+en_task_title_arcedit:  .asciz "Updating the archive"
 
 .align 8
 .global lang_en_table
@@ -423,6 +438,7 @@ lang_en_table:
     .quad en_dlg_lbl_archive, en_task_queued, en_err_verify
     .quad en_pack_lbl_level, en_pack_lbl_exclude, en_pack_lvl_store, en_pack_lvl_fast, en_pack_lvl_normal, en_pack_lvl_best
     .quad en_cli_arc_usage, en_cli_arc_unpacked, en_cli_arc_tested, en_cli_arc_test_bad, en_cli_arc_created, en_cli_arc_kept, en_cli_arc_skipped, en_cli_arc_excluded, en_cli_arc_damaged, en_cli_arc_cancelled, en_cli_arc_bad_name, en_cli_arc_bad_option
+    .quad en_arc_edit_title_del, en_arc_edit_msg_del, en_arc_edit_title_ren, en_arc_edit_prm_ren, en_arc_edit_title_add, en_arc_edit_msg_add, en_arc_edit_done, en_arc_edit_kept, en_arc_edit_rofmt, en_arc_edit_nested, en_arc_edit_stale, en_arc_edit_damaged, en_arc_edit_unsup, en_arc_edit_exists, en_task_title_arcedit
 .if (. - lang_en_table) != LangStrings._size
     .error "lang_en_table size does not match LangStrings._size"
 .endif

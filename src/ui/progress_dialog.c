@@ -77,6 +77,7 @@ const char *ProgressDialog_title_for(int op)
     if (op == TASK_OP_ARCTEST) return ls->s[LS_task_title_arctest];
     if (op == TASK_OP_PACK) return ls->s[LS_task_title_pack];
     if (op == TASK_OP_ARCOPEN) return ls->s[LS_task_title_arcopen];
+    if (op == TASK_OP_ARCEDIT) return ls->s[LS_task_title_arcedit];
     return ls->s[LS_task_title_copy];
 }
 

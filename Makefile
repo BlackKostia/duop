@@ -87,6 +87,7 @@ C_SRCS := \
 	src/fs/arc_pack.c \
 	src/fs/arc_pack_out.c \
 	src/fs/arc_pack_sel.c \
+	src/fs/arc_edit.c \
 	src/fs/deflate.c \
 	src/fs/deflate_huff.c \
 	src/fs/huff_len.c \
@@ -263,6 +264,7 @@ C_SRCS := \
 	src/app/app_arc.c \
 	src/app/app_arc_cmds.c \
 	src/app/app_arc_open.c \
+	src/app/app_arc_edit.c \
 	src/app/app_pack_cmds.c \
 	src/app/app_view.c \
 	src/app/app_toggles.c \
@@ -439,6 +441,8 @@ test-serial: $(TARGET)
 	python3 tests/test_c_deflate.py
 	python3 tests/test_c_zstd_enc.py
 	python3 tests/test_c_arc_pack_sel.py
+	python3 tests/test_c_arc_edit.py
+	python3 tests/test_arc_edit_ui.py
 	python3 tests/test_c_arc_pack.py
 	python3 tests/test_c_arc_zstd.py
 	python3 tests/test_c_arc_xz.py

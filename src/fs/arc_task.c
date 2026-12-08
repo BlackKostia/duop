@@ -8,6 +8,7 @@
  * and level + 1 (bits 4-7; 0: the default 6); see arc_pack.c. TASK_OP_ARCOPEN: see arc_open_task.c. */
 #include "duop_arclimits.h"
 #include "duop_arcpack.h"
+#include "duop_arcedit.h"
 #include "duop_arcunpack.h"
 #include "duop_arcvfs.h"
 #include "duop_oop.h"
@@ -28,7 +29,7 @@ intptr_t arc_task_run(const TaskJob *job, TaskShared *shm)
         __builtin_memcpy(names + bl, job->names, job->names_len);
         for (uint32_t k = 0; k < job->count && used < job->names_len; k++) used += str_len(job->names + used) + 1;
         uint32_t lv = (job->join_dst >> 4) & 15;
-        ArcPackOpts po = {job->join_dst & 3, lv ? lv - 1 : 6, 0, 0, 0, used < job->names_len ? names + bl + used : nullptr};
+        ArcPackOpts po = {job->join_dst & 3, lv ? lv - 1 : 6, 0, 0, 0, used < job->names_len ? names + bl + used : nullptr, nullptr, nullptr};
         ArcPackReport pr;
         rc = arc_pack(job->dst, names, job->count, &po, &pr);
         shm->skipped = pr.skipped;
@@ -36,6 +37,13 @@ intptr_t arc_task_run(const TaskJob *job, TaskShared *shm)
         return rc;
     }
     if (job->op == TASK_OP_ARCOPEN) return arc_open_decode(job, shm);   /* a compressed archive unpacked for browsing (arc_open_task.c) */
+    if (job->op == TASK_OP_ARCEDIT) {                                /* delete / rename / add: the archive written again (arc_edit.c) */
+        ArcEditOpts eo = {job->join_dst & 3, 6, job->names, job->count, job->dst};
+        ArcEditReport er;
+        rc = arc_edit(job->src_dir, &eo, &er);
+        shm->skipped = er.pack.kept + er.pack.skipped;
+        return rc;
+    }
     if (job->op == TASK_OP_ARCTEST) {
         rc = arc_test(job->src_dir, &r);
     } else {

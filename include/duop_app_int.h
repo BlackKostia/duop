@@ -86,6 +86,14 @@ void App_cmd_pack(App *app);                                  /* Alt+F5: ask for
 void App_pack_confirm(App *app, const char *path);           /* the dialog confirmed: start the TaskWorker pack */
 void App_cmd_arctest(App *app);                               /* Alt+Shift+F9: decode and verify every member, write nothing */
 void App_unpack_confirm(App *app, const char *dst);           /* the Unpack dialog was confirmed */
+/* changing an archive from its pane (app_arc_edit.c): F8 / F6 in it, F5 into it from a real folder; the confirmations; the end of the task */
+void App_cmd_arc_delete(App *app);
+void App_cmd_arc_rename(App *app);
+void App_cmd_arc_add(App *app);
+void App_arc_delete_confirm(App *app);
+void App_arc_rename_confirm(App *app, const char *text);
+void App_arc_add_confirm(App *app);
+void App_arc_edit_done(App *app, int64_t result);
 void App_task_launch(App *app, const struct TaskJob *job);           /* fs_task_start + the UI state of a running task (app_task.c) */
 void App_task_enqueue(App *app, const struct TaskJob *job);          /* a job started while one runs waits its turn (app_task_queue.c) */
 void App_task_queue_next(App *app);                                  /* a task ended: start the oldest waiting job */

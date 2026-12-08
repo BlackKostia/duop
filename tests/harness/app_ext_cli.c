@@ -163,6 +163,9 @@ void App_cmd_unpack(App *app) { sc_put("call App_cmd_unpack "); sc_num(app != nu
 void App_cmd_arctest(App *app) { sc_put("call App_cmd_arctest "); sc_num(app != nullptr); sc_nl(); }
 void App_cmd_pack(App *app) { sc_put("call App_cmd_pack "); sc_num(app != nullptr); sc_nl(); }
 void App_pack_confirm(App *app, const char *dst) { sc_put("call App_pack_confirm "); sc_num(app != nullptr); sc_put(" d=|"); sc_put(dst); sc_put("|"); sc_nl(); }
+void App_arc_delete_confirm(App *app) { sc_put("call App_arc_delete_confirm "); sc_num(app != nullptr); sc_nl(); }      /* archive editing: no asm counterpart */
+void App_arc_rename_confirm(App *app, const char *t) { sc_put("call App_arc_rename_confirm "); sc_num(app != nullptr); sc_put(" t=|"); sc_put(t); sc_put("|"); sc_nl(); }
+void App_arc_add_confirm(App *app) { sc_put("call App_arc_add_confirm "); sc_num(app != nullptr); sc_nl(); }
 void App_unpack_confirm(App *app, const char *dst) { sc_put("call App_unpack_confirm "); sc_num(app != nullptr); sc_put(" d=|"); sc_put(dst); sc_put("|"); sc_nl(); }
 void App_cmd_undo(App *app) { sc_put("call App_cmd_undo "); sc_num(app != nullptr); sc_nl(); }
 void App_cmd_chmod(App *app) { sc_put("call App_cmd_chmod "); sc_num(app != nullptr); sc_nl(); }

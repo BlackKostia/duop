@@ -34,6 +34,8 @@ static intptr_t tee_write(void *ctx, const uint8_t *buf, size_t len)
             __builtin_memcpy(x->buf + x->len, buf, len);
             x->len += len;
         }
+    } else if (x && x->out) {                                                  /* into another stream */
+        r = x->out->write(x->out->ctx, buf, len);
     } else {
         r = sys_write_all(t->fd, buf, len);
         if (r > 0) r = 0;

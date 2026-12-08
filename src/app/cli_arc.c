@@ -141,7 +141,7 @@ static intptr_t job_run(CliRun *run, const CliJob *j)
         return arc_unpack(j->archive, j->dst, j->names, j->count, &o, &run->ur);
     }
     if (j->cmd == 't') return arc_test(j->archive, &run->ur);
-    ArcPackOpts po = {(uint32_t)j->format, j->level, 0, 0, 0, j->exclude};
+    ArcPackOpts po = {(uint32_t)j->format, j->level, 0, 0, 0, j->exclude, nullptr, nullptr};
     return arc_pack(j->archive, j->names, j->count, &po, &run->pr);
 }
 

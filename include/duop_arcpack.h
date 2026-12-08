@@ -26,6 +26,8 @@ typedef struct ArcPackOpts {
     uint32_t pad;
     int64_t mtime;                     /* with ARC_PACK_FIXED */
     const char *exclude;               /* "pattern\0pattern\0\0" or NULL: what to leave out (arc_pack_sel.c) */
+    const char *prefix;                /* the archive folder the names go into ("" or "a/b/"), or NULL for the top */
+    const struct ArcPackEdit *edit;    /* rewriting an existing archive (arc_edit.c), or NULL */
 } ArcPackOpts;
 
 typedef struct ArcPackReport {
@@ -35,6 +37,7 @@ typedef struct ArcPackReport {
     uint64_t changed;                  /* files whose size changed while they were read */
     int64_t first_error;               /* the -errno of the first skipped item (0: none) */
     uint64_t excluded;                 /* names left out by a pattern (an excluded folder counts once) */
+    uint64_t kept;                     /* editing: names the archive already holds, left as they are (the file is not added) */
     char first_name[256];              /* the archive path of first_error ("" when unknown), cut short when longer */
 } ArcPackReport;
 

@@ -54,6 +54,7 @@ typedef struct ArcXfer {
     uint8_t *buf;
     size_t cap, len;
     intptr_t sink_err;              /* out: the failure of the write or of progress() - the data was fine, the destination is not */
+    const CodecSink *out;           /* when set (and no buf): the bytes go here instead of fd (arc_edit.c streams them into the new archive) */
 } ArcXfer;
 intptr_t arc_extract_to(const ArcSource *s, const ArcItem *it, int fd, ArcXfer *x);   /* as arc_extract_item; x may be NULL */
 /* writes the bytes of a regular member to fd, streaming: -EINVAL (not a plain member / damaged), -EACCES (encrypted), -EOPNOTSUPP (links, or a
@@ -86,3 +87,6 @@ intptr_t arc_open_decode(const TaskJob *job, TaskShared *shm);          /* the w
 
 const char *arc_vfs_sub(const DirModel *m);   /* the folder of a model in virtual_mode 2 */
 const char *arc_vfs_orig(const DirModel *m);  /* the real directory the archive was entered from */
+const char *arc_vfs_file(const DirModel *m, bool *nested);   /* the real archive file at the top of the pane's chain; *nested: the pane is inside a member */
+int arc_leave_model(DirModel *m);              /* out of every archive to the real folder: the cursor (on the archive file), -1 when not in one */
+bool arc_vfs_goto(DirModel *m, const char *sub);   /* show folder sub ("a/b/") of the archive again when it still exists: true when it did */

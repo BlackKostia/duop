@@ -138,6 +138,15 @@ static void open_transfer_dlg(App *app, uint32_t op_tag)
         App_cmd_unpack(app);
         return;
     }
+    if (op_tag == OP_MOVE && m->virtual_mode == 2) {                 /* F6 inside an archive renames the entry (app_arc_edit.c) */
+        App_cmd_arc_rename(app);
+        return;
+    }
+    if (op_tag == OP_COPY && m->virtual_mode == 0 &&
+        ((DirModel *)(uintptr_t)get_inactive_pane(app)->model)->virtual_mode == 2) {   /* F5 towards an archive pane adds to it */
+        App_cmd_arc_add(app);
+        return;
+    }
     if (refuse_in_archive(app, m)) return;
     if (DirModel_count_selected(m, nullptr) == 0) {
         FileEntry *fe = FilePane_get_selected_entry(pane);
@@ -163,6 +172,10 @@ void App_cmd_delete(App *app)
 {
     FilePane *pane = (FilePane *)(uintptr_t)app->active_pane;
     DirModel *m = (DirModel *)(uintptr_t)pane->model;
+    if (m->virtual_mode == 2) {                                      /* F8 inside an archive deletes from it (app_arc_edit.c) */
+        App_cmd_arc_delete(app);
+        return;
+    }
     if (refuse_in_archive(app, m)) return;
     size_t cnt = DirModel_count_selected(m, nullptr);
     const LangStrings *lang = i18n_get();

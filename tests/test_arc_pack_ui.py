@@ -6,7 +6,7 @@ AK1 marked entries and a folder: Alt+F5, Enter -> <other pane>/<name>.tar.zst (t
     `zstd -t` accepts it, the status says it was created
 AK2 one entry under the cursor gives its own name as the default; the name can be edited: ".zip" makes a zip, ".tar.gz" a gzip tar
 AK3 an archive that exists is not replaced: "already exists", the file is untouched;  AK4 an unknown extension: the message lists the formats, nothing is made
-AK5 inside an archive pane: the read-only message;  AK6 on ".." and with nothing to pack: a message, no dialog
+AK5 inside an archive pane: Alt+F5 says it packs real files (F5 from the other pane adds);  AK6 on ".." and with nothing to pack: a message, no dialog
 AK7 the dialog's other rows: Tab to "Compression", Left to "store" (raw zstd blocks), Tab to "Leave out", "*.bin": the archive holds no .bin and is
     not compressed; AK8 the next Alt+F5 shows the same level and patterns;  AK9 a mouse click on the level row steps the level, on a row focuses it
 """
@@ -166,10 +166,10 @@ def test_refusals():
         c.keys(DOWN, ENTER, wait=0.4)                              # into a.zip
         wait_for(c.sess, "x.txt")
         c.keys(ALT_F5, wait=0.4)
-        wait_for(c.sess, "read-only")
+        wait_for(c.sess, "Alt+F5 packs real files")
     finally:
         c.close()
-    print("[PASS] AK5/AK6. '..' gives 'Nothing to pack', an archive pane gives the read-only message; no dialog opens")
+    print("[PASS] AK5/AK6. '..' gives 'Nothing to pack', an archive pane says Alt+F5 packs real files; no dialog opens")
 
 
 def main():

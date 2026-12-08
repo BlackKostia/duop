@@ -248,7 +248,7 @@ intptr_t arc_test(const char *archive, ArcUnpackReport *r)
                 if (it->flags & (ARC_F_DIR | ARC_F_SYMLINK | ARC_F_HARDLINK | ARC_F_SPECIAL | ARC_F_UNSAFE)) continue;
                 if (fs_progress_cancelled()) { rc = -ECANCELED; break; }
                 fs_progress_begin(arc_item_name(&u->idx, it));
-                ArcXfer x = {arc_xfer_progress, nullptr, nullptr, 0, 0, 0};
+                ArcXfer x = {arc_xfer_progress, nullptr, nullptr, 0, 0, 0, nullptr};
                 intptr_t e = arc_extract_to(&u->src, it, (int)null, &x);
                 fs_progress_item();
                 if (e == 0) {

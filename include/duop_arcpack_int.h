@@ -18,8 +18,23 @@ typedef struct PackEntry {
     int64_t mtime;
     uint32_t mode;                     /* permission bits */
     uint32_t uid, gid;
-    char type;                         /* '0' file, '5' folder, '2' symlink */
+    char type;                         /* '0' file, '5' folder, '2' symlink, '1' hard link */
+    bool stored;                       /* zip: kept uncompressed (an edit keeps members that were stored so, e.g. the mimetype of an EPUB) */
 } PackEntry;
+
+/* ---- rewriting an existing archive (arc_edit.c drives arc_pack with this) ---- */
+typedef struct Pack Pack;
+typedef struct ArcPackEdit {
+    FileStat lock;                     /* dst as it was read: it is replaced only while it is still that file (else -ESTALE) */
+    int (*copy)(void *ctx, Pack *p);   /* writes what is kept of the old archive, before the names are walked: 0 or an error */
+    bool (*taken)(void *ctx, const char *path);   /* an archive path (no trailing '/') the archive keeps: that file is not added */
+    void *ctx;
+    uint64_t total_files, total_bytes; /* what copy() will write, for the progress totals */
+} ArcPackEdit;
+int arc_pack_put(Pack *p, const PackEntry *e);                         /* one entry's header (its data follows through arc_pack_put_data) */
+int arc_pack_put_data(Pack *p, const uint8_t *b, size_t n);
+int arc_pack_put_end(Pack *p);
+extern void (*g_pack_before_commit)(const char *dst);                  /* tests: runs just before the rename (NULL in the product) */
 
 /* ---- what a run leaves out and stores once (arc_pack_sel.c) ---- */
 #define PACK_LINKS_MAX (1u << 20)              /* files with hard links remembered; beyond, their other names hold the data again */
@@ -56,6 +71,7 @@ typedef struct PackOut {
     int fd;
     char part[PATH_MAX], dst[PATH_MAX];
     uint64_t dev, ino;                 /* of the temporary file: it is never packed into itself */
+    const FileStat *replace;           /* the archive being rewritten (dev, ino, size, mtime, mode), or NULL: dst must not exist */
     uint64_t bytes_out;
     int err;                           /* the first failure of the sink, kept for the caller */
     CodecSink file;                    /* raw bytes to the file */
@@ -67,5 +83,6 @@ typedef struct PackOut {
     uint64_t usize;
     bool gz_started;
 } PackOut;
-int pack_out_open(PackOut *o, const char *dst, uint32_t format, uint32_t level);      /* -EEXIST when dst exists, -errno when the file cannot be made */
+/* -EEXIST when dst exists (unless replace names the archive being rewritten), -errno when the file cannot be made */
+int pack_out_open(PackOut *o, const char *dst, uint32_t format, uint32_t level, const FileStat *replace);
 int pack_out_close(PackOut *o, bool commit);                                         /* gzip trailer / zstd end, fsync, rename (commit) or removal */

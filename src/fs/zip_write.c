@@ -99,7 +99,7 @@ int zip_begin(ZipWriter *z, const PackEntry *e)
     if (nlen > 0xFFFF) return -ENAMETOOLONG;
     uint64_t expect = link ? str_len(e->link) : e->size;
     c->z64 = expect >= ARC_PACK_ZIP64_AT;
-    c->method = z->level > 0 && !dir && expect > 0 ? 8 : 0;
+    c->method = z->level > 0 && !dir && expect > 0 && !e->stored ? 8 : 0;
     c->off = z->pos;
     c->crc = 0xFFFFFFFFu;
     c->mtime = e->mtime;

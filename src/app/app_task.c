@@ -192,6 +192,11 @@ static void task_finalize(App *app, int64_t result)
         app->need_redraw = 1;
         return;
     }
+    if (op == TASK_OP_ARCEDIT) {                                   /* app_arc_edit.c: the panes open the rewritten archive again */
+        App_arc_edit_done(app, result);
+        app->need_redraw = 1;
+        return;
+    }
     if (op == TASK_OP_TRASH) {                                     /* app_trash.c: the undo entry, or what a failure left */
         App_reload_panes(app, nullptr);
         App_trash_done(app, result);

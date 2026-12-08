@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Archive VFS is read-only until unpacking lands (docs/ARCHIVE_TOOLS_PLAN.md, phase 0).
+"""F5 / F6 / F8 in an archive pane never act on the archive file as if it were a folder (docs/ARCHIVE_TOOLS_PLAN.md, phase 0; editing: v2.28.0).
 
 F5 / F6 / F8 inside an archive pane used to open a transfer dialog whose task joined the *archive file* with the entry name
 (arc_populate sets DirModel.path to the archive), so the copy could only fail late and confusingly.
 
 ARO1 F5 on an entry of a .zip / .tar.gz opens the Unpack dialog (not Copy); Esc leaves nothing created in the other pane
-ARO2 F6 and F8: a status message, no dialog (nothing moved, nothing deleted, the archive untouched)
-ARO3 marked entries (Space) do not change that: F5 unpacks them, F8 is refused
+ARO2 F6 and F8 open the archive's own Rename / Delete dialogs (app_arc_edit.c), never Move / Delete of files; Esc leaves the archive untouched
+ARO3 marked entries (Space) do not change that: F5 unpacks them, F8 asks to delete them from the archive
 ARO4 outside an archive F5 still opens the Copy dialog (guard is virtual_mode == 2 only)
 """
 import io
@@ -22,7 +22,7 @@ from test_pty import PtySession  # noqa: E402
 
 BINARY = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "duop"))
 DOWN, F5, F6, F8, ESC = b"\x1b[B", b"\x1b[15~", b"\x1b[17~", b"\x1b[19~", b"\x1b"
-READONLY = "Archive is read-only"
+READONLY = "Alt+F5 packs real files"
 
 
 def kill_session(sess):
@@ -66,24 +66,25 @@ def enter_archive(sess, downs):
     sess.send(DOWN, wait=0.1)  # the cursor from ".." onto one.txt
 
 
-def check_blocked(key, archive_downs, mark=False):
+def check_edit_dialog(key, archive_downs, mark=False):
     with tempfile.TemporaryDirectory(prefix="aro_") as tmp:
         left, right = make_dirs(tmp)
-        before = sorted(os.listdir(left))
+        before = {n: open(os.path.join(left, n), "rb").read() for n in os.listdir(left)}
         sess = PtySession(BINARY, ["--lang", "en", left, right], cols=120, rows=35)
         try:
             enter_archive(sess, archive_downs)
             if mark:
                 sess.send(b" ", wait=0.15)
             sess.send(key, wait=0.4)
-            wait_for(sess, READONLY)
+            wait_for(sess, "Rename in the archive" if key == F6 else "Delete from the archive")
             text = sess.vt.full_text()
-            for title in (" Copy ", " Move ", "Confirm Delete"):
-                assert title not in text, f"a dialog opened:\n{text}"
+            for title in (" Copy ", " Move ", "Confirm Delete", READONLY):
+                assert title not in text, f"a file dialog opened:\n{text}"
+            sess.send(ESC, wait=0.3)
         finally:
             kill_session(sess)
         assert os.listdir(right) == [], f"something appeared in the other pane: {os.listdir(right)}"
-        assert sorted(os.listdir(left)) == before, "the source directory changed"
+        assert {n: open(os.path.join(left, n), "rb").read() for n in os.listdir(left)} == before, "the archive or its folder changed"
 
 
 def check_unpack_dialog(archive_downs, mark=False):
@@ -111,16 +112,16 @@ def test_aro1_copy_becomes_unpack():
 
 
 def test_aro2_move_delete_blocked():
-    check_blocked(F6, 1)
-    check_blocked(F8, 1)
-    check_blocked(F8, 2)
-    print("[PASS] ARO2 F6 / F8 in an archive: read-only status, no dialog")
+    check_edit_dialog(F6, 1)
+    check_edit_dialog(F8, 1)
+    check_edit_dialog(F8, 2)
+    print("[PASS] ARO2 F6 / F8 in an archive: the archive's Rename / Delete dialogs, never file Move / Delete; Esc changes nothing")
 
 
 def test_aro3_marked_entries():
     check_unpack_dialog(1, mark=True)
-    check_blocked(F8, 2, mark=True)
-    print("[PASS] ARO3 marked entries: F5 unpacks them, F8 stays read-only")
+    check_edit_dialog(F8, 2, mark=True)
+    print("[PASS] ARO3 marked entries: F5 unpacks them, F8 asks to delete them from the archive")
 
 
 def test_aro4_copy_outside_archive_unchanged():

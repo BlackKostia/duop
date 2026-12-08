@@ -89,7 +89,7 @@ static int put_file(ArcUnp *u, const ArcItem *src, const ArcItem *meta, int pfd,
     uint32_t mode = meta->mode ? meta->mode & 0777 : 0644;                   /* no setuid / setgid / sticky; the umask applies */
     intptr_t fd = os_openat(pfd, part, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, mode);
     if (os_is_err(fd)) return skip(u, fd);
-    ArcXfer x = {arc_xfer_progress, nullptr, nullptr, 0, 0, 0};
+    ArcXfer x = {arc_xfer_progress, nullptr, nullptr, 0, 0, 0, nullptr};
     intptr_t rc = arc_extract_to(&u->src, src, (int)fd, &x);
     if (rc == 0 && src->size >= FSYNC_MIN && os_fsync((int)fd) < 0) rc = x.sink_err = -EIO_;
     if (rc == 0) stamp((int)fd, nullptr, meta->mtime, 0);                      /* futimens before the rename: no race on the name */
@@ -145,7 +145,7 @@ static int put_symlink_at(ArcUnp *u, const ArcItem *it, const char *rel, int pfd
     if (l) {
         (void)str_copy(target, l, PATH_MAX);
     } else {                                                                   /* zip: the target is the member's data */
-        ArcXfer x = {nullptr, nullptr, (uint8_t *)target, PATH_MAX - 1, 0, 0};
+        ArcXfer x = {nullptr, nullptr, (uint8_t *)target, PATH_MAX - 1, 0, 0, nullptr};
         intptr_t rc = arc_extract_to(&u->src, it, -1, &x);
         if (rc) return x.sink_err ? skip(u, rc) : note(u, rc);
         target[x.len] = 0;

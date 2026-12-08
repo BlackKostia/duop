@@ -255,5 +255,20 @@ LangStrings.cli_arc_damaged:  .space 8
 LangStrings.cli_arc_cancelled: .space 8
 LangStrings.cli_arc_bad_name: .space 8
 LangStrings.cli_arc_bad_option: .space 8
+LangStrings.arc_edit_title_del: .space 8
+LangStrings.arc_edit_msg_del: .space 8
+LangStrings.arc_edit_title_ren: .space 8
+LangStrings.arc_edit_prm_ren: .space 8
+LangStrings.arc_edit_title_add: .space 8
+LangStrings.arc_edit_msg_add: .space 8
+LangStrings.arc_edit_done:    .space 8
+LangStrings.arc_edit_kept:    .space 8
+LangStrings.arc_edit_rofmt:   .space 8
+LangStrings.arc_edit_nested:  .space 8
+LangStrings.arc_edit_stale:   .space 8
+LangStrings.arc_edit_damaged: .space 8
+LangStrings.arc_edit_unsup:   .space 8
+LangStrings.arc_edit_exists:  .space 8
+LangStrings.task_title_arcedit: .space 8
 LangStrings._size:
 .section .text

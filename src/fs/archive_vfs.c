@@ -27,6 +27,15 @@ const char *arc_vfs_sub(const DirModel *m) { return vfs_of(m)->sub; }
 
 const char *arc_vfs_orig(const DirModel *m) { return vfs_of(m)->orig; }
 
+/* the archive file the pane is in at the top of its chain (a nested archive belongs to the real file it came out of), and whether it is nested */
+const char *arc_vfs_file(const DirModel *m, bool *nested)
+{
+    const ArcVfs *v = vfs_of(m);
+    *nested = v->parent != nullptr;
+    while (v->parent) v = v->parent;
+    return v->file;
+}
+
 typedef struct {
     DirModel *m;
     const ArcVfs *v;
@@ -167,6 +176,27 @@ int arc_nav_up_model(DirModel *m)
     intptr_t cur = DirModel_find_by_name(m, mem + PATH_MAX);
     mem_free(mem);
     return (int32_t)cur >= 0 ? (int)cur : 0;
+}
+
+/* out of the archive (and every archive it is nested in) to the real folder, the cursor on the archive file: the cursor, -1 when not in one */
+int arc_leave_model(DirModel *m)
+{
+    if (m->virtual_mode != 2) return -1;
+    while (vfs_of(m)->parent) (void)nest_leave(m, vfs_of(m));
+    vfs_of(m)->sub[0] = 0;
+    return arc_nav_up_model(m);
+}
+
+/* the pane shows folder sub of its archive again ("a/b/"), when the archive still has it: true when it moved */
+bool arc_vfs_goto(DirModel *m, const char *sub)
+{
+    if (m->virtual_mode != 2 || !sub[0] || str_len(sub) >= PATH_MAX) return false;
+    ArcVfs *v = vfs_of(m);
+    uint32_t pos = arc_idx_lower(&v->idx, sub);
+    if (pos >= v->idx.unique || !str_starts_with(arc_item_name(&v->idx, &v->idx.items[v->idx.order[pos]]), sub)) return false;
+    (void)str_copy(v->sub, sub, PATH_MAX);
+    arc_populate(m);
+    return true;
 }
 
 /* indexes v->src (the fault guard around the parsers) and makes v the archive of m's pane: 1, 3 (damaged), or 4 / 5 with v freed */
