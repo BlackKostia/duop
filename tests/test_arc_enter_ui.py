@@ -7,10 +7,13 @@ AE3 a .zip / .tar.gz that is damaged: "Not a readable archive", no viewer;  F3 s
 AE5 a plain .gz opens as a one-member folder, a zip under another name opens as a folder
 AE4 the same by a mouse double click: an archive opens as a folder (not a hex dump), a folder inside it and ".." work, an unsupported
     format and a damaged archive show their message
+AE6 a .tar.gz inside a .zip opens as a folder, F5 unpacks its member to the other pane, ".." at its root returns to the zip
 """
 
 import gzip
+import io
 import os
+import tarfile
 import sys
 import tempfile
 import time
@@ -50,6 +53,7 @@ def session(files):
         Path(left, n).write_bytes(d)
     s = PtySession(BINARY, ["--lang", "en", left, right], cols=120, rows=35, extra_env={"HOME": tmp})
     s.drain(0.4)
+    s.tmp = tmp
     return s
 
 
@@ -156,12 +160,49 @@ def test_double_click():
     print("[PASS] AE4. mouse double click: an archive opens as a folder, folders and '..' work, unsupported / damaged archives say why")
 
 
+def test_nested_archive():
+    buf = io.BytesIO()
+    with tarfile.open(fileobj=buf, mode="w:gz") as t:
+        ti = tarfile.TarInfo("inside.txt")
+        ti.size = 12
+        t.addfile(ti, io.BytesIO(b"nested data\n"))
+    sess = session({"outer.zip": zip_bytes([Expect("inner.tar.gz", data=buf.getvalue()), Expect("plain.txt", data=b"p")])})
+    try:
+        open_nth(sess, 1)
+        wait_for(sess, "/left/outer.zip ")
+        open_nth(sess, 1)                                            # inner.tar.gz (sorted first)
+        wait_for(sess, "inside.txt")
+        title = sess.vt.full_text().splitlines()[1]
+        assert "inner.tar" in title and "/left/outer.zip " not in title, f"the pane title names the nested archive: {title!r}"
+        sess.send(DOWN, wait=0.1)
+        sess.send(b"\x1b[15~", wait=0.3)                             # F5: unpack the member to the other pane (the worker opens the nested file)
+        wait_for(sess, "Unpack")
+        sess.send(ENTER, wait=0.5)
+        deadline = time.monotonic() + 5
+        tmp = sess.vt.full_text()
+        out = None
+        while time.monotonic() < deadline:
+            if Path(sess.tmp, "right", "inside.txt").is_file():
+                out = Path(sess.tmp, "right", "inside.txt")
+                break
+            sess.drain(0.1)
+        assert out is not None and out.read_bytes() == b"nested data\n", f"F5 from a nested archive: {tmp[-400:]}"
+        sess.send(b"\x1b[H", wait=0.1)                               # Home: ".."
+        sess.send(ENTER, wait=0.4)
+        wait_for(sess, "plain.txt")                                  # back in the zip
+        assert "/left/outer.zip " in sess.vt.full_text()
+    finally:
+        kill(sess)
+    print("[PASS] AE6. a .tar.gz inside a .zip opens as a folder, F5 unpacks its member, '..' returns to the zip")
+
+
 def main():
     test_zip_based_opens_as_folder()
     test_unsupported_formats_explain()
     test_damaged_says_so_and_f3_still_views()
     test_plain_gz_and_renamed_archives_open()
     test_double_click()
+    test_nested_archive()
     print("ALL ARCHIVE ENTER UI TESTS PASSED.")
 
 

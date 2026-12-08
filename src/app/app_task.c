@@ -3,6 +3,7 @@
  * kept as tests/harness/app_task{,_tick}_reference.s). */
 #include "duop_app.h"
 #include "duop_app_int.h"
+#include "duop_arc.h"
 #include "duop_classes.h"
 #include "duop_config.h"
 #include "duop_fs.h"
@@ -289,6 +290,7 @@ void App_task_confirm_quit(App *app)
 void App_task_shutdown(App *app)
 {
     task_queue_clear();
+    arc_nest_cleanup_all();                                         /* the temp files of nested archives still open (archive_vfs.c) */
     fs_task_shutdown();
     app->task_active = 0;
     input_set_wake_fd(-1);

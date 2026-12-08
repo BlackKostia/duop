@@ -3,13 +3,23 @@
  * Entering an archive maps it (arc_source.c), indexes it once (arc_tar.c / arc_zip.c into an ArcIndex, sorted) and lists one level of
  * v->sub at a time: the children of a folder are found by binary search, so a folder of a million members opens as fast as a small
  * one. ".." walks up and finally back to the real directory. Parsing and extraction run under the fault guard: a corrupt or
- * shrinking archive can never take the UI down. There is no limit on the size of the archive, of a member or on their number. */
+ * shrinking archive can never take the UI down. There is no limit on the size of the archive, of a member or on their number.
+ *
+ * A member whose name says "archive" (a .tar.gz in a .zip, data.tar.xz of a .deb) opens as a nested archive: it is extracted into a folder of
+ * its own in the private temp folder under its own name - a real file, so the worker can open it for F5 / unpack - and shown over the outer
+ * archive, whose context stays; ".." at its root returns to the outer archive on the member. ARC_NEST_MAX levels at most; the files of a
+ * nested archive go with its context, and whatever is still open when the program quits goes with arc_nest_cleanup_all (App_task_shutdown). */
 #include "duop_arcvfs.h"
 #include "duop_pal.h"
 #include "duop_string.h"
 #include "duop_sys.h"
 
 enum { VFS_IFCHR = 0020000 };                                          /* a whiteout of a container layer is shown the way overlayfs stores it: a character device */
+#define ARC_NEST_MAX 2                                                 /* archives inside archives inside a real file */
+#define NEST_TRACK 64                                                  /* nested archives open at once (two panes, their tabs) */
+
+static uint32_t g_nest_seq;
+static ArcVfs *g_nest_open[NEST_TRACK];                                /* the nested contexts alive: their files go at quit */
 
 static ArcVfs *vfs_of(const DirModel *m) { return (ArcVfs *)m->arc_ctx; }
 
@@ -69,14 +79,68 @@ void arc_populate(DirModel *m)
     DirModel_sort(m);
 }
 
+/* the extracted file of a nested archive and its folder (path: PATH_MAX scratch for the folder) */
+static void nest_unlink(const char *file, char *dir)
+{
+    (void)os_unlinkat(AT_FDCWD, file, 0);                               /* fault-checked: best effort, a temp file */
+    path_dirname(file, dir, PATH_MAX);
+    (void)os_unlinkat(AT_FDCWD, dir, AT_REMOVEDIR);                     /* fault-checked: best effort, its own folder */
+}
+
+static void nest_track(ArcVfs *v, bool add)
+{
+    for (int i = 0; i < NEST_TRACK; i++)
+        if (g_nest_open[i] == (add ? nullptr : v)) {
+            g_nest_open[i] = add ? v : nullptr;
+            return;
+        }
+}
+
+static void vfs_release(ArcVfs *v)
+{
+    arc_idx_free(&v->idx);
+    arc_source_close(&v->src);
+    if (v->nested) {
+        nest_track(v, false);
+        nest_unlink(v->file, v->sub);                                   /* sub: scratch now */
+    }
+    mem_free(v);
+}
+
+/* quitting: the files of every nested archive still open (a pane left inside one, or one abandoned by a jump elsewhere) */
+void arc_nest_cleanup_all(void)
+{
+    for (int i = 0; i < NEST_TRACK; i++) {
+        ArcVfs *v = g_nest_open[i];
+        g_nest_open[i] = nullptr;
+        if (v) nest_unlink(v->file, v->sub);
+    }
+}
+
+/* the archive of the pane and every archive it is nested in */
 void arc_free_ctx(DirModel *m)
 {
     ArcVfs *v = vfs_of(m);
-    if (!v) return;
     m->arc_ctx = nullptr;
-    arc_idx_free(&v->idx);
-    arc_source_close(&v->src);
-    mem_free(v);
+    while (v) {
+        ArcVfs *outer = v->parent;
+        vfs_release(v);
+        v = outer;
+    }
+}
+
+/* ".." at the root of a nested archive: the outer archive again, the cursor on the member */
+static int nest_leave(DirModel *m, ArcVfs *v)
+{
+    char *name = mem_alloc(PATH_MAX);
+    if (!name) return 0;
+    (void)str_copy(name, path_basename(v->file), PATH_MAX);
+    m->arc_ctx = v->parent;
+    vfs_release(v);
+    arc_populate(m);
+    intptr_t cur = DirModel_find_by_name(m, name);
+    mem_free(name);
+    return (int32_t)cur >= 0 ? (int)cur : 0;
 }
 
 /* ".." inside an archive: one folder up, or out of the archive (the cursor lands on the archive file) */
@@ -92,6 +156,7 @@ int arc_nav_up_model(DirModel *m)
         arc_populate(m);
         return 0;
     }
+    if (v->parent) return nest_leave(m, v);
     char *mem = mem_alloc(2 * PATH_MAX);                               /* the directory and the archive name outlive the context */
     if (!mem) return 0;
     (void)str_copy(mem, v->orig, PATH_MAX);
@@ -156,6 +221,84 @@ static int arc_open(DirModel *m, const char *name)
     return rc;
 }
 
+/* a new folder of its own in the private temp folder (dir) and the member `it` of v extracted into it as `name` (path): 0, or 4 */
+static int nest_extract(const ArcVfs *v, const ArcItem *it, const char *name, char *dir, char *path)
+{
+    if (tmp_ensure_dir(dir, PATH_MAX) < 0) return 4;
+    size_t n = str_len(dir);
+    intptr_t r = -EEXIST;
+    for (int tries = 0; tries < 16 && r == -EEXIST; tries++) {
+        char tail[48] = "/nest";
+        size_t k = 5 + u64_to_dec((uint64_t)os_getpid(), tail + 5);
+        tail[k++] = '-';
+        (void)u64_to_dec(++g_nest_seq, tail + k);
+        if (n + str_len(tail) >= PATH_MAX) return 4;
+        (void)str_copy(dir + n, tail, PATH_MAX - n);
+        r = os_mkdirat(AT_FDCWD, dir, 0700);
+    }
+    if (r < 0 || path_join(path, dir, name, PATH_MAX) < 0) {
+        if (r >= 0) (void)os_unlinkat(AT_FDCWD, dir, AT_REMOVEDIR);    /* fault-checked: our own empty folder */
+        return 4;
+    }
+    intptr_t fd = os_openat(AT_FDCWD, path, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
+    volatile intptr_t rc = fd < 0 ? fd : -EIO;
+    TryFrame f;
+    if (fd >= 0 && os_try_begin(&f) == 0) {                             /* the outer archive may shrink under its mapping */
+        rc = arc_extract_item(&v->src, it, (int)fd);
+        os_try_end(&f);
+    }
+    if (fd >= 0 && os_close((int)fd) < 0 && !rc) rc = -EIO;
+    if (rc) nest_unlink(path, dir);
+    return rc ? 4 : 0;
+}
+
+/* Enter on a member: a nested archive when its name says so - 1 / 3 entered, 0 not an archive or too deep (shown as a file), 4 unreadable,
+ * 5 too large, 6 a format not supported yet. The outer folder stays as it was when the member cannot be opened. */
+static int nest_enter(DirModel *m, const FileEntry *ent)
+{
+    ArcVfs *outer = vfs_of(m);
+    const char *name = DirModel_entry_name(m, ent);
+    int depth = 0;
+    for (const ArcVfs *p = outer; p->parent; p = p->parent) depth++;
+    if (depth >= ARC_NEST_MAX || arc_type_by_name(name) <= 0) return 0;
+    char *buf = mem_alloc(3 * PATH_MAX);
+    if (!buf) return 4;
+    char *key = buf, *dir = buf + PATH_MAX, *path = buf + 2 * PATH_MAX;
+    (void)str_copy(key, outer->sub, PATH_MAX);
+    (void)str_cat(key, name, PATH_MAX);
+    const ArcItem *it = arc_idx_find(&outer->idx, key);
+    int rc = !it ? 4 : it->size > ARC_OPEN_TGZ_MAX ? 5 : nest_extract(outer, it, name, dir, path);
+    bool made = !rc;                                                    /* the extracted file and its folder exist */
+    int type = rc ? 0 : arc_detect_file(path);
+    ArcVfs *v = nullptr;
+    if (!rc && (type <= 0 || type == ARC_UNSUPPORTED)) rc = type == ARC_UNSUPPORTED ? 6 : -1;
+    if (!rc) v = mem_alloc(sizeof *v);
+    if (!rc && !v) rc = 4;
+    if (!rc && v) {
+        mem_zero(v, sizeof *v);
+        int s = arc_source_open(&v->src, path, type);
+        if (s) {
+            mem_free(v);
+            rc = s == -EFBIG ? 5 : 4;
+        }
+    }
+    if (!rc) {
+        m->arc_ctx = nullptr;                                           /* arc_vfs_enter makes v the pane's archive, or frees it */
+        v->parent = outer;
+        v->nested = true;
+        rc = arc_vfs_enter(m, v, path);
+        if (rc == 1 || rc == 3) {
+            (void)str_copy(v->orig, outer->orig, PATH_MAX);           /* unpack destinations stay relative to the real folder */
+            nest_track(v, true);
+        } else {
+            m->arc_ctx = outer;
+        }
+    }
+    if (made && rc != 1 && rc != 3) nest_unlink(path, dir);
+    mem_free(buf);
+    return rc < 0 ? 0 : rc;
+}
+
 int arc_enter_model(DirModel *m, const FileEntry *ent)
 {
     if (!ent) return 0;
@@ -165,7 +308,7 @@ int arc_enter_model(DirModel *m, const FileEntry *ent)
         return arc_open(m, name);
     }
     if (ent->flags & FE_IS_PARENT) return 2;
-    if (!(ent->flags & FE_IS_DIR)) return 0;
+    if (!(ent->flags & FE_IS_DIR)) return nest_enter(m, ent);
     ArcVfs *v = vfs_of(m);                                              /* one folder deeper */
     size_t n = str_len(v->sub);
     if (n + str_len(name) + 2 > PATH_MAX) return 0;

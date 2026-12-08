@@ -253,6 +253,7 @@ int32_t g_cfg_verify_copy;
 intptr_t (*g_copy_verify)(int, const char *, int, const char *);
 intptr_t fs_verify_same(int sdir, const char *sname, int ddir, const char *dname) { (void)sdir; (void)sname; (void)ddir; (void)dname; return 0; }
 void task_queue_clear(void) { g_queue_clear++; }
+void arc_nest_cleanup_all(void) {}                                  /* archive_vfs.c: nested archives (tests/test_c_arc_nest.py) */
 
 /* ---- include C module under test ---- */
 #define mem_alloc fake_mem_alloc

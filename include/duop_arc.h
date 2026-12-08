@@ -59,6 +59,7 @@ void *arc_ungzip(const uint8_t *src, uint64_t src_len, uint64_t *out_len);   /* 
  * parsers above are the package manager's (pkg_archive.c) until it moves to the new engine. */
 void arc_populate(DirModel *m);                                /* the entries of ctx->sub as a listing */
 void arc_free_ctx(DirModel *m);
+void arc_nest_cleanup_all(void);                                  /* quitting: the temp files of the nested archives still open */
 int arc_nav_up_model(DirModel *m);                             /* -1: not in an archive; else the cursor */
 int arc_enter_model(DirModel *m, const FileEntry *ent);        /* 0 not an archive, 1 entered, 2 "..", 3 entered but damaged / incomplete, 4 an archive that cannot be read,
                                                                   5 too large to open here, 6 a format that is not supported yet */

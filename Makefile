@@ -440,6 +440,7 @@ test-serial: $(TARGET)
 	python3 tests/test_c_arc_oci.py
 	python3 tests/test_c_arc_iso.py
 	python3 tests/test_c_arc_7z.py
+	python3 tests/test_c_arc_nest.py
 	python3 tests/test_doc_links.py
 	python3 tests/test_c_arc_zip.py
 	python3 tests/test_c_arc_vfs.py

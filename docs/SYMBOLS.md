@@ -7,7 +7,7 @@
 - **Structs (`.struct`)**: 16
 - **OOP Classes (`CLASS_BEGIN`)**: 25
 - **Vtable Contracts (`VTBL_*`)**: 3
-- **Exported `.global` Symbols**: 777
+- **Exported `.global` Symbols**: 778
 
 ## Structs (`include/*.inc`)
 
@@ -492,6 +492,7 @@
   - `arc_ungzip` — `void *arc_ungzip(const uint8_t *src, uint64_t len, uint64_t *out_len)`
 - **`src/fs/archive_vfs.c`**
   - `arc_populate` — `void arc_populate(DirModel *m)`
+  - `arc_nest_cleanup_all` — `void arc_nest_cleanup_all(void)`
   - `arc_free_ctx` — `void arc_free_ctx(DirModel *m)`
   - `arc_nav_up_model` — `int arc_nav_up_model(DirModel *m)`
   - `arc_vfs_enter` — `int arc_vfs_enter(DirModel *m, ArcVfs *v, const char *path)`

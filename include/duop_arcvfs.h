@@ -27,12 +27,15 @@ typedef struct ArcVfs {                     /* DirModel.arc_ctx while virtual_mo
     ArcParseInfo info;
     char sub[PATH_MAX];                     /* the folder shown ("" or "a/b/") */
     char orig[PATH_MAX];                    /* the real directory the archive was entered from */
-    char file[PATH_MAX];                    /* the archive file */
+    char file[PATH_MAX];                    /* the archive file (nested: the member extracted into a temp folder of its own) */
+    struct ArcVfs *parent;                  /* the archive this one is a member of (NULL: a file of a real directory) */
+    bool nested;                            /* file and its folder are temporary: removed when this context goes */
 } ArcVfs;
 
 /* The kind of the archive file at path by its contents, the extension deciding only where they say nothing: ARC_TAR / ARC_TGZ / ARC_ZIP / ARC_GZ / ARC_TZST / ARC_ZST
  * (a gzip that is not a tar), ARC_UNSUPPORTED (xz, bzip2, zstd, 7z, rar ... recognised, not implemented), 0 (not an archive). Never blocks (FIFOs). */
 int arc_detect_file(const char *path);
+int arc_type_by_name(const char *name);                /* the type the name's extension says (0: none) - which members Enter opens as nested archives */
 /* the index of a source: tar and zip members, or the one member of a ARC_GZ / ARC_ZST (named after path without .gz / .zst) - 0 or the parser's error */
 int arc_parse_source(const ArcSource *s, const char *path, ArcIndex *x, ArcParseInfo *info);
 typedef intptr_t (*ArcDecodeFn)(const void *src, uint64_t len, uint64_t max_out, const CodecSink *sink, CodecResult *res);

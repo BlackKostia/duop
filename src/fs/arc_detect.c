@@ -142,6 +142,8 @@ static bool is_disc_image(int fd, int64_t size, intptr_t back)
     return os_lseek(fd, back, 0) == back && ok;                                  /* classify() reads on from where the head ended */
 }
 
+int arc_type_by_name(const char *name) { return ext_type(name); }
+
 int arc_detect_file(const char *path)
 {
     int by_ext = ext_type(path);
