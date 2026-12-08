@@ -19,7 +19,7 @@ ROOT = H.ROOT
 REFS = ["trash_info", "trash_undo", "trash_undo_ops"]
 CLI_C = ["tests/harness/trash_cli.c", "src/fs/trash_info.c", "src/fs/trash_dirs.c", "src/fs/trash_undo.c", "src/core/string.c", "src/core/string_path.c",
          "src/core/string_format.c", "src/core/string_datetime.c", "src/core/utf8.c", "src/core/memory.c", "src/core/syscall.c", "src/core/try_rt.c",
-         "src/core/mem_prims.c", "src/core/tmpfile.c", "src/core/hash.c"]
+         "src/core/mem_prims.c", "src/core/tmpfile.c", "src/core/hash.c", "src/core/tz_local.c"]
 DATE = re.compile(rb"DeletionDate=\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d")
 
 
@@ -91,9 +91,8 @@ def test_info(exe: Path, t: Path) -> None:
     sample = (root / "info" / "f1.trashinfo").read_bytes()
     assert sample.startswith(b"[Trash Info]\nPath=") and sample.endswith(b"\n") and DATE.search(sample), sample
     stamp = re.search(rb"DeletionDate=(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d):(\d\d)", sample).groups()
-    import calendar
-    when = calendar.timegm(tuple(int(x) for x in stamp) + (0, 0, 0))
-    assert abs(when - time.time()) < 120, "the deletion date is the current UTC time"
+    when = time.mktime(tuple(int(x) for x in stamp) + (0, 0, -1))           # local time (TZ / /etc/localtime, as the harness sees it)
+    assert abs(when - time.time()) < 120, "the deletion date is the current local time"
     assert body is not None
     print(f"[PASS] TR1. .trashinfo content for {len(lines)} paths (random bytes, 4093..5000 bytes, replace, bad directory) identical to the asm")
 

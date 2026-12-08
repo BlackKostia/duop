@@ -7,7 +7,7 @@
 - **Structs (`.struct`)**: 16
 - **OOP Classes (`CLASS_BEGIN`)**: 25
 - **Vtable Contracts (`VTBL_*`)**: 3
-- **Exported `.global` Symbols**: 762
+- **Exported `.global` Symbols**: 763
 
 ## Structs (`include/*.inc`)
 
@@ -324,6 +324,8 @@
   - `tmp_commit_atomic` — `intptr_t tmp_commit_atomic(int fd, const char *tmp_buf, const char *final_path, int64_t write_rc)`
 - **`src/core/try_rt.c`**
   - `os_fault_guard_install` — `void os_fault_guard_install(void)`
+- **`src/core/tz_local.c`**
+  - `tz_offset_at` — `int32_t tz_offset_at(int64_t utc)`
 - **`src/core/utf8.c`**
   - `utf8_decode` — `Utf8Dec utf8_decode(const char *s)`
   - `utf8_encode` — `int utf8_encode(uint32_t cp, char *out)`

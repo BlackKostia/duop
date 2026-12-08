@@ -3,13 +3,14 @@
  *   [Trash Info]\nPath=<percent-encoded absolute path>\nDeletionDate=YYYY-MM-DDThh:mm:ss\n
  *
  * Path= is escaped byte-wise (everything except A-Z a-z 0-9 - . _ ~ and "/" becomes %XX), so no file name can add keys or
- * lines. DeletionDate is the real UTC time of the deletion (other tools purge the trash by it) and the file is written
- * atomically (temp file + fsync + rename). */
+ * lines. DeletionDate is the local time of the deletion, as the specification asks and other file managers read it (the zone of TZ or
+ * /etc/localtime: src/core/tz_local.c; UTC when it cannot be read), and the file is written atomically (temp file + fsync + rename). */
 #include "duop_fs.h"
 #include "duop_oop.h"
 #include "duop_pal.h"
 #include "duop_string.h"
 #include "duop_sys.h"
+#include "duop_tz.h"
 
 #define TI_BUF (3 * PATH_MAX + 96)             /* header + fully escaped path + date line */
 
@@ -28,7 +29,7 @@ static size_t ti_pct_encode(char *dst, const char *src)    /* bytes written (NUL
     return n;
 }
 
-static void ti_date(int64_t epoch, char *out32)             /* "YYYY-MM-DDThh:mm:ss" (UTC) + NUL */
+static void ti_date(int64_t epoch, char *out32)             /* "YYYY-MM-DDThh:mm:ss" of epoch read as UTC (the caller adds the zone offset) + NUL */
 {
     format_datetime_raw(epoch, out32);                      /* "YYYY-MM-DD hh:mm" */
     uint32_t sec = (uint32_t)((uint64_t)epoch % 60);
@@ -46,7 +47,8 @@ static size_t ti_build(char *buf, const char *orig)
     size_t n = str_copy(buf, "[Trash Info]\nPath=", TI_BUF);
     n += ti_pct_encode(buf + n, orig);
     n += str_copy(buf + n, "\nDeletionDate=", 64);
-    ti_date(os_time_sec(), buf + TI_BUF);
+    int64_t now = os_time_sec();
+    ti_date(now + tz_offset_at(now), buf + TI_BUF);                     /* the local time of the deletion */
     n += str_copy(buf + n, buf + TI_BUF, 32);
     buf[n++] = '\n';
     return n;

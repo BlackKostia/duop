@@ -66,6 +66,7 @@ C_SRCS := \
 	src/core/hash_file.c \
 	src/core/config.c \
 	src/core/config_parse.c \
+	src/core/tz_local.c \
 	src/core/config_load.c \
 	src/core/config_expand.c \
 	src/core/syscall.c \
@@ -558,6 +559,7 @@ test-serial: $(TARGET)
 	python3 tests/test_c_ops_log.py
 	python3 tests/test_ops_log_ui.py
 	python3 tests/test_trash_worker_ui.py
+	python3 tests/test_c_tz_local.py
 	python3 tests/test_c_app_menu_open.py
 	python3 tests/test_c_app_cmds.py
 	python3 tests/test_c_app_attr.py

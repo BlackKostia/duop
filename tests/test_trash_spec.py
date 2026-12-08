@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """XDG Trash + Undo correctness and safety (audit 2026-11-16).
 
-TR1 .trashinfo is exactly "[Trash Info]\\nPath=...\\nDeletionDate=...\\n": no NUL byte, real UTC time
+TR1 .trashinfo is exactly "[Trash Info]\\nPath=...\\nDeletionDate=...\\n": no NUL byte, the real deletion time in local time (TZ=Asia/Kolkata,
+    +05:30, and a POSIX rule; an unreadable zone is UTC)
 TR2 Path= is percent-encoded (spaces, %, UTF-8, newlines can never forge keys) and decodes back
 TR3 Ctrl+Z never overwrites a newer file; the entry stays on the undo stack for a retry
 TR4 trashing a FIFO / directory holding one across filesystems cannot block the UI
@@ -40,10 +41,11 @@ def kill(sess: PtySession) -> None:
         pass
 
 
-def start(tmp: str, left: str, xdg: str, lang: str = "en") -> PtySession:
+def start(tmp: str, left: str, xdg: str, lang: str = "en", tz: str | None = None) -> PtySession:
     right = os.path.join(tmp, "r")
     os.makedirs(right, exist_ok=True)
-    sess = PtySession(BINARY, ["--lang", lang, left, right], extra_env={"XDG_DATA_HOME": xdg, "HOME": tmp})
+    env = {"XDG_DATA_HOME": xdg, "HOME": tmp, **({"TZ": tz} if tz is not None else {})}
+    sess = PtySession(BINARY, ["--lang", lang, left, right], extra_env=env)
     sess.drain(0.5)
     return sess
 
@@ -59,29 +61,33 @@ def read_info(xdg: str) -> dict[str, bytes]:
 
 
 def test_trashinfo_format_and_date() -> None:
-    with tempfile.TemporaryDirectory(prefix="tr1_") as tmp:
-        left, xdg = os.path.join(tmp, "l"), os.path.join(tmp, "xdg")
-        os.makedirs(left)
-        os.makedirs(xdg)
-        with open(os.path.join(left, "alpha.txt"), "w") as f:
-            f.write("data")
-        sess = start(tmp, left, xdg)
-        try:
-            before = time.time()
-            trash_first_entry(sess)
-            after = time.time()
-            infos = read_info(xdg)
-            assert list(infos) == ["alpha.txt.trashinfo"], f"unexpected info files {list(infos)}"
-            raw = infos["alpha.txt.trashinfo"]
-            assert b"\0" not in raw, f"NUL byte in .trashinfo: {raw!r}"
-            m = re.fullmatch(rb"\[Trash Info\]\nPath=(.+)\nDeletionDate=(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)\n", raw)
-            assert m, f"malformed .trashinfo: {raw!r}"
-            stamp = datetime.datetime.strptime(m.group(2).decode(), "%Y-%m-%dT%H:%M:%S").replace(tzinfo=datetime.timezone.utc)
-            assert before - 3 <= stamp.timestamp() <= after + 3, f"DeletionDate {stamp} is not the deletion time (UTC)"
-            assert urllib.parse.unquote(m.group(1).decode()) == os.path.join(left, "alpha.txt")
-        finally:
-            kill(sess)
-    print("[PASS] TR1. .trashinfo has the exact spec layout, no NUL byte and the real deletion time")
+    zones = [("Asia/Kolkata", datetime.timezone(datetime.timedelta(hours=5, minutes=30))),        # a TZif zone
+             ("<+0345>-3:45", datetime.timezone(datetime.timedelta(hours=3, minutes=45))),         # a POSIX rule
+             (":/nonexistent/zone", datetime.timezone.utc)]                                        # unreadable: UTC
+    for tz, zone in zones:
+        with tempfile.TemporaryDirectory(prefix="tr1_") as tmp:
+            left, xdg = os.path.join(tmp, "l"), os.path.join(tmp, "xdg")
+            os.makedirs(left)
+            os.makedirs(xdg)
+            with open(os.path.join(left, "alpha.txt"), "w") as f:
+                f.write("data")
+            sess = start(tmp, left, xdg, tz=tz)
+            try:
+                before = time.time()
+                trash_first_entry(sess)
+                after = time.time()
+                infos = read_info(xdg)
+                assert list(infos) == ["alpha.txt.trashinfo"], f"unexpected info files {list(infos)}"
+                raw = infos["alpha.txt.trashinfo"]
+                assert b"\0" not in raw, f"NUL byte in .trashinfo: {raw!r}"
+                m = re.fullmatch(rb"\[Trash Info\]\nPath=(.+)\nDeletionDate=(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)\n", raw)
+                assert m, f"malformed .trashinfo: {raw!r}"
+                stamp = datetime.datetime.strptime(m.group(2).decode(), "%Y-%m-%dT%H:%M:%S").replace(tzinfo=zone)
+                assert before - 3 <= stamp.timestamp() <= after + 3, f"TZ={tz}: DeletionDate {stamp} is not the local deletion time"
+                assert urllib.parse.unquote(m.group(1).decode()) == os.path.join(left, "alpha.txt")
+            finally:
+                kill(sess)
+    print("[PASS] TR1. .trashinfo has the exact spec layout, no NUL byte and the real deletion time in local time (TZif zone, POSIX rule, UTC fallback)")
 
 
 def test_trashinfo_path_is_percent_encoded() -> None:
