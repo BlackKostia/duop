@@ -110,6 +110,7 @@ COMMIT = {                                                               # C onl
     "commit_link": "S 316 22\nF @/src/f2 @/n2\nF @/src/a/g @/n2b\n",            # no renameat2 at all: the hard link must do it
     "commit_stat": "S 316 22 1\nS 265 1\nF @/src/f2 @/n3\n",                     # no hard links either: look, then a plain rename
     "commit_fail": "S 316 22\nS 265 1\nF @/src/f2 @/n4\n",                       # every rename fails: nothing is left
+    "nofifo": "W 1\nN 1\nF @/src/fifo @/nf\nN 0\n",               # a move to the trash: FIFOs refused in the worker too
 }
 SECCOMP = {                                                              # fsync fails: the partial target goes, except in place
     "fsync": "S 74 5\nF @/src/f2 @/s1\nP i\nF @/src/f2 @/target\nP o\nF @/src/f1 @/exist/f1\nR @/src/a @/s2\n",
@@ -154,8 +155,9 @@ def test_differential(exe: Path, t: Path) -> dict[str, tuple[str, list]]:
 
 MUTANTS = [
     ("depth limit", "#define MAX_DIR_DEPTH 512", "#define MAX_DIR_DEPTH 511"),
-    ("fifo in the UI", "!(type == S_IFIFO && g_fs_progress)", "!(type == S_IFIFO)"),
-    ("UI blocking open", "(g_fs_progress ? 0 : O_NONBLOCK)", "0"),
+    ("fifo in the UI", "static bool fifo_streamed(void) { return g_fs_progress && !g_copy_no_fifo; }", "static bool fifo_streamed(void) { return true; }"),
+    ("UI blocking open", "(fifo_streamed() ? 0 : O_NONBLOCK)", "0"),
+    ("trash fifo streamed", "static bool fifo_streamed(void) { return g_fs_progress && !g_copy_no_fifo; }", "static bool fifo_streamed(void) { return g_fs_progress != nullptr; }"),
     ("target mode", "(st.mode & 0777) | 0600", "(st.mode & 0777)"),
     ("skip not counted", "            fs_progress_item();\n            (void)os_close((int)sfd);\n            return 0;", "            (void)os_close((int)sfd);\n            return 0;"),
     ("temp not committed", "if (r >= 0 && made == 2) r = fo_overwrite_commit(ddir, created, dname);", ""),
@@ -219,6 +221,9 @@ def test_commit(exe: Path, t: Path) -> dict[str, tuple[str, list]]:
             assert all(ln.startswith("F r=0 ") for ln in out.splitlines()[1:]), out
             assert (base / "n2").read_bytes() == (base / "src" / "f2").read_bytes() and (base / "n2").stat().st_nlink == 1, "linkat fallback"
             assert (base / "n2b").stat().st_size == 0
+        elif tag == "nofifo":
+            assert out.splitlines() == ["F r=-95 items=0 bytes=0 begins=0"], out
+            assert not (base / "nf").exists(), "a refused FIFO left a target"
         elif tag == "commit_stat":
             assert out.splitlines()[2].startswith("F r=0 "), out
             assert (base / "n3").read_bytes() == (base / "src" / "f2").read_bytes(), "look-and-rename fallback"

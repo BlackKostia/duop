@@ -42,6 +42,7 @@ ABI_TESTS = ("tests/test_abi_layouts.py", "tests/test_abi_cross.py")
 PATH_TEST_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("src/fs/file_ops_overwrite*", ("tests/test_c_fops_overwrite.py", "tests/test_copy_overwrite_atomic.py", "tests/test_fs_reliability.py")),
     ("src/fs/file_ops_read*", ("tests/test_c_fops_small.py", "tests/test_viewer_pro.py", "tests/test_fs_reliability.py")),
+    ("src/app/app_trash*", ("tests/test_trash_worker_ui.py", "tests/test_trash_spec.py", "tests/test_trash_undo_attr.py")),
     ("src/fs/ops_log*", ("tests/test_c_ops_log.py", "tests/test_ops_log_ui.py")),
     ("src/fs/file_verify*", ("tests/test_c_file_ops_copy.py", "tests/test_copy_verify_ui.py")),
     ("src/fs/file_ops_copy*", ("tests/test_copy_verify_ui.py", "tests/test_c_file_ops_copy.py", "tests/test_c_file_ops_delete.py", "tests/test_c_trash.py", "tests/test_fs_reliability.py", "tests/test_bg_tasks.py", "tests/test_reliability_audit.py", "tests/test_copy_overwrite_atomic.py")),     # a cross-device move and the trash copy through it
@@ -152,7 +153,7 @@ PATH_TEST_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("src/fs/dir_diff*", ("tests/test_diff_menu_clip.py",)),
     ("src/ui/popup_osc52*", ("tests/test_c_ui_leaf1.py", "tests/test_diff_menu_clip.py")),
     ("src/ui/popup_menu*", ("tests/test_c_popup_menu.py", "tests/test_diff_menu_clip.py", "tests/test_pkg_extensions.py")),
-    ("src/fs/trash_*", ("tests/test_trash_undo_attr.py", "tests/test_trash_spec.py", "tests/test_c_trash.py")),
+    ("src/fs/trash_*", ("tests/test_trash_undo_attr.py", "tests/test_trash_spec.py", "tests/test_c_trash.py", "tests/test_trash_worker_ui.py")),
     ("src/app/app_attr*", ("tests/test_c_app_attr.py", "tests/test_trash_undo_attr.py")),
     ("src/ui/attr_dialogs*", ("tests/test_trash_undo_attr.py",)),
     ("src/ui/info_dialog*", ("tests/test_trash_undo_attr.py",)),

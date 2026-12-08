@@ -191,6 +191,12 @@ static void task_finalize(App *app, int64_t result)
         app->need_redraw = 1;
         return;
     }
+    if (op == TASK_OP_TRASH) {                                     /* app_trash.c: the undo entry, or what a failure left */
+        App_reload_panes(app, nullptr);
+        App_trash_done(app, result);
+        app->need_redraw = 1;
+        return;
+    }
     App_reload_panes(app, nullptr);
     if (op == TASK_OP_UNPACK || op == TASK_OP_ARCTEST || op == TASK_OP_PACK) {
         task_finish_archive(app, op, result);

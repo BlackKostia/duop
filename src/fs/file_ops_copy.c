@@ -19,6 +19,10 @@
 
 static uint64_t g_copy_root_dev, g_copy_root_ino;   /* the destination root of the running copy */
 intptr_t (*g_copy_verify)(int sdir, const char *sname, int ddir, const char *dname);   /* verify_copy: fs_verify_same, else NULL */
+int g_copy_no_fifo;                                                    /* 1: refuse a FIFO even in the worker (a move to the trash) */
+
+/* a FIFO is streamed only by the background worker, and not while it moves something to the trash */
+static bool fifo_streamed(void) { return g_fs_progress && !g_copy_no_fifo; }
 
 /* data, fsync (EINVAL: not syncable, fine) and close of a fresh destination; the first error wins */
 static intptr_t cra_fill(int sfd, int dfd, const char *sname, uint32_t mode)
@@ -77,12 +81,12 @@ static intptr_t cra_commit_new(int ddir, const char *tmp, const char *dname)
 {
     char created[PATH_MAX];                                            /* the name to remove on failure ("" = none) */
     FileStat st;
-    int oflags = O_RDONLY | O_CLOEXEC | O_NOFOLLOW | (g_fs_progress ? 0 : O_NONBLOCK);   /* UI: a FIFO / device must never block */
+    int oflags = O_RDONLY | O_CLOEXEC | O_NOFOLLOW | (fifo_streamed() ? 0 : O_NONBLOCK);   /* UI: a FIFO / device must never block */
     intptr_t sfd = os_openat(sdir, sname, oflags, 0);
     if (sfd < 0) return sfd;
     intptr_t r = os_fstat((int)sfd, &st);
     uint32_t type = st.mode & S_IFMT;
-    if (r >= 0 && type != S_IFREG && !(type == S_IFIFO && g_fs_progress)) r = -EOPNOTSUPP;   /* devices, sockets: never read */
+    if (r >= 0 && type != S_IFREG && !(type == S_IFIFO && fifo_streamed())) r = -EOPNOTSUPP;   /* devices, sockets: never read */
     if (r < 0) {
         (void)os_close((int)sfd);
         return r;

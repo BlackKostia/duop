@@ -84,7 +84,12 @@ void App_cmd_trash(App *app)
         mem_free(tb);
         return;
     }
-    int rc = trash_move_file(tb->src, (const char *const *)(uintptr_t)app->envp, tb->trash, tb->info);
+    int rc = trash_begin(tb->src, (const char *const *)(uintptr_t)app->envp, tb->trash, tb->info);
+    if (rc == -EXDEV) {                                                /* the trash is on another filesystem: the worker copies (app_trash.c) */
+        App_trash_launch(app, tb->src, tb->trash, tb->info);
+        mem_free(tb);
+        return;
+    }
     if (rc < 0) {
         aa_err_status(app, rc);
         mem_free(tb);

@@ -7,7 +7,7 @@
 - **Structs (`.struct`)**: 16
 - **OOP Classes (`CLASS_BEGIN`)**: 25
 - **Vtable Contracts (`VTBL_*`)**: 3
-- **Exported `.global` Symbols**: 757
+- **Exported `.global` Symbols**: 762
 
 ## Structs (`include/*.inc`)
 
@@ -768,6 +768,8 @@
 - **`src/fs/trash_info.c`**
   - `tu_write_info` — `int tu_write_info(const char *info_path, const char *orig_path)`
 - **`src/fs/trash_undo.c`**
+  - `trash_begin` — `int trash_begin(const char *src_path, const char *const *envp, char *out_trash_path, char *out_info_path)`
+  - `trash_copy_move` — `int trash_copy_move(const char *src_path, const char *trash_path)`
   - `trash_move_file` — `int trash_move_file(const char *src_path, const char *const *envp, char *out_trash_path, char *out_info_path)`
   - `undo_push` — `void undo_push(int kind, const char *orig_path, const char *cur_path, const char *info_path)`
   - `undo_pop_and_apply` — `int undo_pop_and_apply(void)`
@@ -1073,6 +1075,10 @@
   - `App_cmd_toggle_lang` — `void App_cmd_toggle_lang(App *app)`
   - `App_cmd_quit` — `void App_cmd_quit(App *app)`
   - `App_dispatch_f_action` — `void App_dispatch_f_action(App *app, int idx)`
+- **`src/app/app_trash.c`**
+  - `App_trash_launch` — `void App_trash_launch(App *app, const char *src, const char *trash, const char *info)`
+  - `App_trash_not_started` — `void App_trash_not_started(void)`
+  - `App_trash_done` — `void App_trash_done(App *app, int64_t result)`
 - **`src/app/app_view.c`**
   - `App_open_viewer` — `void App_open_viewer(App *app, const char *path)`
   - `App_view_as_done` — `void App_view_as_done(App *app, ViewAsDialog *dlg)`

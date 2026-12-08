@@ -139,6 +139,8 @@ void tu_get_data_home(const char *const *envp, char *dst, size_t cap);  /* $XDG_
 void tu_mkdir_p_base(const char *data_home);                            /* creates data_home, Trash, Trash/files and Trash/info (0700), errors ignored */
 int tu_pick_unique(const char *data_home, const char *base, char *out_files, char *out_info);   /* free "<base>[.N]" name in Trash/files: 0, or -EEXIST */
 int trash_move_file(const char *src_path, const char *const *envp, char *out_trash_path, char *out_info_path);   /* 0, or -errno */
+int trash_begin(const char *src_path, const char *const *envp, char *out_trash_path, char *out_info_path);   /* 0 done, -EXDEV: copy needed */
+int trash_copy_move(const char *src_path, const char *trash_path);    /* the copy half of a move to the trash on another filesystem */
 void undo_push(int kind, const char *orig_path, const char *cur_path, const char *info_path);   /* info_path may be NULL */
 int undo_pop_and_apply(void);                                           /* 1 undone, 0 nothing to undo, -errno (-EEXIST keeps the entry) */
 

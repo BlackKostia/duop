@@ -89,6 +89,9 @@ void App_unpack_confirm(App *app, const char *dst);           /* the Unpack dial
 void App_task_launch(App *app, const struct TaskJob *job);           /* fs_task_start + the UI state of a running task (app_task.c) */
 void App_task_enqueue(App *app, const struct TaskJob *job);          /* a job started while one runs waits its turn (app_task_queue.c) */
 void App_task_queue_next(App *app);                                  /* a task ended: start the oldest waiting job */
+void App_trash_launch(App *app, const char *src, const char *trash, const char *info);   /* the copy of a move to the trash, in the worker (app_trash.c) */
+void App_trash_done(App *app, int64_t result);                       /* a TASK_OP_TRASH job was reaped: the undo entry, or the cleanup */
+void App_trash_not_started(void);                                    /* a queued TASK_OP_TRASH job could not start */
 intptr_t App_close_dialog_ext(App *app, Dialog *dlg, FilePane *pane, DirModel *model, int dlg_res);
 int app_handle_ext_key(App *app, int key, int mods);
 

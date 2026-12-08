@@ -1,8 +1,10 @@
 /* src/fs/trash_undo.c - move to the XDG trash and the 16-deep undo stack (freestanding C23; replaces trash_undo.s and
  * trash_undo_ops.s). A trashed item is written as Trash/files/<name>[.N] + Trash/info/<name>[.N].trashinfo; renames never
  * replace an existing item (fs_rename_noreplace), and across filesystems the item is copied onto a free name and the
- * original removed. Undo moves the item back the same way and drops the .trashinfo of a restored trash entry. */
+ * original removed - by trash_move_file right away, or (trash_begin + trash_copy_move) in the background worker. Undo moves the item
+ * back the same way and drops the .trashinfo of a restored trash entry. */
 #include "duop_fs.h"
+#include "duop_task.h"
 #include "duop_pal.h"
 #include "duop_string.h"
 
@@ -30,7 +32,10 @@ static CopyMove tmf_copy_move(const char *src, const char *dst)
     return (CopyMove){fs_delete_recursive(src), 1};
 }
 
-int trash_move_file(const char *src_path, const char *const *envp, char *out_trash_path, char *out_info_path)
+/* The cheap half of a move to the trash: a free trash name, its .trashinfo, and the rename when the trash is on the same filesystem.
+ * 0 when the item is in the trash; -EXDEV when it must be copied (the .trashinfo stays for the copy: trash_copy_move); another -errno
+ * when nothing was done (the .trashinfo is removed again). */
+int trash_begin(const char *src_path, const char *const *envp, char *out_trash_path, char *out_info_path)
 {
     char home[PATH_MAX];
     tu_get_data_home(envp, home, PATH_MAX);
@@ -40,15 +45,36 @@ int trash_move_file(const char *src_path, const char *const *envp, char *out_tra
     r = tu_write_info(out_info_path, src_path);
     if (r < 0) return r;
     intptr_t rn = fs_rename_noreplace(src_path, out_trash_path);   /* never replaces an item that is already in the trash */
-    if (rn >= 0) return 0;
-    if ((int)rn == -EXDEV) {
-        CopyMove cm = tmf_copy_move(src_path, out_trash_path);     /* other filesystem: copy into the trash, then remove the original */
-        if (cm.rc >= 0) return 0;
-        if (cm.src_left) return cm.rc;                      /* trash copy is complete, original not removable: keep the info file */
-        rn = cm.rc;
-    }
+    if (rn >= 0 || (int)rn == -EXDEV) return (int)rn;
     (void)os_unlinkat(AT_FDCWD, out_info_path, 0);
     return (int)rn;
+}
+
+/* The other filesystem: the item copied into the trash name, then the original removed. A failed copy leaves no partial copy; a
+ * complete copy whose original could not be removed stays (the result is still the error). A special file is refused, as it always
+ * was in the UI (the worker would otherwise read a FIFO as data). */
+int trash_copy_move(const char *src_path, const char *trash_path)
+{
+    FileStat st;
+    intptr_t s = os_statat(AT_FDCWD, src_path, &st, 0);
+    if (s < 0) return (int)s;
+    uint32_t t = st.mode & S_IFMT;
+    if (t != S_IFREG && t != S_IFDIR && t != S_IFLNK) return -EOPNOTSUPP;
+    g_copy_no_fifo = 1;                                     /* a FIFO inside a tree: refused (and never blocks), not read as data */
+    int r = tmf_copy_move(src_path, trash_path).rc;
+    g_copy_no_fifo = 0;
+    return r;
+}
+
+int trash_move_file(const char *src_path, const char *const *envp, char *out_trash_path, char *out_info_path)
+{
+    int r = trash_begin(src_path, envp, out_trash_path, out_info_path);
+    if (r != -EXDEV) return r;
+    CopyMove cm = tmf_copy_move(src_path, out_trash_path);  /* other filesystem: copy into the trash, then remove the original */
+    if (cm.rc >= 0) return 0;
+    if (cm.src_left) return cm.rc;                          /* trash copy is complete, original not removable: keep the info file */
+    (void)os_unlinkat(AT_FDCWD, out_info_path, 0);
+    return cm.rc;
 }
 
 void undo_push(int kind, const char *orig_path, const char *cur_path, const char *info_path)

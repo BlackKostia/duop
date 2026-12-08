@@ -258,6 +258,7 @@ C_SRCS := \
 	src/app/app_cmdline.c \
 	src/app/app_task.c \
 	src/app/app_task_queue.c \
+	src/app/app_trash.c \
 	src/app/app_menu.c \
 	src/app/app_open.c \
 	src/app/app_cmds.c \
@@ -556,6 +557,7 @@ test-serial: $(TARGET)
 	python3 tests/test_copy_verify_ui.py
 	python3 tests/test_c_ops_log.py
 	python3 tests/test_ops_log_ui.py
+	python3 tests/test_trash_worker_ui.py
 	python3 tests/test_c_app_menu_open.py
 	python3 tests/test_c_app_cmds.py
 	python3 tests/test_c_app_attr.py

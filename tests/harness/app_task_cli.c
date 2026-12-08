@@ -246,6 +246,8 @@ void App_task_enqueue(App *app, const TaskJob *job)
     sc_put(" join="); sc_num(job->join_dst); sc_put(" dst=|"); sc_put(job->dst); sc_put("| nlen="); sc_num((int64_t)job->names_len); sc_put("\n");
 }
 void App_task_queue_next(App *app) { (void)app; g_queue_next++; }
+/* a TASK_OP_TRASH job was reaped (app_trash.c: not part of the frozen assembly; snap op 8 is a C-only scenario) */
+void App_trash_done(App *app, int64_t result) { sc_put("call App_trash_done "); sc_num(app != nullptr); sc_put(" res="); sc_num(result); sc_put("\n"); }
 /* verify_copy (config_parse.c, file_ops_copy.c, file_verify.c): App_task_launch passes it to the copy engine before the worker forks */
 int32_t g_cfg_verify_copy;
 intptr_t (*g_copy_verify)(int, const char *, int, const char *);

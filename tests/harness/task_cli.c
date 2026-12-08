@@ -17,6 +17,8 @@ int g_copy_had_skip;
 /* the journal of operations (ops_log.c: not part of the frozen assembly): silent here; tests/test_c_ops_log.py and test_ops_log_ui.py */
 intptr_t ops_log_item(uint32_t op, intptr_t result, uint64_t bytes, const char *src, const char *dst);
 intptr_t ops_log_item(uint32_t op, intptr_t result, uint64_t bytes, const char *src, const char *dst) { (void)op; (void)result; (void)bytes; (void)src; (void)dst; return 0; }
+/* the trash copy (trash_undo.c, TASK_OP_TRASH: not part of the frozen assembly) - tests/test_trash_worker_ui.py */
+int trash_copy_move(const char *src_path, const char *trash_path) { (void)src_path; (void)trash_path; return -ENOSYS; }
 static int64_t g_cancel_at_conflict;
 static bool g_ref;
 

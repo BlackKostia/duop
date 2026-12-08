@@ -5,6 +5,8 @@ AAT1 differential (x86_64):
     - App_cmd_info, App_cmd_chmod (NULL, FE_IS_PARENT, OOM, normal)
     - App_cmd_link (symlink/hardlink, NULL, FE_IS_PARENT, OOM)
     - App_cmd_trash (NULL, FE_IS_PARENT, error, OK + undo_push)
+AAT4 (C only: the asm moved across filesystems in the UI) -EXDEV from trash_begin hands the move to the worker (App_trash_launch with the
+     chosen trash and .trashinfo paths): no error status, no undo entry yet
     - App_cmd_undo (empty, undone, error)
     - App_apply_chmod on real files & symlinks (missing ENOENT, invalid owner_buf
       cases incl. u32 overflow -> EINVAL, chmod regular 0751, chown to self on
@@ -112,6 +114,19 @@ def test_differential(exe: Path, t: Path) -> str:
     return c_out
 
 
+EXDEV_OUT = [""]
+
+
+def test_exdev(exe: Path) -> str:
+    r = H.run_impl("x86_64", exe, "c", stdin=b"T 1 0 -18\n")
+    assert r.returncode == 0, r.stderr[-200:]
+    out = r.stdout.decode()
+    assert "call App_trash_launch 1 s=|/act/target.txt| t=|/trash/files/f| i=|/trash/info/f.trashinfo|" in out, out
+    assert "undo_push" not in out and "App_set_status" not in out, out
+    print("[PASS] AAT4. -EXDEV from trash_begin hands the move to the worker: no error, no undo entry yet")
+    return out
+
+
 def test_mutations(t: Path, baseline: str) -> None:
     src = (ROOT / SRC).read_text()
     muts = [
@@ -122,6 +137,7 @@ def test_mutations(t: Path, baseline: str) -> None:
         ("link-tag", "uint32_t tag = is_hard ? OP_HARDLINK : OP_SYMLINK;",
          "uint32_t tag = OP_SYMLINK; (void)is_hard;"),
         ("trash-undo", "undo_push(UNDO_TRASH, tb->src, tb->trash, tb->info);", ""),
+        ("trash-exdev-worker", "if (rc == -EXDEV) {", "if (false) {"),
         ("undo-empty", "if (rc == 0) {", "if (rc == 99) {"),
         ("u32-ovf", "if (v > 0xFFFFFFFFull) return nullptr;", "if (v > 0xFFFFFFFFFFFFull) return nullptr;"),
         ("u32-empty", "if (digits == 0) return nullptr;", "if (digits > 99) return nullptr;"),
@@ -149,7 +165,8 @@ def test_mutations(t: Path, baseline: str) -> None:
         d = t / f"md{idx}"
         s = make_script(d)
         r = H.run_impl("x86_64", exe, "c", stdin=s)
-        if r.returncode == 0 and r.stdout.decode().replace(str(d), "<DIR>") == baseline:
+        x = H.run_impl("x86_64", exe, "c", stdin=b"T 1 0 -18\n")
+        if r.returncode == 0 and r.stdout.decode().replace(str(d), "<DIR>") == baseline and x.stdout.decode() == EXDEV_OUT[0]:
             survivors.append(name)
 
     H.parallel([lambda i=i, m=m: check(i, *m) for i, m in enumerate(muts)])
@@ -162,6 +179,7 @@ def main() -> None:
         t = Path(wd)
         exe = build("x86_64", t / "x86")
         out = test_differential(exe, t)
+        EXDEV_OUT[0] = test_exdev(exe)
         if H.available("aarch64"):
             exe_arm = build("aarch64", t / "arm64")
             arm_out = run_one("aarch64", exe_arm, "c", t / "d_arm")

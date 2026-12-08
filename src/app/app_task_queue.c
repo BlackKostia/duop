@@ -31,6 +31,7 @@ void App_task_queue_next(App *app)
         TaskJob *job = task_queue_pop();
         if (!job) return;
         App_task_launch(app, job);
+        if (job->op == TASK_OP_TRASH && !fs_task_is_active()) App_trash_not_started();
         mem_free(job);
     }
 }

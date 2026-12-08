@@ -107,10 +107,18 @@ int fake_trash_move_file(const char *src, const char *const *envp, char *out_t, 
 {
     sc_put("call trash_move_file s=|"); sc_put(src); sc_put("| env="); sc_num(envp != nullptr);
     sc_put(" rc="); sc_num(g_trash_rc); sc_nl();
-    if (g_trash_rc < 0) return g_trash_rc;
+    if (g_trash_rc < 0 && g_trash_rc != -18) return g_trash_rc;
     (void)str_copy(out_t, "/trash/files/f", PATH_MAX);
     (void)str_copy(out_i, "/trash/info/f.trashinfo", PATH_MAX);
-    return 0;
+    return g_trash_rc;
+}
+
+/* the trash on another filesystem goes to the worker (app_trash.c: not part of the frozen assembly). The C calls trash_begin where the
+ * asm called trash_move_file; both reach the same fake, so the differential output is unchanged; -EXDEV is a C-only scenario (AAT4). */
+void App_trash_launch(App *app, const char *src, const char *trash, const char *info)
+{
+    sc_put("call App_trash_launch "); sc_num(app != nullptr); sc_put(" s=|"); sc_put(src); sc_put("| t=|"); sc_put(trash);
+    sc_put("| i=|"); sc_put(info); sc_put("|\n");
 }
 
 void fake_undo_push(int kind, const char *orig, const char *cur, const char *info)
@@ -130,12 +138,14 @@ int fake_undo_pop_and_apply(void)
 #define FilePane_get_selected_entry fake_FilePane_get_selected_entry
 #define DirModel_entry_name fake_DirModel_entry_name
 #define trash_move_file fake_trash_move_file
+#define trash_begin fake_trash_move_file
 #define undo_push fake_undo_push
 #define undo_pop_and_apply fake_undo_pop_and_apply
 #include ATTR_SRC
 #undef FilePane_get_selected_entry
 #undef DirModel_entry_name
 #undef trash_move_file
+#undef trash_begin
 #undef undo_push
 #undef undo_pop_and_apply
 

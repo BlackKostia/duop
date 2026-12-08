@@ -71,6 +71,7 @@ static intptr_t tw_item(const TaskJob *job, const char *name)
     }
     fs_progress_begin(g_tw_src);
     if (job->op == TASK_OP_COPY) return fs_copy_recursive(g_tw_src, g_tw_dst);
+    if (job->op == TASK_OP_TRASH) return trash_copy_move(g_tw_src, g_tw_dst);   /* the trash on another filesystem: dst is its free name */
     if (job->op == TASK_OP_MOVE) return fs_move_recursive(g_tw_src, g_tw_dst);
     return fs_delete_recursive(g_tw_src);
 }
@@ -85,7 +86,7 @@ static intptr_t tw_item(const TaskJob *job, const char *name)
     os_raise_nofile(4096);
     g_measure_bytes = job->op != TASK_OP_DELETE;
     if (fs_progress_cancelled()) task_worker_exit(shm, -ECANCELED);
-    if (job->op > TASK_OP_DELETE) {                                   /* archive unpack / test / pack / open */
+    if (job->op > TASK_OP_DELETE && job->op != TASK_OP_TRASH) {      /* archive unpack / test / pack / open */
         intptr_t ar = g_task_run_hook ? g_task_run_hook(job, shm) : -ENOSYS;
         if (job->op != TASK_OP_ARCOPEN) (void)ops_log_item(job->op, ar, shm->done_bytes, job->src_dir, job->dst);   /* best effort */
         task_worker_exit(shm, ar);

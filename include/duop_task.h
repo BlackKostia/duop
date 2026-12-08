@@ -95,8 +95,9 @@ intptr_t fs_task_start(const TaskJob *job);                    /* forks the work
 /* file_verify.c / file_ops_copy.c: SHA-256 read-back of every copied regular file before it gets its name (verify_copy in duoprc) */
 intptr_t fs_verify_same(int sdir, const char *sname, int ddir, const char *dname);   /* 0 equal, -EBADMSG differ, -errno */
 extern intptr_t (*g_copy_verify)(int sdir, const char *sname, int ddir, const char *dname);   /* NULL: no verification */
+extern int g_copy_no_fifo;                                     /* 1: the copy engine refuses FIFOs in the worker too (trash_copy_move) */
 /* ops_log.c: the journal of file operations ($XDG_STATE_HOME/duop/ops.log, rotated to ops.log.1 above g_ops_log_max) */
-#define TASK_OP_TRASH 8          /* journal only: an item moved to the trash */
+#define TASK_OP_TRASH 8          /* an item into the trash on another filesystem (job: src_dir + one name, dst = its free trash name, join_dst 0) */
 intptr_t ops_log_item(uint32_t op, intptr_t result, uint64_t bytes, const char *src, const char *dst);   /* 0, or -errno (best effort) */
 extern uint32_t g_ops_log_max;
 /* task_queue.c: the jobs that wait while the worker runs - copies, first in first out, at most TASK_QUEUE_MAX */

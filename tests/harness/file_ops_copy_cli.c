@@ -131,6 +131,7 @@ int duop_main(int argc, char **argv, char **envp, const uintptr_t *auxv)
         case 'W': g_fs_progress = num(f[1]) ? &g_worker_token : nullptr; continue;
         case 'C': g_cancel_in = num(f[1]); continue;
         case 'P': g_policy = f[1][0]; continue;
+        case 'N': g_copy_no_fifo = (int)num(f[1]); continue;
         case 'V': g_copy_verify = num(f[1]) == 1 ? fs_verify_same : num(f[1]) == 2 ? corrupt_then_verify : nullptr; continue;
 #ifdef __x86_64__
         case 'S': if (n >= 3) cmd_seccomp((uint32_t)num(f[1]), (uint32_t)num(f[2]), n >= 4 ? num(f[3]) : -1); continue;
