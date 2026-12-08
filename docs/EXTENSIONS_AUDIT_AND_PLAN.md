@@ -14,16 +14,16 @@
    - Статичний ELF-бінарник залишається мінімальним (`~178 KiB` `.text`, `0` байтів `.data`), а сканування маніфестів відбувається ліниво (лише при відкритті `Alt+K`, `Alt+U`, `PopupMenu` або прев'ю).
 
 3. **Захист від shell-ін'єкцій**
-   - `pkg_action_build_argv` ([pkg_actions.s](file:///home/chessplayer/DEV/NC/src/fs/pkg_actions.s)) і `sys_exec_argv` ([syscall.s](file:///home/chessplayer/DEV/NC/src/core/syscall.s)) підставляють `{dir}`, `{other_dir}`, `{file}`, `{path}`, `{marked_file}` напряму в `argv[]` системного виклику `execve`, оминаючи `/bin/sh -c`.
+   - `pkg_action_build_argv` ([pkg_actions.c](../src/fs/pkg_actions.c)) і `sys_exec_argv` ([syscall.c](../src/core/syscall.c)) підставляють `{dir}`, `{other_dir}`, `{file}`, `{path}`, `{marked_file}` напряму в `argv[]` системного виклику `execve`, оминаючи `/bin/sh -c`.
 
 4. **Ізольований асинхронний прев'ювер із таймаутом**
-   - Зовнішні прев'ювери (`preview_ext` + `preview_exec`) виконуються у фоновому процесі [preview_helper.c](../src/fs/preview_helper.c) через `pipe` із жорстким таймаутом `350 ms` і `SIGKILL` ([pkg_preview.s](file:///home/chessplayer/DEV/NC/src/fs/pkg_preview.s)), що гарантує чутливість інтерфейсу.
+   - Зовнішні прев'ювери (`preview_ext` + `preview_exec`) виконуються у фоновому процесі [preview_helper.c](../src/fs/preview_helper.c) через `pipe` із жорстким таймаутом `350 ms` і `SIGKILL` ([pkg_preview.c](../src/fs/pkg_preview.c)), що гарантує чутливість інтерфейсу.
 
 5. **Контроль цілісності та чисте видалення**
    - Перевірка SHA-256 перед розпакуванням, збереження хешу в `sha256` для `duop pkg verify`, облік активованих `.lang`/`.layout` у `files.list` для чистого `duop pkg remove`.
 
 6. **Перевикористовуваний інструментарій**
-   - У `packages/duop-sysmon/` закладено беззалежні модулі [duop_tui_kit.py](file:///home/chessplayer/DEV/NC/packages/duop-sysmon/duop_tui_kit.py) та [sys_telemetry.py](file:///home/chessplayer/DEV/NC/packages/duop-sysmon/sys_telemetry.py) для швидкої розробки сучасних TrueColor-утиліт.
+   - У `packages/duop-sysmon/` закладено беззалежні модулі [duop_tui_kit.py](../packages/duop-sysmon/duop_tui_kit.py) та [sys_telemetry.py](../packages/duop-sysmon/sys_telemetry.py) для швидкої розробки сучасних TrueColor-утиліт.
 
 ---
 
@@ -33,7 +33,7 @@
    - `pkg_manager.s` витягує файли за `path_basename` у `<pkg_root>/<name>/<basename>`. Складні багатомодульні пакети з підкаталогами (наприклад `lib/`, `assets/`, `bin/`) не зберігають ієрархію директорій.
 
 2. **Відсутність інтерактивної навігації для `kind = vfs` у панелях**
-   - Зараз `pkg_vfs_list_stdout` ([pkg_vfs.s](file:///home/chessplayer/DEV/NC/src/fs/pkg_vfs.s)) працює через CLI (`duop pkg vfs-list <uri>`), але `FilePane_nav_to` / `DirModel` ще не підключають зовнішній VFS-провайдер безпосередньо в панелі як віртуальну ФС (`virtual_mode = 3`).
+   - Зараз `pkg_vfs_list_stdout` ([pkg_vfs.c](../src/fs/pkg_vfs.c)) працює через CLI (`duop pkg vfs-list <uri>`), але `FilePane_nav_to` / `DirModel` ще не підключають зовнішній VFS-провайдер безпосередньо в панелі як віртуальну ФС (`virtual_mode = 3`).
 
 3. **Спрощене порівняння версій у `pkg_registry_upgrade`**
    - Зараз `upgrade` порівнює версії через `str_cmp` (`!=`), а не справжній SemVer (`major.minor.patch`), тому відкат у реєстрі може трактуватися як оновлення.

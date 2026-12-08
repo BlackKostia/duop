@@ -40,6 +40,7 @@ python3 ./tools/faultlab/audit_null_alloc_c.py
 python3 ./tests/test_lean_gate.py
 python3 ./tests/test_lean_split.py
 python3 ./tests/test_i18n_hook.py
+python3 ./tools/check_doc_links.py
 
 VER="$(tr -d '[:space:]' < "$ROOT/VERSION")"
 

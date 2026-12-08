@@ -69,12 +69,12 @@ flowchart LR
   - Компактний компресор RFC 1951 (`Stored` рівень 0 + `LZ77` на 3-байтових хеш-ланцюжках із Fixed Huffman `BTYPE=01`).
   - Запис `.tar` (USTAR 512-байтові блоки), `.tar.gz` (RFC 1952 header + `deflate` + `CRC32`/`ISIZE`), `.zip`/ZIP64 (при > 4 ГіБ або > 65535 файлів).
   - Інтеграція з `Alt+P` / `PopupMenu` (діалог вибору формату й імені) та `Test Archive`.
-- **`[MODIFY]` [src/fs/archive_vfs.s](../src/fs/archive_vfs.s), [src/fs/archive_extract.s](../src/fs/archive_extract.s), [src/app/app_arc.s](../src/app/app_arc.s)**
+- **`[MODIFY]` [src/fs/archive_vfs.c](../src/fs/archive_vfs.c), [src/fs/arc_extract.c](../src/fs/arc_extract.c), [src/app/app_arc.c](../src/app/app_arc.c)**
   - Заміна ліміту `1024` записів на динамічний `mem_realloc` (`256 → 512 → ...`) та `os_mmap_file_ro` для `.tar`/`.zip` (і потокове розпакування `.tar.gz` у `tmp_open_unique` + `mmap`).
   - Оновлення `include/duop_fs.h`, `include/types.inc`, `src/tui/i18n_en.lang`, `lang/uk.lang`.
 
 ### 1.2 Послідовна черга передач (`TaskQueue`), SHA-256 верифікація, журнал і фоновий Trash
-Наразі [src/app/app_task.s](../src/app/app_task.s) повертає `-EBUSY`, якщо фонова задача вже активна, а cross-FS `Trash` у [src/fs/trash_undo.c](../src/fs/trash_undo.c) виконується в UI-потоці.
+Наразі [src/app/app_task.c](../src/app/app_task.c) повертає `-EBUSY`, якщо фонова задача вже активна, а cross-FS `Trash` у [src/fs/trash_undo.c](../src/fs/trash_undo.c) виконується в UI-потоці.
 
 - **`[NEW] src/fs/task_queue.c`**
   - Кільцева черга `TaskJob` (ємність за замовчуванням 32 задачі, динамічне розширення через `mem_realloc`).
@@ -86,7 +86,7 @@ flowchart LR
   - Формат рядка: `<unix_ts>\t<OP:COPY|MOVE|TRASH|UNPACK|PACK>\t<OK|ERR|SKIP>\t<bytes>\t<sha256_or_->\t<src>\t<dst>\n`.
   - Автоматична ротація в `ops.log.1` при перевищенні `1 МіБ` (`duop-bounded-resources`).
   - Команда в `Command Palette` (`Ctrl+K`) для відкриття `ops.log` у `ViewerDialog`.
-- **`[MODIFY]` [src/app/app_task.s](../src/app/app_task.s) & [src/fs/trash_undo.c](../src/fs/trash_undo.c)**
+- **`[MODIFY]` [src/app/app_task.c](../src/app/app_task.c) & [src/fs/trash_undo.c](../src/fs/trash_undo.c)**
   - У `App_task_start`: замість `-EBUSY` — ставити `TaskJob` у `task_queue_push` (із показом у `ProgressDialog` індикатора черги).
   - Додати `TASK_OP_TRASH`: переміщення в кошик (включно з cross-FS `EXDEV` копіюванням) виконується у фоновому `fork`-воркері, не блокуючи UI.
 
@@ -99,13 +99,13 @@ flowchart LR
   - Зберігає список унікальних абсолютних шляхів (`char **paths`, `uint32_t count, cap`), зібраних з будь-яких тек/вкладок.
   - Операції: `drop_stack_toggle(path)`, `drop_stack_clear()`, `drop_stack_remove_missing()`, `drop_stack_load_into_model(DirModel *m)` (віртуальний режим `virtual_mode = 4`, бейдж `[Stack: N]`).
   - Інтеграція з `FilePane`: маркер у рядку біля імені, підтримка `F5`/`F6`/`Del`/`Alt+B` (Bulk Rename) та `%F` у User Menu для всього стеку.
-- **`[MODIFY]` [src/app/app_ext_keys.s](../src/app/app_ext_keys.s) & [src/ui/file_pane_render.s](../src/ui/file_pane_render.s)**
+- **`[MODIFY]` [src/app/app_ext.c](../src/app/app_ext.c) & [src/ui/file_pane_render.c](../src/ui/file_pane_render.c)**
   - Гаряча клавіша (`Alt+Space` або обрана користувачем) додає/прибирає поточний чи позначені файли в Drop Stack; пункт у `Command Palette` і `PopupMenu` відкриває Drop Stack у активній панелі.
 
 ### 2.2 Live Log-Tailing (`F`) та Side-by-side Text Diff у `ViewerDialog`
 - **`[NEW] src/ui/viewer_follow.c` & `src/ui/viewer_diff.c`**
-  - **Follow-режим (`F` у [src/ui/viewer_dialog.s](../src/ui/viewer_dialog.s)):**
-    - Підключає `os_watch_add` (`inotify` `IN_MODIFY | IN_TRUNCATE`) на відкритий файл у спільний `ppoll`-цикл ([src/app/app_events.s](../src/app/app_events.s)).
+  - **Follow-режим (`F` у [src/ui/viewer_dialog.c](../src/ui/viewer_dialog.c)):**
+    - Підключає `os_watch_add` (`inotify` `IN_MODIFY | IN_TRUNCATE`) на відкритий файл у спільний `ppoll`-цикл ([src/app/app_events.c](../src/app/app_events.c)).
     - При зростанні розміру файлу перемаплює через `os_mmap_file_ro` і автопрокручує вниз (`[FOLLOW]`); при скороченні (`truncate`) — скидає офсет без `SIGBUS`.
   - **Side-by-side Text Diff:**
     - Команда з `Command Palette` / `Alt+Shift+=` (коли в лівій і правій панелях виділено два регулярні файли ≤ `4 МіБ` для diff із лінійним fallback).
@@ -129,7 +129,7 @@ flowchart LR
   - Обов'язкова перевірка підпису реєстру з локалізованим повідомленням у `StatusBar`/CLI при невідповідності.
 
 ### 3.2 Офіційні VFS-провайдери (`virtual_mode = 3`) та `FROM scratch` образ
-Всі провайдери працюють поверх контракту `LIST`/`READ` у [src/fs/pkg_vfs_pane.s](../src/fs/pkg_vfs_pane.s) як окремі пакети в `packages/`:
+Всі провайдери працюють поверх контракту `LIST`/`READ` у [src/fs/pkg_vfs_pane.c](../src/fs/pkg_vfs_pane.c) як окремі пакети в `packages/`:
 1. **`packages/duop-vfs-sftp/`:** навігація й копіювання `sftp://user@host/path` через системний `sftp`/`ssh` у batch-режимі (нульовий вплив на розмір `duop`).
 2. **`packages/duop-vfs-docker/`:** перегляд контейнерів і файлів усередині них (`docker://container/path`) через `docker`/`podman`.
 3. **`packages/duop-vfs-search/`:** міст `search://query` до `rg`/`fd` або локального індексатора користувача з виводом результатів прямо у `FilePane`.

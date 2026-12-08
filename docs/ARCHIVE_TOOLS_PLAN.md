@@ -15,16 +15,16 @@
 
 | Область | Стан у коді |
 |---|---|
-| Ліміти | `ARC_MAX_FILE`=4 МіБ, `ARC_MAX_ENTRIES`=1024, tgz ≤ 8 МіБ, zip-запис ≤ 64 МіБ цілком у RAM ([duop_arc.h](include/duop_arc.h)); решта архіву мовчки обрізається (`arc_truncated`) |
-| Розпаковування | Лише `F3` одного запису в temp ([archive_vfs.c](src/fs/archive_vfs.c) `arc_extract_entry`). **`F5` з панелі-архіву зламаний:** `arc_populate` ставить `m->path = файл архіву`, а [App_task_start](src/app/app_task.c#L79) робить `path_join(m->path, name)` → копіювання не працює |
+| Ліміти | `ARC_MAX_FILE`=4 МіБ, `ARC_MAX_ENTRIES`=1024, tgz ≤ 8 МіБ, zip-запис ≤ 64 МіБ цілком у RAM ([duop_arc.h](../include/duop_arc.h)); решта архіву мовчки обрізається (`arc_truncated`) |
+| Розпаковування | Лише `F3` одного запису в temp ([archive_vfs.c](../src/fs/archive_vfs.c) `arc_extract_entry`). **`F5` з панелі-архіву зламаний:** `arc_populate` ставить `m->path = файл архіву`, а [App_task_start](../src/app/app_task.c) робить `path_join(m->path, name)` → копіювання не працює |
 | CRC / цілісність | `crc32_update` є, але ZIP CRC **не перевіряється**; tar checksum не перевіряється |
 | tar | Лише `name[100]`: немає ustar `prefix`, GNU `L/K`, PAX `x/g`, base-256; не розрізняє symlink/hardlink; немає mode/mtime/uid |
 | zip | Лише методи 0 і 8; немає UTF-8/CP437, 0x5455/0x7875, unix-атрибутів, Deflate64/bz2/lzma/zstd, детекції шифрування, префіксу SFX, перевірки перекриття записів |
 | Інше | немає sniff за магією; немає `.gz/.bz2/.xz/.zst` single-file; `arc_populate` O(n²) (`DirModel_find_by_name` на кожен запис) |
-| PAL | немає `futimens/utimensat`, `fchmod`(fd), `statfs`, `pwrite`, `geteuid`, `fallocate` ([duop_abi.h](include/duop_abi.h)) |
-| Борг документації | [ARCHIVE_TOOLS_PLAN.md](docs/ARCHIVE_TOOLS_PLAN.md) і §1.1 [DEVELOPMENT_PLAN](docs/DEVELOPMENT_PLAN_2026-11-17.md) описують `.s`-модулі та `Alt+P`; ROADMAP §4.1 — невиконані чекбокси |
+| PAL | немає `futimens/utimensat`, `fchmod`(fd), `statfs`, `pwrite`, `geteuid`, `fallocate` ([duop_abi.h](../include/duop_abi.h)) |
+| Борг документації | [ARCHIVE_TOOLS_PLAN.md](ARCHIVE_TOOLS_PLAN.md) і §1.1 [DEVELOPMENT_PLAN](DEVELOPMENT_PLAN_2026-11-17.md) описують `.s`-модулі та `Alt+P`; ROADMAP §4.1 — невиконані чекбокси |
 
-Спільні залежності: [pkg_archive.c](src/fs/pkg_archive.c) (пакетний менеджер) і [dir_search.c](src/fs/dir_search.c) (`ds_append_entry`) використовують `archive_parse.c`/`ArcEntry` — не ламати (compat-обгортка до фази 5). Існуючі тести: `test_c_archive.py` (диференційний vs frozen asm), `test_archive_vfs.py`, `test_archive_hardening.py`, `test_c_pkg_archive.py`.
+Спільні залежності: [pkg_archive.c](../src/fs/pkg_archive.c) (пакетний менеджер) і [dir_search.c](../src/fs/dir_search.c) (`ds_append_entry`) використовують `archive_parse.c`/`ArcEntry` — не ламати (compat-обгортка до фази 5). Існуючі тести: `test_c_archive.py` (диференційний vs frozen asm), `test_archive_vfs.py`, `test_archive_hardening.py`, `test_c_pkg_archive.py`.
 
 ## Цільова архітектура (усе freestanding C23, шар `src/fs/`, ≤500 рядків/файл, ≤16 експортів, функція ≤80 рядків, кадр ≤4608 Б)
 
@@ -34,12 +34,12 @@
 |---|---|
 | `include/duop_codec.h` | спільний контракт: `ArcSink {write(ctx,buf,len), cancelled(ctx)}`, ліміти (`max_out`, `max_dict`), `-errno`/коди помилок формату |
 | `src/fs/arc_source.c` | відкриття/mmap архіву, перевірка `dev/ino/size/mtime` («архів змінився»), sniff за магією, temp-fd для стиснутого tar |
-| `src/fs/inflate_stream.c` | потоковий RFC 1951 (+Deflate64), CRC32 на льоту, null-sink; перевикористати таблиці/дерева з [inflate.c](src/fs/inflate.c) (`inflate_raw` лишається для PNG/пакетів) |
+| `src/fs/inflate_stream.c` | потоковий RFC 1951 (+Deflate64), CRC32 на льоту, null-sink; перевикористати таблиці/дерева з [inflate.c](../src/fs/inflate.c) (`inflate_raw` лишається для PNG/пакетів) |
 | `src/fs/gzip_dec.c` | RFC 1952, multi-member, CRC32+ISIZE |
 | `src/fs/bzip2_dec.c` | BWT/MTF/Huffman, block CRC, multi-stream |
 | `src/fs/xz_dec.c`, `lzma_dec.c` | xz-контейнер (CRC32/CRC64/SHA-256 check), LZMA2, BCJ-x86/ARM64/Delta; ліміт словника → зрозуміла помилка |
-| `src/fs/zstd_dec.c`, `zstd_fse.c`, `zstd_huf.c` | кадри, FSE/Huffman, sequences, XXH64 (додати в [hash.c](src/core/hash.c)), skippable frames, `windowLog ≤ 27` |
-| `src/fs/arc_tar.c`, `arc_zip.c` | парсери замість [archive_parse.c](src/fs/archive_parse.c) (залишається тонкою compat-обгорткою) |
+| `src/fs/zstd_dec.c`, `zstd_fse.c`, `zstd_huf.c` | кадри, FSE/Huffman, sequences, XXH64 (додати в [hash.c](../src/core/hash.c)), skippable frames, `windowLog ≤ 27` |
+| `src/fs/arc_tar.c`, `arc_zip.c` | парсери замість [archive_parse.c](../src/fs/archive_parse.c) (залишається тонкою compat-обгорткою) |
 | `src/fs/arc_index.c` | динамічний `mem_realloc` (перевірка OOM, стан не мутується до успіху), арена імен, **відсортований індекс** → листинг теки за `O(k log n)` |
 | `src/fs/arc_path.c` | `arc_sanitize_relpath`, безпечний FD-relative walk (`openat O_NOFOLLOW\|O_DIRECTORY`) |
 | `src/fs/archive_unpack.c`, `arc_unpack_meta.c` | розпаковування в `TaskWorker` (`TASK_OP_UNPACK`), метадані, конфлікти |
@@ -58,7 +58,7 @@
 - `arc_sanitize_relpath`: відкидає ведучі `/`, `.`/`..`-сегменти, NUL, перевіряє `PATH_MAX`; для zip з FAT-хоста `\`→`/` до перевірки.
 - Створення лише через dirfd-relative `openat(O_NOFOLLOW)`; жодного слідування symlink, створених самим архівом (класична tar-атака symlink→запис).
 - Symlink: лише якщо ціль не виходить за корінь розпаку (абсолютні/`..`-цілі відхиляються); hardlink — лише на вже розпакований запис; device/fifo — ніколи не створювати.
-- Файл пишеться у `<ім'я>.duop-part` (`O_EXCL\|O_NOFOLLOW`) → перевірка розміру та CRC → `fsync` → `rename` (`RENAME_NOREPLACE`; конфлікт через існуючі [task_conflict.c](src/fs/task_conflict.c) `fo_resolve_eexist_open`: Overwrite/Skip/Rename/for-all). Збіг CRC/розміру ≠ → видалити part, `-EIO`.
+- Файл пишеться у `<ім'я>.duop-part` (`O_EXCL\|O_NOFOLLOW`) → перевірка розміру та CRC → `fsync` → `rename` (`RENAME_NOREPLACE`; конфлікт через існуючі [task_conflict.c](../src/fs/task_conflict.c) `fo_resolve_eexist_open`: Overwrite/Skip/Rename/for-all). Збіг CRC/розміру ≠ → видалити part, `-EIO`.
 - `mode & ~(S_ISUID\|S_ISGID\|S_ISVTX)`, `mtime` через `futimens`; метадані тек — відкладено до завершення вмісту; `chown` лише при `euid==0` і явній опції.
 - Анти-bomb (`duop-bounded-resources`): pre-flight `fstatfs` проти суми розмірів зі сканування; ліміти кількості записів, глибини, ratio (≥1000:1 і >1 ГіБ → зупинка з повідомленням), максимуму розпакованого; перекриття записів у zip (quine-bomb) відхиляється; скасування `Esc` кожні 64 КіБ; усі ліміти мають локалізоване повідомлення.
 - Шифрований zip (ZipCrypto/AES) — розпізнається і явно повідомляється «не підтримується» (не мовчазна помилка).
@@ -67,7 +67,7 @@
 
 **Фаза 0 — страхувальна сітка (v2.7.1, `fix`/`test`/`docs`)**
 1. Тест-регресія «F5 в архіві» (Red) → тимчасово чисте повідомлення «архів лише для читання» замість зламаного копіювання; `Del/F6` у архіві — те саме.
-2. Перевірити, що `Alt+F5/Alt+F9` доходять до диспетчера (`MOD_ALT` вже парситься в [input_seq.c](src/tui/input_seq.c); перевірити [app_keys.c](src/app/app_keys.c)).
+2. Перевірити, що `Alt+F5/Alt+F9` доходять до диспетчера (`MOD_ALT` вже парситься в [input_seq.c](../src/tui/input_seq.c); перевірити [app_keys.c](../src/app/app_keys.c)).
 3. `tests/archive_fixtures.py`: генератор корпусу (Python `tarfile/zipfile/gzip` + CLI `xz/bzip2/zstd/7z/zip`, які є на машині) — довгі імена, PAX, base-256, unicode, symlink, ZIP64, порожні, 100k записів, великі файли.
 4. `tests/test_arc_fuzz.py` (детермінований seed: bit-flip/truncate/ZIP64 wrap) для існуючих парсерів; faultlab-проби для архіву.
 5. Docs: замінити `ARCHIVE_TOOLS_PLAN.md` цим планом, виправити ROADMAP §4.1 та §1.1 DEVELOPMENT_PLAN.
@@ -85,12 +85,12 @@ PAL-доповнення → `arc_path` + `archive_unpack` (`TASK_OP_UNPACK`, `T
 `bzip2_dec` → `xz_dec`/`lzma_dec` → `zstd_dec` (+XXH64). Підключення до: `.tar.bz2/.xz/.zst`, окремих `.bz2/.xz/.zst/.gz` (один віртуальний запис), zip-методів 9/12/14/93/95, sniff за магією (перейменовані файли). Тести: диференційно проти Python `bz2`/`lzma` та CLI `zstd` (Python 3.12 без `compression.zstd`), корпус зі стандартних тест-векторів, fuzz на кожен декодер (будь-який вхід → `-EINVAL`/обмежена пам'ять, ніколи не вихід за буфер), ліміт словника/window → зрозуміла помилка.
 
 **Фаза 5 — завершення (v2.9.x, `feat`/`refactor`/`docs`)**
-Міграція `pkg_archive.c` на новий API і видалення compat-обгортки; вкладені архіви (архів в архіві → temp → вхід, глибина ≤ 2); попередній перегляд записів у `F9`-панелі через частковий декод; інфо-рядок формату («ZIP · 1 234 файли · 56→12 МіБ»); конфіг-ключі лімітів; i18n-пакети; бенчмарк vs `tar/unzip/bsdtar` (доповнити [BENCHMARK](docs/BENCHMARK_20M_2026-11-17.md)-стиль); README/USER_GUIDE/HOTKEYS/ROADMAP.
+Міграція `pkg_archive.c` на новий API і видалення compat-обгортки; вкладені архіви (архів в архіві → temp → вхід, глибина ≤ 2); попередній перегляд записів у `F9`-панелі через частковий декод; інфо-рядок формату («ZIP · 1 234 файли · 56→12 МіБ»); конфіг-ключі лімітів; i18n-пакети; бенчмарк vs `tar/unzip/bsdtar` (доповнити [BENCHMARK](BENCHMARK_20M_2026-11-17.md)-стиль); README/USER_GUIDE/HOTKEYS/ROADMAP.
 
 ## Наскрізні вимоги (кожна фаза)
 
 - **TDD** (`duop-tdd-first`): тест у `tests/` (Red) до змін у `src/`; нові файли реєструються в `Makefile` `C_SRCS` і рядком у `test-serial:`; тести ≤500 рядків, `def` ≤100.
-- **i18n:** кожен рядок — слот `LangStrings` ([types.inc](include/types.inc)) + `src/tui/i18n_en.lang` + `lang/uk.lang` + інші `lang/*.lang`; ширини через `utf8_display_width`. Нові `TASK_OP_*` — у [duop_task.h](include/duop_task.h) та `tests/test_abi_layouts.py`.
+- **i18n:** кожен рядок — слот `LangStrings` ([types.inc](../include/types.inc)) + `src/tui/i18n_en.lang` + `lang/uk.lang` + інші `lang/*.lang`; ширини через `utf8_display_width`. Нові `TASK_OP_*` — у [duop_task.h](../include/duop_task.h) та `tests/test_abi_layouts.py`.
 - **Надійність:** кожен `mem_alloc/realloc`/`os_*` перевіряється (`duop-error-path-contract`, `duop-oom-safety`); парсери під `TryFrame`; без рекурсії по дереву архіву (явний стек із лімітом); `tools/faultlab/campaign.py` + `audit_null_alloc_c.py` після змін у `src/fs`; SEU-перевірка CRC-таблиць декодерів (`duop-seu-hardening`).
 - **Портативність:** жодного `libc`, VLA, `__int128`, float; тільки `load_le*`; кожен модуль збирається gcc (x86_64) і clang (aarch64); перевірка в qemu-aarch64 як в `test_c_archive.py` (AR4).
 - **Гейти:** `check_lean.py`, `check_modularity.py`, `check_c_syntax.py`, `audit_elf_hardening.py`, `audit_live_regs.py`; `tests/test_c_stack_align.py` для нових PAL-викликів.

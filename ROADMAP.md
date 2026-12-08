@@ -20,13 +20,13 @@
 ## Рівень 1 (`v1.1`) — Закрити базові прогалини (щоденний інструмент замість `mc` / `ranger` / `lf`)
 
 ### 1.0 `cd-on-exit` (`--choosedir=FILE`)
-- **Статус**: ✅ реалізовано (`--choosedir=FILE` / `--choosedir FILE`, [main.s](src/main.s), [app.s](src/app/app.s), [scripts/duop-cd.sh](scripts/duop-cd.sh), [test_choosedir.py](tests/test_choosedir.py)).
-- **Файли**: [main.s](src/main.s), [app.s](src/app/app.s), shell-обгортка у `README.md` / `scripts/`.
+- **Статус**: ✅ реалізовано (`--choosedir=FILE` / `--choosedir FILE`, [main.c](src/app/main.c), [app.c](src/app/app.c), [scripts/duop-cd.sh](scripts/duop-cd.sh), [test_choosedir.py](tests/test_choosedir.py)).
+- **Файли**: [main.c](src/app/main.c), [app.c](src/app/app.c), shell-обгортка у `README.md` / `scripts/`.
 - **Реалізація**: при виході з прапорцем `--choosedir=FILE` записувати шлях активної панелі у `FILE`, щоб shell (`bash`/`zsh`/`fish`) після закриття `duop` переходив у вибраний каталог.
 
 ### 1.1 Конфігурація `~/.config/duop/duoprc` та User Menu
-- **Статус**: ✅ реалізовано ([config.s](src/core/config.s), [user_menu_dlg.s](src/ui/user_menu_dlg.s), [theme.s](src/tui/theme.s), [app.s](src/app/app.s), [test_config_usermenu.py](tests/test_config_usermenu.py)).
-- **Новий файл**: `src/core/config.s`; інтеграція в [app.s](src/app/app.s) і [theme.s](src/tui/theme.s).
+- **Статус**: ✅ реалізовано ([config.c](src/core/config.c), [user_menu_dlg.c](src/ui/user_menu_dlg.c), [theme.c](src/tui/theme.c), [app.c](src/app/app.c), [test_config_usermenu.py](tests/test_config_usermenu.py)).
+- **Новий файл**: `src/core/config.s`; інтеграція в [app.c](src/app/app.c) і [theme.c](src/tui/theme.c).
 - **Можливості**:
   - перевизначення гарячих клавіш (`bind`);
   - власні RGB-теми (TrueColor);
@@ -35,13 +35,13 @@
 - **Принцип**: зашиті в `.rodata` дефолти гарантують 100% працездатність і без файлу `duoprc`.
 
 ### 1.2 Єдиний цикл подій (`poll`/`ppoll`) та автооновлення через `inotify`
-- **Статус (`v1.5.0`)**: ✅ один `ppoll` по `stdin` + каналу фонової задачі + `inotify` + каналу прев'ю ([input.s](src/tui/input.s), [app_events.s](src/app/app_events.s)); нескінченний таймаут у простої, точні дедлайни для тостів і дебаунсів; автооновлення обох панелей ([dir_watch.s](src/fs/dir_watch.s)) зі збереженням позначок.
-- **Файли**: [app.s](src/app/app.s), [input.s](src/tui/input.s), [pal.inc](include/pal.inc), [pal_target.inc](include/os/linux/x86_64/pal_target.inc).
-- **Архітектурна зміна**: винести мультиплексування `SYS_poll`/`SYS_ppoll` із `wait_and_read` ([input.s](src/tui/input.s)) у головний цикл `App_run`, щоб водночас слухати `STDIN_FD`, `inotify_fd` (`SYS_inotify_init1`, `SYS_inotify_add_watch` для лівої й правої панелей), канали фонових задач (`pipe2`) і вбудований PTY без затримок у 200 мс.
+- **Статус (`v1.5.0`)**: ✅ один `ppoll` по `stdin` + каналу фонової задачі + `inotify` + каналу прев'ю ([input.c](src/tui/input.c), [app_events.c](src/app/app_events.c)); нескінченний таймаут у простої, точні дедлайни для тостів і дебаунсів; автооновлення обох панелей ([dir_watch.c](src/fs/dir_watch.c)) зі збереженням позначок.
+- **Файли**: [app.c](src/app/app.c), [input.c](src/tui/input.c), [pal.inc](include/pal.inc), [pal_target.inc](include/os/linux/x86_64/pal_target.inc).
+- **Архітектурна зміна**: винести мультиплексування `SYS_poll`/`SYS_ppoll` із `wait_and_read` ([input.c](src/tui/input.c)) у головний цикл `App_run`, щоб водночас слухати `STDIN_FD`, `inotify_fd` (`SYS_inotify_init1`, `SYS_inotify_add_watch` для лівої й правої панелей), канали фонових задач (`pipe2`) і вбудований PTY без затримок у 200 мс.
 
 ### 1.3 Історія навігації, закладки, `frecency` та вкладки панелей
-- **Статус**: ✅ реалізовано ([nav_state.s](src/fs/nav_state.s), [bookmark_dlg.s](src/ui/bookmark_dlg.s), [file_pane.s](src/ui/file_pane.s), [app.s](src/app/app.s), [test_nav_tabs.py](tests/test_nav_tabs.py)).
-- **Файли**: [classes.inc](include/classes.inc), [file_pane.s](src/ui/file_pane.s), [app.s](src/app/app.s).
+- **Статус**: ✅ реалізовано ([nav_state.c](src/fs/nav_state.c), [bookmark_dlg.c](src/ui/bookmark_dlg.c), [file_pane.c](src/ui/file_pane.c), [app.c](src/app/app.c), [test_nav_tabs.py](tests/test_nav_tabs.py)).
+- **Файли**: [classes.inc](include/classes.inc), [file_pane.c](src/ui/file_pane.c), [app.c](src/app/app.c).
 - **Функціонал**:
   - історія переходів **Назад / Вперед** (`Alt+←` / `Alt+→`);
   - **Hotlist закладок** (`Ctrl+D`) з діалогом швидкого переходу;
@@ -49,22 +49,22 @@
   - **вкладки у кожній панелі** (`Ctrl+T` — нова, `Ctrl+W` — закрити, клік мишею по смужці вкладок, середній клік для закриття).
 
 ### 1.4 Асинхронні файлові операції, `copy_file_range` і діалоги прогресу/конфліктів
-- **Статус (`v1.2.0`–`v1.6.0`)**: ✅ фоновий `fork`-воркер ([task.c](src/fs/task.c)) зі спільною `MAP_SHARED`-сторінкою прогресу (seqlock для імені файлу) та `pipe2(O_CLOEXEC)`-пробудженням циклу подій через `ppoll` ([input.s](src/tui/input.s)); ✅ `FICLONE` + `copy_file_range` + 256 КіБ буфер у [file_ops.c](src/fs/file_ops.c); ✅ `ProgressDialog` ([progress_dialog.s](src/ui/progress_dialog.s)); ✅ інтерактивний діалог конфліктів `ConflictDialog` ([conflict_dialog.s](src/ui/conflict_dialog.s): `Перезаписати`/`Пропустити`/`Перейменувати`/`Для всіх`).
-- **Файли**: [file_ops.c](src/fs/file_ops.c), [dialogs.s](src/ui/dialogs.s), [classes.inc](include/classes.inc) (`TaskQueue`), [pal.inc](include/pal.inc), [pal_target.inc](include/os/linux/x86_64/pal_target.inc).
+- **Статус (`v1.2.0`–`v1.6.0`)**: ✅ фоновий `fork`-воркер ([task.c](src/fs/task.c)) зі спільною `MAP_SHARED`-сторінкою прогресу (seqlock для імені файлу) та `pipe2(O_CLOEXEC)`-пробудженням циклу подій через `ppoll` ([input.c](src/tui/input.c)); ✅ `FICLONE` + `copy_file_range` + 256 КіБ буфер у [file_ops.c](src/fs/file_ops.c); ✅ `ProgressDialog` ([progress_dialog.c](src/ui/progress_dialog.c)); ✅ інтерактивний діалог конфліктів `ConflictDialog` ([conflict_dialog.c](src/ui/conflict_dialog.c): `Перезаписати`/`Пропустити`/`Перейменувати`/`Для всіх`).
+- **Файли**: [file_ops.c](src/fs/file_ops.c), [dialog.c](src/ui/dialog.c), [classes.inc](include/classes.inc) (`TaskQueue`), [pal.inc](include/pal.inc), [pal_target.inc](include/os/linux/x86_64/pal_target.inc).
 - **Архітектура**:
-  - фонова черга задач у окремому процесі (`fork`/`clone(SIGCHLD)` + двосторонні `pipe2`) замість спільного `CLONE_VM`, що гарантує відсутність data race у алокаторі [memory.s](src/core/memory.s) та глобальних буферах;
+  - фонова черга задач у окремому процесі (`fork`/`clone(SIGCHLD)` + двосторонні `pipe2`) замість спільного `CLONE_VM`, що гарантує відсутність data race у алокаторі [memory.c](src/core/memory.c) та глобальних буферах;
   - zero-copy копіювання через `SYS_copy_file_range` (миттєвий reflink на `btrfs`/`xfs`, без копіювання байтів через user-space) з fallback на `read`/`write`;
   - `ProgressDialog`: прогрес-бар, поточний файл, швидкість (`МБ/с`), ETA, пауза/відновлення (`SIGSTOP`/`SIGCONT`) і скасування (`SIGTERM`);
   - інтерактивний діалог конфліктів **`[ Перезаписати ]` / `[ Пропустити ]` / `[ Перейменувати ]` / `[ Для всіх ]`**.
 
 ### 1.5 Рекурсивний пошук у віртуальну панель
-- **Статус (`v1.6.0`)**: ✅ реалізовано (`Ctrl+F` -> `SearchDialog` ([search_dialog.s](src/ui/search_dialog.s)) з полями маски імені та вмісту `grep`; рекурсивний пошук у [dir_search.s](src/fs/dir_search.s) / [dir_search_match.s](src/fs/dir_search_match.s) у віртуальну панель `DirModel.virtual_mode = 1` із бейджем `[Search]`/`[Пошук]` та переходом `Enter` до оригіналу).
-- **Файли**: [dir_model.c](src/fs/dir_model.c), [dialogs.s](src/ui/dialogs.s).
+- **Статус (`v1.6.0`)**: ✅ реалізовано (`Ctrl+F` -> `SearchDialog` ([search_dialog.c](src/ui/search_dialog.c)) з полями маски імені та вмісту `grep`; рекурсивний пошук у [dir_search.c](src/fs/dir_search.c) / [dir_search_match.c](src/fs/dir_search_match.c) у віртуальну панель `DirModel.virtual_mode = 1` із бейджем `[Search]`/`[Пошук]` та переходом `Enter` до оригіналу).
+- **Файли**: [dir_model.c](src/fs/dir_model.c), [dialog.c](src/ui/dialog.c).
 - **Можливості**: пошук за маскою імені та за вмістом файлу (`grep`), завантаження результатів безпосередньо у **віртуальну панель** (`DirModel` у режимі `VIRTUAL_SEARCH`) із переходом до оригіналу по `Enter`.
 
 ### 1.6 Кошик (`freedesktop Trash`), `Undo` (`Ctrl+Z`) та розширені атрибути
-- **Статус (`v1.6.0`)**: ✅ реалізовано: `Del` -> `$XDG_DATA_HOME/Trash` (`files/` + `info/*.trashinfo`) + 16-рівневий стек `Undo` (`Ctrl+Z`: скасування перейменування та видалення в кошик) у [trash_undo.s](src/fs/trash_undo.s); `ChmodDialog`/`chown` (`Alt+A`, клікабельні біти `rwx` + `uid:gid`) у [attr_dialogs.s](src/ui/attr_dialogs.s); `symlink` (`Alt+S`) / `hardlink` (`Alt+H`); панель детальної інформації (`Alt+I` — `inode`, `nlink`, `uid:gid`, `CRC32`, `SHA-256`) у [info_dialog.s](src/ui/info_dialog.s) та [hash.s](src/core/hash.s).
-- **Файли**: [file_ops.c](src/fs/file_ops.c), [dialogs.s](src/ui/dialogs.s), [app.s](src/app/app.s).
+- **Статус (`v1.6.0`)**: ✅ реалізовано: `Del` -> `$XDG_DATA_HOME/Trash` (`files/` + `info/*.trashinfo`) + 16-рівневий стек `Undo` (`Ctrl+Z`: скасування перейменування та видалення в кошик) у [trash_undo.c](src/fs/trash_undo.c); `ChmodDialog`/`chown` (`Alt+A`, клікабельні біти `rwx` + `uid:gid`) у [attr_dialogs.c](src/ui/attr_dialogs.c); `symlink` (`Alt+S`) / `hardlink` (`Alt+H`); панель детальної інформації (`Alt+I` — `inode`, `nlink`, `uid:gid`, `CRC32`, `SHA-256`) у [info_dialog.c](src/ui/info_dialog.c) та [hash.c](src/core/hash.c).
+- **Файли**: [file_ops.c](src/fs/file_ops.c), [dialog.c](src/ui/dialog.c), [app.c](src/app/app.c).
 - **Кошик + Undo**: переміщення видалених файлів у `$XDG_DATA_HOME/Trash` (`files/` + `info/*.trashinfo`) із можливістю відкату останньої операції (`Ctrl+Z`: перейменування, переміщення, видалення в кошик).
 - **Атрибути та посилання**:
   - `ChmodDialog` / `chown` (клікабельні біти `rwx`, вісімкове представлення);
@@ -76,24 +76,24 @@
 ## Рівень 2 (`v1.2` – `v2.0`) — «Вау»-можливості, що перевершують `mc` / `ranger` / `lf` / `yazi`
 
 ### 2.1 Вбудований Fuzzy Finder + Command Palette (`Ctrl+K`) ✅
-- **Файли**: [fuzzy_dialog.s](src/ui/fuzzy_dialog.s), [dir_fuzzy.s](src/fs/dir_fuzzy.s), [app_ext.s](src/app/app_ext.s), [dialogs_ext.inc](include/dialogs_ext.inc) (`FuzzyDialog`).
+- **Файли**: [fuzzy_dialog.c](src/ui/fuzzy_dialog.c), [dir_fuzzy.c](src/fs/dir_fuzzy.c), [app_ext.c](src/app/app_ext.c), [dialogs_ext.inc](include/dialogs_ext.inc) (`FuzzyDialog`).
 - **Можливості**:
   - **Command Palette (`Ctrl+K`)**: миттєвий пошук будь-якої дії та комбінації клавіш;
   - **Fuzzy Finder (`Ctrl+P`)** (`fzf`-стиль) по всьому дереву каталогів із підсвічуванням збігів символів і сортуванням за релевантністю.
 
 ### 2.2 Перегляд зображень у терміналі ✅
-- **Файли**: [img_preview.s](src/ui/img_preview.s), [inflate.s](src/fs/inflate.s), [preview_pane.s](src/ui/preview_pane.s), [app.s](src/app/app.s).
+- **Файли**: [img_preview.c](src/ui/img_preview.c), [inflate.c](src/fs/inflate.c), [preview_pane.c](src/ui/preview_pane.c), [app.c](src/app/app.c).
 - **Підхід**:
   - **Kitty Graphics Protocol (`f=100`)** передає PNG-файли «як є» без написання PNG-декодера;
   - облік графічного прямокутника, щоб при перекритті діалогами чи зміні файлу коректно надсилати команду очищення (`\x1b_Ga=d...\x1b\\`) і уникати артефактів поверх тексту;
   - fallback на TrueColor half-blocks (`▀`) для SSH/rescue-консолей без Kitty.
-- **Формати й режими** ✅: декодери в [src/fs/img_*.c](src/fs/img_core.c) — PNG (усі типи кольору, 1–16 біт, палітра/tRNS, Adam7, файли будь-якого розміру), baseline JPEG (4:2:0/4:2:2/4:4:4, сірий, рестарт-маркери), GIF (LZW, прозорість, interlace), BMP (1/4/8/16/24/32), TGA (+RLE), PNM (P5/P6), QOI; декодування у фоновому помічнику прев'ю ([preview_helper.c](src/fs/preview_helper.c)) з RGBA-мініатюрою; `Alt+V` перемикає прев'ю Зображення / HEX / Текст ([preview_mode.s](src/ui/preview_mode.s)); `F3` на зображенні питає «Відкрити як» ([view_as_dialog.s](src/ui/view_as_dialog.s)), переглядач має режим зображення ([viewer_image.s](src/ui/viewer_image.s)). Тести: [test_image_formats.py](tests/test_image_formats.py). **Якість виводу** ✅: Kitty f=32 (чанки ≤ 4096) і Sixel (адаптивна палітра до 255 кольорів, RLE) з автовизначенням через DA1 та розміром клітинки з TIOCGWINSZ / CSI 16 t ([term_caps.s](src/tui/term_caps.s), [img_sixel.s](src/fs/img_sixel.s), [img_kitty.s](src/fs/img_kitty.s), [img_overlay.s](src/ui/img_overlay.s)); інакше квадрантні блоки 2×2 ([img_quad.s](src/ui/img_quad.s)); кодування — у фоновому помічнику, результат у спільній пам'яті. Тести: [test_image_quality.py](tests/test_image_quality.py). Progressive JPEG і WebP розпізнаються, але показуються як HEX/Текст.
+- **Формати й режими** ✅: декодери в [src/fs/img_*.c](src/fs/img_core.c) — PNG (усі типи кольору, 1–16 біт, палітра/tRNS, Adam7, файли будь-якого розміру), baseline JPEG (4:2:0/4:2:2/4:4:4, сірий, рестарт-маркери), GIF (LZW, прозорість, interlace), BMP (1/4/8/16/24/32), TGA (+RLE), PNM (P5/P6), QOI; декодування у фоновому помічнику прев'ю ([preview_helper.c](src/fs/preview_helper.c)) з RGBA-мініатюрою; `Alt+V` перемикає прев'ю Зображення / HEX / Текст ([preview_mode.c](src/ui/preview_mode.c)); `F3` на зображенні питає «Відкрити як» ([view_as_dialog.c](src/ui/view_as_dialog.c)), переглядач має режим зображення ([viewer_image.c](src/ui/viewer_image.c)). Тести: [test_image_formats.py](tests/test_image_formats.py). **Якість виводу** ✅: Kitty f=32 (чанки ≤ 4096) і Sixel (адаптивна палітра до 255 кольорів, RLE) з автовизначенням через DA1 та розміром клітинки з TIOCGWINSZ / CSI 16 t ([term_caps.c](src/tui/term_caps.c), [img_sixel.c](src/fs/img_sixel.c), [img_kitty.c](src/fs/img_kitty.c), [img_overlay.c](src/ui/img_overlay.c)); інакше квадрантні блоки 2×2 ([img_quad.c](src/ui/img_quad.c)); кодування — у фоновому помічнику, результат у спільній пам'яті. Тести: [test_image_quality.py](tests/test_image_quality.py). Progressive JPEG і WebP розпізнаються, але показуються як HEX/Текст.
 
 ### 2.3 Режим аналізу диска (`Alt+D`, `ncdu`-режим) ✅
-- **Файли**: [disk_usage.s](src/fs/disk_usage.s), [du_render.s](src/ui/du_render.s), [file_pane.s](src/ui/file_pane.s).
+- **Файли**: [disk_usage.c](src/fs/disk_usage.c), [du_render.c](src/ui/du_render.c), [file_pane.c](src/ui/file_pane.c).
 - **Реалізація**: рекурсивний обхід каталогів на `getdents64`, візуальні TrueColor-бари частки розміру в таблиці, сортування за розміром та навігація всередину каталогів у режимі аналізу.
-- **Точність як у `du`** ([pal_du.s](src/os/linux/x86_64/pal_du.s), [du_links.s](src/fs/du_links.s)): зайняті блоки (`st_blocks`) замість видимого розміру, блоки тек, жорсткі посилання один раз; точки монтування псевдо-ФС, FUSE, `squashfs`, `overlay` і мережевих ФС (`fstatfs`) пропускаються. Тести: [test_du_sizes.py](tests/test_du_sizes.py) (DS1–DS2). ✅
-- **Прогрес довгого підрахунку** ([du_parallel.s](src/fs/du_parallel.s), [app_du.s](src/app/app_du.s), [du_progress_dlg.s](src/ui/du_progress_dlg.s)): теки рахують робочі потоки, головний потік кожні ~100 мс оновлює вікно «Аналіз розміру тек» (з'являється після `DUOP_DU_PROGRESS_MS`, типово 300 мс): готові теки / усього, смуга, переглянуті теки · файли · байти; `Esc` скасовує обхід без запису часткових розмірів у кеш. Тести: [test_du_progress.py](tests/test_du_progress.py) (DP1–DP3). ✅
+- **Точність як у `du`** ([pal_du.s](src/os/linux/x86_64/pal_du.s), [du_links.c](src/fs/du_links.c)): зайняті блоки (`st_blocks`) замість видимого розміру, блоки тек, жорсткі посилання один раз; точки монтування псевдо-ФС, FUSE, `squashfs`, `overlay` і мережевих ФС (`fstatfs`) пропускаються. Тести: [test_du_sizes.py](tests/test_du_sizes.py) (DS1–DS2). ✅
+- **Прогрес довгого підрахунку** ([du_parallel.c](src/fs/du_parallel.c), [app_du.c](src/app/app_du.c), [du_progress_dlg.c](src/ui/du_progress_dlg.c)): теки рахують робочі потоки, головний потік кожні ~100 мс оновлює вікно «Аналіз розміру тек» (з'являється після `DUOP_DU_PROGRESS_MS`, типово 300 мс): готові теки / усього, смуга, переглянуті теки · файли · байти; `Esc` скасовує обхід без запису часткових розмірів у кеш. Тести: [test_du_progress.py](tests/test_du_progress.py) (DP1–DP3). ✅
 
 ### 2.4 Віртуальна файлова система архівів (VFS) ✅
 - **Файли**: [dir_model.c](src/fs/dir_model.c) + модуль розпакування (`src/fs/inflate.c`, `src/fs/archive_parse.c`, `src/fs/archive_vfs.c`).
@@ -102,31 +102,31 @@
   2. компактний `inflate`-модуль (~420 рядків) для прозорої навігації по `.tar.gz` та `.zip` як по звичайних директоріях. ✅
 
 ### 2.5 Git-інтеграція в панелях та шапці ✅
-- **Файли**: [git_status.c](src/fs/git_status.c), [git_render.s](src/ui/git_render.s), [file_pane.s](src/ui/file_pane.s), [header_bar.s](src/ui/header_bar.s).
-- **Реалізація**: виклик `git status --porcelain=v1 -z -b` через `fork/execve` + `pipe`; індикатор гілки в [HeaderBar](src/ui/header_bar.s) та колонка статусів (`M` / `A` / `?` / `D`) у `FilePane`. ✅
+- **Файли**: [git_status.c](src/fs/git_status.c), [git_render.c](src/ui/git_render.c), [file_pane.c](src/ui/file_pane.c), [header_bar.c](src/ui/header_bar.c).
+- **Реалізація**: виклик `git status --porcelain=v1 -z -b` через `fork/execve` + `pipe`; індикатор гілки в [HeaderBar](src/ui/header_bar.c) та колонка статусів (`M` / `A` / `?` / `D`) у `FilePane`. ✅
 
 ### 2.6 Масове перейменування ✅
-- **Файли**: [bulk_rename.s](src/ui/bulk_rename.s), [app_ext.s](src/app/app_ext.s).
+- **Файли**: [bulk_rename.c](src/ui/bulk_rename.c), [app_ext.c](src/app/app_ext.c).
 - **Два режими**:
   - вбудований діалог (`Alt+B`) із живим прев'ю **`Було → Стане`**, заміною підрядків і шаблонами `{n}`, `{name}`, `{ext}`. ✅
 
 ### 2.7 Підсвітка синтаксису, ELF64-інспектор та In-place Hex-редактор ✅
-- **Файли**: [syntax.s](src/ui/syntax.s), [elf_inspect.s](src/ui/elf_inspect.s), [hex_edit.s](src/ui/hex_edit.s), [preview_pane.s](src/ui/preview_pane.s), [viewer_dialog.s](src/ui/viewer_dialog.s).
+- **Файли**: [syntax.c](src/ui/syntax.c), [elf_inspect.c](src/ui/elf_inspect.c), [hex_edit.c](src/ui/hex_edit.c), [preview_pane.c](src/ui/preview_pane.c), [viewer_dialog.c](src/ui/viewer_dialog.c).
 - **Підсвітка синтаксису**: табличний лексер для C, x86-64 asm, Python, shell, JSON, Markdown (`Makefile`). ✅
 - **ELF64-інспектор**: показ заголовків, секцій і точки входу для виконуваних файлів та `.o`-модулів. ✅
 - **Hex-редактор**: редагування байтів прямо в Hex-режимі `ViewerDialog` (`e` для редагування hex-пар, запис у файл `Ctrl+S`, `Ctrl+Z` відкат у межах буфера). ✅
 
 ### 2.8 Порівняння/синхронізація панелей, Mouse Drag-and-Drop і контекстне меню ✅
-- **Файли**: [dir_diff.s](src/fs/dir_diff.s), [popup_menu.s](src/ui/popup_menu.s), [app_ext.s](src/app/app_ext.s), [app.s](src/app/app.s).
+- **Файли**: [dir_diff.c](src/fs/dir_diff.c), [popup_menu.c](src/ui/popup_menu.c), [app_ext.c](src/app/app_ext.c), [app.c](src/app/app.c).
 - **Функції**: підсвітка/виділення відмінностей лівої та правої панелей (`Alt+=`) для sync; Mouse Drag-and-Drop (`MACT_DRAG`) між панелями; плаваюче контекстне меню правої кнопки + копіювання шляхів через `OSC 52`. ✅
 
 ### 2.9 Вбудований термінал знизу (`Ctrl+\``) ✅
-- **Файли**: [pal_pty.s](src/os/linux/x86_64/pal_pty.s), [term_pane.s](src/ui/term_pane.s), [app.s](src/app/app.s), [app_events.s](src/app/app_events.s).
+- **Файли**: [pal_pty.s](src/os/linux/x86_64/pal_pty.s), [term_pane.c](src/ui/term_pane.c), [app.c](src/app/app.c), [app_events.c](src/app/app_events.c).
 - **Реалізація**: дочірня PTY-сесія (`/dev/ptmx`) із компактним VT-парсером прямо під панелями файлів як неруйнівна альтернатива повному виходу у shell на `Ctrl+O`. ✅
-- **Введення** ([term_keys.s](src/ui/term_keys.s)): UTF-8 (кирилиця), `Tab`, `Esc`, стрілки, `Home`/`End`/`PgUp`/`PgDn`/`Del`, `Ctrl+літера`, `Alt+клавіша` передаються у shell; видимий курсор у панелі; F-клавіші лишаються за файловим менеджером. ✅
+- **Введення** ([term_keys.c](src/ui/term_keys.c)): UTF-8 (кирилиця), `Tab`, `Esc`, стрілки, `Home`/`End`/`PgUp`/`PgDn`/`Del`, `Ctrl+літера`, `Alt+клавіша` передаються у shell; видимий курсор у панелі; F-клавіші лишаються за файловим менеджером. ✅
 
 ### 2.10 Розкладки клавіатури як дані (`*.layout`) ✅
-- **Файли**: [kbd_layout.s](src/tui/kbd_layout.s) (шлях пошуку: `$DUOP_LAYOUTS`, `~/.config/duop/layouts`, поруч із бінарником через `AT_EXECFN`, `share/duop/layouts`), [kbd_map.s](src/tui/kbd_map.s) (парсер `keys`/`chars`, таблиця `кодова точка → латинська клавіша`), [input.s](src/tui/input.s) (`input_next_event` заповнює `Event.lat`), [layouts/uk.layout](layouts/uk.layout).
+- **Файли**: [kbd_layout.c](src/tui/kbd_layout.c) (шлях пошуку: `$DUOP_LAYOUTS`, `~/.config/duop/layouts`, поруч із бінарником через `AT_EXECFN`, `share/duop/layouts`), [kbd_map.c](src/tui/kbd_map.c) (парсер `keys`/`chars`, таблиця `кодова точка → латинська клавіша`), [input.c](src/tui/input.c) (`input_next_event` заповнює `Event.lat`), [layouts/uk.layout](layouts/uk.layout).
 - **Реалізація**: жодної вшитої кирилиці в коді — гарячі клавіші порівнюються з `Event.lat`, поля введення отримують `Event.key` без змін; нова розкладка додається файлом без перекомпіляції. Тести: [test_kbd_layout.py](tests/test_kbd_layout.py) (KL1–KL6). ✅
 
 ### 2.11 Мовні пакети інтерфейсу (`*.lang`) ✅
@@ -173,14 +173,14 @@
 ### 4.3 Безпека екосистеми, кросплатформність і техборг (не реалізовано)
 - [ ] **Криптографічний підпис реєстру пакетів (`registry.tsv`)**: перевірка Ed25519/minisign-підпису індексу розширень (на додачу до наявного SHA-256 архівів) та курировані VFS-пакети (`docker://`, `systemd://`, `s3://`).
 - [ ] **Порт під Windows (`duop.exe` через MSYS2 / Cygwin POSIX PAL) та FreeBSD**: окремий ізольований compile-time PAL у `src/os/windows/x86_64/` (~520 рядків C, 0 змін у 171 прикладному модулі, детальний план у [WINDOWS_PORT_PLAN.md](docs/WINDOWS_PORT_PLAN.md)) та `src/os/freebsd/` (після підтвердження попиту від спільноти).
-- [ ] **Закриття техборгу в [`lean_baseline.json`](.agents/skills/duop-lean-modules/scripts/lean_baseline.json)**: декомпозиція 5 великих модулів (зокрема [file_pane_render.s](src/ui/file_pane_render.s) — 1223 рядки) і 39 функцій понад бюджет у 80 рядків (`StatusBar_render`, `ScreenBuffer_flush`, `DirModel_step_load` тощо).
+- [ ] **Закриття техборгу в [`lean_baseline.json`](.agents/skills/duop-lean-modules/scripts/lean_baseline.json)**: декомпозиція 5 великих модулів (зокрема [file_pane_render.c](src/ui/file_pane_render.c) — 1223 рядки) і 39 функцій понад бюджет у 80 рядків (`StatusBar_render`, `ScreenBuffer_flush`, `DirModel_step_load` тощо).
 
 ---
 
 ## Аудит продуктивності (`v1.3.0` – `v1.5.0`) — виконано
 
-- **`v1.3.0`**: slab-алокатор ([memory.s](src/core/memory.s)), SSE2-примітиви в PAL ([pal_simd.s](src/os/linux/x86_64/pal_simd.s)), FD-відносні copy/delete з `FICLONE` → `copy_file_range` → спільний буфер 256 КіБ, видалення за `d_type` без `stat`, prefix-key radix для `SORT_NAME`/`SORT_EXT`, звуження фільтра без пересортування.
-- **`v1.4.0`**: LRU-кеш тек ([dir_cache.c](src/fs/dir_cache.c)) і лексичний `chdir` без `chdir`/`getcwd`, `mmap`-переглядач будь-якого розміру із захистом від `SIGBUS` ([viewer_dialog.s](src/ui/viewer_dialog.s)), ковзне вікно `io_uring` на 256 запитів і пакетний `statx` для цілей симлінків, почергове завантаження обох панелей.
+- **`v1.3.0`**: slab-алокатор ([memory.c](src/core/memory.c)), SSE2-примітиви в PAL ([pal_simd.s](src/os/linux/x86_64/pal_simd.s)), FD-відносні copy/delete з `FICLONE` → `copy_file_range` → спільний буфер 256 КіБ, видалення за `d_type` без `stat`, prefix-key radix для `SORT_NAME`/`SORT_EXT`, звуження фільтра без пересортування.
+- **`v1.4.0`**: LRU-кеш тек ([dir_cache.c](src/fs/dir_cache.c)) і лексичний `chdir` без `chdir`/`getcwd`, `mmap`-переглядач будь-якого розміру із захистом від `SIGBUS` ([viewer_dialog.c](src/ui/viewer_dialog.c)), ковзне вікно `io_uring` на 256 запитів і пакетний `statx` для цілей симлінків, почергове завантаження обох панелей.
 - **`v1.5.0`**: мультиплексований цикл подій без холостих пробуджень, `inotify`-автооновлення, дебаунс прев'ю й асинхронне читання в окремому процесі ([preview_io.c](src/fs/preview_io.c)), DEC 2026 synchronized output, SIMD-пропуск незмінених рядків у `ScreenBuffer_flush`, табличні RGB-послідовності, кеш `format_datetime`.
 
 ## Аудит відмовостійкості (`v2.6.x`, 2026-11-16) — виконано
@@ -189,8 +189,8 @@
 
 - **Падіння та пошкодження пам'яті**: прапор `IORING_SETUP_CLOEXEC` збігався з `NO_SQARRAY` (`io_uring` не стартував) → прибрано, додано перевірку масиву SQ і меж CQ ([pal_uring.s](src/os/linux/x86_64/pal_uring.s)); переповнення купи в ZIP-розпаковці та живі caller-saved регістри через `call` (`ds_append_entry`, `arc_extract_entry`, `FilePane_render__build`, курсор пошуку, смуга прокрутки, `handle_mouse__part2`); `DirModel_sort` на 1 елементі; крихітні розміри терміналу (`term_pane`); вихід палітри BMP за межі файлу.
 - **Нові аудити-гейти**: [audit_live_regs.py](.agents/skills/duop-reliability-audit/scripts/audit_live_regs.py) (бінарний аналіз «caller-saved регістр живий через `call`», baseline із поясненнями, у `verify_build.sh`), вимога `PT_GNU_STACK` без виконуваного стека, fuzz-харнес зі сторожовими сторінками для декодерів зображень.
-- **Безпека виконання команд**: макроси `%f %p %d %D %F %s` екрануються за контекстом лапок і ніколи не виконуються усіченими ([config_expand.s](src/core/config_expand.s), [app_cmdline.s](src/app/app_cmdline.s)); `git status` лише для довірених репозиторіїв (без `[filter]`/`[include]`), `core.fsmonitor=false`, таймаут 2,5 с ([git_trust.s](src/fs/git_trust.s)).
-- **Цілісність даних**: перезапис через тимчасовий файл і `rename` ([file_ops_overwrite.s](src/fs/file_ops_overwrite.s)), `RENAME_NOREPLACE` для відновлення з кошика, кошик за freedesktop Trash 1.0 ([trash_info.s](src/fs/trash_info.s)), неблокуюче відкриття (FIFO у UI-потоці більше не вішає програму), `duoprc` до 1 МіБ із попередженням замість мовчазного ігнорування.
+- **Безпека виконання команд**: макроси `%f %p %d %D %F %s` екрануються за контекстом лапок і ніколи не виконуються усіченими ([config_expand.c](src/core/config_expand.c), [app_cmdline.c](src/app/app_cmdline.c)); `git status` лише для довірених репозиторіїв (без `[filter]`/`[include]`), `core.fsmonitor=false`, таймаут 2,5 с ([git_trust.c](src/fs/git_trust.c)).
+- **Цілісність даних**: перезапис через тимчасовий файл і `rename` ([file_ops_overwrite.c](src/fs/file_ops_overwrite.c)), `RENAME_NOREPLACE` для відновлення з кошика, кошик за freedesktop Trash 1.0 ([trash_info.c](src/fs/trash_info.c)), неблокуюче відкриття (FIFO у UI-потоці більше не вішає програму), `duoprc` до 1 МіБ із попередженням замість мовчазного ігнорування.
 - **Залишкові обмеження**: перенесення в кошик між файловими системами досі копіює в UI-потоці; атомарним є лише перезапис (нові файли пишуться напряму); `DeletionDate` — UTC.
 
 ## Рекомендований порядок реалізації
@@ -212,14 +212,14 @@
 
 | Файл | Основне призначення у плані розвитку |
 |---|---|
-| [src/main.s](src/main.s) | Обробка `--choosedir=FILE`, старт конфігу та CLI-прапорців |
+| [src/app/main.c](src/app/main.c) | Обробка `--choosedir=FILE`, старт конфігу та CLI-прапорців |
 | `src/core/config.s` *(новий)* | Парсер `~/.config/duop/duoprc`, біндинги клавіш, кастомні теми, асоціації та User Menu |
-| [src/app/app.s](src/app/app.s) | Єдиний цикл `poll`/`ppoll` (`STDIN_FD`, `inotify`, фонові воркери, `git`), `CommandPalette`, `Undo` |
+| [src/app/app.c](src/app/app.c) | Єдиний цикл `poll`/`ppoll` (`STDIN_FD`, `inotify`, фонові воркери, `git`), `CommandPalette`, `Undo` |
 | [src/fs/file_ops.c](src/fs/file_ops.c) | `copy_file_range`, асинхронна черга задач `TaskQueue`, `XDG Trash`, `Undo`-журнал, `chmod`/`chown`/`link` |
 | [src/fs/dir_model.c](src/fs/dir_model.c) | Віртуальні панелі (пошук, `.tar`/`.zip` VFS, `ncdu`-дерево), кешування Git-статусу |
-| [src/ui/dialogs.s](src/ui/dialogs.s) | `ProgressDialog`, діалоги конфліктів, `ChmodDialog`, `CommandPalette`, `FuzzyDialog`, Hex-edit, `BulkRename` |
-| [src/ui/file_pane.s](src/ui/file_pane.s) | Смужка вкладок (`Tabs`), колонка Git-статусів, смужки розміру `ncdu`, підсвітка `DirDiff` |
-| [src/ui/preview_pane.s](src/ui/preview_pane.s) | `Kitty f=100` / `Sixel` / half-block прев'ю, таблична підсвітка синтаксису, `ELF64`-інспектор |
+| [src/ui/dialog.c](src/ui/dialog.c) | `ProgressDialog`, діалоги конфліктів, `ChmodDialog`, `CommandPalette`, `FuzzyDialog`, Hex-edit, `BulkRename` |
+| [src/ui/file_pane.c](src/ui/file_pane.c) | Смужка вкладок (`Tabs`), колонка Git-статусів, смужки розміру `ncdu`, підсвітка `DirDiff` |
+| [src/ui/preview_pane.c](src/ui/preview_pane.c) | `Kitty f=100` / `Sixel` / half-block прев'ю, таблична підсвітка синтаксису, `ELF64`-інспектор |
 | [include/classes.inc](include/classes.inc), [include/types.inc](include/types.inc), [include/config.inc](include/config.inc), [include/pal.inc](include/pal.inc) | Структури `TaskQueue`, `Config`, `History`, `FuzzyDialog`, константи нових клавіш і системних викликів (`inotify`, `copy_file_range`, `fchmodat`, `ppoll`, `pipe2`) |
 
 ---

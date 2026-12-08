@@ -180,12 +180,12 @@ print("Archive:", out_tar)
 print("SHA-256:", sha)
 ```
 
-> Живий приклад білдера в репозиторії: [build_sysmon_pkg.py](file:///home/chessplayer/DEV/NC/scripts/build_sysmon_pkg.py).
+> Живий приклад білдера в репозиторії: [build_sysmon_pkg.py](../scripts/build_sysmon_pkg.py).
 
 ### Крок 3. Перевикористання готового UI-тулкіта
 У складі `packages/duop-sysmon/` є готові модулі без зовнішніх залежностей, які можна копіювати у власні Python-пакети:
-- [duop_tui_kit.py](file:///home/chessplayer/DEV/NC/packages/duop-sysmon/duop_tui_kit.py) — Tokyo Night TrueColor палітра (`Theme`), закруглені рамки (`draw_box`), градієнтні прогрес-бари (`progress_bar`), спарклайни (`sparkline`), Braille-графіки (`braille_graph`), менеджер термінала (`RawTerminal`).
-- [sys_telemetry.py](file:///home/chessplayer/DEV/NC/packages/duop-sysmon/sys_telemetry.py) — збір телеметрії Linux з `/proc` і `statvfs` (`CpuSampler`, `read_memory`, `read_disks`, `ProcessSampler`).
+- [duop_tui_kit.py](../packages/duop-sysmon/duop_tui_kit.py) — Tokyo Night TrueColor палітра (`Theme`), закруглені рамки (`draw_box`), градієнтні прогрес-бари (`progress_bar`), спарклайни (`sparkline`), Braille-графіки (`braille_graph`), менеджер термінала (`RawTerminal`).
+- [sys_telemetry.py](../packages/duop-sysmon/sys_telemetry.py) — збір телеметрії Linux з `/proc` і `statvfs` (`CpuSampler`, `read_memory`, `read_disks`, `ProcessSampler`).
 
 ---
 
