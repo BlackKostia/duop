@@ -54,7 +54,7 @@ def fixtures(d: Path) -> None:
     tar = tar_bytes(ENTRIES)
     files = {"a.tar.gz": gzip.compress(tar, 6, mtime=0), "b.tar.xz": xz(tar), "c.tar.bz2": bz(tar), "e.gz": gzip.compress(b"plain payload\n" * 50, 6, mtime=1_600_000_000),
              "empty.gz": gzip.compress(b"", 6, mtime=0), "plain.tar": tar, "plain.zip": zip_bytes(ENTRIES), "note.txt": b"just text\n" * 40,
-             "x.7z": b"7z\xbc\xaf\x27\x1c" + bytes(60), "big.tar.gz": gzip.compress(BIG, 6, mtime=0), "bad.tar.gz": gzip.compress(tar, 6, mtime=0)[:20] + b"\xff" * 200,
+             "x.rar": b"Rar!\x1a\x07\x01\x00" + bytes(60), "big.tar.gz": gzip.compress(BIG, 6, mtime=0), "bad.tar.gz": gzip.compress(tar, 6, mtime=0)[:20] + b"\xff" * 200,
              "cut.tar.xz": xz(tar)[:-30], "dict.tar.xz": lzma.compress(tar, format=lzma.FORMAT_XZ, check=lzma.CHECK_CRC32,
                                                                       filters=[{"id": lzma.FILTER_LZMA2, "preset": 1, "dict_size": 64 << 20}])}
     if shutil.which("zstd"):
@@ -86,10 +86,10 @@ def test_equal_to_sync(exe: Path, d: Path) -> None:
         assert int(w.split("done=")[1].split()[0]) == unpacked, (n, w)
     assert kids(lines(exe, f"N {d}\nB e.gz\nW\nF\n")[3]) == {b"e": ("f", 700)}
     print(f"[PASS] OB1. begin / worker / finish enters what the synchronous open enters ({len(names)} archives), with exact progress and the archive named")
-    out = lines(exe, f"N {d}\nB plain.tar\nU\nB plain.zip\nU\nB note.txt\nB x.7z\nB nothing\n")
+    out = lines(exe, f"N {d}\nB plain.tar\nU\nB plain.zip\nU\nB note.txt\nB x.rar\nB nothing\n")
     assert out[1].startswith("B r=1 fd=0 ") and out[3].startswith("B r=1 fd=0 "), (out[1], out[3])       # nothing to unpack: entered at once
     assert out[5].startswith("B r=0 fd=0 ") and out[6].startswith("B r=6 fd=0 ") and out[7].startswith("B r=0 fd=0 "), out[5:]
-    print("[PASS] OB1b. plain tar / zip are entered at once, a text file is not an archive (0), 7z is not supported (6), no entry is 0")
+    print("[PASS] OB1b. plain tar / zip are entered at once, a text file is not an archive (0), rar is not supported (6), no entry is 0")
 
 
 def test_cancel_and_abort(exe: Path, d: Path) -> None:
@@ -149,7 +149,7 @@ def test_aarch64(exe: Path, d: Path) -> None:
 
 # Not mutated, being behaviourally equal: the empty-tar check of arc_source_adopt (the tar parser refuses an empty archive as well) and the
 # virtual_mode test of arc_enter_begin (inside an archive arc_detect_file finds nothing and arc_enter_model gets the same call).
-MUT_EXTRA = ("N {d}\nT 0 0 0\nB a.tar.gz\nD\nW\nF\nB plain.tar\nU\nB x.7z\nT 5000000 5000 2000000\nT 1 1 1\nT 0 0 0\n"
+MUT_EXTRA = ("N {d}\nT 0 0 0\nB a.tar.gz\nD\nW\nF\nB plain.tar\nU\nB x.rar\nT 5000000 5000 2000000\nT 1 1 1\nT 0 0 0\n"
              "T 0 8 0\nE dict.tar.xz\nB dict.tar.xz\nW\nF\nT 0 64 0\nE wide.tar.zst\nT 0 0 0\nE dict.tar.xz\nU\n")
 
 

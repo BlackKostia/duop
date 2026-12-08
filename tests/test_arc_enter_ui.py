@@ -2,7 +2,7 @@
 """Enter on archive-like files in a real pane: browse what can be browsed, say why when not - never a silent hex dump.
 
 AE1 a zip-based file (.docx / .jar / .apk) opens as a folder
-AE2 .7z / .rar / .cab / .lz4, and a 7z file under another name: a status message ("cannot be browsed yet"), no viewer
+AE2 .rar / .cab / .lz4, and a rar file under another name: a status message ("cannot be browsed yet"), no viewer (.7z is read since v2.23.0)
 AE3 a .zip / .tar.gz that is damaged: "Not a readable archive", no viewer;  F3 still shows the raw bytes
 AE5 a plain .gz opens as a one-member folder, a zip under another name opens as a folder
 AE4 the same by a mouse double click: an archive opens as a folder (not a hex dump), a folder inside it and ".." work, an unsupported
@@ -75,8 +75,8 @@ def test_zip_based_opens_as_folder():
 
 
 def test_unsupported_formats_explain():
-    names = ("a.7z", "b.rar", "c.cab", "d.lz4", "e.dat")
-    sess = session({n: b"7z\xbc\xaf\x27\x1c" + bytes(300) if n == "e.dat" else b"\x00opaque\xff" * 200 for n in names})
+    names = ("b.rar", "c.cab", "d.lz4", "e.dat")
+    sess = session({n: b"Rar!\x1a\x07\x01\x00" + bytes(300) if n == "e.dat" else b"\x00opaque\xff" * 200 for n in names})
     try:
         for i, name in enumerate(names):
             open_nth(sess, 1 if i == 0 else 1)
@@ -89,16 +89,21 @@ def test_unsupported_formats_explain():
 
 
 def test_damaged_says_so_and_f3_still_views():
-    sess = session({"bad.zip": b"PK\x03\x04 this is not a real zip" * 20, "bad2.tar.gz": b"\x1f\x8b\x08\x00 broken" * 20})
+    sess = session({"bad.zip": b"PK\x03\x04 this is not a real zip" * 20, "bad2.tar.gz": b"\x1f\x8b\x08\x00 broken" * 20,
+                    "bad3.7z": b"7z\xbc\xaf\x27\x1c" + bytes(300)})
     try:
         open_nth(sess, 1)
         wait_for(sess, "Not a readable archive")
         assert "Name" in sess.vt.full_text()
         sess.send(F3, wait=0.5)
         wait_for(sess, "PK")                                         # F3: the raw bytes in the viewer
+        sess.send(ESC, wait=0.3)
+        open_nth(sess, 2)                                            # bad3.7z: a 7z whose start header is broken
+        wait_for(sess, "Not a readable archive")
+        assert "Name" in sess.vt.full_text()
     finally:
         kill(sess)
-    print("[PASS] AE3. a damaged archive: 'Not a readable archive' on Enter, the raw bytes on F3")
+    print("[PASS] AE3. a damaged archive (zip, 7z): 'Not a readable archive' on Enter, the raw bytes on F3")
 
 
 def test_plain_gz_and_renamed_archives_open():
@@ -128,9 +133,9 @@ def double_click(sess, row):
 
 def test_double_click():
     z = zip_bytes([Expect("readme.txt", data=b"hi"), Expect("docs/", "dir"), Expect("docs/inner.txt", data=b"inner")])
-    sess = session({"a.zip": z, "b.7z": b"\x00opaque" * 100, "c.zip": b"PK\x03\x04 broken" * 50})
+    sess = session({"a.zip": z, "b.rar": b"\x00opaque" * 100, "c.zip": b"PK\x03\x04 broken" * 50})
     try:
-        # rows: 0 header, 1 pane title, 2 column titles, 3 divider, 4 "..", 5 a.zip, 6 b.7z, 7 c.zip
+        # rows: 0 header, 1 pane title, 2 column titles, 3 divider, 4 "..", 5 a.zip, 6 b.rar, 7 c.zip
         double_click(sess, 5)
         wait_for(sess, "/left/a.zip ")                       # the pane title is the archive: inside it (the raw bytes of a hex dump also mention readme.txt)
         assert "« .." in sess.vt.full_text() and "docs" in sess.vt.full_text(), "a double click on a.zip must show its members, not a hex dump"
@@ -139,7 +144,7 @@ def test_double_click():
         double_click(sess, 4)                                # ".." up to the archive root
         wait_for(sess, "readme.txt")
         double_click(sess, 4)                                # ".." out of the archive
-        wait_for(sess, "b.7z")
+        wait_for(sess, "b.rar")
         assert "/left/a.zip " not in sess.vt.full_text(), "'..' at the archive root must leave the archive"
         double_click(sess, 6)
         wait_for(sess, "cannot be browsed yet")

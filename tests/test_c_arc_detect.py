@@ -5,7 +5,8 @@ one-member archive (docs/ARCHIVE_ROADMAP_2026-11-24.md, phase 3).
 DT1 renamed archives: zip / tar / tar.gz under any name, a tar named .zip, a zip named .tar, a tar.gz named .gz are entered as what they are
 DT2 plain .gz: one member named after the file (.gz stripped; "<name>.out" under another name), exact bytes, multi-member gzip, an empty
     payload; the modification time of the gzip header is kept; a bad CRC / truncated stream is not entered (r=4)
-DT3 7z / rar by magic are "not supported yet" (r=6) under any name; text that only looks similar is a plain file (r=0)
+DT3 rar by magic is "not supported yet" (r=6) under any name; a 7z is an archive under any name (r=1), a broken one damaged (r=4); text that only
+    looks similar is a plain file (r=0)
 DT4 a FIFO named like an archive never blocks the open; empty and tiny files are not archives
 DT5 unpacking and testing a plain .gz (smart unpack: no subfolder), a renamed zip, a tar.gz named .gz;  DT6 aarch64 equals x86_64
 DT7 mutation check
@@ -136,7 +137,7 @@ def test_unsupported(exe: Path, work: Path) -> None:
         made["x4.dat"] = (d / "x4.7z").read_bytes()
         (d / "x4.7z").unlink()
     made["x5.dat"] = b"Rar!\x1a\x07\x01\x00" + bytes(200)
-    made["x6.txt"] = b"7z\xbc\xaf\x27\x1c" + bytes(100)                                   # magic wins over the extension
+    made["x6.txt"] = b"7z\xbc\xaf\x27\x1c" + bytes(100)                                   # magic wins over the extension: a broken 7z
     src.unlink()
     for n, b in made.items():
         (d / n).write_bytes(b)
@@ -146,9 +147,9 @@ def test_unsupported(exe: Path, work: Path) -> None:
         (d / n).write_bytes(b)
     out = V.run(exe, f"N {d}\n" + "".join(f"E {n}\nU\n" for n in [*made, *plain]))[1:]
     for i, n in enumerate([*made, *plain]):
-        want = 6 if n in made else 0
+        want = {"x4.dat": 1, "x6.txt": 4}.get(n, 6) if n in made else 0
         assert out[2 * i].startswith(f"E r={want} "), (n, out[2 * i][:60])
-    print(f"[PASS] DT3. {len(made)} 7z / rar files are r=6 under any name; {len(plain)} look-alikes are plain files (r=0)")
+    print(f"[PASS] DT3. a 7z enters under any name (r=1), a broken one is damaged (r=4), rar is r=6; {len(plain)} look-alikes are plain files (r=0)")
 
 
 def test_not_blocking(exe: Path, work: Path) -> None:
@@ -229,7 +230,7 @@ MUTANTS = [
     ("source nonblocking", "O_RDONLY | O_CLOEXEC | O_NONBLOCK, 0);   /* a FIFO named like an archive must not block */", "O_RDONLY | O_CLOEXEC, 0);"),
     ("gz suffix", "name[n - k] = 0;", "name[n] = 0;"),
     ("gz out suffix", 'if (!cut) (void)str_cat(name, ".out", sizeof name);', ""),
-    ("empty gz", "(!res.produced && !is_single(s->type))", "!res.produced"),
+    ("empty gz", "(!res.produced && !may_be_empty(s->type))", "!res.produced"),
 ]
 MUT_SRC = ["src/fs/arc_detect.c", "src/fs/arc_source.c"]
 

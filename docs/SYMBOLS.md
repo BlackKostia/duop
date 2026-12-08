@@ -7,7 +7,7 @@
 - **Structs (`.struct`)**: 16
 - **OOP Classes (`CLASS_BEGIN`)**: 25
 - **Vtable Contracts (`VTBL_*`)**: 3
-- **Exported `.global` Symbols**: 763
+- **Exported `.global` Symbols**: 777
 
 ## Structs (`include/*.inc`)
 
@@ -389,6 +389,21 @@
 
 ### Filesystem & Codecs (`src/fs/`)
 
+- **`src/fs/arc_7z.c`**
+  - `arc_7z_plausible` — `bool arc_7z_plausible(const uint8_t *h, size_t n)`
+  - `sz_read` — `int sz_read(const uint8_t *a, uint64_t len, Sz *s)`
+  - `arc_7z_decode` — `intptr_t arc_7z_decode(const void *src, uint64_t len, uint64_t max_out, const CodecSink *sink, CodecResult *res)`
+  - `arc_7z_index` — `int arc_7z_index(ArcIndex *x, const uint8_t *a, uint64_t alen, const uint8_t *data, uint64_t len, ArcParseInfo *info)`
+  - `arc_7z_parse` — `int arc_7z_parse(ArcIndex *x, const uint8_t *data, uint64_t len, const char *path, ArcParseInfo *info)`
+- **`src/fs/arc_7z_dec.c`**
+  - `sz_folder_support` — `int sz_folder_support(const SzFolder *f)`
+  - `sz_decode_folder` — `intptr_t sz_decode_folder(const SzFolder *f, const uint8_t *pack, uint64_t pack_len, uint64_t max_out, const CodecSink *sink, uint64_t *produced)`
+- **`src/fs/arc_7z_hdr.c`**
+  - `sz_number` — `uint64_t sz_number(SzCursor *c)`
+  - `sz_folder_size` — `uint64_t sz_folder_size(const SzFolder *f)`
+  - `sz_streams_info` — `int sz_streams_info(SzCursor *c, Sz *s)`
+  - `sz_header` — `int sz_header(SzCursor *c, Sz *s)`
+  - `sz_free` — `void sz_free(Sz *s)`
 - **`src/fs/arc_ar.c`**
   - `arc_ar_parse` — `int arc_ar_parse(ArcIndex *x, const uint8_t *data, uint64_t len, ArcParseInfo *info)`
   - `arc_ar_plausible` — `bool arc_ar_plausible(const uint8_t *h, size_t n)`
@@ -647,8 +662,10 @@
 - **`src/fs/lzma2_dec.c`**
   - `xz_out_deliver` — `int xz_out_deliver(XzOut *o, const uint8_t *p, size_t n)`
   - `lzma_ring_flush` — `int lzma_ring_flush(Lzma *z, XzOut *o)`
+  - `lzma2_raw_decode` — `intptr_t lzma2_raw_decode(uint32_t dict, uint64_t usize, const void *src, uint64_t n, const CodecSink *sink, CodecResult *res)`
   - `lzma2_decode` — `int lzma2_decode(Lzma *z, XzOut *o, uint32_t dict_size, const uint8_t *src, size_t n, size_t *used)`
 - **`src/fs/lzma_alone.c`**
+  - `lzma1_decode` — `intptr_t lzma1_decode(uint8_t props, uint32_t dict, uint64_t usize, const void *src, uint64_t n, uint64_t max_out, const CodecSink *sink, CodecResult *res)`
   - `lzma_alone_decode` — `intptr_t lzma_alone_decode(const void *src, uint64_t src_len, uint64_t max_out, const CodecSink *sink, CodecResult *res)`
   - `lzma_zip_decode` — `intptr_t lzma_zip_decode(const void *src, uint64_t src_len, uint64_t usize, const CodecSink *sink, CodecResult *res)`
   - `lzma_alone_plausible` — `bool lzma_alone_plausible(const uint8_t *h, size_t n)`

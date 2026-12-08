@@ -22,6 +22,7 @@
 #define ARC_CPIO 14                  /* a cpio archive: .cpio, an initramfs (members in place, arc_cpio.c) */
 #define ARC_CPIOZ 15                 /* a cpio compressed as a whole: .cpio.gz / .xz / .zst / .bz2 / .lzma (unpacked to a temporary file) */
 #define ARC_RPM 16                   /* an rpm package: its payload is a compressed cpio (unpacked to a temporary file) */
+#define ARC_7Z 18                    /* a 7z archive: .7z (its folders unpacked to a temporary file, arc_7z.c) */
 #define ARC_ISO 17                   /* an ISO 9660 disc image: .iso (members in place, arc_iso.c) */
 #define ARC_UNSUPPORTED 99           /* arc_detect_file: a known format that is not implemented yet */
 

@@ -79,8 +79,10 @@ intptr_t arc_extract_to(const ArcSource *s, const ArcItem *it, int fd, ArcXfer *
     if ((it->flags & (ARC_F_SYMLINK | ARC_F_HARDLINK)) && !(x && x->buf)) return -EOPNOTSUPP;
     FdTee t = {fd, 0xFFFFFFFFu, 0, x};
     if (s->type != ARC_ZIP) {                                                  /* tar: the bytes in place */
+        if (it->method) return -EOPNOTSUPP;                                    /* 7z: a folder that could not be decoded */
         if (it->off > s->len || it->size > s->len - it->off) return -EINVAL;
-        return tee_copy(&t, s->data + it->off, it->size);
+        intptr_t c = tee_copy(&t, s->data + it->off, it->size);
+        return !c && (it->flags & ARC_F_CRC) && ~t.crc != it->crc32 ? -EBADMSG : c;
     }
     const uint8_t *p;
     uint64_t comp;

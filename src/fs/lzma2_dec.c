@@ -106,6 +106,23 @@ static int64_t chunk(Lzma *z, XzOut *o, const uint8_t *src, size_t n, bool *need
     return r ? r : (int64_t)(i + csize);
 }
 
+/* LZMA2 without a container (a 7z folder): the chunks of src[0, n) up to the end mark, exactly usize bytes; the ring is never larger than the data */
+intptr_t lzma2_raw_decode(uint32_t dict, uint64_t usize, const void *src, uint64_t n, const CodecSink *sink, CodecResult *res)
+{
+    res->consumed = res->produced = 0;
+    if (dict > g_xz_dict_max && usize > g_xz_dict_max) return -EOPNOTSUPP;
+    Lzma *z = mem_alloc(sizeof *z);
+    if (!z) return -ENOMEM;
+    mem_zero(z, sizeof *z);
+    XzOut o = {sink, usize, 0, 0, nullptr, nullptr, nullptr};
+    size_t used = 0;
+    int r = lzma2_decode(z, &o, usize < dict ? (uint32_t)usize : dict, src, (size_t)n, &used);
+    mem_free(z);
+    res->produced = o.produced;
+    if (!r) res->consumed = used;
+    return r;
+}
+
 int lzma2_decode(Lzma *z, XzOut *o, uint32_t dict_size, const uint8_t *src, size_t n, size_t *used)
 {
     size_t size = (dict_size < 4096 ? 4096 : (size_t)dict_size + 15) & ~(size_t)15;

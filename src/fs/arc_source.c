@@ -28,10 +28,12 @@ ArcDecodeFn arc_decoder_of(int type)
     if (type == ARC_TBZ || type == ARC_BZ) return bzip2_decode;
     if (type == ARC_CPIOZ) return arc_unwrap_decode;
     if (type == ARC_RPM) return arc_rpm_decode;
+    if (type == ARC_7Z) return arc_7z_decode;
     return nullptr;
 }
 
 static bool is_single(int type) { return type == ARC_GZ || type == ARC_ZST || type == ARC_XZ || type == ARC_BZ || type == ARC_LZMA; }
+static bool may_be_empty(int type) { return is_single(type) || type == ARC_7Z; }   /* a 7z of empty files / folders unpacks to nothing */
 
 /* the `produced` bytes of the unpacked data in ifd become the source's data (ifd is closed) */
 static int map_unpacked(ArcSource *s, int ifd, uint64_t produced)
@@ -59,7 +61,7 @@ static int map_decoded(ArcSource *s, ArcDecodeFn decode, const uint8_t *gz, uint
     CodecSink sink = {temp_write, &ifd};
     CodecResult res;
     intptr_t r = decode(gz, gz_len, max, &sink, &res);
-    if (r < 0 || (!res.produced && !is_single(s->type))) {                    /* an empty tar is damaged, an empty file is a file */
+    if (r < 0 || (!res.produced && !may_be_empty(s->type))) {                    /* an empty tar is damaged, an empty file is a file */
         (void)os_close(ifd);
         return r < 0 ? (int)r : -EINVAL;
     }
@@ -73,7 +75,7 @@ int arc_source_adopt(ArcSource *s, int fd, int type, int64_t mtime)
     s->mtime = mtime;
     FileStat st;
     int r = os_fstat(fd, &st);
-    if (r < 0 || st.size < 0 || (!st.size && !is_single(type))) {
+    if (r < 0 || st.size < 0 || (!st.size && !may_be_empty(type))) {
         (void)os_close(fd);
         return r < 0 ? r : -EINVAL;
     }
@@ -175,6 +177,7 @@ int arc_parse_source(const ArcSource *s, const char *path, ArcIndex *x, ArcParse
     if (s->type == ARC_ZIP) return arc_zip_parse(x, s->data, s->len, info);
     if (s->type == ARC_AR) return arc_ar_parse(x, s->data, s->len, info);
     if (s->type == ARC_ISO) return arc_iso_parse(x, s->data, s->len, info);
+    if (s->type == ARC_7Z) return arc_7z_parse(x, s->data, s->len, path, info);
     if (s->type == ARC_CPIO || s->type == ARC_CPIOZ || s->type == ARC_RPM) return arc_cpio_parse(x, s->data, s->len, info);
     if (s->type == ARC_GZ || s->type == ARC_ZST || s->type == ARC_XZ || s->type == ARC_BZ || s->type == ARC_LZMA) return single_member(x, s, path);
     int r = arc_tar_parse(x, s->data, s->len, info);

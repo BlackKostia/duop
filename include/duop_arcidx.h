@@ -14,6 +14,7 @@
 #define ARC_F_UNSAFE 16u            /* a ".." component: kept for reports, never listed and never unpacked */
 #define ARC_F_SPECIAL 32u           /* device, fifo, socket: listed, never created */
 #define ARC_F_TRUNCATED 64u         /* the archive ends inside this member: its data is incomplete and is never extracted */
+#define ARC_F_CRC 256u             /* crc32 holds the member's CRC-32, checked when it is extracted (7z) */
 #define ARC_F_WHITEOUT 128u         /* a container layer's whiteout (always with ARC_F_SPECIAL): "deleted in this layer", listed as a character device (arc_oci.c) */
 
 #define ARC_IDX_MAX_ITEMS 8388608u  /* 8 Mi members (~450 MB of table): more is refused with -EFBIG */

@@ -20,4 +20,7 @@ intptr_t xz_decode(const void *src, uint64_t src_len, uint64_t max_out, const Co
  * when it is known) and the range coder must use up the input exactly: anything else is -EINVAL. lc + lp > 4 and a dictionary beyond g_xz_dict_max: -EOPNOTSUPP. */
 intptr_t lzma_alone_decode(const void *src, uint64_t src_len, uint64_t max_out, const CodecSink *sink, CodecResult *res);
 intptr_t lzma_zip_decode(const void *src, uint64_t src_len, uint64_t usize, const CodecSink *sink, CodecResult *res);
-bool lzma_alone_plausible(const uint8_t *head, size_t n);   /* the first bytes of a file look like a .lzma header (detection by contents) */
+bool lzma_alone_plausible(const uint8_t *head, size_t n);
+/* the raw streams of a 7z folder (no header): LZMA1 with its props byte and dictionary, exactly usize bytes; LZMA2 chunks up to the end mark */
+intptr_t lzma1_decode(uint8_t props, uint32_t dict, uint64_t usize, const void *src, uint64_t n, uint64_t max_out, const CodecSink *sink, CodecResult *res);
+intptr_t lzma2_raw_decode(uint32_t dict, uint64_t usize, const void *src, uint64_t n, const CodecSink *sink, CodecResult *res);   /* the first bytes of a file look like a .lzma header (detection by contents) */

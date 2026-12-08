@@ -58,6 +58,11 @@ static intptr_t decode(uint32_t props, uint32_t dict, uint64_t usize, const uint
     return rc;
 }
 
+intptr_t lzma1_decode(uint8_t props, uint32_t dict, uint64_t usize, const void *src, uint64_t n, uint64_t max_out, const CodecSink *sink, CodecResult *res)
+{
+    return decode(props, dict, usize, src, (size_t)n, 0, max_out, sink, res);
+}
+
 intptr_t lzma_alone_decode(const void *src, uint64_t src_len, uint64_t max_out, const CodecSink *sink, CodecResult *res)
 {
     const uint8_t *p = src;

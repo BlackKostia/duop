@@ -44,5 +44,11 @@ void arc_oci_mark(ArcIndex *x);
 /* ISO 9660 (.iso): the tree of the primary descriptor with Rock Ridge names / permissions / symlinks when announced, else Joliet, else the plain names; members in place. Iterative, each folder
  * extent is read once. 0, -EINVAL (no primary descriptor, a block size that is none), -ENOMEM, -EFBIG */
 int arc_iso_parse(ArcIndex *x, const uint8_t *data, uint64_t len, ArcParseInfo *info);
-bool arc_iso_plausible(const uint8_t *vd, size_t n);           /* the 8 bytes at offset 32768 begin a primary volume descriptor */
+bool arc_iso_plausible(const uint8_t *vd, size_t n);
+/* .7z (arc_7z.c): arc_7z_decode writes every folder that can be decoded, in order (the codec contract); arc_7z_index builds the members from the
+ * header of the archive a[0, alen) over that data; arc_7z_parse maps the archive file for it. 0, -EINVAL, -EBADMSG, -EOPNOTSUPP, -ENOMEM, -EFBIG */
+intptr_t arc_7z_decode(const void *src, uint64_t len, uint64_t max_out, const CodecSink *sink, CodecResult *res);
+int arc_7z_index(ArcIndex *x, const uint8_t *a, uint64_t alen, const uint8_t *data, uint64_t len, ArcParseInfo *info);
+int arc_7z_parse(ArcIndex *x, const uint8_t *data, uint64_t len, const char *path, ArcParseInfo *info);
+bool arc_7z_plausible(const uint8_t *h, size_t n);               /* the signature header with a valid CRC */           /* the 8 bytes at offset 32768 begin a primary volume descriptor */
 extern uint32_t g_iso_dirs_max;                                 /* the folders one image may have (-EFBIG beyond): 2^21, lowered by tests */

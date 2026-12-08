@@ -42,6 +42,7 @@ ABI_TESTS = ("tests/test_abi_layouts.py", "tests/test_abi_cross.py")
 PATH_TEST_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("src/fs/file_ops_overwrite*", ("tests/test_c_fops_overwrite.py", "tests/test_copy_overwrite_atomic.py", "tests/test_fs_reliability.py")),
     ("src/fs/file_ops_read*", ("tests/test_c_fops_small.py", "tests/test_viewer_pro.py", "tests/test_fs_reliability.py")),
+    ("src/fs/arc_7z*", ("tests/test_c_arc_7z.py", "tests/test_c_arc_vfs.py", "tests/test_arc_enter_ui.py")),
     ("src/core/tz_local*", ("tests/test_c_tz_local.py", "tests/test_trash_spec.py", "tests/test_c_trash.py")),
     ("src/app/app_trash*", ("tests/test_trash_worker_ui.py", "tests/test_trash_spec.py", "tests/test_trash_undo_attr.py")),
     ("src/fs/ops_log*", ("tests/test_c_ops_log.py", "tests/test_ops_log_ui.py")),

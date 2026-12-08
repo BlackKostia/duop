@@ -299,9 +299,9 @@ def test_other_names(exe: Path, work: Path) -> None:
     got = {n: int(out[1 + 2 * i].split()[1][2:]) for i, n in enumerate(names)}
     for n in ("a.docx", "b.jar", "c.apk", "d.whl", "e.epub", "f.xlsx", "g.odt", "h.pptx", "i.cbz", "j.nupkg", "w.tar.gz"):
         assert got[n] == 1, (n, got[n])
-    for n in ("m.7z", "n.rar", "u.lz4"):
+    for n in ("n.rar", "u.lz4"):
         assert got[n] == 6, (n, got[n])
-    for n in ("k.tar.xz", "l.tar.bz2", "o.zst", "p.tar.zst", "q.xz", "r.bz2", "s.txz", "t.tbz2"):
+    for n in ("m.7z", "k.tar.xz", "l.tar.bz2", "o.zst", "p.tar.zst", "q.xz", "r.bz2", "s.txz", "t.tbz2"):
         assert got[n] == 4, (n, got[n])           # zstd is read since v2.10.0: opaque bytes are a damaged .zst
     assert got["plain.gz"] == 1, got["plain.gz"]                                  # a plain .gz is a one-member archive since v2.9.3
     assert got["notes.txt"] == 0, got["notes.txt"]

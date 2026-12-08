@@ -2,7 +2,7 @@
  *
  * A file is read for at most one KiB (and, for gzip, zstd, xz, bzip2 and lzma, enough input to see the first 512 bytes of what it unpacks to): zip, gzip,
  * zstd, xz and bzip2 by their magic, a tar by a valid header checksum, a gzip / zstd file as a tar.gz / tar.zst when it unpacks to a tar and as a
- * one-member archive otherwise. Formats that are known but not implemented yet (7z, rar, ...) are recognised by magic too,
+ * one-member archive otherwise. Formats that are known but not implemented yet (rar, cab, lz4 ...) are recognised by magic too,
  * so that Enter says why instead of opening a hex dump. Where the contents say nothing the extension decides (self-extracting zips, v7 tars,
  * unreadable files), so a file that was an archive by name stays one. Only regular files are opened, without blocking.
  * Text that merely looks like a magic is not mistaken for one: bzip2 needs its block signature, zip its record signature. */
@@ -42,7 +42,6 @@ static bool starts(const uint8_t *h, size_t n, const uint8_t *m, size_t k) { ret
 static bool known_unsupported(const uint8_t *h, size_t n)
 {
     static const struct { uint8_t len; uint8_t m[8]; } tab[] = {
-        {6, {'7', 'z', 0xBC, 0xAF, 0x27, 0x1C}},        /* 7z */
         {6, {'R', 'a', 'r', '!', 0x1A, 0x07}},          /* rar */
         {8, {'!', '<', 't', 'h', 'i', 'n', '>', '\n'}},  /* a thin ar archive: its members are other files */
         {4, {0x04, 0x22, 0x4D, 0x18}},                  /* lz4 */
@@ -100,6 +99,8 @@ static int classify(int fd, const uint8_t *h, size_t n, int by_ext)
     if (arc_ar_plausible(h, n)) return ARC_AR;
     if (arc_rpm_plausible(h, n)) return ARC_RPM;
     if (arc_cpio_plausible(h, n)) return ARC_CPIO;
+    static const uint8_t sz_magic[] = {'7', 'z', 0xBC, 0xAF, 0x27, 0x1C};
+    if (starts(h, n, sz_magic, 6)) return ARC_7Z;                  /* a bad start header then opens as a damaged archive */
     if (known_unsupported(h, n)) return ARC_UNSUPPORTED;
     if (n >= 512 && h[0] && arc_tar_checksum_ok(h)) return ARC_TAR;
     return -1;                                                      /* the contents say nothing: the extension decides */
@@ -122,6 +123,7 @@ static int ext_type(const char *path)
     if (ends_ci(path, ".tar.lzma") || ends_ci(path, ".tlz")) return ARC_TLZ;
     if (ends_ci(path, ".lzma")) return ARC_LZMA;
     if (ends_ci(path, ".iso")) return ARC_ISO;
+    if (ends_ci(path, ".7z")) return ARC_7Z;
     if (ends_ci(path, ".rpm")) return ARC_RPM;
     if (ends_ci(path, ".cpio")) return ARC_CPIO;
     if (ends_ci(path, ".cpio.gz") || ends_ci(path, ".cpio.xz") || ends_ci(path, ".cpio.zst") || ends_ci(path, ".cpio.bz2") || ends_ci(path, ".cpio.lzma") || ends_ci(path, ".cpgz")) return ARC_CPIOZ;
