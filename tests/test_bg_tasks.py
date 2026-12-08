@@ -109,6 +109,20 @@ def fifo_has_no_reader(path: str) -> bool:
     return False
 
 
+def partial(right: str, dst: str) -> str | None:
+    """The file a running copy writes: its hidden temp sibling (a new file gets its name only when complete), or dst itself."""
+    tmp = [n for n in os.listdir(right) if n.startswith(".duop-ovw.")]
+    return os.path.join(right, tmp[0]) if tmp else dst if os.path.exists(dst) else None
+
+
+def partial_size(right: str, dst: str) -> int:
+    p = partial(right, dst)
+    try:
+        return os.path.getsize(p) if p else -1
+    except OSError:
+        return -1
+
+
 def safe_close(fd: int) -> None:
     try:
         os.close(fd)
@@ -208,11 +222,12 @@ def test_streaming_progress_pause_resume(tmp: str) -> None:
         focus_by_filter(sess, "slow.fifo")
         start_copy(sess)
         wfd = open_fifo_writer(p["fifo"])
-        wait_until(lambda: os.path.exists(dst), "destination created by worker")
+        wait_until(lambda: partial(right, dst) is not None, "destination created by worker")
 
         chunk1 = bytes((i * 7) & 0xFF for i in range(256 * 1024))
         os.write(wfd, chunk1)
-        wait_until(lambda: os.path.getsize(dst) == len(chunk1), "first chunk copied")
+        wait_until(lambda: partial_size(right, dst) == len(chunk1), "first chunk copied")
+        assert not os.path.exists(dst), "the half-copied file is visible under its final name"
         wait_for_text(sess, " Background ")       # ProgressDialog is up
         wait_for_text(sess, "256 K  ·  Files")    # bytes row of the dialog
         wait_for_text(sess, "/s")
@@ -224,12 +239,12 @@ def test_streaming_progress_pause_resume(tmp: str) -> None:
         wait_for_text(sess, " Resume ")
         os.write(wfd, b"PAUSED-DATA")
         time.sleep(0.4)
-        assert os.path.getsize(dst) == len(chunk1), "Worker kept copying while paused"
+        assert partial_size(right, dst) == len(chunk1), "Worker kept copying while paused"
 
         # Resume -> data flows again
         sess.send(b"p", wait=0.1)
         wait_for_text(sess, " Pause ")
-        wait_until(lambda: os.path.getsize(dst) == len(chunk1) + 11, "copy resumed after pause")
+        wait_until(lambda: partial_size(right, dst) == len(chunk1) + 11, "copy resumed after pause")
         print("[PASS] B6. Pause (SIGSTOP) freezes worker, Resume continues exactly where it stopped")
 
         os.close(wfd)
@@ -247,13 +262,14 @@ def test_streaming_progress_pause_resume(tmp: str) -> None:
         start_copy(sess)
         wfd = open_fifo_writer(p["fifo"])
         os.write(wfd, b"x" * 65536)
-        wait_until(lambda: os.path.exists(dst) and os.path.getsize(dst) == 65536, "partial data copied")
+        wait_until(lambda: partial_size(right, dst) == 65536, "partial data copied")
         wait_for_text(sess, " Cancel ")
         cx, cy = sess.vt.find_text(" Cancel ", rightmost=True)
         sess.send_mouse(0, cx + 2, cy, "M", wait=0.05)
         sess.send_mouse(0, cx + 2, cy, "m", wait=0.05)
         wait_for_text(sess, "Operation canceled")
         assert not os.path.lexists(dst), "Canceled copy left a partial (corrupt) destination file"
+        assert partial(right, dst) is None, "Canceled copy left its temp file"
         safe_close(wfd)
         wfd = -1
         print("[PASS] B8. Mouse Cancel mid-stream unlinks partial destination (no corrupt residue)")

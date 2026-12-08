@@ -9,6 +9,9 @@ FC1 differential on two identical trees (x86_64): files of several sizes and mod
     files (skip, same file, crash-safe overwrite through a temp file, in place, error), cancel requests at every poll; the result,
     the items / bytes / begins reported and the trees afterwards (every partial target of a failed or canceled copy removed)
 FC2 qemu-aarch64: the C module gives the x86_64 results; FC3 mutation check
+FC4 (C only: a deliberate change from the asm, which created a new target in place) a new file is written to a hidden temp sibling and
+    gets its name by renameat2(RENAME_NOREPLACE) once complete: a failed rename leaves neither the name nor the temp file; without
+    RENAME_NOREPLACE (EINVAL) linkat + unlink gives it the name; without hard links either the target is looked at, then renamed
 """
 
 import os
@@ -96,6 +99,12 @@ SCRIPTS = {
     "worker": "W 1\nR @/src/a @/wa\nF @/src/f2 @/wf2\n",
     "cancel": "".join(f"C {k}\nR @/src @/cxl{k}\n" for k in (1, 2, 3, 5, 8)) + "C 1\nF @/src/f2 @/cf\nC 0\n",
 }
+COMMIT = {                                                               # C only (FC4): renameat2 316 / linkat 265 fail
+    "commit_eio": "S 316 5\nF @/src/f2 @/n1\nF @/src/f1 @/n1b\n",
+    "commit_link": "S 316 22\nF @/src/f2 @/n2\nF @/src/a/g @/n2b\n",            # no renameat2 at all: the hard link must do it
+    "commit_stat": "S 316 22 1\nS 265 1\nF @/src/f2 @/n3\n",                     # no hard links either: look, then a plain rename
+    "commit_fail": "S 316 22\nS 265 1\nF @/src/f2 @/n4\n",                       # every rename fails: nothing is left
+}
 SECCOMP = {                                                              # fsync fails: the partial target goes, except in place
     "fsync": "S 74 5\nF @/src/f2 @/s1\nP i\nF @/src/f2 @/target\nP o\nF @/src/f1 @/exist/f1\nR @/src/a @/s2\n",
 }
@@ -116,7 +125,7 @@ def snap(root: Path) -> list:
 
 def one(exe: Path, t: Path, tag: str, impl: str, arch: str = "x86_64") -> tuple[str, list]:
     base = tree(t / f"{tag}_{impl}_{arch}", 600 if tag == "tree" else 0)
-    out = run(exe, impl, base, {**SCRIPTS, **SECCOMP}[tag], arch)
+    out = run(exe, impl, base, {**SCRIPTS, **SECCOMP, **COMMIT}[tag], arch)
     return out, snap(base)
 
 
@@ -145,6 +154,11 @@ MUTANTS = [
     ("skip not counted", "            fs_progress_item();\n            (void)os_close((int)sfd);\n            return 0;", "            (void)os_close((int)sfd);\n            return 0;"),
     ("temp not committed", "if (r >= 0 && made == 2) r = fo_overwrite_commit(ddir, created, dname);", ""),
     ("partial kept", "if (made) (void)os_unlinkat(ddir, created, 0);", "(void)made;"),
+    ("new file not committed", "if (r >= 0 && made == 3) r = cra_commit_new(ddir, created, dname);", ""),
+    ("new file in place", "intptr_t dfd = cra_open_new(ddir, dname, (st.mode & 0777) | 0600, created);", "intptr_t dfd = cra_open_direct(ddir, dname, (st.mode & 0777) | 0600, created);\n    made = 1;"),
+    ("no link fallback", "    r = os_linkat(ddir, tmp, ddir, dname, 0);\n", "    r = -EPERM;\n"),
+    ("link keeps temp", "if (r >= 0) (void)os_unlinkat(ddir, tmp, 0);", ""),
+    ("no last-resort rename", "    return os_renameat2(ddir, tmp, ddir, dname, 0);                    /* safe-overwrite", "    return r;                    /* safe-overwrite"),
     ("fsync error ignored", "if (s < 0 && s != -EINVAL) rc = s;", ""),
     ("cancel ignored", "r = fs_progress_cancelled() ? -ECANCELED : cdf_entry(sfd, dfd, name, type, depth);", "r = cdf_entry(sfd, dfd, name, type, depth);"),
     ("error ignored", "while (r >= 0 && (name", "while ((name"),
@@ -157,7 +171,8 @@ MUTANTS = [
 ]
 
 
-# Not mutated: the DT_UNKNOWN branch (tmpfs / ext4 always report d_type); "made" for an in-place target (its name is "", the
+# Not mutated: the look before the last-resort rename of cra_commit_new (it only matters when the name appears during the copy, a race
+# the harness cannot stage); the DT_UNKNOWN branch (tmpfs / ext4 always report d_type); "made" for an in-place target (its name is "", the
 # unlink of "" fails harmlessly).
 def test_mutants(t: Path, expect: dict[str, tuple[str, list]]) -> None:
     src = (ROOT / SRC).read_text()
@@ -172,7 +187,7 @@ def test_mutants(t: Path, expect: dict[str, tuple[str, list]]) -> None:
             (mt / "file_ops_copy.c").write_text(src.replace(old, new, 1))
             try:
                 exe = build("x86_64", mt, str(mt / "file_ops_copy.c"))
-                noticed[name] = any(one(exe, mt, tag, "c") != expect[tag] for tag in {**SCRIPTS, **SECCOMP})
+                noticed[name] = any(one(exe, mt, tag, "c") != expect[tag] for tag in expect)
             except (subprocess.CalledProcessError, subprocess.TimeoutExpired, AssertionError, OSError):
                 noticed[name] = True
         return go
@@ -183,15 +198,40 @@ def test_mutants(t: Path, expect: dict[str, tuple[str, list]]) -> None:
     print(f"[PASS] FC3. {len(MUTANTS)}/{len(MUTANTS)} mutants of the C module are noticed")
 
 
+def test_commit(exe: Path, t: Path) -> dict[str, tuple[str, list]]:
+    got = {tag: one(exe, t, tag, "c") for tag in COMMIT}
+    for tag, (out, snapshot) in got.items():
+        names = [e[0] for e in snapshot]
+        assert not [n for n in names if ".duop-ovw." in n], f"{tag}: a temp file is left: {names}"
+        base = t / f"{tag}_c_x86_64"
+        if tag == "commit_eio":
+            assert out.splitlines()[1:] == ["F r=-5 items=0 bytes=300000 begins=1", "F r=-5 items=0 bytes=10 begins=1"], out
+            assert not (base / "n1").exists() and not (base / "n1b").exists(), "a failed rename left the target"
+        elif tag == "commit_link":
+            assert all(ln.startswith("F r=0 ") for ln in out.splitlines()[1:]), out
+            assert (base / "n2").read_bytes() == (base / "src" / "f2").read_bytes() and (base / "n2").stat().st_nlink == 1, "linkat fallback"
+            assert (base / "n2b").stat().st_size == 0
+        elif tag == "commit_stat":
+            assert out.splitlines()[2].startswith("F r=0 "), out
+            assert (base / "n3").read_bytes() == (base / "src" / "f2").read_bytes(), "look-and-rename fallback"
+        else:
+            assert out.splitlines()[2].startswith("F r=-22 "), out
+            assert not (base / "n4").exists()
+    print("[PASS] FC4. a new file gets its name only when complete (RENAME_NOREPLACE; linkat, then look-and-rename without it); "
+          "a failed commit leaves neither the name nor the temp file")
+    return got
+
+
 def main() -> None:
     with H.workdir() as d:
         t = Path(d).resolve()
         try:
             exe = build("x86_64", t / "x86")
             expect = test_differential(exe, t)
+            expect.update(test_commit(exe, t))
             if H.available("aarch64"):
                 a64 = build("aarch64", t / "a64")
-                for tag in SCRIPTS:
+                for tag in SCRIPTS:                                            # FC4 uses seccomp: x86_64 only
                     assert one(a64, t, tag, "c", "aarch64") == expect[tag], f"qemu-aarch64 differs in {tag}"
                 print("[PASS] FC2. qemu-aarch64: the C module gives the x86_64 results")
             else:

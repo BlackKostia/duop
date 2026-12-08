@@ -191,7 +191,7 @@
 - **Нові аудити-гейти**: [audit_live_regs.py](.agents/skills/duop-reliability-audit/scripts/audit_live_regs.py) (бінарний аналіз «caller-saved регістр живий через `call`», baseline із поясненнями, у `verify_build.sh`), вимога `PT_GNU_STACK` без виконуваного стека, fuzz-харнес зі сторожовими сторінками для декодерів зображень.
 - **Безпека виконання команд**: макроси `%f %p %d %D %F %s` екрануються за контекстом лапок і ніколи не виконуються усіченими ([config_expand.c](src/core/config_expand.c), [app_cmdline.c](src/app/app_cmdline.c)); `git status` лише для довірених репозиторіїв (без `[filter]`/`[include]`), `core.fsmonitor=false`, таймаут 2,5 с ([git_trust.c](src/fs/git_trust.c)).
 - **Цілісність даних**: перезапис через тимчасовий файл і `rename` ([file_ops_overwrite.c](src/fs/file_ops_overwrite.c)), `RENAME_NOREPLACE` для відновлення з кошика, кошик за freedesktop Trash 1.0 ([trash_info.c](src/fs/trash_info.c)), неблокуюче відкриття (FIFO у UI-потоці більше не вішає програму), `duoprc` до 1 МіБ із попередженням замість мовчазного ігнорування.
-- **Залишкові обмеження**: перенесення в кошик між файловими системами досі копіює в UI-потоці; атомарним є лише перезапис (нові файли пишуться напряму); `DeletionDate` — UTC.
+- **Залишкові обмеження**: перенесення в кошик між файловими системами досі копіює в UI-потоці; `DeletionDate` — UTC. (З `v2.18.0` атомарні й нові файли: прихований тимчасовий файл + `RENAME_NOREPLACE`.)
 
 ## Рекомендований порядок реалізації
 

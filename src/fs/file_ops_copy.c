@@ -4,7 +4,9 @@
  * fd-relative traversal (children are reached with openat / mkdirat / unlinkat on the parent's fd: no PATH_MAX joins, no repeated
  * resolution from the root), d_type driven (an entry is stat'ed only when the kernel reports DT_UNKNOWN), depth bounded by
  * MAX_DIR_DEPTH, never descending into the destination root. An existing target goes through the conflict policy
- * (fo_resolve_eexist_open: skip, crash-safe overwrite through a temp file, ...); a failed or canceled copy removes what it created. */
+ * (fo_resolve_eexist_open: skip, crash-safe overwrite through a temp file, ...); a new target is written to a hidden temp sibling and
+ * gets its name only once it is complete and flushed (renameat2 RENAME_NOREPLACE), so a crash, a full disk or a cancel never leaves a
+ * partial file under the real name; a failed or canceled copy removes what it created. */
 #include "duop_task.h"
 #include "duop_pal.h"
 #include "duop_string.h"
@@ -33,6 +35,40 @@ static intptr_t cra_fill(int sfd, int dfd, const char *sname, uint32_t mode)
     return rc;
 }
 
+/* a new target created in place (no room for a temp name behind a very long directory prefix): the name is created right away */
+static intptr_t cra_open_direct(int ddir, const char *dname, uint32_t mode, char *created)
+{
+    (void)str_copy(created, dname, PATH_MAX);
+    return os_openat(ddir, dname, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, mode);
+}
+
+/* a new target: -EEXIST when the name is taken (no-follow: a dangling symlink counts), else a hidden temp sibling (its name in tmp) */
+static intptr_t cra_open_new(int ddir, const char *dname, uint32_t mode, char *tmp)
+{
+    FileStat st;
+    intptr_t s = os_statat(ddir, dname, &st, 0);
+    if (s >= 0) return -EEXIST;
+    if (s != -ENOENT) return s;
+    tmp[0] = 0;
+    return fo_overwrite_open(ddir, dname, mode, tmp);
+}
+
+/* gives the finished temp file its name without replacing anything that appeared there meanwhile (-EEXIST). Without
+ * RENAME_NOREPLACE: a hard link (also never replaces) and the temp name dropped; without hard links either: look, then rename. */
+static intptr_t cra_commit_new(int ddir, const char *tmp, const char *dname)
+{
+    intptr_t r = os_renameat2(ddir, tmp, ddir, dname, RENAME_NOREPLACE);
+    if (r != -EINVAL && r != -ENOSYS) return r;
+    r = os_linkat(ddir, tmp, ddir, dname, 0);
+    if (r >= 0) (void)os_unlinkat(ddir, tmp, 0);                       /* fault-checked: the name is in place, the temp link is spare */
+    if (r >= 0 || r == -EEXIST) return r;
+    FileStat st;
+    intptr_t s = os_statat(ddir, dname, &st, 0);
+    if (s >= 0) return -EEXIST;
+    if (s != -ENOENT) return s;
+    return os_renameat2(ddir, tmp, ddir, dname, 0);                    /* safe-overwrite: the name was just verified free */
+}
+
 /* Copies one entry that is neither a directory nor a symlink. A destination that is the source itself (hard link / symlink to it)
  * is rejected with -9999 instead of being truncated; a FIFO is streamed only by the background worker; a canceled or failed copy
  * unlinks what it created. 0, or -errno. */
@@ -50,9 +86,12 @@ static intptr_t cra_fill(int sfd, int dfd, const char *sname, uint32_t mode)
         (void)os_close((int)sfd);
         return r;
     }
-    (void)str_copy(created, dname, PATH_MAX);
-    int made = 1;                                                      /* 1: created, 2: temp file to rename over the target */
-    intptr_t dfd = os_openat(ddir, dname, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, (st.mode & 0777) | 0600);
+    int made = 3;                                                      /* 1: created in place, 2: temp over the target, 3: temp for a new name */
+    intptr_t dfd = cra_open_new(ddir, dname, (st.mode & 0777) | 0600, created);
+    if (dfd == -ENAMETOOLONG) {
+        made = 1;
+        dfd = cra_open_direct(ddir, dname, (st.mode & 0777) | 0600, created);
+    }
     if (dfd == -EEXIST) {
         made = 0;
         created[0] = 0;
@@ -71,6 +110,7 @@ static intptr_t cra_fill(int sfd, int dfd, const char *sname, uint32_t mode)
     }
     r = cra_fill((int)sfd, (int)dfd, sname, st.mode);
     if (r >= 0 && made == 2) r = fo_overwrite_commit(ddir, created, dname);   /* swap the finished copy in atomically */
+    if (r >= 0 && made == 3) r = cra_commit_new(ddir, created, dname);
     if (r < 0) {
         if (made) (void)os_unlinkat(ddir, created, 0);                 /* fault-checked: the partial target / temp file */
         return r;
