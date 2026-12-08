@@ -88,10 +88,16 @@ C_SRCS := \
 	src/fs/arc_pack_out.c \
 	src/fs/deflate.c \
 	src/fs/deflate_huff.c \
+	src/fs/huff_len.c \
 	src/fs/zstd_fse.c \
 	src/fs/zstd_huf.c \
 	src/fs/zstd_seq.c \
 	src/fs/zstd_dec.c \
+	src/fs/zstd_enc.c \
+	src/fs/zstd_enc_match.c \
+	src/fs/zstd_enc_fse.c \
+	src/fs/zstd_enc_lit.c \
+	src/fs/zstd_enc_seq.c \
 	src/fs/arc_index.c \
 	src/fs/arc_tar.c \
 	src/fs/arc_oci.c \
@@ -428,6 +434,7 @@ test-serial: $(TARGET)
 	python3 tests/test_c_arc_lzma.py
 	python3 tests/test_c_bzip2_dec.py
 	python3 tests/test_c_deflate.py
+	python3 tests/test_c_zstd_enc.py
 	python3 tests/test_c_arc_pack.py
 	python3 tests/test_c_arc_zstd.py
 	python3 tests/test_c_arc_xz.py

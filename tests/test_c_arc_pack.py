@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""src/fs/arc_pack.c, tar_write.c, zip_write.c (+ deflate.c): creating .tar, .tar.gz and .zip archives (docs/ARCHIVE_ROADMAP_2026-11-24.md, phase 6).
+"""src/fs/arc_pack.c, tar_write.c, zip_write.c (+ deflate.c, zstd_enc*.c): creating .tar, .tar.gz, .tar.zst and .zip archives (docs/ARCHIVE_ROADMAP_2026-11-24.md, phase 6).
 
 AP1 a tree with every kind of file (empty, big, random, UTF-8 / long / spaced names, modes, links, an empty folder, a fifo) packed at several levels
-    reads back with tarfile / zipfile as exactly that tree (kinds, modes, sizes, SHA-256, link targets) and passes tar / unzip / 7z
+    reads back with tarfile / zipfile as exactly that tree (kinds, modes, sizes, SHA-256, link targets) and passes tar / unzip / 7z / zstd -t; a .tar.zst
+    at the default level is not bigger than the .tar.gz; the extension picks the format (.tar.zst / .tzst too, in any case)
 AP2 reproducible: with ARC_PACK_FIXED two runs give the same bytes whatever the times and owners; names are sorted
 AP3 safety: links are stored, not followed; the archive is not packed into itself; an unreadable file, a missing name and a fifo are counted as skipped
     and the archive is still valid
@@ -41,7 +42,7 @@ def check_times(dst: Path, fmt: int, tmp: Path) -> None:
                 t = (tmp / i.filename.rstrip("/")).lstat().st_mtime
                 assert abs(calendar.timegm(i.date_time + (0, 0, 0)) - t) <= 2, (i.filename, i.date_time, t)
         return
-    with tarfile.open(dst) as tf:
+    with S.open_tar(dst) as tf:
         for m in tf:
             st = (tmp / m.name).lstat()
             assert m.mtime == int(st.st_mtime) and m.uid == st.st_uid and m.gid == st.st_gid, (m.name, m.mtime, st.st_mtime)
@@ -54,7 +55,7 @@ def test_round_trip(exe: Path, work: Path) -> None:
     want = S.expected(tmp / "src", tmp)
     n = 0
     tools: set[str] = set()
-    for fmt, ext in ((S.TAR, "tar"), (S.TGZ, "tar.gz"), (S.ZIP, "zip")):
+    for fmt, ext in ((S.TAR, "tar"), (S.TGZ, "tar.gz"), (S.ZIP, "zip"), (S.TZST, "tar.zst")):
         for level in (0, 1, 6, 9):
             dst, r = pack(exe, tmp, fmt, level, ["src"], f"a{fmt}_{level}.{ext}")
             assert r["rc"] == 0 and r["skipped"] == 1 and r["bytes"] == sum(v[2] for v in want.values()), (fmt, level, r)
@@ -63,9 +64,14 @@ def test_round_trip(exe: Path, work: Path) -> None:
             tools |= set(S.tools_accept(dst, fmt))
             assert S.residue(tmp) == [], S.residue(tmp)
             n += 1
-    sizes = {lv: (tmp / f"a1_{lv}.tar.gz").stat().st_size for lv in (0, 1, 6, 9)}
-    assert sizes[1] < sizes[0] and sizes[9] <= sizes[1], sizes
-    print(f"[PASS] AP1. {n} archives (tar / tar.gz / zip, levels 0-9): the tree reads back exactly; accepted by {', '.join(sorted(tools)) or 'Python only'}")
+    for ext, f in (("tar.gz", S.TGZ), ("tar.zst", S.TZST)):
+        sizes = {lv: (tmp / f"a{f}_{lv}.{ext}").stat().st_size for lv in (0, 1, 6, 9)}
+        assert sizes[1] < sizes[0] and sizes[9] <= sizes[1], (ext, sizes)
+    assert (tmp / "a3_6.tar.zst").stat().st_size <= (tmp / "a1_6.tar.gz").stat().st_size, "the .tar.zst of the default level must not be bigger"
+    names = {"a.tar.zst": 3, "A.TZST": 3, "a.tzst": 3, "a.zst": -1, "a.tar.gz": 1, "b.tgz": 1, "c.tar": 0, "d.zip": 2, "e.7z": -1}
+    got = [ln["line"] for ln in S.run(exe, [f"F\t{n}" for n in names])]
+    assert got == [f"F {v}" for v in names.values()], got
+    print(f"[PASS] AP1. {n} archives (tar / tar.gz / zip / tar.zst, levels 0-9): the tree reads back exactly; accepted by {', '.join(sorted(tools)) or 'Python only'}")
 
 
 def test_reproducible(exe: Path, work: Path) -> None:
@@ -73,7 +79,7 @@ def test_reproducible(exe: Path, work: Path) -> None:
     tmp.mkdir()
     S.make_tree(tmp)
     outs = {}
-    for fmt, ext in ((S.TAR, "tar"), (S.TGZ, "tar.gz"), (S.ZIP, "zip")):
+    for fmt, ext in ((S.TAR, "tar"), (S.TGZ, "tar.gz"), (S.ZIP, "zip"), (S.TZST, "tar.zst")):
         a, ra = pack(exe, tmp, fmt, 6, ["src"], f"a.{ext}", S.FIXED)
         for p in (tmp / "src").rglob("*"):
             if not p.is_symlink():
@@ -88,7 +94,7 @@ def test_reproducible(exe: Path, work: Path) -> None:
         assert all(m.mode in (0o755, 0o644, 0o777) for m in ms), {m.mode for m in ms}
     with zipfile.ZipFile(outs["zip"]) as zf:
         assert all(i.date_time == (2020, 9, 13, 12, 26, 40) for i in zf.infolist()), "FIXED must fix the times of a zip"
-    print("[PASS] AP2. with ARC_PACK_FIXED two runs give identical tar, tar.gz and zip bytes; owners are zero, times fixed, modes normalised")
+    print("[PASS] AP2. with ARC_PACK_FIXED two runs give identical tar, tar.gz, tar.zst and zip bytes; owners are zero, times fixed, modes normalised")
 
 
 def test_safety(exe: Path, work: Path) -> None:
@@ -171,11 +177,11 @@ def test_aarch64(x86: Path, work: Path) -> None:
     tmp.mkdir()
     S.make_tree(tmp)
     a64 = S.build(work / "a64b", "aarch64")
-    for fmt, ext in ((S.TAR, "tar"), (S.TGZ, "tar.gz"), (S.ZIP, "zip")):
+    for fmt, ext in ((S.TAR, "tar"), (S.TGZ, "tar.gz"), (S.ZIP, "zip"), (S.TZST, "tar.zst")):
         a, _ = pack(x86, tmp, fmt, 6, ["src"], f"x.{ext}", S.FIXED)
         r = S.run(a64, [S.P(tmp / f"y.{ext}", fmt, 6, tmp, ["src"], S.FIXED)], "aarch64")[0]
         assert r["rc"] == 0 and a.read_bytes() == (tmp / f"y.{ext}").read_bytes(), ext
-    print("[PASS] AP6. tar, tar.gz and zip are the same bytes under qemu-aarch64")
+    print("[PASS] AP6. tar, tar.gz, tar.zst and zip are the same bytes under qemu-aarch64")
 
 
 def main() -> None:

@@ -44,6 +44,10 @@ MUTANTS: list[tuple[str, str, str]] = [
     ("level fallback", "if (opts.level > 9) opts.level = 6;", "if (opts.level > 9) opts.level = 1;"),
     ("gzip level hint", "(uint8_t)(level >= 9 ? 2 : level == 1 ? 4 : 0)", "(uint8_t)(level >= 9 ? 4 : level == 1 ? 2 : 0)"),
     ("gzip trailer", "put32(t + 4, (uint32_t)o->usize);", "put32(t + 4, (uint32_t)o->usize + 1);"),
+    ("zstd levels", "level == 0 ? 0 : level < 3 ? 1 : level < 6 ? 2 : 3", "level == 0 ? 0 : level < 3 ? 1 : level < 6 ? 2 : 2"),
+    ("zstd raw level", "level == 0 ? 0 : level < 3 ? 1 :", "level == 0 ? 1 : level < 3 ? 1 :"),
+    ("zstd end", "if (commit && !r && o->zst) r = zstd_enc_finish(o->zst);", ""),
+    ("tzst name", '{".tzst", ARC_PACK_TZST}};', '{".tzst", ARC_PACK_TAR}};'),
     ("no replace", "RENAME_NOREPLACE);\n        if (m == -EINVAL)", "0);\n        if (m == -EINVAL)"),
 ]
 
@@ -53,7 +57,7 @@ def scenario(exe: Path, tmp: Path) -> list:
     S.make_tree(tmp)
     lines = []
     outs = []
-    for fmt, ext in ((S.TAR, "tar"), (S.TGZ, "tar.gz"), (S.ZIP, "zip")):
+    for fmt, ext in ((S.TAR, "tar"), (S.TGZ, "tar.gz"), (S.ZIP, "zip"), (S.TZST, "tar.zst")):
         for lv, flags, tag in ((6, 0, "a"), (0, S.FIXED, "b"), (9, S.FIXED, "c"), (1, 0, "d")):
             dst = tmp / f"{tag}.{ext}"
             lines.append(S.P(dst, fmt, lv, tmp, ["src"], flags))
@@ -65,6 +69,7 @@ def scenario(exe: Path, tmp: Path) -> list:
     lines.append("\t".join(["H", "3", "1", "5", "0", "420", "a" * 50 + "/" + "b" * 100, ""]))
     lines.append("\t".join(["H", "0", "1", "5", "2", "511", "lnk", "t" * 101]))
     lines.append("\t".join(["H", "0", "1", "5", "2", "511", "lnk", "t" * 100]))
+    lines += [f"F\t{n}" for n in ("x.tar.zst", "x.tzst", "x.TGZ", "x.tar.gz", "x.zip", "x.tar", "x.rar")]
     res = S.run(exe, lines)
     return [res, [p.read_bytes() if p.exists() else None for p in outs]]
 

@@ -20,7 +20,7 @@ import c_harness as H
 from zstd_support import corpus, text
 
 ROOT = H.ROOT
-SRCS = ["tests/harness/deflate_cli.c", "src/fs/deflate.c", "src/fs/deflate_huff.c", "src/core/string.c", "src/core/utf8.c", "src/core/memory.c",
+SRCS = ["tests/harness/deflate_cli.c", "src/fs/deflate.c", "src/fs/deflate_huff.c", "src/fs/huff_len.c", "src/core/string.c", "src/core/utf8.c", "src/core/memory.c",
         "src/core/syscall.c", "src/core/try_rt.c", "src/core/mem_prims.c", "src/core/hash.c"]
 LEVELS = (0, 1, 3, 6, 9)
 PIECES = (0, 1, 7, 1000, 65537)

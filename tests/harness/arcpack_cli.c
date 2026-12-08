@@ -1,7 +1,8 @@
 /* Freestanding harness for arc_pack (src/fs/arc_pack*.c, tar_write.c, zip_write.c). Script on stdin, TAB-separated:
  *   P <dst> <format 0 tar / 1 tgz / 2 zip> <level> <flags> <mtime> <base> <name> [<name> ...]
  *      -> "P rc=<r> files=<n> dirs=<n> links=<n> bytes=<in> skipped=<n> changed=<n> err=<first error> out=<bytes written>"
- *   H <size> <uid> <mtime> <type> <mode> <name> <link>   one tar header with no data (the sizes the writer must express) -> the header bytes as hex */
+ *   H <size> <uid> <mtime> <type> <mode> <name> <link>   one tar header with no data (the sizes the writer must express) -> the header bytes as hex
+ *   F <name>   the format arc_pack_format picks from the name -> "F <format or -1>" */
 #include "script_cli.h"
 #include "duop_arcpack.h"
 #include "duop_pal.h"
@@ -49,6 +50,10 @@ int duop_main(int argc, char **argv, char **envp, const uintptr_t *auxv)
             sc_put("P rc="); sc_num(rc); sc_put(" files="); sc_num((int64_t)r.files); sc_put(" dirs="); sc_num((int64_t)r.dirs);
             sc_put(" links="); sc_num((int64_t)r.links); sc_put(" bytes="); sc_num((int64_t)r.bytes_in); sc_put(" skipped="); sc_num((int64_t)r.skipped);
             sc_put(" changed="); sc_num((int64_t)r.changed); sc_put(" err="); sc_num(r.first_error); sc_put(" out="); sc_num((int64_t)r.bytes_out); sc_put("\n");
+        } else if (n >= 2 && f[0][0] == 'F') {
+            sc_put("F ");
+            sc_num(arc_pack_format(f[1]));
+            sc_put("\n");
         } else if (n >= 7 && f[0][0] == 'H') {
             uint8_t hdr[2048];
             size_t len = arc_pack_tar_header_test(hdr, sizeof hdr, num(f[1]), (uint32_t)num(f[2]), snum(f[3]), f[4][0], (uint32_t)num(f[5]), f[6], n >= 8 ? f[7] : "");

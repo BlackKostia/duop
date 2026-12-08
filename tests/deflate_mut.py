@@ -8,7 +8,7 @@ from pathlib import Path
 import c_harness as H
 from test_c_deflate import ROOT, SRCS, build, deflate, samples
 
-MUT_FILES = ["src/fs/deflate.c", "src/fs/deflate_huff.c"]
+MUT_FILES = ["src/fs/deflate.c", "src/fs/deflate_huff.c", "src/fs/huff_len.c"]
 # Not listed: thresholds that change the output only at an exact tie or for data of a rare shape - the cost of a dynamic header by one bit, stored against
 # dynamic within 36 bytes, fixed against dynamic at equal size, a header with 258 literal / length or 5 code-length codes, a distance code longer than 14 bits.
 MUTANTS: list[tuple[str, str, str]] = [

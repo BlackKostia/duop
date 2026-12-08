@@ -7,7 +7,7 @@
 - **Structs (`.struct`)**: 16
 - **OOP Classes (`CLASS_BEGIN`)**: 25
 - **Vtable Contracts (`VTBL_*`)**: 3
-- **Exported `.global` Symbols**: 778
+- **Exported `.global` Symbols**: 793
 
 ## Structs (`include/*.inc`)
 
@@ -626,6 +626,8 @@
   - `git_branch` — `const char *git_branch(DirModel *dm)`
 - **`src/fs/gzip_dec.c`**
   - `gzip_decode` — `intptr_t gzip_decode(const void *src, uint64_t src_len, uint64_t max_out, const CodecSink *sink, CodecResult *res)`
+- **`src/fs/huff_len.c`**
+  - `huff_lengths` — `void huff_lengths(uint32_t *freq, uint32_t n, uint8_t *len, uint32_t max_bits)`
 - **`src/fs/img_bmp.c`**
   - `img_bmp_decode` — `int img_bmp_decode(const uint8_t *d, size_t n, Image *out)`
 - **`src/fs/img_core.c`**
@@ -809,6 +811,25 @@
   - `zip_finish` — `int zip_finish(ZipWriter *z)`
 - **`src/fs/zstd_dec.c`**
   - `zstd_decode` — `intptr_t zstd_decode(const void *src, uint64_t src_len, uint64_t max_out, const CodecSink *sink, CodecResult *res)`
+- **`src/fs/zstd_enc.c`**
+  - `zstd_enc_free` — `void zstd_enc_free(ZstdEnc *z)`
+  - `zstd_enc_new` — `ZstdEnc *zstd_enc_new(int level, const CodecSink *sink)`
+  - `zstd_enc_write` — `int zstd_enc_write(ZstdEnc *z, const uint8_t *buf, size_t len)`
+  - `zstd_enc_finish` — `int zstd_enc_finish(ZstdEnc *z)`
+- **`src/fs/zstd_enc_fse.c`**
+  - `ze_fse_from_dt` — `int ze_fse_from_dt(ZeFse *f, uint32_t nsym)`
+  - `ze_fse_predef` — `int ze_fse_predef(ZeFse *f, int which)`
+  - `ze_fse_rle` — `void ze_fse_rle(ZeFse *f, uint32_t sym)`
+  - `ze_fse_own` — `size_t ze_fse_own(ZeFse *f, const uint32_t *count, uint32_t nsym, uint32_t max_log, uint8_t *d, size_t cap)`
+  - `ze_fse_cost` — `uint64_t ze_fse_cost(const ZeFse *f, const uint32_t *count, uint32_t nsym)`
+  - `ze_fse_enc` — `uint32_t ze_fse_enc(const ZeFse *f, uint32_t sym, uint32_t next, ZeBits *b)`
+- **`src/fs/zstd_enc_lit.c`**
+  - `ze_literals` — `size_t ze_literals(ZstdEnc *z, uint8_t *dst, size_t cap)`
+- **`src/fs/zstd_enc_match.c`**
+  - `ze_parse` — `void ze_parse(ZstdEnc *z, size_t start, size_t end)`
+  - `ze_rebase` — `void ze_rebase(ZstdEnc *z, size_t shift)`
+- **`src/fs/zstd_enc_seq.c`**
+  - `ze_sequences` — `size_t ze_sequences(ZstdEnc *z, uint8_t *dst, size_t cap)`
 - **`src/fs/zstd_fse.c`**
   - `zstd_fse_read` — `int zstd_fse_read(FseTable *t, const uint8_t *src, size_t n, uint32_t max_log, uint32_t max_sym, size_t *used)`
   - `zstd_fse_rle` — `void zstd_fse_rle(FseTable *t, uint8_t sym)`

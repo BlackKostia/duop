@@ -2,13 +2,16 @@
 """Packing from the UI (docs/ARCHIVE_ROADMAP_2026-11-24.md, phase 6): Alt+F5 asks for the archive to create (the other pane's folder and a name made from the
 selection prefilled; the extension picks the format), runs the TaskWorker with the progress dialog and shows the result, on real processes through a pty.
 
-AK1 marked entries and a folder: Alt+F5, Enter -> <other pane>/<name>.tar.gz holds exactly them (names relative to the pane), the status says it was created
-AK2 one entry under the cursor gives its own name as the default; the name can be edited: ".zip" makes a zip
+AK1 marked entries and a folder: Alt+F5, Enter -> <other pane>/<name>.tar.zst (the default since v2.25.0) holds exactly them (names relative to the pane),
+    `zstd -t` accepts it, the status says it was created
+AK2 one entry under the cursor gives its own name as the default; the name can be edited: ".zip" makes a zip, ".tar.gz" a gzip tar
 AK3 an archive that exists is not replaced: "already exists", the file is untouched;  AK4 an unknown extension: the message lists the formats, nothing is made
 AK5 inside an archive pane: the read-only message;  AK6 on ".." and with nothing to pack: a message, no dialog
 """
 
+import io
 import os
+import subprocess
 import sys
 import tarfile
 import tempfile
@@ -42,19 +45,21 @@ def test_marked_and_folder():
         c.keys(DOWN, b" ", b" ", wait=0.12)                        # mark sub, then a.txt
         c.keys(ALT_F5, wait=0.5)
         wait_for(c.sess, "Pack")
-        assert os.path.join(c.right, "") in c.sess.vt.full_text() and ".tar.gz" in c.sess.vt.full_text(), "the other pane's folder and a name must be prefilled"
+        assert os.path.join(c.right, "") in c.sess.vt.full_text() and ".tar.zst" in c.sess.vt.full_text(), "the other pane's folder and a name must be prefilled"
         c.keys(ENTER, wait=0.4)
-        archives = [f for f in os.listdir(c.right) if f.endswith(".tar.gz")]
-        wait_until(lambda: any(f.endswith(".tar.gz") for f in os.listdir(c.right)), "the archive appears")
-        archives = [f for f in os.listdir(c.right) if f.endswith(".tar.gz")]
+        wait_until(lambda: any(f.endswith(".tar.zst") for f in os.listdir(c.right)), "the archive appears")
         wait_for(c.sess, "Archive created")
-        with tarfile.open(Path(c.right, archives[0])) as tf:
+        archives = [f for f in os.listdir(c.right) if f.endswith(".tar.zst")]
+        path = Path(c.right, archives[0])
+        subprocess.run(["zstd", "-tq", str(path)], check=True)
+        plain = subprocess.run(["zstd", "-dqc", str(path)], check=True, capture_output=True).stdout
+        with tarfile.open(fileobj=io.BytesIO(plain)) as tf:
             got = {m.name: (m.isdir(), tf.extractfile(m).read() if m.isfile() else None) for m in tf}
         assert got == {"sub": (True, None), "sub/c.txt": (False, FILES["sub/c.txt"]), "sub/d.bin": (False, FILES["sub/d.bin"]), "a.txt": (False, FILES["a.txt"])}, sorted(got)
         assert not any("duop-part" in f for f in os.listdir(c.right)), os.listdir(c.right)
     finally:
         c.close()
-    print("[PASS] AK1. marked entries and a folder: Alt+F5 + Enter makes a .tar.gz with exactly them, the status says so")
+    print("[PASS] AK1. marked entries and a folder: Alt+F5 + Enter makes a .tar.zst with exactly them, the status says so")
 
 
 def test_name_and_format():
@@ -62,34 +67,41 @@ def test_name_and_format():
     try:
         c.keys(DOWN, wait=0.12)                                    # sub
         c.keys(ALT_F5, wait=0.5)
-        wait_for(c.sess, "sub.tar.gz")
-        c.keys(*([BACKSPACE] * 7), b".zip", wait=0.1)
+        wait_for(c.sess, "sub.tar.zst")
+        c.keys(*([BACKSPACE] * 8), b".zip", wait=0.1)
         c.keys(ENTER, wait=0.4)
         wait_until(lambda: os.path.exists(os.path.join(c.right, "sub.zip")), "sub.zip appears")
         wait_for(c.sess, "Archive created")
         with zipfile.ZipFile(Path(c.right, "sub.zip")) as zf:
             assert zf.testzip() is None and sorted(zf.namelist()) == ["sub/", "sub/c.txt", "sub/d.bin"], zf.namelist()
             assert zf.read("sub/c.txt") == FILES["sub/c.txt"]
+        c.keys(ALT_F5, wait=0.5)
+        wait_for(c.sess, "sub.tar.zst")
+        c.keys(*([BACKSPACE] * 4), b".gz", wait=0.1)
+        c.keys(ENTER, wait=0.4)
+        wait_until(lambda: os.path.exists(os.path.join(c.right, "sub.tar.gz")), "sub.tar.gz appears")
+        with tarfile.open(Path(c.right, "sub.tar.gz"), "r:gz") as tf:
+            assert sorted(tf.getnames()) == ["sub", "sub/c.txt", "sub/d.bin"], tf.getnames()
     finally:
         c.close()
-    print("[PASS] AK2. the default name comes from the entry; editing the extension to .zip makes a zip")
+    print("[PASS] AK2. the default name comes from the entry; editing the extension to .zip makes a zip, to .tar.gz a gzip tar")
 
 
 def test_exists_and_unknown():
     c = case_with_tree()
     try:
-        Path(c.right, "sub.tar.gz").write_bytes(b"precious")
+        Path(c.right, "sub.tar.zst").write_bytes(b"precious")
         c.keys(DOWN, wait=0.12)
         c.keys(ALT_F5, wait=0.5)
         c.keys(ENTER, wait=0.4)
         wait_for(c.sess, "already exists")
-        assert Path(c.right, "sub.tar.gz").read_bytes() == b"precious", "an existing archive must not be replaced"
+        assert Path(c.right, "sub.tar.zst").read_bytes() == b"precious", "an existing archive must not be replaced"
         c.keys(ESC, wait=0.1)
         c.keys(ALT_F5, wait=0.5)
-        c.keys(*([BACKSPACE] * 7), b".rar", wait=0.1)
+        c.keys(*([BACKSPACE] * 8), b".rar", wait=0.1)
         c.keys(ENTER, wait=0.4)
-        wait_for(c.sess, ".tar.gz")
-        assert sorted(os.listdir(c.right)) == ["sub.tar.gz"], os.listdir(c.right)
+        wait_for(c.sess, ".tar.zst")
+        assert sorted(os.listdir(c.right)) == ["sub.tar.zst"], os.listdir(c.right)
     finally:
         c.close()
     print("[PASS] AK3/AK4. an existing archive is kept ('already exists'); an unknown extension names the formats and makes nothing")

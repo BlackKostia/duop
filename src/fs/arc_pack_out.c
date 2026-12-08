@@ -1,4 +1,4 @@
-/* src/fs/arc_pack_out.c - where a pack run writes (freestanding C23): the temporary sibling of the destination, the gzip layer of .tar.gz, the
+/* src/fs/arc_pack_out.c - where a pack run writes (freestanding C23): the temporary sibling of the destination, the gzip layer of .tar.gz (the zstd one of .tar.zst), the
  * commit by rename without replacing anything, and the clean-up of everything on failure. */
 #include "duop_arcpack_int.h"
 #include "duop_fs.h"
@@ -32,6 +32,13 @@ static intptr_t gz_write(void *ctx, const uint8_t *p, size_t n)
     o->crc = crc32_update(o->crc, p, n);
     o->usize += n;
     int r = deflate_write(o->def, p, n);
+    return r ? r : 0;
+}
+
+static intptr_t zst_write(void *ctx, const uint8_t *p, size_t n)
+{
+    PackOut *o = ctx;
+    int r = zstd_enc_write(o->zst, p, n);
     return r ? r : 0;
 }
 
@@ -74,6 +81,13 @@ int pack_out_open(PackOut *o, const char *dst, uint32_t format, uint32_t level)
     }
     o->file = (CodecSink){file_write, o};
     o->top = o->file;
+    if (format == ARC_PACK_TZST) {                                 /* pack levels 0 .. 9 -> zstd 0, 1, 2, 3 */
+        o->gz_out = o->file;
+        o->zst = zstd_enc_new(level == 0 ? 0 : level < 3 ? 1 : level < 6 ? 2 : 3, &o->gz_out);
+        if (!o->zst) return -ENOMEM;
+        o->top = (CodecSink){zst_write, o};
+        return 0;
+    }
     if (format != ARC_PACK_TGZ) return 0;
     o->crc = 0xFFFFFFFFu;
     o->gz_out = o->file;
@@ -94,8 +108,11 @@ int pack_out_close(PackOut *o, bool commit)
         put32(t + 4, (uint32_t)o->usize);
         if (!r) r = (int)o->file.write(o, t, sizeof t);
     }
+    if (commit && !r && o->zst) r = zstd_enc_finish(o->zst);
     deflate_free(o->def);
     o->def = nullptr;
+    zstd_enc_free(o->zst);
+    o->zst = nullptr;
     if (commit && !r && os_fsync(o->fd) < 0) r = -EIO;
     if (o->fd >= 0 && os_close(o->fd) < 0 && !r && commit) r = -EIO;
     o->fd = -1;

@@ -1,8 +1,8 @@
 /* src/app/app_pack_cmds.c - the pack command of the archive layer (freestanding C23).
  *
  * Alt+F5 opens the Pack dialog on the marked entries of the active pane (the entry under the cursor when none is marked), prefilled with the
- * other pane's folder and a name made from the selection (the entry's name, or the folder's when several are marked) plus ".tar.gz". The
- * extension of the name picked in the dialog chooses the format (.tar, .tar.gz / .tgz, .zip); confirming starts the TaskWorker with
+ * other pane's folder and a name made from the selection (the entry's name, or the folder's when several are marked) plus ".tar.zst". The
+ * extension of the name picked in the dialog chooses the format (.tar, .tar.gz / .tgz, .tar.zst / .tzst, .zip); confirming starts the TaskWorker with
  * TASK_OP_PACK (base folder = job->src_dir, entries = job->names, archive = job->dst, format = job->join_dst). An archive that exists is
  * never replaced. The engine is src/fs/arc_pack.c; the result message comes from app_task.c. */
 #include "duop_app.h"
@@ -80,7 +80,7 @@ void App_cmd_pack(App *app)
     } else {
         (void)str_copy(name, stem[0] ? stem : "archive", 256);
     }
-    (void)str_cat(name, ".tar.gz", sizeof name);
+    (void)str_cat(name, ".tar.zst", sizeof name);
     DirModel *om = (DirModel *)(uintptr_t)get_inactive_pane(app)->model;
     char full[PATH_MAX];
     if (path_join(full, om->virtual_mode == 0 ? om->path : m->path, name, sizeof full) < 0) {

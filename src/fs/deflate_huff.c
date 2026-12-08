@@ -1,10 +1,9 @@
 /* src/fs/deflate_huff.c - the blocks of the DEFLATE compressor (freestanding C23): symbol statistics, length-limited Huffman codes, the
  * dynamic block header, and the choice between stored, fixed and dynamic coding by the exact size of each (as zlib decides).
  *
- * Code lengths come from the usual two-queue Huffman construction; lengths above the limit (15, and 7 for the header's own code) are
- * repaired the way zlib repairs them: the surplus is moved to shorter codes level by level and the lengths are dealt out again, the
- * least frequent symbols getting the longest codes. The bit writer is LSB first into a 64 KiB buffer that goes to the sink when full. */
+ * Code lengths come from huff_len.c (limit 15, and 7 for the header's own code). The bit writer is LSB first into a 64 KiB buffer that goes to the sink when full. */
 #include "duop_deflate_int.h"
+#include "duop_huff.h"
 
 static const uint16_t len_base[29] = {3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258};
 static const uint8_t len_extra[29] = {0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0};
@@ -78,81 +77,7 @@ int deflate_emit_stored(Deflate *d, const uint8_t *buf, size_t len, bool last)
     return r;
 }
 
-/* ---- Huffman codes ---- */
-static void sort_symbols(uint16_t *sym, uint32_t n, const uint32_t *freq)
-{
-    for (uint32_t i = 1; i < n; i++) {                                 /* insertion sort: by frequency, then by symbol */
-        uint16_t s = sym[i];
-        uint32_t j = i;
-        while (j && (freq[sym[j - 1]] > freq[s] || (freq[sym[j - 1]] == freq[s] && sym[j - 1] > s))) {
-            sym[j] = sym[j - 1];
-            j--;
-        }
-        sym[j] = s;
-    }
-}
-
-/* the depth of every leaf of the Huffman tree of the sorted symbols (two-queue construction): depth[i] for sym[i] */
-__attribute__((noinline)) static void leaf_depths(const uint16_t *sym, uint32_t n, const uint32_t *freq, uint32_t *depth)
-{
-    uint32_t w[2 * 286];
-    uint16_t parent[2 * 286];
-    for (uint32_t i = 0; i < n; i++) w[i] = freq[sym[i]];
-    uint32_t leaf = 0, node = n, next = n;                              /* next leaf, next internal node to consume, next internal node to create */
-    for (uint32_t made = 0; made + 1 < n; made++) {
-        uint32_t pick[2];
-        for (int k = 0; k < 2; k++) {
-            if (leaf < n && (node >= next || w[leaf] <= w[node])) pick[k] = leaf++;
-            else pick[k] = node++;
-        }
-        w[next] = w[pick[0]] + w[pick[1]];
-        parent[pick[0]] = parent[pick[1]] = (uint16_t)next;
-        next++;
-    }
-    uint32_t *dep = w;                                                  /* the weights are no longer needed: the depths take their place */
-    dep[next - 1] = 0;
-    for (uint32_t k = next - 1; k-- > 0;) dep[k] = dep[parent[k]] + 1;
-    for (uint32_t i = 0; i < n; i++) depth[i] = dep[i];
-}
-
-/* code lengths (at most max_bits) of n symbols from their frequencies; at least two codes are always made, as decoders expect */
-static void build_lengths(uint32_t *freq, uint32_t n, uint8_t *len, uint32_t max_bits)
-{
-    uint16_t sym[286];
-    uint32_t cnt = 0;
-    for (uint32_t s = 0; s < n; s++) {
-        len[s] = 0;
-        if (freq[s]) sym[cnt++] = (uint16_t)s;
-    }
-    for (uint32_t s = 0; cnt < 2 && s < n; s++) {                      /* a lone symbol (or none) gets a partner with a count of one */
-        if (!freq[s]) {
-            freq[s] = 1;
-            sym[cnt++] = (uint16_t)s;
-        }
-    }
-    sort_symbols(sym, cnt, freq);
-    uint32_t depth[286], bl_count[16] = {0}, overflow = 0;
-    leaf_depths(sym, cnt, freq, depth);
-    for (uint32_t i = 0; i < cnt; i++) {
-        if (depth[i] > max_bits) {
-            depth[i] = max_bits;
-            overflow++;
-        }
-        bl_count[depth[i]]++;
-    }
-    while (overflow > 0) {                                              /* move the surplus to shorter codes */
-        uint32_t bits = max_bits - 1;
-        while (!bl_count[bits]) bits--;
-        bl_count[bits]--;
-        bl_count[bits + 1] += 2;
-        bl_count[max_bits]--;
-        overflow = overflow > 2 ? overflow - 2 : 0;
-    }
-    uint32_t idx = 0;
-    for (uint32_t bits = max_bits; bits; bits--)                        /* the longest codes go to the least frequent symbols */
-        for (uint32_t k = bl_count[bits]; k; k--) len[sym[idx++]] = (uint8_t)bits;
-}
-
+/* ---- Huffman codes (the lengths: huff_len.c) ---- */
 static uint32_t reverse(uint32_t code, uint32_t n)
 {
     uint32_t r = 0;
@@ -292,10 +217,10 @@ int deflate_emit_block(Deflate *d, const uint8_t *stored, size_t stored_len, boo
     uint32_t llf[DEF_LITLEN_CODES], df[DEF_DIST_CODES];
     __builtin_memcpy(llf, b->ll_freq, sizeof llf);
     __builtin_memcpy(df, b->d_freq, sizeof df);
-    build_lengths(llf, DEF_LITLEN_CODES, b->ll_len, 15);
-    build_lengths(df, DEF_DIST_CODES, b->d_len, 15);
+    huff_lengths(llf, DEF_LITLEN_CODES, b->ll_len, 15);
+    huff_lengths(df, DEF_DIST_CODES, b->d_len, 15);
     encode_lengths(b);
-    build_lengths(b->cl_freq, 19, b->cl_len, 7);
+    huff_lengths(b->cl_freq, 19, b->cl_len, 7);
     b->hclen = 19;
     while (b->hclen > 4 && !b->cl_len[cl_order[b->hclen - 1]]) b->hclen--;
     uint64_t hdr = 14 + 3ull * b->hclen + code_bits(b->cl_freq, b->cl_len, 19);

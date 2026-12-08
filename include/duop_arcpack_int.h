@@ -5,6 +5,7 @@
 #include "duop_config.h"
 #include "duop_pal.h"
 #include "duop_deflate.h"
+#include "duop_zstd_enc.h"
 
 #ifndef ARC_PACK_ZIP64_AT
 #define ARC_PACK_ZIP64_AT 0xFFFF0000ull        /* an entry this big (or bigger) gets ZIP64 records; tests lower it */
@@ -41,7 +42,7 @@ int zip_end(ZipWriter *z);
 int zip_finish(ZipWriter *z);
 void zip_free(ZipWriter *z);
 
-/* ---- the output of a pack run (arc_pack_out.c): a temporary file next to dst, an optional gzip layer, commit by rename ---- */
+/* ---- the output of a pack run (arc_pack_out.c): a temporary file next to dst, an optional gzip or zstd layer, commit by rename ---- */
 typedef struct PackOut {
     int fd;
     char part[PATH_MAX], dst[PATH_MAX];
@@ -51,10 +52,11 @@ typedef struct PackOut {
     CodecSink file;                    /* raw bytes to the file */
     CodecSink top;                     /* where the tar / zip writer writes: the file, or the gzip layer */
     Deflate *def;
+    ZstdEnc *zst;
     CodecSink gz_in, gz_out;
     uint32_t crc;
     uint64_t usize;
     bool gz_started;
 } PackOut;
 int pack_out_open(PackOut *o, const char *dst, uint32_t format, uint32_t level);      /* -EEXIST when dst exists, -errno when the file cannot be made */
-int pack_out_close(PackOut *o, bool commit);                                         /* gzip trailer, fsync, rename (commit) or removal */
+int pack_out_close(PackOut *o, bool commit);                                         /* gzip trailer / zstd end, fsync, rename (commit) or removal */

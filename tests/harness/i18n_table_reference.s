@@ -333,7 +333,7 @@ en_app_prm_pack:        .asciz "Archive to create (.tar, .tar.gz, .tgz or .zip):
 en_task_title_pack:     .asciz "Packing"
 en_app_ok_pack:         .asciz "Archive created"
 en_pack_exists:         .asciz "That archive already exists: it is not replaced"
-en_pack_format:         .asciz "Unknown archive type: use a .tar.gz, .tgz, .tar or .zip name"
+en_pack_format:         .asciz "Unknown archive type: use a .tar.zst, .tzst, .tar.gz, .tgz, .tar or .zip name"
 en_pack_nothing:        .asciz "Nothing to pack: mark files or put the cursor on one"
 en_task_title_arcopen:  .asciz "Opening archive"
 en_arc_pv_files:        .asciz "files: "

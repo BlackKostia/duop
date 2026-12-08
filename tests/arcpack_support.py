@@ -17,11 +17,12 @@ import c_harness as H
 
 ROOT = H.ROOT
 MT = 1_600_000_000
-SRCS = ["tests/harness/arcpack_cli.c", "src/fs/arc_pack.c", "src/fs/arc_pack_out.c", "src/fs/tar_write.c", "src/fs/zip_write.c", "src/fs/deflate.c", "src/fs/deflate_huff.c",
+SRCS = ["tests/harness/arcpack_cli.c", "src/fs/arc_pack.c", "src/fs/arc_pack_out.c", "src/fs/tar_write.c", "src/fs/zip_write.c", "src/fs/deflate.c", "src/fs/deflate_huff.c", "src/fs/huff_len.c",
         "src/fs/task.c", "src/fs/task_conflict.c", "src/fs/file_ops_overwrite.c", "src/fs/file_ops.c", "src/fs/file_ops_delete.c", "src/fs/file_ops_copy.c",
         "src/fs/file_ops_read.c", "src/core/string.c", "src/core/string_path.c", "src/core/utf8.c", "src/core/memory.c", "src/core/syscall.c", "src/core/try_rt.c",
-        "src/core/mem_prims.c", "src/core/tmpfile.c", "src/core/hash.c", "build/i18n_en.c"]
-TAR, TGZ, ZIP = 0, 1, 2
+        "src/core/mem_prims.c", "src/core/tmpfile.c", "src/core/hash.c", "build/i18n_en.c", "src/fs/zstd_enc.c", "src/fs/zstd_enc_match.c", "src/fs/zstd_enc_fse.c",
+        "src/fs/zstd_enc_lit.c", "src/fs/zstd_enc_seq.c", "src/fs/zstd_fse.c", "src/core/hash_xxh.c"]
+TAR, TGZ, ZIP, TZST = 0, 1, 2, 3
 FIXED = 1
 
 
@@ -93,9 +94,15 @@ def expected(root: Path, base: Path, fixed: bool = False) -> dict[str, tuple]:
     return out
 
 
+def open_tar(path: Path) -> tarfile.TarFile:
+    if path.name.endswith((".zst", ".tzst")):                                   # Python's tarfile has no Zstandard: the zstd command undoes it
+        return tarfile.open(fileobj=io.BytesIO(subprocess.run(["zstd", "-dqc", str(path)], check=True, capture_output=True).stdout))
+    return tarfile.open(path)
+
+
 def read_tar(path: Path) -> dict[str, tuple]:
     out: dict[str, tuple] = {}
-    with tarfile.open(path) as tf:
+    with open_tar(path) as tf:
         for m in tf:
             if m.isdir():
                 out[m.name] = ("dir", m.mode & 0o7777, 0, "")
@@ -130,8 +137,12 @@ def tools_accept(path: Path, fmt: int) -> list[str]:
     """The tests the system's own tools make of the archive; the names of the tools that ran (all of them passed)."""
     ran = []
     if fmt != ZIP and shutil.which("tar"):
-        subprocess.run(["tar", "tf", str(path)], check=True, capture_output=True)
+        subprocess.run(["tar", *(["--zstd"] if fmt == TZST else []), "-tf", str(path)], check=True, capture_output=True)
         ran.append("tar")
+    if fmt == TZST:
+        subprocess.run(["zstd", "-tq", str(path)], check=True, capture_output=True)
+        ran.append("zstd")
+        return ran
     if fmt == ZIP and shutil.which("unzip"):
         subprocess.run(["unzip", "-tq", str(path)], check=True, capture_output=True)
         ran.append("unzip")

@@ -3,7 +3,7 @@
  * The walk is iterative (a stack of open folders, at most 64 deep) and sorted by name, so the order of an archive does not depend on the order
  * the file system lists names in. Nothing is followed: every entry is looked at with lstat, a file is opened with O_NOFOLLOW and checked
  * against that lstat (same device and inode), links are stored as links. A first pass only adds up the totals for the progress bar. The output
- * side - the temporary sibling, gzip, the rename - is arc_pack_out.c; the formats are tar_write.c and zip_write.c. */
+ * side - the temporary sibling, gzip / zstd, the rename - is arc_pack_out.c; the formats are tar_write.c and zip_write.c. */
 #include "duop_arcpack_int.h"
 #include "duop_fs.h"
 #include "duop_oop.h"
@@ -280,7 +280,8 @@ static int walk(Pack *p, int base_fd, const char *names, uint32_t count)
 
 int arc_pack_format(const char *name)
 {
-    static const struct { const char *sfx; int fmt; } t[] = {{".zip", ARC_PACK_ZIP}, {".tar.gz", ARC_PACK_TGZ}, {".tgz", ARC_PACK_TGZ}, {".tar", ARC_PACK_TAR}};
+    static const struct { const char *sfx; int fmt; } t[] = {{".zip", ARC_PACK_ZIP}, {".tar.gz", ARC_PACK_TGZ}, {".tgz", ARC_PACK_TGZ}, {".tar", ARC_PACK_TAR},
+                                                             {".tar.zst", ARC_PACK_TZST}, {".tzst", ARC_PACK_TZST}};
     size_t n = str_len(name);
     for (size_t i = 0; i < sizeof t / sizeof t[0]; i++) {
         size_t k = str_len(t[i].sfx);
@@ -323,7 +324,7 @@ static int run(Pack *p, int base_fd, const char *names, uint32_t count, uint32_t
 intptr_t arc_pack(const char *dst, const char *names, uint32_t count, const ArcPackOpts *o, ArcPackReport *r)
 {
     mem_zero(r, sizeof *r);
-    if (o->format > ARC_PACK_ZIP || !count) return -EINVAL;
+    if (o->format > ARC_PACK_TZST || !count) return -EINVAL;
     intptr_t base = os_openat(AT_FDCWD, names, O_RDONLY | O_DIRECTORY | O_CLOEXEC, 0);
     if (os_is_err(base)) return base;
     Pack *p = mem_alloc(sizeof *p);
@@ -343,7 +344,7 @@ intptr_t arc_pack(const char *dst, const char *names, uint32_t count, const ArcP
     p->r = r;
     int rc = pack_out_open(&p->out, dst, opts.format, opts.level);
     if (!rc) rc = run(p, (int)base, names + str_len(names) + 1, count, opts.format);
-    if (p->out.fd >= 0 || p->out.def) {
+    if (p->out.fd >= 0 || p->out.def || p->out.zst) {
         int cr = pack_out_close(&p->out, rc == 0);
         if (!rc) rc = cr;
     }
