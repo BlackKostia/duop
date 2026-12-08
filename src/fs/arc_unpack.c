@@ -173,6 +173,7 @@ static intptr_t run_members(ArcUnp *u, const Sel *s)
         if (n && rel[n - 1] == '/') rel[--n] = 0;
         if (!n) continue;                                                      /* the selected folder's own entry when it is the folder shown */
         fs_progress_begin(rel);
+        u->cur = rel;
         int rc = arc_put_member(u, it, rel);
         fs_progress_item();
         if (rc < 0) return rc;
@@ -257,7 +258,10 @@ intptr_t arc_test(const char *archive, ArcUnpackReport *r)
                     rc = -ECANCELED;
                 } else {
                     r->skipped++;
-                    if (!r->first_error) r->first_error = e;
+                    if (!r->first_error) {
+                        r->first_error = e;
+                        (void)str_copy(r->first_name, arc_item_name(&u->idx, it), sizeof r->first_name);
+                    }
                 }
             }
             os_try_end(&f);
@@ -267,6 +271,24 @@ intptr_t arc_test(const char *archive, ArcUnpackReport *r)
     }
     if (!os_is_err(null) && null >= 0) (void)os_close((int)null);
     if (u->info.damaged) r->damaged = 1;
+    close_all(u);
+    mem_free(u);
+    return rc;
+}
+
+intptr_t arc_list(const char *archive, ArcEachFn fn, void *ctx, ArcUnpackReport *r)
+{
+    mem_zero(r, sizeof *r);
+    ArcUnp *u = mem_alloc(sizeof *u);
+    if (!u) return -ENOMEM;
+    mem_zero(u, sizeof *u);
+    u->root = -1;
+    intptr_t rc = open_index(u, archive, r);
+    for (uint32_t i = 0; rc == 0 && i < u->idx.unique; i++) {
+        const ArcItem *it = &u->idx.items[u->idx.order[i]];
+        if (it->flags & ARC_F_UNSAFE) r->skipped++;
+        else rc = fn(ctx, &u->idx, it);
+    }
     close_all(u);
     mem_free(u);
     return rc;

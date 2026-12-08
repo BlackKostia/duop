@@ -319,6 +319,18 @@ i18n_keys:
     LK pack_lvl_fast, LangStrings.pack_lvl_fast
     LK pack_lvl_normal, LangStrings.pack_lvl_normal
     LK pack_lvl_best, LangStrings.pack_lvl_best
+    LK cli_arc_usage, LangStrings.cli_arc_usage
+    LK cli_arc_unpacked, LangStrings.cli_arc_unpacked
+    LK cli_arc_tested, LangStrings.cli_arc_tested
+    LK cli_arc_test_bad, LangStrings.cli_arc_test_bad
+    LK cli_arc_created, LangStrings.cli_arc_created
+    LK cli_arc_kept, LangStrings.cli_arc_kept
+    LK cli_arc_skipped, LangStrings.cli_arc_skipped
+    LK cli_arc_excluded, LangStrings.cli_arc_excluded
+    LK cli_arc_damaged, LangStrings.cli_arc_damaged
+    LK cli_arc_cancelled, LangStrings.cli_arc_cancelled
+    LK cli_arc_bad_name, LangStrings.cli_arc_bad_name
+    LK cli_arc_bad_option, LangStrings.cli_arc_bad_option
     .short 0xFFFF
 .if lk_slots * 8 != LangStrings._size
     .error "i18n_keys: every LangStrings slot needs exactly one key"

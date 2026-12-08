@@ -14,6 +14,7 @@ typedef struct ArcUnp {             /* one unpack / test run */
     uint32_t ndirs, cap_dirs;
     uint32_t seq;                   /* numbers the temporary files */
     size_t selpfx;                  /* length of the archive folder the selection is relative to: stripped from member names */
+    const char *cur;                /* the member being created, for the report of its first error */
 } ArcUnp;
 
 /* arc_path.c: below `root`, never through a symlink */

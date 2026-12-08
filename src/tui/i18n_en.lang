@@ -210,7 +210,7 @@ pal_usermenu        = User Menu: Custom Commands (Alt+U)
 pal_shell           = Shell: Suspend to Shell (Ctrl+O)
 pal_quit            = Quit: Exit Duop (F10)
 cli_version         = Duop v{version} (x86-64 Linux ELF64, zero-libc)\nCopyright (C) 2026 Kostiantyn Nedbailo (Недбайло Костянтин Геннадійович) <ChessPlayerSedoy@gmail.com>\nLicense: MIT License (Open Source — run with --license for full text)\n
-cli_usage           = Duop v{version} — Modern Dual-Pane Terminal File Manager (Pure x86-64 Assembly)\nUsage: duop [--lang ID] [--choosedir=FILE] [-V|--version] [-L|--license] [LEFT_DIR [RIGHT_DIR]]\n\nFeatures:\n  • 24-bit TrueColor UI with 3 switchable themes (Alt+T)\n  • Interface languages: built-in English + lang/*.lang packs (Alt+L, --lang ID, LANG=xx_*)\n  • Full SGR 1006 Mouse support (click, double-click, right-click, wheel, drag, hover)\n  • Dual-pane navigation & Live Preview mode (F9 / Ctrl+P)\n  • Built-in Text & Hex Viewer (F3), Copy/Move/Rename/Mkdir/Delete, Live Filter (/)\n\nAuthor: Kostiantyn Nedbailo (Недбайло Костянтин Геннадійович) <ChessPlayerSedoy@gmail.com>\nLicense: MIT License (Open Source)\nPress F1 inside Duop for full keyboard and mouse shortcuts.\n
+cli_usage           = Duop v{version} — Modern Dual-Pane Terminal File Manager (Pure x86-64 Assembly)\nUsage: duop [--lang ID] [--choosedir=FILE] [-V|--version] [-L|--license] [LEFT_DIR [RIGHT_DIR]]\n       duop x|t|l|a ARCHIVE ...   unpack, test, list or pack without the UI (duop a --help)\n\nFeatures:\n  • 24-bit TrueColor UI with 3 switchable themes (Alt+T)\n  • Interface languages: built-in English + lang/*.lang packs (Alt+L, --lang ID, LANG=xx_*)\n  • Full SGR 1006 Mouse support (click, double-click, right-click, wheel, drag, hover)\n  • Dual-pane navigation & Live Preview mode (F9 / Ctrl+P)\n  • Built-in Text & Hex Viewer (F3), Copy/Move/Rename/Mkdir/Delete, Live Filter (/)\n\nAuthor: Kostiantyn Nedbailo (Недбайло Костянтин Геннадійович) <ChessPlayerSedoy@gmail.com>\nLicense: MIT License (Open Source)\nPress F1 inside Duop for full keyboard and mouse shortcuts.\n
 help_tab_overview   = " Overview "
 help_tab_instr      = " Instruction "
 help_instr_lines.1  = ◆ FUNCTION KEYS (F1-F10)
@@ -309,3 +309,15 @@ pack_lvl_store      = store
 pack_lvl_fast       = fast
 pack_lvl_normal     = normal
 pack_lvl_best       = best
+cli_arc_usage       = "Archive commands (no terminal UI):\n  duop l ARCHIVE                          list the members\n  duop t ARCHIVE...                       test: decode and check every member, write nothing\n  duop x ARCHIVE [FOLDER [MEMBER...]]     unpack (into the current folder by default; files already there are kept)\n  duop a ARCHIVE [-C FOLDER] [-0..-9] [--exclude PATTERN]... NAME...\n                                          pack: .tar.zst, .tar.gz, .tar or .zip by the name (level 6 by default)\nExit status: 0 done, 1 done but members were skipped, kept or damaged, 2 failed, 64 wrong usage, 130 interrupted."
+cli_arc_unpacked    = "Unpacked into %1: %2 files, %3 folders, %4 links, %5"
+cli_arc_tested      = "%1: OK, %2 members, %3"
+cli_arc_test_bad    = "%1: %2 of %3 members cannot be read"
+cli_arc_created     = "Created %1: %2 files, %3 folders, %4 links, %5 read, %6 written"
+cli_arc_kept        = "Kept (already there): %1"
+cli_arc_skipped     = "Skipped: %1 - the first: %2 (%3)"
+cli_arc_excluded    = "Left out by the patterns: %1"
+cli_arc_damaged     = "The archive is damaged or ends early: what could be read was used"
+cli_arc_cancelled   = "Interrupted: nothing half-done is left behind"
+cli_arc_bad_name    = "Names to pack must be relative and stay inside the folder (use -C FOLDER): %1"
+cli_arc_bad_option  = "Wrong option or argument: %1 (duop a --help)"

@@ -29,6 +29,7 @@ typedef struct ArcUnpackReport {
     int64_t first_error;            /* the -errno of the first skipped member (0: none) */
     uint32_t damaged;               /* the archive itself is damaged or ends early: what could be read was used */
     uint32_t pad;
+    char first_name[256];           /* the member of first_error ("" when unknown), cut short when longer */
 } ArcUnpackReport;
 
 /* names: "<folder>\0<member>\0<member>..." (count members), the folder being the archive folder the members are listed in ("" or "a/b/");
@@ -37,5 +38,10 @@ typedef struct ArcUnpackReport {
 intptr_t arc_unpack(const char *archive, const char *dst, const char *names, uint32_t count, const ArcUnpackOpts *o, ArcUnpackReport *r);
 /* decodes and verifies every regular member, writes nothing: report.files / bytes = members and bytes checked, skipped = failed */
 intptr_t arc_test(const char *archive, ArcUnpackReport *r);
+/* every member in name order through fn (members with ".." are counted as skipped instead); a non-zero result of fn stops and is returned */
+typedef struct ArcIndex ArcIndex;
+typedef struct ArcItem ArcItem;
+typedef int (*ArcEachFn)(void *ctx, const ArcIndex *x, const ArcItem *it);
+intptr_t arc_list(const char *archive, ArcEachFn fn, void *ctx, ArcUnpackReport *r);
 /* TaskWorker entry for TASK_OP_UNPACK / TASK_OP_ARCTEST: sizes the job into the shared page, runs it; the result for task_worker_exit */
 intptr_t arc_task_run(const TaskJob *job, TaskShared *shm);

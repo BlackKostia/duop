@@ -35,6 +35,7 @@ typedef struct ArcPackReport {
     uint64_t changed;                  /* files whose size changed while they were read */
     int64_t first_error;               /* the -errno of the first skipped item (0: none) */
     uint64_t excluded;                 /* names left out by a pattern (an excluded folder counts once) */
+    char first_name[256];              /* the archive path of first_error ("" when unknown), cut short when longer */
 } ArcPackReport;
 
 /* names: "<base folder>\0<name>\0<name>..." (count names, each one name inside the base folder). 0, -ECANCELED, -EEXIST (dst exists), -ENOSPC, other -errno

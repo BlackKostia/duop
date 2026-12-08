@@ -140,3 +140,5 @@ void Object_free(Object *obj)
 {
     out_str("Object_free "); out_num(obj == (Object *)&g_app_dummy); out_str("\n");
 }
+
+int cli_arc_main(int argc, char **argv, char **envp) { (void)argc; (void)argv; (void)envp; return 0; }   /* the archive commands: no asm counterpart */

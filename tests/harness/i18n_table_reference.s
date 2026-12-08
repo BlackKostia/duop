@@ -240,6 +240,7 @@ en_cli_usage:
     DUOP_VER_ASCII
     .ascii " — Modern Dual-Pane Terminal File Manager (Pure x86-64 Assembly)\n"
     .ascii "Usage: duop [--lang ID] [--choosedir=FILE] [-V|--version] [-L|--license] [LEFT_DIR [RIGHT_DIR]]\n"
+    .ascii "       duop x|t|l|a ARCHIVE ...   unpack, test, list or pack without the UI (duop a --help)\n"
     .ascii "\n"
     .ascii "Features:\n"
     .ascii "  • 24-bit TrueColor UI with 3 switchable themes (Alt+T)\n"
@@ -352,6 +353,18 @@ en_pack_lvl_store:      .asciz "store"
 en_pack_lvl_fast:       .asciz "fast"
 en_pack_lvl_normal:     .asciz "normal"
 en_pack_lvl_best:       .asciz "best"
+en_cli_arc_usage:       .asciz "Archive commands (no terminal UI):\n  duop l ARCHIVE                          list the members\n  duop t ARCHIVE...                       test: decode and check every member, write nothing\n  duop x ARCHIVE [FOLDER [MEMBER...]]     unpack (into the current folder by default; files already there are kept)\n  duop a ARCHIVE [-C FOLDER] [-0..-9] [--exclude PATTERN]... NAME...\n                                          pack: .tar.zst, .tar.gz, .tar or .zip by the name (level 6 by default)\nExit status: 0 done, 1 done but members were skipped, kept or damaged, 2 failed, 64 wrong usage, 130 interrupted."
+en_cli_arc_unpacked:    .asciz "Unpacked into %1: %2 files, %3 folders, %4 links, %5"
+en_cli_arc_tested:      .asciz "%1: OK, %2 members, %3"
+en_cli_arc_test_bad:    .asciz "%1: %2 of %3 members cannot be read"
+en_cli_arc_created:     .asciz "Created %1: %2 files, %3 folders, %4 links, %5 read, %6 written"
+en_cli_arc_kept:        .asciz "Kept (already there): %1"
+en_cli_arc_skipped:     .asciz "Skipped: %1 - the first: %2 (%3)"
+en_cli_arc_excluded:    .asciz "Left out by the patterns: %1"
+en_cli_arc_damaged:     .asciz "The archive is damaged or ends early: what could be read was used"
+en_cli_arc_cancelled:   .asciz "Interrupted: nothing half-done is left behind"
+en_cli_arc_bad_name:    .asciz "Names to pack must be relative and stay inside the folder (use -C FOLDER): %1"
+en_cli_arc_bad_option:  .asciz "Wrong option or argument: %1 (duop a --help)"
 
 .align 8
 .global lang_en_table
@@ -409,6 +422,7 @@ lang_en_table:
     .quad en_task_title_arcopen, en_arc_pv_files, en_arc_pv_dirs, en_arc_pv_enc, en_arc_pv_damaged, en_arc_pv_partial, en_arc_pv_comment, en_arc_pv_more
     .quad en_dlg_lbl_archive, en_task_queued, en_err_verify
     .quad en_pack_lbl_level, en_pack_lbl_exclude, en_pack_lvl_store, en_pack_lvl_fast, en_pack_lvl_normal, en_pack_lvl_best
+    .quad en_cli_arc_usage, en_cli_arc_unpacked, en_cli_arc_tested, en_cli_arc_test_bad, en_cli_arc_created, en_cli_arc_kept, en_cli_arc_skipped, en_cli_arc_excluded, en_cli_arc_damaged, en_cli_arc_cancelled, en_cli_arc_bad_name, en_cli_arc_bad_option
 .if (. - lang_en_table) != LangStrings._size
     .error "lang_en_table size does not match LangStrings._size"
 .endif

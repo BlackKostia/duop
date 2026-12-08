@@ -24,7 +24,7 @@ INFO = [([], ["--version"], {}), ([], ["-V"], {}), ([], ["-v"], {}), ([], ["--he
         ([], ["--bogus", "-V"], LANGS), ([], ["-V"], {"LANG": "uk_UA.UTF-8", **LANGS}), ([], ["-V"], {"LC_MESSAGES": "ua", **LANGS}),
         ([], ["-V"], {"LC_ALL": "", "LANG": "uk", **LANGS}), ([], ["-L"], UK)]
 TOKENS = ["-h", "--help", "-v", "-V", "--version", "-L", "--license", "--lang", "-l", "--lang=uk", "--lang=xx", "--lang=", "--choosedir",
-          "--choosedir=/c", "--choosedir=", "pkg", "/tmp", "a", "b", "uk", "UA", "xx", "en", "ukr", "-x", "--", "-lang"]
+          "--choosedir=/c", "--choosedir=", "pkg", "/tmp", "a", "b", "uk", "UA", "xx", "en", "ukr", "-x", "--", "-lang", "x", "t", "l"]
 LANGIDX = {"uk": 1, "UA": 1, "xx": 0, "en": 0, "ukr": 0, "": 0}
 CLI_C = ["tests/harness/cli_parse_cli.c", "src/app/cli_args.c", "src/app/license.c", "src/tui/i18n_env.c", "src/tui/i18n_pack.c",
          "src/tui/i18n_keys.c", "src/tui/data_dirs.c", "src/core/config.c", "src/core/config_parse.c", "src/core/config_load.c",
@@ -96,8 +96,9 @@ def model(args: list[str]) -> str:
         elif st["right"] == "(null)": st["right"] = a
         i += 1
     f = lambda v: v if v else "-"
+    arc = f"arc={args[0]} " if len(args) >= 2 and args[0] in ("x", "t", "l", "a") else ""        # an archive command (cli_arc.c), not in src/main.s
     return (f"lang={st['lang']} {'help' if st['help'] else '-'} {'version' if st['version'] else '-'} {'license' if st['license'] else '-'} "
-            f"{'pkg ' if st['pkg'] else '- '}choosedir={st['choosedir']} left={st['left']} right={st['right']} ")
+            f"{'pkg ' if st['pkg'] else '- '}{arc}choosedir={st['choosedir']} left={st['left']} right={st['right']} ")
 
 
 def script(rng: random.Random, n: int) -> tuple[list[list[str]], str]:
@@ -149,7 +150,10 @@ def test_mutations(t: Path, exe: Path) -> None:
                ("second positional lost", "else if (!out->right) out->right = arg;", "else if (out->right) out->right = arg;"),
                ("-l dropped", 'cli_is(arg, "--lang", "-l", nullptr)', 'cli_is(arg, "--lang", "-x", nullptr)'),
                ("explicit English ignored", "args->lang >= 0 ? args->lang", "args->lang > 0 ? args->lang"),
-               ("license on help", "if (!args->help && !args->version && !args->license) return false;", "if (!args->help && !args->version) return false;")]
+               ("license on help", "if (!args->help && !args->version && !args->license) return false;", "if (!args->help && !args->version) return false;"),
+               ("archive command needs two arguments", "if (argc >= 3 && argv[1][0]", "if (argc >= 2 && argv[1][0]"),
+               ("archive command of one letter", "argv[1][0] && !argv[1][1] &&", "argv[1][0] &&"),
+               ("t is an archive command", "argv[1][0] == 't' ||", "argv[1][0] == 'q' ||")]
 
     def detected(path: Path, i: int) -> bool:
         (t / f"m{i}").mkdir()
@@ -164,6 +168,27 @@ def test_mutations(t: Path, exe: Path) -> None:
     print(f"[PASS] HL6. {len(mutants)}/{len(mutants)} mutations of cli_args.c are caught")
 
 
+def test_archive_commands(binary: Path, arch: str) -> None:
+    """HL7: the headless build runs the archive commands (cli_arc.c) like the full binary: list, test, unpack, pack."""
+    import io
+    import tarfile
+    with H.workdir() as d:
+        t = Path(d)
+        with tarfile.open(t / "s.tar", "w") as tf:
+            for name, data in (("top/a.txt", b"alpha\n"), ("top/sub/b.bin", bytes(range(256)))):
+                ti = tarfile.TarInfo(name)
+                ti.size, ti.mtime = len(data), 1700000000
+                tf.addfile(ti, io.BytesIO(data))
+        env = {"TZ": "UTC", **LANGS}
+        lst, full = run(binary, arch, ["l", str(t / "s.tar")], env), run(ROOT / "duop", "x86_64", ["l", str(t / "s.tar")], env)
+        assert lst.returncode == 0 and lst.stdout == full.stdout and b"top/sub/b.bin" in lst.stdout, (arch, lst.stdout, lst.stderr)
+        assert run(binary, arch, ["t", str(t / "s.tar")], env).returncode == 0
+        assert run(binary, arch, ["x", str(t / "s.tar"), str(t / "out")], env).returncode == 0 and (t / "out/top/a.txt").read_bytes() == b"alpha\n"
+        r = run(binary, arch, ["a", str(t / "p.tar.zst"), "-C", str(t / "out"), "top"], env)
+        assert r.returncode == 0 and subprocess.run(["zstd", "-tq", str(t / "p.tar.zst")]).returncode == 0, (arch, r.stderr)
+    print(f"[PASS] HL7. {arch}: the headless build lists (as the full binary does), tests, unpacks and packs archives")
+
+
 def main() -> None:
     subprocess.run(["make", "-j8"], cwd=ROOT, check=True, capture_output=True)
     for arch in ("x86_64", "aarch64"):
@@ -174,6 +199,7 @@ def main() -> None:
         test_matches_asm(binary, arch)
         test_no_ui(binary, arch)
         test_elf(binary, arch)
+        test_archive_commands(binary, arch)
     test_license()
     with H.workdir() as d:
         t = Path(d)

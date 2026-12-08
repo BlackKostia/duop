@@ -45,6 +45,7 @@ void cli_parse(int argc, char **argv, CliArgs *out)
 {
     *out = (CliArgs){ .lang = -1 };
     out->pkg = argc >= 2 && !str_cmp(argv[1], "pkg");
+    if (argc >= 3 && argv[1][0] && !argv[1][1] && (argv[1][0] == 'x' || argv[1][0] == 't' || argv[1][0] == 'l' || argv[1][0] == 'a')) out->arc = argv[1][0];
     for (int i = 1; i < argc; i++) i += cli_option(argv[i], i + 1 < argc ? argv[i + 1] : nullptr, out);
 }
 

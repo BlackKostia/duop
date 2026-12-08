@@ -243,5 +243,17 @@ LangStrings.pack_lvl_store:   .space 8
 LangStrings.pack_lvl_fast:    .space 8
 LangStrings.pack_lvl_normal:  .space 8
 LangStrings.pack_lvl_best:    .space 8
+LangStrings.cli_arc_usage:    .space 8
+LangStrings.cli_arc_unpacked: .space 8
+LangStrings.cli_arc_tested:   .space 8
+LangStrings.cli_arc_test_bad: .space 8
+LangStrings.cli_arc_created:  .space 8
+LangStrings.cli_arc_kept:     .space 8
+LangStrings.cli_arc_skipped:  .space 8
+LangStrings.cli_arc_excluded: .space 8
+LangStrings.cli_arc_damaged:  .space 8
+LangStrings.cli_arc_cancelled: .space 8
+LangStrings.cli_arc_bad_name: .space 8
+LangStrings.cli_arc_bad_option: .space 8
 LangStrings._size:
 .section .text

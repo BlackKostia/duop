@@ -37,6 +37,7 @@ int duop_main(int argc, char **argv, char **envp, const uintptr_t *auxv)
     cli_parse(argc, argv, &args);
     int rc = 0;
     if (args.pkg) rc = pkg_cli_dispatch(argc, argv, envp);
+    else if (args.arc) rc = cli_arc_main(argc, argv, envp);
     else if (!cli_print_info(&args, envp))
         rc = main_run_tui(args.left, args.right, envp, args.lang, args.choosedir);
 #ifdef MEMCHECK

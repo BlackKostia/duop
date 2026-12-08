@@ -34,6 +34,7 @@ int duop_main(int argc, char **argv, char **envp, const uintptr_t *auxv)
         if (line[0] == 'P') {
             sc_put("lang="); sc_num(a.lang);
             sc_put(a.help ? " help" : " -"); sc_put(a.version ? " version" : " -"); sc_put(a.license ? " license" : " -"); sc_put(a.pkg ? " pkg " : " - ");
+            if (a.arc) { char t[8] = "arc=? "; t[4] = a.arc; sc_put(t); }
             field("choosedir", a.choosedir); field("left", a.left); field("right", a.right);
             sc_put("\n");
         } else {

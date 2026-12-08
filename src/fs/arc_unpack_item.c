@@ -31,7 +31,10 @@ static bool fatal(int64_t e)
 static int note(ArcUnp *u, int64_t e)
 {
     u->r->skipped++;
-    if (!u->r->first_error) u->r->first_error = e;
+    if (!u->r->first_error) {
+        u->r->first_error = e;
+        if (u->cur) (void)str_copy(u->r->first_name, u->cur, sizeof u->r->first_name);
+    }
     return 0;
 }
 

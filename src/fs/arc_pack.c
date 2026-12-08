@@ -47,7 +47,10 @@ typedef struct Pack {
 static int skip(Pack *p, intptr_t err)
 {
     p->r->skipped++;
-    if (!p->r->first_error) p->r->first_error = err;
+    if (!p->r->first_error) {
+        p->r->first_error = err;
+        (void)str_copy(p->r->first_name, p->ent, sizeof p->r->first_name);
+    }
     return 0;
 }
 
@@ -240,14 +243,14 @@ static int push_dir(Pack *p, int dfd, const char *name, size_t parent_len)
 static int visit(Pack *p, int dfd, const char *name)
 {
     if (fs_progress_cancelled()) return -ECANCELED;
+    size_t base = p->plen, nl = str_len(name);
+    if (base + nl + 2 >= PATH_MAX) return skip(p, -ENAMETOOLONG);
+    __builtin_memcpy(p->ent, p->path, base);
+    __builtin_memcpy(p->ent + base, name, nl + 1);                   /* named first: a skip below reports it */
     FileStat st;
     int r = os_statat(dfd, name, &st, 0);
     if (r < 0) return skip(p, r);
     if (st.dev == p->out.dev && st.ino == p->out.ino) return 0;      /* the archive being written */
-    size_t base = p->plen, nl = str_len(name);
-    if (base + nl + 2 >= PATH_MAX) return skip(p, -ENAMETOOLONG);
-    __builtin_memcpy(p->ent, p->path, base);
-    __builtin_memcpy(p->ent + base, name, nl + 1);
     uint32_t type = st.mode & S_IFMT;
     if (p->o->exclude && pack_excluded(p->o->exclude, p->ent, base + nl, type == S_IFDIR)) {
         p->r->excluded += !p->dry;                                   /* counted once, in the pass that writes */
