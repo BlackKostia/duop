@@ -32,6 +32,7 @@ const char *fs_errno_message(int neg_errno)
     case ECANCELED: return l->s[LS_err_canceled];
     case EBUSY: return l->s[LS_err_busy];
     case EOPNOTSUPP: return l->s[LS_err_special];
+    case EBADMSG: return l->s[LS_err_verify];
     default: return l->s[LS_err_generic];
     }
 }

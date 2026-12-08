@@ -132,6 +132,8 @@ QUEUE = "\n".join([                                                   # C only (
     "Q",
     "C 5", "Q",                       # shutdown drops the queue
     "S 1 7 0 1 0 0 1 0 /dst/dir",     # an archive open is never queued (op 7)
+    "Y 1", "S 0 1 0 1 0 0 1 0 /dst/dir", "Z",   # verify_copy reaches the copy engine before the worker forks
+    "Y 0", "S 0 1 0 1 0 0 1 0 /dst/dir", "Z",
 ]) + "\n"
 
 
@@ -144,7 +146,8 @@ def test_queue(exe: Path) -> str:
     assert enq == ["call App_task_enqueue 1 op=1 cnt=1 join=1 dst=|/dst/dir| nlen=8",
                    "call App_task_enqueue 1 op=2 cnt=2 join=1 dst=|/dst/multi| nlen=18"], enq
     assert [ln for ln in lines if ln.startswith("Q ")] == ["Q next=0 clear=0", "Q next=1 clear=0", "Q next=1 clear=1"], out
-    assert "E_BUSY" not in out and out.count("call fs_task_start") == 1 and "call fs_task_start op=7" in out, out
+    assert "E_BUSY" not in out and out.count("call fs_task_start") == 3 and "call fs_task_start op=7" in out, out
+    assert [ln for ln in lines if ln.startswith("Z ")] == ["Z verify=1", "Z verify=0"], out
     print("[PASS] AT4. a task started while one runs is queued, a finished task starts the next, shutdown drops the queue, an archive open is not queued")
     return out
 
@@ -175,6 +178,7 @@ def test_mutations(t: Path, baseline: str) -> None:
         ("arcopen-queued", "if (fs_task_is_active() && job->op != TASK_OP_ARCOPEN) {", "if (fs_task_is_active()) {"),
         ("next-after-done", "        App_task_queue_next(app);\n", "\n"),
         ("shutdown-keeps-queue", "    task_queue_clear();\n", "\n"),
+        ("verify-not-passed", "    g_copy_verify = g_cfg_verify_copy ? fs_verify_same : nullptr;", "    (void)0;"),
         ("del-dst", "if (op != TASK_OP_DELETE && (!dst_input || dst_input[0] == '\\0')) return;",
          "if (!dst_input || dst_input[0] == '\\0') return;"),
         ("parent-chk", "if (fe->flags & FE_IS_PARENT) {", "if (0) {"),

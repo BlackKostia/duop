@@ -4,6 +4,7 @@
 #include "duop_app.h"
 #include "duop_app_int.h"
 #include "duop_classes.h"
+#include "duop_config.h"
 #include "duop_fs.h"
 #include "duop_oop.h"
 #include "duop_pal.h"
@@ -125,6 +126,7 @@ void App_task_launch(App *app, const TaskJob *job)
         App_task_enqueue(app, job);
         return;
     }
+    g_copy_verify = g_cfg_verify_copy ? fs_verify_same : nullptr;    /* verify_copy: the worker forked below inherits it */
     intptr_t rc = fs_task_start(job);
     if (rc < 0) {
         task_status_errno(app, rc);

@@ -18,6 +18,7 @@
 
 
 static uint64_t g_copy_root_dev, g_copy_root_ino;   /* the destination root of the running copy */
+intptr_t (*g_copy_verify)(int sdir, const char *sname, int ddir, const char *dname);   /* verify_copy: fs_verify_same, else NULL */
 
 /* data, fsync (EINVAL: not syncable, fine) and close of a fresh destination; the first error wins */
 static intptr_t cra_fill(int sfd, int dfd, const char *sname, uint32_t mode)
@@ -109,6 +110,7 @@ static intptr_t cra_commit_new(int ddir, const char *tmp, const char *dname)
         return dfd;
     }
     r = cra_fill((int)sfd, (int)dfd, sname, st.mode);
+    if (r >= 0 && g_copy_verify && type == S_IFREG) r = g_copy_verify(sdir, sname, ddir, made ? created : dname);
     if (r >= 0 && made == 2) r = fo_overwrite_commit(ddir, created, dname);   /* swap the finished copy in atomically */
     if (r >= 0 && made == 3) r = cra_commit_new(ddir, created, dname);
     if (r < 0) {

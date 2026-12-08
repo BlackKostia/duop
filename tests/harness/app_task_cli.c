@@ -246,6 +246,10 @@ void App_task_enqueue(App *app, const TaskJob *job)
     sc_put(" join="); sc_num(job->join_dst); sc_put(" dst=|"); sc_put(job->dst); sc_put("| nlen="); sc_num((int64_t)job->names_len); sc_put("\n");
 }
 void App_task_queue_next(App *app) { (void)app; g_queue_next++; }
+/* verify_copy (config_parse.c, file_ops_copy.c, file_verify.c): App_task_launch passes it to the copy engine before the worker forks */
+int32_t g_cfg_verify_copy;
+intptr_t (*g_copy_verify)(int, const char *, int, const char *);
+intptr_t fs_verify_same(int sdir, const char *sname, int ddir, const char *dname) { (void)sdir; (void)sname; (void)ddir; (void)dname; return 0; }
 void task_queue_clear(void) { g_queue_clear++; }
 
 /* ---- include C module under test ---- */
@@ -454,6 +458,8 @@ int duop_main(int argc, char **argv, char **envp, const uintptr_t *auxv)
         if (tag == 'S') handle_start(p);
         else if (tag == 'T') handle_tick(p);
         else if (tag == 'C') handle_ctl(p);
+        else if (tag == 'Y') g_cfg_verify_copy = (int32_t)sc_tok_i64(&p);
+        else if (tag == 'Z') { sc_put("Z verify="); sc_num(g_copy_verify == fs_verify_same); sc_put("\n"); }
         else if (tag == 'Q') { sc_put("Q next="); sc_num(g_queue_next); sc_put(" clear="); sc_num(g_queue_clear); sc_put("\n"); }
     }
     reset_app();

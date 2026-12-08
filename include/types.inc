@@ -236,5 +236,6 @@ LangStrings.arc_pv_comment:     .space 8
 LangStrings.arc_pv_more:        .space 8
 LangStrings.dlg_lbl_archive:    .space 8
 LangStrings.task_queued:        .space 8
+LangStrings.err_verify:         .space 8
 LangStrings._size:
 .section .text

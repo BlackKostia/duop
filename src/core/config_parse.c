@@ -3,6 +3,7 @@
  *   sort = name|size|mtime|ext                 color <field> #RRGGBB
  *   bind <key> <action>                        open <.ext> <command>   menu "<label>" <command>
  *   arc_open_max_mb = <MiB>   arc_mem_limit_mb = <MiB>   arc_bomb_ratio = <n>      the archive limits (0 or absent: the default)
+ *   verify_copy = on|off|1|0|true|false|yes|no                                       every copied file is read back and compared (off)
  * Unknown keywords, bad values and full tables are ignored silently. */
 #include "duop_config.h"
 #include "duop_string.h"
@@ -41,6 +42,14 @@ static void set_hidden(Config *c, const char *v)
 {
     if (v[0] == '1' || is(v, "on") || is(v, "true")) c->hidden = 1;
     else if (v[0] == '0' || is(v, "off") || is(v, "false")) c->hidden = 0;
+}
+
+int32_t g_cfg_verify_copy;                     /* verify_copy: 1 = every copied file is read back and compared with its source */
+
+static void set_verify(const char *v)
+{
+    if (v[0] == '1' || is(v, "on") || is(v, "true") || is(v, "yes")) g_cfg_verify_copy = 1;
+    else if (v[0] == '0' || is(v, "off") || is(v, "false") || is(v, "no")) g_cfg_verify_copy = 0;
 }
 
 static void set_sort(Config *c, const char *v)
@@ -136,4 +145,5 @@ void parse_config_line(char *line)
     else if (is(kw.tok, "arc_open_max_mb")) set_uint(&c->arc_open_max_mb, v.tok);
     else if (is(kw.tok, "arc_mem_limit_mb")) set_uint(&c->arc_mem_limit_mb, v.tok);
     else if (is(kw.tok, "arc_bomb_ratio")) set_uint(&c->arc_bomb_ratio, v.tok);
+    else if (is(kw.tok, "verify_copy")) set_verify(v.tok);
 }

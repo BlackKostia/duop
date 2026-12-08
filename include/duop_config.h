@@ -34,6 +34,7 @@ _Static_assert(sizeof(Config) == 15024, "Config is shared with assembly");
 
 extern Config g_config;
 extern int32_t g_cfg_warn;                     /* 1 when duoprc exceeded CFG_FILE_HARD */
+extern int32_t g_cfg_verify_copy;              /* verify_copy = on: copied files are read back and compared (src/fs/file_verify.c) */
 
 typedef struct { char *tok; char *next; } CfgToken;
 typedef struct { uint32_t key, mods; } CfgKey;

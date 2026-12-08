@@ -6,6 +6,8 @@
 CA1 the three keys are read (with or without '=', any case, quoted), the last line wins, other keys are not disturbed
 CA2 anything but a plain decimal number of at most nine digits is ignored and leaves the earlier value alone
 CA3 the Config layout did not change (the keys use the old padding: sizeof 15024, offsets of the assembler's fields)
+CA4 verify_copy = on|off|1|0|true|false|yes|no (any case, with or without '='): SHA-256 verification of copied files, off by default; a bad value
+    leaves the earlier one alone
 """
 
 import subprocess
@@ -18,7 +20,7 @@ ROOT = H.ROOT
 HOST_CFLAGS = [f for f in H.COMMON if f != "-ffreestanding"] + ["-fno-stack-clash-protection"]
 
 
-def build(t: Path) -> Path:
+def build(t: Path, harness: str = "config_arc_cli.c") -> Path:
     objs = []
     for m in ("config", "config_parse", "config_load", "string", "string_path"):
         o = t / f"{m}.o"
@@ -26,8 +28,8 @@ def build(t: Path) -> Path:
         objs.append(str(o))
     simd = t / "pal_simd.o"
     subprocess.run(["as", "-I", str(ROOT / "include/os/linux/x86_64"), "-I", str(ROOT / "include"), str(ROOT / "src/os/linux/x86_64/pal_simd.s"), "-o", str(simd)], check=True)
-    exe = t / "cfg_arc"
-    subprocess.run(["gcc", "-O2", "-no-pie", "-w", str(ROOT / "tests/harness/config_arc_cli.c"), *objs, str(simd), "-o", str(exe)], check=True, stderr=subprocess.DEVNULL)
+    exe = t / Path(harness).stem
+    subprocess.run(["gcc", "-O2", "-no-pie", "-w", str(ROOT / "tests/harness" / harness), *objs, str(simd), "-o", str(exe)], check=True, stderr=subprocess.DEVNULL)
     return exe
 
 
@@ -63,12 +65,22 @@ def test_layout() -> None:
     print("[PASS] CA3. Config keeps its size (15024): the limits took the place of the padding")
 
 
+def test_verify(t: Path) -> None:
+    exe = build(t / "v", "config_verify_cli.c")
+    out = feed(exe, "# nothing", "verify_copy = on", "verify_copy = maybe", "VERIFY_COPY off", "verify_copy=1", "verify_copy = 0", 'verify_copy = "TRUE"',
+               "verify_copy = false", "verify_copy yes", "verify_copy = no", "verify_copy =", "show_hidden = 1")
+    assert out == [f"verify={v}" for v in (0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 0, 0)], out
+    print("[PASS] CA4. verify_copy = on|off|1|0|true|false|yes|no is read (off by default), a bad value leaves the earlier one alone")
+
+
 def main() -> None:
     with H.workdir() as t:
         exe = build(Path(t))
         test_keys(exe)
         test_bad_values(exe)
         test_layout()
+        (Path(t) / "v").mkdir()
+        test_verify(Path(t))
     print("ALL ARC CONFIG KEY TESTS PASSED.")
 
 

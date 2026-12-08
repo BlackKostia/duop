@@ -9,6 +9,9 @@ FC1 differential on two identical trees (x86_64): files of several sizes and mod
     files (skip, same file, crash-safe overwrite through a temp file, in place, error), cancel requests at every poll; the result,
     the items / bytes / begins reported and the trees afterwards (every partial target of a failed or canceled copy removed)
 FC2 qemu-aarch64: the C module gives the x86_64 results; FC3 mutation check
+FC5 (C only) verification (g_copy_verify = fs_verify_same, src/fs/file_verify.c): a copy that reads back equal to its source is kept; one that
+    differs (the harness corrupts the temp file before the check) fails with -EBADMSG and leaves neither the name nor the temp file, an
+    overwritten target keeps its old content; an empty file and a FIFO pass; without the hook nothing is read back
 FC4 (C only: a deliberate change from the asm, which created a new target in place) a new file is written to a hidden temp sibling and
     gets its name by renameat2(RENAME_NOREPLACE) once complete: a failed rename leaves neither the name nor the temp file; without
     RENAME_NOREPLACE (EINVAL) linkat + unlink gives it the name; without hard links either the target is looked at, then renamed
@@ -24,7 +27,7 @@ import c_harness as H
 ROOT = H.ROOT
 SRC = "src/fs/file_ops_copy.c"
 REFS = ["tests/harness/file_ops_copy_reference.s", "tests/harness/file_ops_copy_at_reference.s"]
-MODS = ["src/fs/file_ops.c", "src/fs/file_ops_read.c", "src/fs/file_ops_overwrite.c", "build/i18n_en.c"]
+MODS = ["src/fs/file_ops.c", "src/fs/file_ops_read.c", "src/fs/file_ops_overwrite.c", "src/fs/file_verify.c", "src/core/hash.c", "build/i18n_en.c"]
 CORE = ["src/core/string.c", "src/core/utf8.c", "src/core/memory.c", "src/core/syscall.c", "src/core/try_rt.c", "src/core/mem_prims.c"]
 
 
@@ -99,6 +102,9 @@ SCRIPTS = {
     "worker": "W 1\nR @/src/a @/wa\nF @/src/f2 @/wf2\n",
     "cancel": "".join(f"C {k}\nR @/src @/cxl{k}\n" for k in (1, 2, 3, 5, 8)) + "C 1\nF @/src/f2 @/cf\nC 0\n",
 }
+VERIFY = {                                                               # C only (FC5): V 1 = verify, V 2 = corrupt then verify
+    "verify": "V 2\nP o\nF @/src/f2 @/target\nF @/src/f1 @/v2\nF @/src/a/g @/v2e\nV 1\nF @/src/f2 @/v1\nR @/src/a @/v1d\nV 0\nF @/src/x.sh @/v0\n",
+}
 COMMIT = {                                                               # C only (FC4): renameat2 316 / linkat 265 fail
     "commit_eio": "S 316 5\nF @/src/f2 @/n1\nF @/src/f1 @/n1b\n",
     "commit_link": "S 316 22\nF @/src/f2 @/n2\nF @/src/a/g @/n2b\n",            # no renameat2 at all: the hard link must do it
@@ -125,7 +131,7 @@ def snap(root: Path) -> list:
 
 def one(exe: Path, t: Path, tag: str, impl: str, arch: str = "x86_64") -> tuple[str, list]:
     base = tree(t / f"{tag}_{impl}_{arch}", 600 if tag == "tree" else 0)
-    out = run(exe, impl, base, {**SCRIPTS, **SECCOMP, **COMMIT}[tag], arch)
+    out = run(exe, impl, base, {**SCRIPTS, **SECCOMP, **COMMIT, **VERIFY}[tag], arch)
     return out, snap(base)
 
 
@@ -154,6 +160,8 @@ MUTANTS = [
     ("skip not counted", "            fs_progress_item();\n            (void)os_close((int)sfd);\n            return 0;", "            (void)os_close((int)sfd);\n            return 0;"),
     ("temp not committed", "if (r >= 0 && made == 2) r = fo_overwrite_commit(ddir, created, dname);", ""),
     ("partial kept", "if (made) (void)os_unlinkat(ddir, created, 0);", "(void)made;"),
+    ("verify skipped", "if (r >= 0 && g_copy_verify && type == S_IFREG) r = g_copy_verify(sdir, sname, ddir, made ? created : dname);", ""),
+    ("verify the name", "r = g_copy_verify(sdir, sname, ddir, made ? created : dname);", "r = g_copy_verify(sdir, sname, ddir, dname);"),
     ("new file not committed", "if (r >= 0 && made == 3) r = cra_commit_new(ddir, created, dname);", ""),
     ("new file in place", "intptr_t dfd = cra_open_new(ddir, dname, (st.mode & 0777) | 0600, created);", "intptr_t dfd = cra_open_direct(ddir, dname, (st.mode & 0777) | 0600, created);\n    made = 1;"),
     ("no link fallback", "    r = os_linkat(ddir, tmp, ddir, dname, 0);\n", "    r = -EPERM;\n"),
@@ -222,6 +230,20 @@ def test_commit(exe: Path, t: Path) -> dict[str, tuple[str, list]]:
     return got
 
 
+def test_verify(exe: Path, t: Path) -> dict[str, tuple[str, list]]:
+    out, snapshot = one(exe, t, "verify", "c")
+    base = t / "verify_c_x86_64"
+    lines = out.splitlines()
+    assert [ln.split(" items")[0] for ln in lines] == ["F r=-74", "F r=-74", "F r=0", "F r=0", "R r=0", "F r=0"], out
+    assert (base / "target").read_text() == "existing target", "a failed verification replaced the old target"
+    assert not (base / "v2").exists() and (base / "v2e").stat().st_size == 0, "a copy that differs was kept"
+    assert (base / "v1").read_bytes() == (base / "src" / "f2").read_bytes() and (base / "v1d" / "b" / "h").read_bytes() == (base / "src" / "a" / "b" / "h").read_bytes()
+    assert not [e[0] for e in snapshot if ".duop-ovw." in e[0]], "a temp file is left"
+    print("[PASS] FC5. verified copies are kept, one that reads back different fails with -EBADMSG and leaves neither name nor temp file "
+          "(an overwritten target keeps its old content); empty files pass")
+    return {"verify": (out, snapshot)}
+
+
 def main() -> None:
     with H.workdir() as d:
         t = Path(d).resolve()
@@ -229,6 +251,7 @@ def main() -> None:
             exe = build("x86_64", t / "x86")
             expect = test_differential(exe, t)
             expect.update(test_commit(exe, t))
+            expect.update(test_verify(exe, t))
             if H.available("aarch64"):
                 a64 = build("aarch64", t / "a64")
                 for tag in SCRIPTS:                                            # FC4 uses seccomp: x86_64 only

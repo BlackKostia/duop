@@ -173,6 +173,7 @@ C_SRCS := \
 	src/fs/dir_model_stream.c \
 	src/fs/file_ops.c \
 	src/fs/file_ops_copy.c \
+	src/fs/file_verify.c \
 	src/fs/file_ops_delete.c \
 	src/fs/task.c \
 	src/fs/task_worker.c \
@@ -551,6 +552,7 @@ test-serial: $(TARGET)
 	python3 tests/test_c_app_task.py
 	python3 tests/test_c_task_queue.py
 	python3 tests/test_task_queue_ui.py
+	python3 tests/test_copy_verify_ui.py
 	python3 tests/test_c_app_menu_open.py
 	python3 tests/test_c_app_cmds.py
 	python3 tests/test_c_app_attr.py

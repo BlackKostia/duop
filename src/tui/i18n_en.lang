@@ -302,3 +302,4 @@ arc_pv_comment      = "Comment: "
 arc_pv_more         = "… more entries: "
 dlg_lbl_archive     = "Format: "
 task_queued         = "Queued: starts when the running task ends; waiting: "
+err_verify          = Verification failed: the data does not match its source or checksum (the copy was not kept)

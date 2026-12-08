@@ -92,6 +92,9 @@ intptr_t fo_move_check_conflict(const char *src, const char *dst, char *out_ren)
 /* the worker (task_worker.c) */
 extern intptr_t (*g_task_run_hook)(const TaskJob *job, TaskShared *shm);   /* runs the ops above TASK_OP_DELETE (archive unpack / test, set by the app) in the worker */
 intptr_t fs_task_start(const TaskJob *job);                    /* forks the worker: 0 (the caller may free job), -EBUSY, -errno */
+/* file_verify.c / file_ops_copy.c: SHA-256 read-back of every copied regular file before it gets its name (verify_copy in duoprc) */
+intptr_t fs_verify_same(int sdir, const char *sname, int ddir, const char *dname);   /* 0 equal, -EBADMSG differ, -errno */
+extern intptr_t (*g_copy_verify)(int sdir, const char *sname, int ddir, const char *dname);   /* NULL: no verification */
 /* task_queue.c: the jobs that wait while the worker runs - copies, first in first out, at most TASK_QUEUE_MAX */
 #define TASK_QUEUE_MAX 64
 intptr_t task_queue_push(const TaskJob *job);                  /* the jobs waiting now (>= 1), -EBUSY when full, -ENOMEM */
