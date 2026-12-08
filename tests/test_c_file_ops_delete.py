@@ -74,9 +74,9 @@ SCRIPTS = {
     "head": "H @/big 0\nH @/big 100\nH @/big 65536\nH @/big 69999\nH @/small 100\nH @/fifo 10\nH @/t 10\nH @/missing 10\nH @/big 50 n\n",
 }
 SECCOMP = {
-    "xdev": "S 316 18\nM @/small @/x_small\nM @/m @/x_m\nK s\nM @/t @/exist\nK o\nW 1\nC 2\nM @/keep @/x_keep\nC 3\nM @/keep @/x_keep3\n"
+    "xdev": "S 316 18 0\nM @/small @/x_small\nM @/m @/x_m\nK s\nM @/t @/exist\nK o\nW 1\nC 2\nM @/keep @/x_keep\nC 3\nM @/keep @/x_keep3\n"
             "C 1\nM @/exist @/x_exist\nC 0\nM @/missing @/x_q\n",
-    "xdev_skip": "S 316 18\nK s\nM @/m @/exist\nM @/small @/exist/x\n",
+    "xdev_skip": "S 316 18 0\nK s\nM @/m @/exist\nM @/small @/exist/x\n",
 }
 
 

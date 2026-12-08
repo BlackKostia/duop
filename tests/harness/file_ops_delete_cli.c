@@ -7,7 +7,8 @@
  *   W <0|1>               UI process / background worker            C <k>   the k-th cancel poll from now answers "cancel"
  *   P <o|s|r|e>           move conflict policy: overwrite, skip, rename to "<dst>.renamed", -EIO
  *   K <s|o>               copy conflict policy of the EXDEV path: skip (sets g_copy_had_skip) / overwrite through a temp file
- *   S <nr> <errno>        (x86_64) seccomp: system call nr fails with errno from now on (renameat2 316 -> EXDEV 18) */
+ *   S <nr> <errno> [<a4>] (x86_64) seccomp: system call nr fails with errno from now on (renameat2 316 -> EXDEV 18); with a4 only when
+ *                         its fifth argument is a4 (renameat2 flags 0: the move's rename, not the RENAME_NOREPLACE commit of a copied file) */
 #include "script_cli.h"
 #include "duop_task.h"
 #include "duop_pal.h"
@@ -61,12 +62,14 @@ static long sys5(long nr, long a, long b, long c, long d)
     return ret;
 }
 
-static void cmd_seccomp(uint32_t nr, uint32_t err)
+static void cmd_seccomp(uint32_t nr, uint32_t err, int64_t a4)
 {
+    uint32_t any = a4 < 0;                                             /* no argument test: jump over it */
     struct { uint16_t code; uint8_t jt, jf; uint32_t k; } prog[] = {
-        {0x20, 0, 0, 0}, {0x15, 0, 1, nr}, {0x06, 0, 0, 0x00050000u | err}, {0x06, 0, 0, 0x7fff0000u},
+        {0x20, 0, 0, 0}, {0x15, 0, 4, nr}, {0x05, 0, 0, any * 2}, {0x20, 0, 0, 48}, {0x15, 0, 1, (uint32_t)a4},
+        {0x06, 0, 0, 0x00050000u | err}, {0x06, 0, 0, 0x7fff0000u},
     };
-    struct { uint16_t len; void *filter; } fprog = {4, prog};
+    struct { uint16_t len; void *filter; } fprog = {7, prog};
     long a = sys5(157, 38, 1, 0, 0), b = sys5(317, 1, 0, (long)&fprog, 0);
     sc_put("S "); sc_num(a); sc_put(" "); sc_num(b); sc_put("\n");
 }
@@ -132,7 +135,7 @@ int duop_main(int argc, char **argv, char **envp, const uintptr_t *auxv)
         case 'P': g_move_policy = f[1][0]; continue;
         case 'K': g_copy_policy = f[1][0]; continue;
 #ifdef __x86_64__
-        case 'S': if (n >= 3) cmd_seccomp((uint32_t)num(f[1]), (uint32_t)num(f[2])); continue;
+        case 'S': if (n >= 3) cmd_seccomp((uint32_t)num(f[1]), (uint32_t)num(f[2]), n >= 4 ? num(f[3]) : -1); continue;
 #endif
         default: continue;
         }
