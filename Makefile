@@ -176,6 +176,7 @@ C_SRCS := \
 	src/fs/file_ops_delete.c \
 	src/fs/task.c \
 	src/fs/task_worker.c \
+	src/fs/task_queue.c \
 	src/fs/task_control.c \
 	src/fs/task_conflict.c \
 	src/fs/pkg_verify.c \
@@ -254,6 +255,7 @@ C_SRCS := \
 	src/app/app_du.c \
 	src/app/app_cmdline.c \
 	src/app/app_task.c \
+	src/app/app_task_queue.c \
 	src/app/app_menu.c \
 	src/app/app_open.c \
 	src/app/app_cmds.c \
@@ -547,6 +549,8 @@ test-serial: $(TARGET)
 	python3 tests/test_c_app_leaf1.py
 	python3 tests/test_c_app_du_cmd.py
 	python3 tests/test_c_app_task.py
+	python3 tests/test_c_task_queue.py
+	python3 tests/test_task_queue_ui.py
 	python3 tests/test_c_app_menu_open.py
 	python3 tests/test_c_app_cmds.py
 	python3 tests/test_c_app_attr.py

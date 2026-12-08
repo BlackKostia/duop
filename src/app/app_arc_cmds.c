@@ -41,10 +41,6 @@ void App_cmd_unpack(App *app)
 {
     FilePane *pane = (FilePane *)(uintptr_t)app->active_pane;
     DirModel *m = (DirModel *)(uintptr_t)pane->model;
-    if (fs_task_is_active()) {
-        task_status_errno(app, -EBUSY);
-        return;
-    }
     char *ar = mem_alloc(PATH_MAX);
     if (!ar) return;
     const char *err = archive_of(m, pane, ar);
@@ -98,10 +94,6 @@ static void start_archive_task(App *app, uint32_t op, const char *dst)
 {
     FilePane *pane = (FilePane *)(uintptr_t)app->active_pane;
     DirModel *m = (DirModel *)(uintptr_t)pane->model;
-    if (fs_task_is_active()) {
-        task_status_errno(app, -EBUSY);
-        return;
-    }
     App_arc_limits_init();                                                      /* the worker inherits the limits of duoprc */
     bool inside = m->virtual_mode == 2;
     size_t cap = inside ? members_size(m) : 0;

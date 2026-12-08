@@ -3,7 +3,7 @@
 
 AT1 differential (x86_64):
     - task_status_errno (-ECANCELED MSG_WARN vs -EIO MSG_ERR)
-    - App_task_start: busy (-EBUSY), empty/NULL dst on copy, NULL dst on delete,
+    - App_task_start: empty/NULL dst on copy, NULL dst on delete,
       empty cursor, '..' parent entry, single cursor item (dst existing dir / reg /
       ENOENT / EACCES), single marked item (batch join_dst=1), multi-marked items,
       mem_alloc OOM (-ENOMEM), fs_task_start failure, happy start
@@ -16,6 +16,8 @@ AT1 differential (x86_64):
       App_task_confirm_quit, App_task_shutdown, App_task_conflict_done (OK vs CANCEL)
 AT2 qemu-aarch64 matches x86_64 byte for byte
 AT3 mutation check (16 mutants across all branches)
+AT4 (C only, a deliberate change from the asm, which refused with -EBUSY) a task started while one runs is built as usual and queued
+    (App_task_enqueue), never started; a finished task starts the oldest queued one (App_task_queue_next); App_task_shutdown drops the queue
 """
 
 import subprocess
@@ -80,7 +82,6 @@ SCRIPT = "\n".join([
     "C 0 -125",   # -ECANCELED -> MSG_WARN
     "C 0 -5",     # -EIO -> MSG_ERR
     # App_task_start: S <active> <op> <sel_mask> <cur_idx> <oom> <stat_rc> <is_dir> <start_rc> <dst>
-    "S 1 1 0 1 0 0 1 0 /dst",         # busy -> -EBUSY
     "S 0 1 0 1 0 0 1 0 -",            # COPY NULL dst -> no-op
     "S 0 2 0 1 0 0 1 0 !",            # MOVE empty dst -> no-op
     "S 0 1 0 -1 0 0 1 0 /dst",        # NULL cursor entry -> no-op
@@ -122,9 +123,35 @@ SCRIPT = "\n".join([
 ]) + "\n"
 
 
+QUEUE = "\n".join([                                                   # C only (AT4)
+    "S 1 1 0 1 0 0 1 0 /dst/dir",     # busy: queued (built like a start, never started)
+    "S 1 2 10 1 0 0 0 0 /dst/multi",  # busy, 2 marked items: queued
+    "Q",
+    "T 1 1 0 2000 0 0 0 0 0 1",       # done: the next queued task is asked for
+    "T 1 0 0 1079 1000 1300 0 0 0 1", # running: not asked
+    "Q",
+    "C 5", "Q",                       # shutdown drops the queue
+    "S 1 7 0 1 0 0 1 0 /dst/dir",     # an archive open is never queued (op 7)
+]) + "\n"
+
+
+def test_queue(exe: Path) -> str:
+    r = H.run_impl("x86_64", exe, "c", stdin=QUEUE.encode())
+    assert r.returncode == 0, r.stderr[-300:]
+    out = r.stdout.decode()
+    lines = out.splitlines()
+    enq = [ln for ln in lines if ln.startswith("call App_task_enqueue")]
+    assert enq == ["call App_task_enqueue 1 op=1 cnt=1 join=1 dst=|/dst/dir| nlen=8",
+                   "call App_task_enqueue 1 op=2 cnt=2 join=1 dst=|/dst/multi| nlen=18"], enq
+    assert [ln for ln in lines if ln.startswith("Q ")] == ["Q next=0 clear=0", "Q next=1 clear=0", "Q next=1 clear=1"], out
+    assert "E_BUSY" not in out and out.count("call fs_task_start") == 1 and "call fs_task_start op=7" in out, out
+    print("[PASS] AT4. a task started while one runs is queued, a finished task starts the next, shutdown drops the queue, an archive open is not queued")
+    return out
+
+
 def test_differential(exe: Path) -> str:
     out = H.diff_impls(exe, stdin=SCRIPT.encode()).decode()
-    for needle in ("E_BUSY", "E_NOMEM", "E_ACCES", "E_CANCELED",
+    for needle in ("E_NOMEM", "E_ACCES", "E_CANCELED",
                    "join=0 src=|/src/dir| dst=|/dst/new|",
                    "join=1 src=|/src/dir| dst=|/dst/dir|",
                    "names=|one.txt;three.txt;|",
@@ -144,7 +171,10 @@ def test_mutations(t: Path, baseline: str) -> None:
     muts = [
         ("cancel-warn", "int kind = (neg_errno == -ECANCELED) ? MSG_WARN : MSG_ERR;",
          "int kind = MSG_ERR; (void)neg_errno;"),
-        ("busy-chk", "if (fs_task_is_active()) {", "if (0) {"),
+        ("busy-queue", "if (fs_task_is_active() && job->op != TASK_OP_ARCOPEN) {", "if (0) {"),
+        ("arcopen-queued", "if (fs_task_is_active() && job->op != TASK_OP_ARCOPEN) {", "if (fs_task_is_active()) {"),
+        ("next-after-done", "        App_task_queue_next(app);\n", "\n"),
+        ("shutdown-keeps-queue", "    task_queue_clear();\n", "\n"),
         ("del-dst", "if (op != TASK_OP_DELETE && (!dst_input || dst_input[0] == '\\0')) return;",
          "if (!dst_input || dst_input[0] == '\\0') return;"),
         ("parent-chk", "if (fe->flags & FE_IS_PARENT) {", "if (0) {"),
@@ -175,8 +205,7 @@ def test_mutations(t: Path, baseline: str) -> None:
         mp.parent.mkdir(parents=True, exist_ok=True)
         mp.write_text(src.replace(old, new, 1))
         exe = build("x86_64", t / f"mb{idx}", mp)
-        r = H.run_impl("x86_64", exe, "c", stdin=SCRIPT.encode())
-        if r.returncode == 0 and r.stdout.decode() == baseline:
+        if run_c(exe) == baseline:
             survivors.append(name)
 
     H.parallel([lambda i=i, m=m: check(i, *m) for i, m in enumerate(muts)])
@@ -184,15 +213,26 @@ def test_mutations(t: Path, baseline: str) -> None:
     print(f"[PASS] AT3. {len(muts)}/{len(muts)} mutants killed across app_task.c")
 
 
+def run_c(exe: Path, arch: str = "x86_64") -> str | None:
+    """The C output of SCRIPT, then of QUEUE (separate runs: the queue counters start at 0); None when a run fails."""
+    outs = []
+    for script in (SCRIPT, QUEUE):
+        r = H.run_impl(arch, exe, "c", stdin=script.encode())
+        if r.returncode != 0:
+            return None
+        outs.append(r.stdout.decode())
+    return "".join(outs)
+
+
 def main() -> None:
     with H.workdir() as wd:
         t = Path(wd)
         exe = build("x86_64", t / "x86")
         out = test_differential(exe)
+        out += test_queue(exe)
         if H.available("aarch64"):
             exe_arm = build("aarch64", t / "arm64")
-            r = H.run_impl("aarch64", exe_arm, "c", stdin=SCRIPT.encode())
-            assert r.returncode == 0 and r.stdout.decode() == out, "aarch64 differs"
+            assert run_c(exe_arm, "aarch64") == out, "aarch64 differs"
             print("[PASS] AT2. qemu-aarch64 matches x86_64 byte for byte")
         test_mutations(t, out)
 

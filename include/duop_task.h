@@ -92,6 +92,12 @@ intptr_t fo_move_check_conflict(const char *src, const char *dst, char *out_ren)
 /* the worker (task_worker.c) */
 extern intptr_t (*g_task_run_hook)(const TaskJob *job, TaskShared *shm);   /* runs the ops above TASK_OP_DELETE (archive unpack / test, set by the app) in the worker */
 intptr_t fs_task_start(const TaskJob *job);                    /* forks the worker: 0 (the caller may free job), -EBUSY, -errno */
+/* task_queue.c: the jobs that wait while the worker runs - copies, first in first out, at most TASK_QUEUE_MAX */
+#define TASK_QUEUE_MAX 64
+intptr_t task_queue_push(const TaskJob *job);                  /* the jobs waiting now (>= 1), -EBUSY when full, -ENOMEM */
+TaskJob *task_queue_pop(void);                                 /* the oldest copy (mem_free it), NULL when none waits */
+uint32_t task_queue_count(void);
+void task_queue_clear(void);                                   /* drops and frees every waiting job */
 int fs_task_is_active(void);
 int fs_task_wake_fd(void);                                     /* read end that hangs up when the worker exits, or -1 */
 

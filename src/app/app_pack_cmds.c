@@ -97,10 +97,6 @@ void App_pack_confirm(App *app, const char *text)
     FilePane *pane = (FilePane *)(uintptr_t)app->active_pane;
     DirModel *m = (DirModel *)(uintptr_t)pane->model;
     const LangStrings *lang = i18n_get();
-    if (fs_task_is_active()) {
-        task_status_errno(app, -EBUSY);
-        return;
-    }
     char dst[PATH_MAX];
     if (text[0] == '/') (void)str_copy(dst, text, sizeof dst);
     else if (path_join(dst, m->path, text, sizeof dst) < 0) {

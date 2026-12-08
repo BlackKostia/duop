@@ -78,10 +78,6 @@ static int setup_job_dst(App *app, TaskJob *job, int op, const char *dst_input, 
 
 void App_task_start(App *app, int op, const char *dst_input)
 {
-    if (fs_task_is_active()) {
-        task_status_errno(app, -EBUSY);
-        return;
-    }
     if (op != TASK_OP_DELETE && (!dst_input || dst_input[0] == '\0')) return;
 
     FilePane *pane = (FilePane *)(uintptr_t)app->active_pane;
@@ -121,9 +117,14 @@ void App_task_start(App *app, int op, const char *dst_input)
     mem_free(job);
 }
 
-/* starts the worker for job (the caller frees it) and sets up the UI state of a running task */
+/* starts the worker for job (the caller frees it) and sets up the UI state of a running task; while a task runs, a copy of the job waits
+ * its turn (app_task_queue.c) - except an archive open, which the pane does in the UI instead */
 void App_task_launch(App *app, const TaskJob *job)
 {
+    if (fs_task_is_active() && job->op != TASK_OP_ARCOPEN) {
+        App_task_enqueue(app, job);
+        return;
+    }
     intptr_t rc = fs_task_start(job);
     if (rc < 0) {
         task_status_errno(app, rc);
@@ -209,6 +210,7 @@ void App_task_tick(App *app)
     int64_t res = 0;
     if (fs_task_poll(&res)) {
         task_finalize(app, res);
+        App_task_queue_next(app);
         return;
     }
     uint64_t now = (uint64_t)os_clock_ms();
@@ -278,6 +280,7 @@ void App_task_confirm_quit(App *app)
 
 void App_task_shutdown(App *app)
 {
+    task_queue_clear();
     fs_task_shutdown();
     app->task_active = 0;
     input_set_wake_fd(-1);

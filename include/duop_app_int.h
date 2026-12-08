@@ -87,6 +87,8 @@ void App_pack_confirm(App *app, const char *path);           /* the dialog confi
 void App_cmd_arctest(App *app);                               /* Alt+Shift+F9: decode and verify every member, write nothing */
 void App_unpack_confirm(App *app, const char *dst);           /* the Unpack dialog was confirmed */
 void App_task_launch(App *app, const struct TaskJob *job);           /* fs_task_start + the UI state of a running task (app_task.c) */
+void App_task_enqueue(App *app, const struct TaskJob *job);          /* a job started while one runs waits its turn (app_task_queue.c) */
+void App_task_queue_next(App *app);                                  /* a task ended: start the oldest waiting job */
 intptr_t App_close_dialog_ext(App *app, Dialog *dlg, FilePane *pane, DirModel *model, int dlg_res);
 int app_handle_ext_key(App *app, int key, int mods);
 

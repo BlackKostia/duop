@@ -301,3 +301,4 @@ arc_pv_partial      = only the beginning was read
 arc_pv_comment      = "Comment: "
 arc_pv_more         = "… more entries: "
 dlg_lbl_archive     = "Format: "
+task_queued         = "Queued: starts when the running task ends; waiting: "

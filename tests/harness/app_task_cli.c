@@ -237,6 +237,17 @@ ConfirmDialog *ConfirmDialog_new(App *app, const char *title, const char *msg, c
     return (ConfirmDialog *)make_dlg(tag);
 }
 
+/* the queue of tasks started while one runs (app_task_queue.c, task_queue.c: not part of the frozen assembly): an enqueue is reported, the
+ * other two only counted (the asm never calls them, so the differential output must not change); "Q" prints the counts */
+static int g_queue_next, g_queue_clear;
+void App_task_enqueue(App *app, const TaskJob *job)
+{
+    sc_put("call App_task_enqueue "); sc_num(app != nullptr); sc_put(" op="); sc_num(job->op); sc_put(" cnt="); sc_num(job->count);
+    sc_put(" join="); sc_num(job->join_dst); sc_put(" dst=|"); sc_put(job->dst); sc_put("| nlen="); sc_num((int64_t)job->names_len); sc_put("\n");
+}
+void App_task_queue_next(App *app) { (void)app; g_queue_next++; }
+void task_queue_clear(void) { g_queue_clear++; }
+
 /* ---- include C module under test ---- */
 #define mem_alloc fake_mem_alloc
 #define os_statat fake_os_statat
@@ -443,6 +454,7 @@ int duop_main(int argc, char **argv, char **envp, const uintptr_t *auxv)
         if (tag == 'S') handle_start(p);
         else if (tag == 'T') handle_tick(p);
         else if (tag == 'C') handle_ctl(p);
+        else if (tag == 'Q') { sc_put("Q next="); sc_num(g_queue_next); sc_put(" clear="); sc_num(g_queue_clear); sc_put("\n"); }
     }
     reset_app();
     sc_flush();

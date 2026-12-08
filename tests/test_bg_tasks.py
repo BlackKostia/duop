@@ -317,7 +317,7 @@ def test_busy_quit_and_bulk(tmp: str) -> None:
         sess.send(b"\t", wait=0.05)
         print("[PASS] B9. Background bulk copy (24 MiB SHA-256), tree move & recursive delete")
 
-        # Second operation while one is running -> refused, data untouched
+        # Second operation while one is running -> queued (waits its turn), data untouched
         focus_by_filter(sess, "slow.fifo")
         start_copy(sess)
         wait_for_text(sess, " Background ")
@@ -328,9 +328,10 @@ def test_busy_quit_and_bulk(tmp: str) -> None:
         sess.send(KEY_F8, wait=0.06)
         wait_for_text(sess, "Confirm Delete")
         sess.send(b"\r", wait=0.08)
-        wait_for_text(sess, "Another background operation is running")
-        assert os.path.isfile(p["small"]), "Busy refusal still deleted the file"
-        print("[PASS] B10. Concurrent second operation refused (EBUSY) without touching data")
+        wait_for_text(sess, "Queued: starts when the running task ends; waiting: 1")
+        time.sleep(0.3)
+        assert os.path.isfile(p["small"]), "The queued delete ran while the first operation was still running"
+        print("[PASS] B10. Concurrent second operation is queued and leaves the data untouched while the first runs")
 
         # Quit while running: confirmation; 'No' keeps running, 'Yes' cancels worker & exits 0
         sess.send(KEY_ESC, wait=0.05)
@@ -338,7 +339,7 @@ def test_busy_quit_and_bulk(tmp: str) -> None:
         wait_for_text(sess, "Cancel it and quit?")
         sess.send(KEY_ESC, wait=0.1)
         wait_for_gone(sess, "Cancel it and quit?")
-        # (the EBUSY notice may still occupy the status bar for its 3.5 s lifetime)
+        # (the queue notice may still occupy the status bar for its 3.5 s lifetime)
         wait_until(lambda: "Copying" in sess.vt.row_text(STATUS_ROW),
                    "task progress back in status bar after declining quit", timeout=5.0, sess=sess)
         sess.send(b"q", wait=0.1)
@@ -348,6 +349,7 @@ def test_busy_quit_and_bulk(tmp: str) -> None:
         assert rc == 0, f"Unexpected exit code {rc}"
         assert fifo_has_no_reader(p["fifo"]), "Orphaned background worker still holds the FIFO"
         assert not os.path.lexists(os.path.join(right, "slow.fifo"))
+        assert os.path.isfile(p["small"]), "The queued delete ran after quitting"
         print("[PASS] B11. Quit confirmation while busy: No keeps task, Yes cancels worker & exits 0")
     finally:
         pass
