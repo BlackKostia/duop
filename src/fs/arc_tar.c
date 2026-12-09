@@ -250,3 +250,173 @@ int arc_tar_parse(ArcIndex *x, const uint8_t *data, uint64_t len, ArcParseInfo *
     info->end = off;
     return 0;
 }
+
+/* ---- the same parse fed in pieces (arc_tar_stream_*): the background open indexes a compressed tar while it decodes, without keeping the data.
+ * Only headers and the payloads of x / g / L / K are gathered (a payload above TS_META_MAX, or more than TS_META_HELD before a member, is damage);
+ * everything else is skipped by position. The end of the input decides what arc_tar_parse decides from its length: a member running past it is
+ * truncated, a header cut short is damage (or no tar at all when it is the first). ---- */
+enum { TS_HEADER, TS_META, TS_DONE, TS_META_MAX = 8u << 20, TS_META_HELD = 32 };
+
+struct ArcTarStream {
+    ArcIndex *x;
+    ArcParseInfo *info;
+    Ext ext;
+    uint64_t pos, want;                 /* bytes fed; the offset of the next header */
+    uint64_t hoff;                      /* the offset of the header being gathered or of the meta header whose payload is */
+    uint64_t last_off, last_size;       /* the data of the last member: where it starts, its stated size */
+    int64_t last_item;                  /* the item it added (-1: none) */
+    uint32_t fill, nheld, state;
+    int err;
+    bool first, last_open;              /* last_open: no header followed the last member yet */
+    char meta_type;
+    uint64_t meta_size;
+    uint8_t *held[TS_META_HELD];        /* the payloads the pending Ext points into */
+    uint8_t hdr[512];
+};
+
+ArcTarStream *arc_tar_stream_new(ArcIndex *x, ArcParseInfo *info)
+{
+    ArcTarStream *t = mem_alloc(sizeof *t);
+    if (!t) return nullptr;
+    mem_zero(t, sizeof *t);
+    mem_zero(info, sizeof *info);
+    t->x = x;
+    t->info = info;
+    t->first = true;
+    t->last_item = -1;
+    return t;
+}
+
+static void ts_release(ArcTarStream *t)
+{
+    for (uint32_t i = 0; i < t->nheld; i++) mem_free(t->held[i]);
+    t->nheld = 0;
+}
+
+static void ts_stop(ArcTarStream *t, uint64_t end, bool damaged)
+{
+    t->info->end = end;
+    if (damaged) t->info->damaged = 1;
+    t->state = TS_DONE;
+}
+
+static void ts_meta_done(ArcTarStream *t);
+
+/* a complete header at t->hoff */
+static void ts_header(ArcTarStream *t)
+{
+    const uint8_t *h = t->hdr;
+    bool first = t->first;
+    t->first = false;
+    t->last_open = false;
+    uint64_t size;
+    if (bytes_zero(h, 512)) return ts_stop(t, t->hoff, false);                /* the end-of-archive block */
+    if (!arc_tar_checksum_ok(h) || !tar_num(h + 124, 12, &size)) {
+        bool none = first && !arc_tar_checksum_ok(h);                           /* the first header is no tar header: no tar at all */
+        if (none) t->err = -EINVAL;
+        return ts_stop(t, t->hoff, !none);
+    }
+    char type = (char)h[156];
+    if (type == 'x' || type == 'g' || type == 'L' || type == 'K') {
+        if (size > TS_META_MAX || t->nheld == TS_META_HELD) return ts_stop(t, t->hoff, true);
+        t->held[t->nheld] = mem_alloc(size ? (size_t)size : 1);
+        if (!t->held[t->nheld]) {
+            t->err = -ENOMEM;
+            return ts_stop(t, t->hoff, false);
+        }
+        t->nheld++;
+        t->meta_type = type;
+        t->meta_size = size;
+        t->state = TS_META;
+        t->want = t->hoff + 512;
+        if (!size) ts_meta_done(t);                                              /* an empty payload: nothing to gather */
+        return;
+    }
+    if (t->ext.has_size) size = t->ext.size;
+    if (type >= '1' && type <= '6') size = 0;
+    uint64_t data_off = t->hoff + 512;
+    t->last_item = -1;
+    if (type != 'V' && type != 'D' && type != 'M' && type != 'N') {
+        uint32_t before = t->x->count;
+        int r = tar_add(t->x, h, &t->ext, type, data_off, size, false, t->info);
+        if (r) {
+            t->err = r;
+            return ts_stop(t, t->hoff, false);
+        }
+        if (t->x->count > before) t->last_item = (int64_t)t->x->count - 1;
+    }
+    ts_release(t);
+    t->ext = (Ext){0};
+    t->last_off = data_off;
+    t->last_size = size;
+    t->last_open = true;
+    t->want = data_off + ((size + 511) & ~(uint64_t)511);
+}
+
+/* the payload of the pending meta header is complete */
+static void ts_meta_done(ArcTarStream *t)
+{
+    if (tar_meta(&t->ext, t->meta_type, t->held[t->nheld - 1], t->meta_size) < 0) return ts_stop(t, t->hoff, true);
+    t->state = TS_HEADER;
+    t->want = t->hoff + 512 + ((t->meta_size + 511) & ~(uint64_t)511);
+}
+
+int arc_tar_stream_feed(ArcTarStream *t, const uint8_t *p, size_t n)
+{
+    while (n && t->state != TS_DONE) {
+        size_t k = n;
+        if (t->pos < t->want) {                                                  /* data or padding: skipped */
+            uint64_t gap = t->want - t->pos;
+            k = gap < n ? (size_t)gap : n;
+        } else if (t->state == TS_HEADER) {
+            if (!t->fill) t->hoff = t->pos;
+            k = 512 - t->fill < n ? 512 - t->fill : n;
+            mem_copy(t->hdr + t->fill, p, k);
+            t->fill += (uint32_t)k;
+        } else {
+            uint64_t left = t->meta_size - t->fill;
+            k = left < n ? (size_t)left : n;
+            mem_copy(t->held[t->nheld - 1] + t->fill, p, k);
+            t->fill += (uint32_t)k;
+        }
+        p += k;
+        n -= k;
+        t->pos += k;
+        if (t->state == TS_HEADER && t->fill == 512) {
+            t->fill = 0;
+            ts_header(t);
+        } else if (t->state == TS_META && t->pos >= t->want && t->fill == t->meta_size) {
+            t->fill = 0;
+            ts_meta_done(t);
+        }
+    }
+    t->pos += n;                                                                 /* behind the end of the archive */
+    return t->err;
+}
+
+/* the input ended: what arc_tar_parse decides from its length; 0, -EINVAL (no tar) or -ENOMEM / -EFBIG. t is freed */
+int arc_tar_stream_end(ArcTarStream *t)
+{
+    int r = t->err;
+    if (!r && t->state == TS_HEADER && t->pos >= t->want) {                      /* at a header boundary: a cut header is damage */
+        bool zero = bytes_zero(t->hdr, t->fill);
+        if (t->fill && !zero && t->first) r = -EINVAL;
+        else ts_stop(t, t->fill ? t->hoff : t->pos, t->fill && !zero);
+    } else if (!r && t->state == TS_META) {                                      /* the payload is cut short */
+        if (t->fill < t->meta_size) ts_stop(t, t->hoff, true);
+        else ts_stop(t, t->pos, false);
+    } else if (!r && t->state == TS_HEADER) {                                    /* inside the data of the last member or its padding */
+        if (t->last_open && t->last_off + t->last_size > t->pos) {
+            t->info->damaged = 1;
+            if (t->last_item >= 0) {
+                ArcItem *it = &t->x->items[t->last_item];
+                it->size = it->comp_size = t->pos - t->last_off;
+                it->flags = (uint16_t)(it->flags | ARC_F_TRUNCATED);
+            }
+        }
+        ts_stop(t, t->pos, t->info->damaged);
+    }
+    ts_release(t);
+    mem_free(t);
+    return r;
+}

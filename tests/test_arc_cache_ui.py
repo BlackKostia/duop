@@ -8,6 +8,8 @@ CU2 a .tar.xz with arc_open_max_mb = 8 (a 2 MiB lazy budget): F3 on a member pas
 CU3 the archive changed on disk: the next Enter unpacks it again (the stale cache is not used) and stores the new index
 CU4 a .tar.gz with the same budget: the first open left access points, so F3 on that far member decodes from the nearest one and opens at once;
     the same for a .tar.bz2 (its blocks are the points)
+CU5 the streaming open: with arc_open_max_mb = 16 a .tar.gz unpacking to 68 MiB (too large for the temporary file before) opens, indexed while it
+    decodes; its small member reads at once
 """
 
 import bz2
@@ -173,11 +175,32 @@ def test_points() -> None:
     print("[PASS] CU4. a .tar.gz and a .tar.bz2: the first open stored access points; F3 on a member past the lazy budget opens at once from the nearest one")
 
 
+def test_streaming() -> None:
+    tmp = setup("arc_open_max_mb = 16\n")
+    big = tar_bytes([Expect("noise.bin", data=os.urandom(4 << 20)), Expect("zeros.bin", data=bytes(64 << 20)), Expect("tail.txt", data=b"the end\n")])
+    Path(tmp, "left", "a.tar.gz").write_bytes(gzip.compress(big, 1, mtime=0))
+    s = Session(tmp)
+    try:
+        s.goto("a.tar.gz")
+        s.keys(ENTER, wait=0.4)
+        wait_for(s.sess, "tail.txt", timeout=20)
+        assert "too large" not in s.text()
+        s.goto("tail.txt")
+        s.keys(F3, wait=0.6)
+        wait_for(s.sess, "File Viewer", timeout=8)
+        assert "the end" in s.text()
+        s.keys(ESC, wait=0.3)
+        print("[PASS] CU5. arc_open_max_mb = 16: a .tar.gz unpacking to 68 MiB opens through the streaming index (no temporary file); its last member reads")
+    finally:
+        s.close()
+
+
 def main() -> None:
     test_lazy_view()
     test_materialize()
     test_changed()
     test_points()
+    test_streaming()
     print("ALL ARCHIVE CACHE UI TESTS PASSED.")
 
 

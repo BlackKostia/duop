@@ -5,12 +5,17 @@
  * private /tmp folder, whichever has the room) - the UI keeps the descriptor, the forked worker inherits it and unpacks into it. arc_enter_finish then maps the file, indexes it (archive_vfs.c) and enters the archive, or turns the
  * worker's failure into the code of arc_enter_model (5 too large, 4 not readable) or the -errno to report (-ECANCELED, -ENOSPC ...).
  * A pane that went elsewhere while the worker ran is left alone. An archive entered before opens from the index cache (arc_vfs_enter_cached) without the
- * worker; when a member of such a lazy archive lies too far in, arc_materialize_begin / _finish unpack it the same way and hand the data to the pane. */
+ * worker; when a member of such a lazy archive lies too far in, arc_materialize_begin / _finish unpack it the same way and hand the data to the pane.
+ * A compressed tar or single file of ARC_STREAM_MIN or more is opened in streaming mode when the index cache can be written: the worker indexes it while
+ * decoding (arc_open_index.c) and keeps no data, and arc_enter_finish enters it from the cache it left. */
+#include "duop_arccache.h"
 #include "duop_arclimits.h"
 #include "duop_arcvfs.h"
 #include "duop_pal.h"
 #include "duop_string.h"
 #include "duop_sys.h"
+
+#define ARC_STREAM_MIN (512u << 10)                                            /* smaller packed archives are unpacked to a temporary file as before */
 
 static void close_fd(ArcOpening *o)
 {
@@ -29,7 +34,15 @@ int arc_enter_begin(DirModel *m, const FileEntry *ent, ArcOpening *o)
     if (type <= 0 || type == ARC_UNSUPPORTED || !arc_decoder_of(type)) return arc_enter_model(m, ent);
     int cached = arc_vfs_enter_cached(m, o->file, type);                       /* entered before: the cached index, no worker */
     if (cached) return cached;
+    (void)str_copy(o->dir, m->path, PATH_MAX);
+    o->type = type;
+    o->stream = false;
+    o->mtime = 0;
     FileStat st;
+    if (arc_open_streams(type) && os_statat(AT_FDCWD, o->file, &st, 1) >= 0 && st.size >= (int64_t)ARC_STREAM_MIN && arc_cache_writable(o->file)) {
+        o->stream = true;                                                      /* indexed while decoding: no temporary file, no size limit */
+        return ARC_ENTER_BACKGROUND;
+    }
     uint64_t need = 64ull << 20;                                               /* room to ask for: the packed size times 4 (a typical tarball) and a little more, at most the limit */
     if (os_statat(AT_FDCWD, o->file, &st, 0) >= 0 && st.size > 0 && (uint64_t)st.size < g_arc_open_max / 4) need += 4 * (uint64_t)st.size;
     else need = g_arc_open_max;
@@ -64,6 +77,10 @@ int arc_enter_finish(DirModel *m, ArcOpening *o, int64_t result)
         close_fd(o);
         return 0;
     }
+    if (o->stream) {                                                           /* the worker left the index in the cache */
+        int r = arc_vfs_enter_cached(m, o->file, o->type);
+        return r ? r : 4;                                                      /* the archive changed meanwhile */
+    }
     ArcVfs *v = mem_alloc(sizeof *v);
     if (!v) {
         close_fd(o);
@@ -90,6 +107,7 @@ int arc_materialize_begin(DirModel *m, ArcOpening *o)
     (void)str_copy(o->dir, v->orig, PATH_MAX);
     (void)str_copy(o->file, v->file, PATH_MAX);
     o->fd = (int)fd;
+    o->stream = false;
     o->type = v->src.type;
     o->mtime = v->src.mtime;
     return ARC_ENTER_BACKGROUND;

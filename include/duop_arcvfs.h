@@ -86,6 +86,7 @@ intptr_t arc_temp_open(const char *archive, uint64_t need);
 typedef struct ArcOpening {
     int fd;                                                            /* the temporary file (-1: none) */
     int type;                                                          /* ARC_* of the archive */
+    bool stream;                                                       /* indexed while decoding, no temporary file: the index arrives through the cache */
     int64_t mtime;                                                     /* ARC_GZ: the time of the gzip header */
     char dir[PATH_MAX];                                                /* the folder the pane showed */
     char file[PATH_MAX];                                               /* the archive */
@@ -101,6 +102,10 @@ int arc_materialize_begin(DirModel *m, ArcOpening *o);
  * 4 when the data does not match the index, 5 / 4 / -errno as arc_enter_finish; closes o->fd */
 int arc_materialize_finish(DirModel *m, ArcOpening *o, int64_t result);
 intptr_t arc_open_decode(const TaskJob *job, TaskShared *shm);          /* the worker's side: unpack job->src_dir into the descriptor job->count; 0 or -errno */
+#define ARC_OPEN_STREAM 0x100u                                         /* TaskJob.join_dst: index while decoding, keep no data (arc_open_index) */
+bool arc_open_streams(int type);                                       /* a compressed tar or single file: the kinds the streaming open handles */
+/* the worker's streaming open (src/fs/arc_open_index.c): decode the archive at path, index it on the way, store the index in the cache for the UI: 0 or -errno */
+intptr_t arc_open_index(const char *path, int type, TaskShared *shm);
 
 const char *arc_vfs_sub(const DirModel *m);   /* the folder of a model in virtual_mode 2 */
 const char *arc_vfs_orig(const DirModel *m);  /* the real directory the archive was entered from */

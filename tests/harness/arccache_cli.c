@@ -4,6 +4,7 @@
  *   L <path>    arc_cache_load: "L r=<1 hit / 0 miss / -errno> n=<members> lazy=<0/1> len=<unpacked> dmg=<damaged>" and, on a hit, the listing
  *   F <path>    the listing of a fresh full open (what L must equal)
  *   C <bytes>   g_arc_lazy_cap (0: the per-codec budgets)          B <type>   "B <budget of ARC_* type>"
+ *   I <path>    the worker's streaming open (arc_open_index: the index left in the cache): "I r=<rc> done=<bytes>"      K <bytes>  cancel once that much is decoded
  *   S <bytes>   g_arc_point_step      P <path>   decode a gzip / xz / bzip2 archive as the background open does (arc_points_decode: points stored): "P r=<rc> out=<bytes>"
  * A listing is one "I <name> <flags> <size> <off> <mtime> <mode> <link>" per member in name order, then for a regular member
  * "X r=<extract rc> n=<bytes> crc=<crc32>" (streamed through a CRC sink: no file is written). */
@@ -15,6 +16,10 @@
 #include "duop_sys.h"
 
 typedef struct { uint32_t crc; uint64_t n; } Sum;
+
+static TaskShared g_shm;
+static uint64_t g_cancel_at;
+int fs_progress_cancelled(void) { return g_cancel_at && g_shm.done_bytes >= g_cancel_at; }   /* task.c's, for arc_open_index */
 
 static intptr_t sum_write(void *ctx, const uint8_t *buf, size_t len)
 {
@@ -103,6 +108,12 @@ int duop_main(int argc, char **argv, char **envp, const uintptr_t *auxv)
             intptr_t r = m ? arc_points_decode(arg, m, len, CODEC_UNLIMITED, &out, &res) : err;
             if (m) os_munmap(m, (size_t)len);
             sc_put("P r="); sc_num(r); sc_put(" out="); sc_num((int64_t)res.produced); sc_put("\n");
+        } else if (cmd == 'I') {
+            g_shm.done_bytes = 0;
+            intptr_t r = arc_open_index(arg, arc_detect_file(arg), &g_shm);
+            sc_put("I r="); sc_num(r); sc_put(" done="); sc_num((int64_t)g_shm.done_bytes); sc_put("\n");
+        } else if (cmd == 'K') {
+            g_cancel_at = num(arg);
         } else if (cmd == 'S') {
             g_arc_point_step = num(arg);
         } else if (cmd == 'C') {

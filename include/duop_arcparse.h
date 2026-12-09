@@ -22,6 +22,13 @@ typedef struct ArcParseInfo {
 bool arc_tar_checksum_ok(const uint8_t *h);
 /* 0, -EINVAL when data is not this kind of archive (the first header / the end record is invalid), -ENOMEM, -EFBIG (too many members) */
 int arc_tar_parse(ArcIndex *x, const uint8_t *data, uint64_t len, ArcParseInfo *info);
+/* arc_tar_parse fed in pieces of any size (the background open indexes a compressed tar while decoding it, src/fs/arc_open_index.c): new -> feed* -> end gives
+ * the index and report arc_tar_parse would give for the concatenation (payloads of x / g / L / K above 8 MiB, or more than 32 of them before one member, are
+ * damage here). feed returns 0 or the error that ends it (-ENOMEM, -EFBIG); end frees the stream and returns 0, -EINVAL (no tar) or that error. */
+typedef struct ArcTarStream ArcTarStream;
+ArcTarStream *arc_tar_stream_new(ArcIndex *x, ArcParseInfo *info);
+int arc_tar_stream_feed(ArcTarStream *t, const uint8_t *p, size_t n);
+int arc_tar_stream_end(ArcTarStream *t);
 /* zip: the end record is searched from the back (an exact comment length wins), ZIP64 and a prefix (self-extractor stub, offsets relative
  * to the zip) are handled, members whose local header is missing are dropped (damaged), a multi-disk archive is -EOPNOTSUPP */
 int arc_zip_parse(ArcIndex *x, const uint8_t *data, uint64_t len, ArcParseInfo *info);

@@ -10,7 +10,7 @@ import test_c_arc_cache as T
 from arccache_support import SRCS, build
 
 ROOT = H.ROOT
-CACHE, EXTRACT, POINTS = "src/fs/arc_cache.c", "src/fs/arc_extract.c", "src/fs/arc_points.c"
+CACHE, EXTRACT, POINTS, INDEX = "src/fs/arc_cache.c", "src/fs/arc_extract.c", "src/fs/arc_points.c", "src/fs/arc_open_index.c"
 MUTANTS = [
     (CACHE, "zstd budget", "ARC_TZST || type == ARC_ZST ? 512ull << 20", "ARC_TZST || type == ARC_ZST ? 256ull << 20"),
     (CACHE, "cap ignored", "return g_arc_lazy_cap && g_arc_lazy_cap < b ? g_arc_lazy_cap : b;", "return b;"),
@@ -40,11 +40,15 @@ MUTANTS = [
     (POINTS, "xz by its magic", "if (len >= 6 && !os_mem_cmp_fast(p, xz, 6)) return ARC_PTS_XZ;", "if (len >= 6 && !os_mem_cmp_fast(p, xz, 6)) return 0;"),
     (EXTRACT, "xz resume as bzip2", "bool xz = s->type == ARC_TXZ || s->type == ARC_XZ;", "bool xz = s->type == ARC_TXZ;"),
     (CACHE, "points of another codec", "    ok = ok && h.codec == (uint32_t)codec;\n", ""),
+    (INDEX, "tar not fed", "        int r = arc_tar_stream_feed(s->ts, buf, len);", "        int r = 0;"),
+    (INDEX, "single length", "    one.len = s->n;\n", "    one.len = s->n / 2;\n"),
+    (INDEX, "index not handed over", "        int st = arc_cache_put(path, type, s.n, &x, &info);", "        int st = 1;"),
+    (INDEX, "cancel ignored", "    if (fs_progress_cancelled()) return -ECANCELED;", "    (void)0;"),
     (CACHE, "points table unchecked", "    if (h->table_crc != crc_of(pt, (size_t)h->count * sizeof(ArcPoint))) return false;\n", ""),
 ]
 # Not listed: the size and count bounds of header_ok (the payload CRC and the size sum refuse the same files), the -EALREADY_ stop of lazy_write (without it
 # the decoder runs to the cap at the member's end and the result is the same), the lazy flag test of the store (the harness stores full opens only).
-CHECKS = ["roundtrip", "key", "damage", "crafted", "budget", "points", "points_xz_bz2"]
+CHECKS = ["roundtrip", "key", "damage", "crafted", "budget", "points", "points_xz_bz2", "streaming"]
 
 
 def check(exe: Path, arcs: dict[str, Path], work: Path, name: str) -> bool:
@@ -59,7 +63,7 @@ def check(exe: Path, arcs: dict[str, Path], work: Path, name: str) -> bool:
 
 
 def test_mutants(work: Path, arcs: dict[str, Path]) -> None:
-    texts = {f: (ROOT / f).read_text() for f in (CACHE, EXTRACT, POINTS)}
+    texts = {f: (ROOT / f).read_text() for f in (CACHE, EXTRACT, POINTS, INDEX)}
     for f, name, old, _ in MUTANTS:
         assert texts[f].count(old) == 1, f"mutation anchor vanished or not unique: {name}"
     memo, survivors = H.KillMemo(__file__), []

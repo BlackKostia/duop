@@ -7,7 +7,7 @@
 - **Structs (`.struct`)**: 16
 - **OOP Classes (`CLASS_BEGIN`)**: 25
 - **Vtable Contracts (`VTBL_*`)**: 3
-- **Exported `.global` Symbols**: 838
+- **Exported `.global` Symbols**: 845
 
 ## Structs (`include/*.inc`)
 
@@ -419,9 +419,11 @@
   - `arc_cache_key` — `int arc_cache_key(const char *path, ArcCacheKey *h, void **map, uint64_t *len)`
   - `arc_cache_path` — `bool arc_cache_path(const ArcCacheKey *h, const char *ext, char *out, bool make)`
   - `arc_cache_store` — `int arc_cache_store(const char *path, const ArcSource *s, const ArcIndex *x, const ArcParseInfo *info)`
+  - `arc_cache_put` — `int arc_cache_put(const char *path, int type, uint64_t ulen, const ArcIndex *x, const ArcParseInfo *info)`
   - `arc_cache_load` — `int arc_cache_load(const char *path, int type, ArcSource *s, ArcIndex *x, ArcParseInfo *info)`
   - `arc_points_codec` — `int arc_points_codec(int type)`
   - `arc_points_load` — `void arc_points_load(const ArcCacheKey *k, int type, ArcSource *s)`
+  - `arc_cache_writable` — `bool arc_cache_writable(const char *path)`
 - **`src/fs/arc_cpio.c`**
   - `arc_cpio_parse` — `int arc_cpio_parse(ArcIndex *x, const uint8_t *data, uint64_t len, ArcParseInfo *info)`
 - **`src/fs/arc_cpio_hdr.c`**
@@ -461,6 +463,9 @@
   - `arc_enter_finish` — `int arc_enter_finish(DirModel *m, ArcOpening *o, int64_t result)`
   - `arc_materialize_begin` — `int arc_materialize_begin(DirModel *m, ArcOpening *o)`
   - `arc_materialize_finish` — `int arc_materialize_finish(DirModel *m, ArcOpening *o, int64_t result)`
+- **`src/fs/arc_open_index.c`**
+  - `arc_open_streams` — `bool arc_open_streams(int type)`
+  - `arc_open_index` — `intptr_t arc_open_index(const char *path, int type, TaskShared *shm)`
 - **`src/fs/arc_open_task.c`**
   - `arc_open_decode` — `intptr_t arc_open_decode(const TaskJob *job, TaskShared *shm)`
 - **`src/fs/arc_pack.c`**
@@ -495,6 +500,9 @@
 - **`src/fs/arc_tar.c`**
   - `arc_tar_checksum_ok` — `bool arc_tar_checksum_ok(const uint8_t *h)`
   - `arc_tar_parse` — `int arc_tar_parse(ArcIndex *x, const uint8_t *data, uint64_t len, ArcParseInfo *info)`
+  - `arc_tar_stream_new` — `ArcTarStream *arc_tar_stream_new(ArcIndex *x, ArcParseInfo *info)`
+  - `arc_tar_stream_feed` — `int arc_tar_stream_feed(ArcTarStream *t, const uint8_t *p, size_t n)`
+  - `arc_tar_stream_end` — `int arc_tar_stream_end(ArcTarStream *t)`
 - **`src/fs/arc_task.c`**
   - `arc_task_run` — `intptr_t arc_task_run(const TaskJob *job, TaskShared *shm)`
 - **`src/fs/arc_temp.c`**

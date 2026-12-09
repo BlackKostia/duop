@@ -50,7 +50,7 @@ static bool launch(App *app)
     mem_zero(job, sizeof *job + 16);
     job->op = TASK_OP_ARCOPEN;
     job->count = (uint32_t)g_open.fd;
-    job->join_dst = (uint32_t)g_open.type;
+    job->join_dst = (uint32_t)g_open.type | (g_open.stream ? ARC_OPEN_STREAM : 0);
     (void)str_copy(job->src_dir, g_open.file, PATH_MAX);
     g_task_run_hook = arc_task_run;
     App_task_launch(app, job);

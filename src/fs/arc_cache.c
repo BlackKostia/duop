@@ -135,6 +135,11 @@ static int write_slot(const char *slot, const CacheHdr *h, const ArcIndex *x)
 int arc_cache_store(const char *path, const ArcSource *s, const ArcIndex *x, const ArcParseInfo *info)
 {
     if (!arc_decoder_of(s->type) || s->lazy_max || s->len < ARC_CACHE_MIN) return 0;
+    return arc_cache_put(path, s->type, s->len, x, info);
+}
+
+int arc_cache_put(const char *path, int type, uint64_t ulen, const ArcIndex *x, const ArcParseInfo *info)
+{
     uint64_t items = (uint64_t)x->count * sizeof(ArcItem);
     if (x->names_len >= UINT32_MAX || sizeof(CacheHdr) + items + x->names_len > ARC_CACHE_MAX_FILE) return 0;
     CacheHdr h;
@@ -148,9 +153,9 @@ int arc_cache_store(const char *path, const ArcSource *s, const ArcIndex *x, con
     key_into(&h, &k);
     mem_copy(h.magic, CACHE_MAGIC, sizeof h.magic);
     h.version = CACHE_VERSION;
-    h.type = (uint32_t)s->type;
+    h.type = (uint32_t)type;
     h.count = x->count;
-    h.ulen = s->len;
+    h.ulen = ulen;
     h.names_len = x->names_len;
     h.damaged = info->damaged;
     h.skipped = info->skipped;
@@ -316,4 +321,20 @@ void arc_points_load(const ArcCacheKey *k, int type, ArcSource *s)
     s->points = pt;
     s->npoints = h.count;
     s->points_fd = (int)fd;
+}
+
+bool arc_cache_writable(const char *path)
+{
+    ArcCacheKey k;
+    void *m;
+    uint64_t len;
+    char probe[PATH_MAX];
+    if (arc_cache_key(path, &k, &m, &len)) return false;
+    os_munmap(m, (size_t)len);
+    if (!arc_cache_path(&k, ".probe", probe, true)) return false;
+    (void)os_unlinkat(AT_FDCWD, probe, 0);                                /* fault-checked: a stray probe */
+    intptr_t fd = os_openat(AT_FDCWD, probe, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
+    if (os_is_err(fd)) return false;
+    (void)os_close((int)fd);                                              /* fault-checked: empty, removed next */
+    return os_unlinkat(AT_FDCWD, probe, 0) == 0;
 }

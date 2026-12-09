@@ -28,11 +28,12 @@ static intptr_t open_write(void *ctx, const uint8_t *buf, size_t len)
 
 intptr_t arc_open_decode(const TaskJob *job, TaskShared *shm)
 {
-    int fd = (int)job->count, type = (int)job->join_dst;
+    int fd = (int)job->count, type = (int)(job->join_dst & 0xFFu);
     ArcDecodeFn decode = arc_decoder_of(type);
-    if (!decode || fd < 0) return -EINVAL;
+    if (!decode || (fd < 0 && !(job->join_dst & ARC_OPEN_STREAM))) return -EINVAL;
     fs_progress_begin(job->src_dir);
     shm->phase = TASK_PHASE_RUN;
+    if (job->join_dst & ARC_OPEN_STREAM) return arc_open_index(job->src_dir, type, shm);   /* no temporary file: index while decoding */
     uint64_t len = 0;
     int err = 0;
     void *m = arc_map_file(job->src_dir, &len, &err);

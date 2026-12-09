@@ -11,7 +11,7 @@
 
 #define ARC_CACHE_SLOTS 32u
 #define ARC_CACHE_MIN (2ull << 20)            /* archives unpacking to less are opened again quickly: not stored */
-#define ARC_CACHE_MAX_FILE (32ull << 20)      /* a larger index (~ 300 000 members) is not stored */
+#define ARC_CACHE_MAX_FILE (256ull << 20)     /* a larger index (~ 2 million members) is not stored */
 
 #define ARC_POINTS_MAX 512u                   /* access points kept per archive (16 MiB of history at most) */
 
@@ -30,6 +30,11 @@ uint64_t arc_lazy_budget(int type);
 /* stores the index of the open archive at path (s fully unpacked, x finished): 1 stored, 0 not worth it (not compressed, lazy, below ARC_CACHE_MIN, too many
  * members), or -errno (no cache folder, a write failed: nothing is left behind) */
 int arc_cache_store(const char *path, const ArcSource *s, const ArcIndex *x, const ArcParseInfo *info);
+/* stores an index of ARC_* type for an archive unpacking to ulen bytes whatever its size (the streaming open hands its index over this way): 1, 0 (too large
+ * for a cache file), or -errno */
+int arc_cache_put(const char *path, int type, uint64_t ulen, const ArcIndex *x, const ArcParseInfo *info);
+/* the cache folder of the archive at path exists and a file can be made there (the streaming open needs it): a probe file is created and removed */
+bool arc_cache_writable(const char *path);
 /* 1: a cache of the archive at path (of ARC_* type) matched: x holds the finished index (initialised by the caller), info the parse report and s a lazy source
  * (arc_source_close frees it); 0: no usable cache (missing, stale, damaged), s and x untouched; -errno: the archive itself cannot be read */
 int arc_cache_load(const char *path, int type, ArcSource *s, ArcIndex *x, ArcParseInfo *info);

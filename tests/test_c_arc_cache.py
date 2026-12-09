@@ -9,7 +9,7 @@ AC3 a damaged cache - any byte of the header, an item, a name or the checksum fl
     is a miss, never a fault; the next store replaces it; a cache folder that cannot be made is a store error, nothing more
 AC3b crafted caches that pass the checksums (names outside the arena, no NUL, a name that normalises to nothing, a member past the stream)
 AC4 the lazy budget: members ending past it are -EFBIG (the virtual folder unpacks the archive then), members before it are read; the budgets per codec
-AC5 qemu-aarch64 stores and loads the same;  AC7 / AC8 the access points of a .tar.gz, a multi-block .tar.xz and a .tar.bz2
+AC5 qemu-aarch64 stores and loads the same;  AC7 / AC8 the access points of a .tar.gz, a multi-block .tar.xz and a .tar.bz2;  AC9 the streaming open
 AC6 mutation check (tests/arccache_mut.py)
 """
 
@@ -220,6 +220,29 @@ def test_points_xz_bz2(exe: Path, arcs: dict[str, Path], cache: Path) -> None:
     print("[PASS] AC8. a .tar.xz of 256 KiB blocks and a .tar.bz2: without points a far member is -EFBIG, with them every member reads within the budget")
 
 
+def test_streaming(exe: Path, arcs: dict[str, Path], cache: Path) -> None:
+    """AC9: the worker's streaming open leaves in the cache the index a full open builds (no temporary file); a cancel or a damaged stream leaves none"""
+    n = 0
+    for name, p in arcs.items():
+        if name.startswith("small"):
+            continue
+        out = run(exe, f"I {p}\nL {p}\n", cache / name)
+        assert out[0].startswith("I r=0 ") and out[1].startswith("L r=1 "), (name, out[:2])
+        assert same_listing(out[1:], run(exe, f"F {p}\n", cache)), name
+        n += 1
+    p = arcs["a.tar.gz"]
+    out = run(exe, f"K 100000\nI {p}\nL {p}\n", cache / "cancel")
+    assert out[0].startswith("I r=-125 ") and out[1].startswith("L r=0 "), out[:2]
+    cut = p.parent / "cut.tar.gz"
+    cut.write_bytes(p.read_bytes()[: p.stat().st_size * 2 // 3])
+    out = run(exe, f"I {cut}\nL {cut}\n", cache / "cut")
+    assert out[0].startswith("I r=-") and out[1].startswith("L r=0 "), out[:2]
+    small = arcs["small.tar.gz"]
+    out = run(exe, f"I {small}\nL {small}\n", cache / "small")
+    assert out[0].startswith("I r=0 ") and out[1].startswith("L r=1 "), ("the streaming open stores even a small index: it is the way to the UI", out[:2])
+    print(f"[PASS] AC9. the streaming open of {n} compressed archives leaves the full open's index in the cache; a cancel or a cut stream leaves none")
+
+
 def main() -> None:
     with H.workdir() as d:
         w = Path(d).resolve()
@@ -233,6 +256,7 @@ def main() -> None:
         test_budget(exe, arcs, cache)
         test_points(exe, arcs, cache)
         test_points_xz_bz2(exe, arcs, cache)
+        test_streaming(exe, arcs, cache)
         if H.available("aarch64"):
             a64, c64 = build(w / "a64", "aarch64"), w / "cache64"
             script = "".join(f"O {p}\nL {p}\n" for n, p in arcs.items() if n in ("a.tar.gz", "a.tar.xz", "one.bin.bz2"))
