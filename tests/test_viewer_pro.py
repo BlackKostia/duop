@@ -2,6 +2,7 @@
 """TDD test for 2.7: Syntax highlighting, ELF64 inspector, and In-place Hex editor."""
 import os
 import shutil
+import struct
 import sys
 import tempfile
 import time
@@ -21,6 +22,25 @@ def wait_for(sess, text, timeout=3.0):
     raise AssertionError(f"Timed out waiting for {text!r};\n{sess.vt.full_text()}")
 
 
+def write_far_elf(path):
+    """An ELF64 whose name table and section headers lie past 2 MiB (as in an unstripped `make` build of duop)."""
+    tab = b"\0.far_text\0.far_data\0.shstrtab\0"
+    shoff, str_off = 0x252388, 0x252000
+    eh = bytearray(64)
+    eh[0:6] = b"\x7fELF\x02\x01"
+    struct.pack_into("<HHIQQQIHHHHHH", eh, 16, 2, 62, 1, 0x401000, 64, shoff, 0, 64, 56, 0, 64, 4, 3)
+    sh = bytearray(4 * 64)
+    for i, off in enumerate((0, 1, 11, 21)):
+        struct.pack_into("<I", sh, i * 64, off)
+    struct.pack_into("<QQ", sh, 3 * 64 + 24, str_off, len(tab))
+    with open(path, "wb") as f:
+        f.write(eh)
+        f.seek(str_off)
+        f.write(tab)
+        f.seek(shoff)
+        f.write(sh)
+
+
 def test_viewer_pro():
     with tempfile.TemporaryDirectory() as tmp:
         l = os.path.join(tmp, "left")
@@ -34,6 +54,8 @@ def test_viewer_pro():
 
         elf_copy = os.path.join(l, "b_duop_elf")
         shutil.copy2(BINARY, elf_copy)
+
+        write_far_elf(os.path.join(l, "b_far.elf"))
 
         bin_file = os.path.join(l, "c_patch.bin")
         with open(bin_file, "wb") as f:
@@ -60,6 +82,14 @@ def test_viewer_pro():
             wait_for(sess, ".text")
             sess.send(b"\x1b[20~", wait=0.1)  # F9 off
             print("[PASS] VP2. ELF64 inspector in PreviewPane")
+
+            # VP2b: section headers past 2 MiB (the whole-file reload used to stop there)
+            sess.send(b"\x1b[B")  # b_far.elf
+            sess.send(b"\x1b[20~", wait=0.15)
+            wait_for(sess, ".far_text")
+            wait_for(sess, ".far_data")
+            sess.send(b"\x1b[20~", wait=0.1)
+            print("[PASS] VP2b. ELF64 inspector lists sections whose headers lie past 2 MiB")
 
             # VP3: In-place Hex Editor + Ctrl+Z undo + Ctrl+S save
             sess.send(b"\x1b[B")  # c_patch.bin

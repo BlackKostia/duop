@@ -174,6 +174,7 @@ C_SRCS := \
 	src/fs/git_status.c \
 	src/fs/preview_io.c \
 	src/fs/preview_helper.c \
+	src/fs/preview_elf.c \
 	src/fs/img_core.c \
 	src/fs/dir_sort.c \
 	src/fs/dir_sort_radix.c \
@@ -536,6 +537,7 @@ test-serial: $(TARGET)
 	python3 tests/test_c_file_pane_layout.py
 	python3 tests/test_c_syntax.py
 	python3 tests/test_c_elf_inspect.py
+	python3 tests/test_c_elf_sections.py
 	python3 tests/test_c_dialogs_input_keys.py
 	python3 tests/test_c_git_du_render.py
 	python3 tests/test_c_img_overlay.py

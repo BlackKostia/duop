@@ -7,6 +7,9 @@
  *       set pv.buf_len = <claim> (if <claim> > <cut>, reading past <cut> triggers SIGSEGV caught by TRY),
  *       set pv.target_path = <target_path> (or ""), call elf_preview_try_render(&pv, scr, theme),
  *       verify mem_alloc/mem_free balance, print rc + ui_dump.
+ *   G <x> <y> <w> <h> <cut> <claim> <buf_file> <target_path|->
+ *       C-only twin of F (the section tables are read from <target_path> where the oracle cannot): also prints the bytes
+ *       the section reader (PVE_SRC) read from the file and allocated.
  *   N <len>
  *       C-only NULL-buf safety test: pv.buf = 0, pv.buf_len = <len>. */
 #include "duop_classes.h"
@@ -19,12 +22,14 @@
 #include "ui_render.h"
 
 static int g_live_allocs;
+static size_t g_alloc_bytes;
 void *ei_alloc(size_t n);
 void ei_free(void *p);
 void *ei_alloc(size_t n)
 {
     void *p = mem_alloc(n);
     if (p) g_live_allocs++;
+    g_alloc_bytes += n;
     return p;
 }
 void ei_free(void *p)
@@ -37,7 +42,22 @@ void ei_free(void *p)
 #include FOR_SRC
 #undef mem_alloc
 
+static size_t g_read_bytes;
+intptr_t ei_read(int fd, void *buf, size_t n);
+intptr_t ei_read(int fd, void *buf, size_t n)
+{
+    intptr_t r = sys_read_retry(fd, buf, n);
+    if (r > 0) g_read_bytes += (size_t)r;
+    return r;
+}
+
+#define mem_alloc ei_alloc
 #define mem_free ei_free
+#define sys_read_retry ei_read
+#include PVE_SRC
+#undef sys_read_retry
+#undef mem_alloc
+
 #include EI_SRC
 #undef mem_free
 
@@ -59,7 +79,7 @@ static void next_word(const char **p, char *dst, size_t cap)
     dst[i] = 0;
 }
 
-static void run_file(ScreenBuffer *scr, const Theme *theme, const char *a)
+static void run_file(ScreenBuffer *scr, const Theme *theme, const char *a, bool c_only)
 {
     int x = (int)ui_parse_num(&a), y = (int)ui_parse_num(&a);
     int w = (int)ui_parse_num(&a), h = (int)ui_parse_num(&a);
@@ -106,11 +126,17 @@ static void run_file(ScreenBuffer *scr, const Theme *theme, const char *a)
 
     ScreenBuffer_clear(scr, 0x01010101, 0x01020202);
     int before = g_live_allocs;
-    int rc = CALL_ELF(&g_pv, scr, theme);
+    g_read_bytes = g_alloc_bytes = 0;
+    int rc = c_only ? elf_preview_try_render(&g_pv, scr, theme) : CALL_ELF(&g_pv, scr, theme);
     int leaked = g_live_allocs - before;
     (void)os_munmap_raw(base, (pages - 1) * 4096);
 
-    sc_put("F rc="); sc_num(rc); sc_put(" leak="); sc_num(leaked); sc_put("\n");
+    sc_put(c_only ? "G rc=" : "F rc="); sc_num(rc); sc_put(" leak="); sc_num(leaked);
+    if (c_only) {
+        sc_put(" rd="); sc_num((int64_t)g_read_bytes);
+        sc_put(" al="); sc_num((int64_t)g_alloc_bytes);
+    }
+    sc_put("\n");
     int dump_h = y + h + 2 <= scr->height ? h + 2 : scr->height - y;
     ui_dump(scr, y, dump_h);
 }
@@ -128,8 +154,8 @@ int duop_main(int argc, char **argv, char **envp, const uintptr_t *auxv)
 
     char *script = sc_read_all();
     for (char *line; (line = sc_next_line(&script));) {
-        if (line[0] == 'F') {
-            run_file(scr, theme, line + 1);
+        if (line[0] == 'F' || line[0] == 'G') {
+            run_file(scr, theme, line + 1, line[0] == 'G');
         } else if (line[0] == 'N') {
             const char *a = line + 1;
             mem_zero(&g_pv, sizeof g_pv);

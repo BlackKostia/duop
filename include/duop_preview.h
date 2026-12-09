@@ -36,6 +36,17 @@ intptr_t pv_read_exact(int fd, void *buf, size_t n);                     /* n, b
 [[noreturn]] void pv_helper_main(int req_fd, int resp_fd);
 size_t pv_make_thumb(const char *path, const uint8_t *head, size_t head_len, const PvThumbReq *req, uint8_t *out, size_t cap);
 
+/* ELF64 section tables for the inspector (preview_elf.c): bounded positioned reads, wherever the tables lie */
+#define PV_ELF_SHDR_CAP 262144u      /* at most 4096 section headers are read */
+#define PV_ELF_STR_CAP 262144u       /* and at most 256 KiB of the section-name table */
+typedef struct PvElfSections {
+    uint8_t *mem;                    /* one heap block (mem_free): n headers of 64 bytes, the name bytes, 1 spare */
+    const uint8_t *str;              /* the str_len name bytes the file holds (after the cap) */
+    uint64_t str_len;
+    uint32_t n;                      /* the whole headers the file holds (after the cap) */
+} PvElfSections;
+intptr_t pv_elf_sections(const char *path, PvElfSections *out);   /* 0, or -errno (-EINVAL: no ELF64, or no name table in the file) */
+
 /* other layers */
 int pkg_preview_try(char **envp, const char *path, char *out, int max_len);   /* bytes, or -1 when path is no package */
 int arc_preview_try(const char *path, char *out, int max_len);                /* the listing of an archive (src/fs/arc_preview.c): bytes, or -1 when path is no readable archive */

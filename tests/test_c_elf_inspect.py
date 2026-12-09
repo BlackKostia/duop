@@ -6,8 +6,8 @@ EI1 differential (x86_64):
     - valid ELF64 x86-64 / AArch64 / unknown machine, ET_REL / ET_EXEC / ET_DYN / unknown type
     - sections table: empty-name section skipped, normal sections, 260-byte name clamped to 255,
       missing NUL in shstrtab, widget height clipping, width clipping
-    - full-file reload via fs_read_file_alloc (prefix buffer + target_path pointing to complete ELF,
-      missing file, non-ELF file, <64B file) with zero memory leak verification
+    - tables past the prefix read from target_path (src/fs/preview_elf.c: complete ELF, missing file, non-ELF file,
+      <64B file) with zero memory leak verification; tables past 2 MiB, truncated and lying files: test_c_elf_sections.py
     - malformed ELFs: <64B, bad magic, ELF32, e_shoff=0, e_shnum=0, e_shstrndx>=e_shnum,
       e_shoff wraparound (0xFFFFFFFFFFFFFFF0), e_shoff+shnum*64 > len, shstrtab OOB, sh_name OOB
     - guard-page SIGSEGV caught by DUOP_TRY_BEGIN -> returns 0 cleanly without leaking full_buf
@@ -24,6 +24,7 @@ import c_harness as H
 
 ROOT = H.ROOT
 SRC = "src/ui/elf_inspect.c"
+PVE = "src/fs/preview_elf.c"         # the section-table reader, #included by the harness (allocations and reads counted)
 REF = "tests/harness/elf_inspect_reference.s"
 CORE = [
     "src/core/oop_rt.c", "src/core/string.c", "src/core/utf8.c", "src/core/memory.c",
@@ -33,7 +34,7 @@ CORE = [
 ]
 
 
-def build(arch: str, t: Path, src_override: str | None = None) -> Path:
+def build(arch: str, t: Path, src_override: str | None = None, pve_override: str | None = None) -> Path:
     t.mkdir(parents=True, exist_ok=True)
     inc = ["-I", str(ROOT / f"include/os/linux/{arch}"), "-I", str(ROOT / "include")]
     extra = []
@@ -44,10 +45,12 @@ def build(arch: str, t: Path, src_override: str | None = None) -> Path:
         subprocess.run(["objcopy", "--redefine-sym", "mem_free=ei_free", str(o)], check=True, capture_output=True)
         extra.append(o)
     full = src_override if src_override else str(ROOT / SRC)
+    pve = pve_override if pve_override else str(ROOT / PVE)
     core_no_for = [c for c in CORE if c != "src/fs/file_ops_read.c"]
     return H.build(arch, t, ["tests/harness/elf_inspect_cli.c", *core_no_for], extra,
                    cflags=["-I", str(ROOT / "tests/harness"), "-I", str(ROOT / "build"),
-                           f'-DEI_SRC="{full}"', f'-DFOR_SRC="{ROOT / "src/fs/file_ops_read.c"}"'])
+                           f'-DEI_SRC="{full}"', f'-DPVE_SRC="{pve}"',
+                           f'-DFOR_SRC="{ROOT / "src/fs/file_ops_read.c"}"'])
 
 
 def make_elf(machine: int = 62, etype: int = 2, entry: int = 0x401000, phnum: int = 3,
@@ -187,8 +190,8 @@ def test_mutations(t: Path, script: bytes, baseline: str) -> None:
         ("str-sz-oob", "str_sz > buf_len - str_off", "str_sz == 0xFFFFFFFFull"),
         ("sec-h-clip", "y - pv->base.y >= pv->base.h", "y - pv->base.y > pv->base.h + 10"),
         ("sec-255", "if (max_n > 255) max_n = 255;", "if (max_n > 10) max_n = 10;"),
-        ("reload-cond", "e_shoff > *buf_len || sh_bytes > *buf_len - e_shoff", "0 && (e_shoff > *buf_len || sh_bytes > *buf_len - e_shoff)"),
-        ("free-full", "if (full_buf) mem_free(full_buf);", "if (0 && full_buf) mem_free(full_buf);"),
+        ("file-tables", "sec) < 0) return false;", "sec) < 0 || 1) return false;"),
+        ("free-sec", "if (sec.mem) mem_free(sec.mem);", "if (0 && sec.mem) mem_free(sec.mem);"),
     ]
     src_txt = (ROOT / SRC).read_text()
     survivors: list[str] = []

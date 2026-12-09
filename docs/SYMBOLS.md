@@ -7,7 +7,7 @@
 - **Structs (`.struct`)**: 16
 - **OOP Classes (`CLASS_BEGIN`)**: 25
 - **Vtable Contracts (`VTBL_*`)**: 3
-- **Exported `.global` Symbols**: 817
+- **Exported `.global` Symbols**: 818
 
 ## Structs (`include/*.inc`)
 
@@ -762,6 +762,8 @@
   - `pkg_vfs_load_dir` — `int pkg_vfs_load_dir(char **envp, DirModel *model, const char *uri)`
   - `pkg_vfs_parent_uri` — `int pkg_vfs_parent_uri(const char *uri, char *out, int cap)`
   - `pkg_vfs_read_uri` — `int pkg_vfs_read_uri(char **envp, const char *uri, char *out_tmp_path, int cap)`
+- **`src/fs/preview_elf.c`**
+  - `pv_elf_sections` — `intptr_t pv_elf_sections(const char *path, PvElfSections *out)`
 - **`src/fs/preview_helper.c`**
   - `pv_make_thumb` — `size_t pv_make_thumb(const char *path, const uint8_t *head, size_t head_len, const PvThumbReq *req, uint8_t *out, size_t cap)`
   - `pv_helper_main` — `void pv_helper_main(int req_fd, int resp_fd)`
