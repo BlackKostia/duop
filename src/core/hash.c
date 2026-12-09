@@ -1,6 +1,7 @@
 /* src/core/hash.c - IEEE 802.3 CRC32 and FIPS 180-4 SHA-256 (freestanding C23; replaces hash.s).
  *
- * crc32_update works on the raw running value (callers seed 0xFFFFFFFF and invert at the end).
+ * crc32_update works on the raw running value (callers seed 0xFFFFFFFF and invert at the end); inputs of 64 bytes and more go through
+ * os_crc32_simd (pal_crc.s: PCLMULQDQ / the ARMv8 CRC32 instructions), the nibble table takes the rest and CPUs without them.
  * ShaCtx (duop_hash.h) keeps the 112-byte layout of the assembly version.
  */
 #include "duop_hash.h"
@@ -12,6 +13,9 @@ static const uint32_t crc_nibble[16] = {
 
 uint32_t crc32_update(uint32_t crc, const uint8_t *buf, size_t len)
 {
+    size_t done = len >= 64 ? os_crc32_simd(&crc, buf, len) : 0;      /* the PAL folds what its instructions can (nothing without them) */
+    buf += done;
+    len -= done;
     while (len--) {
         crc ^= *buf++;
         crc = (crc >> 4) ^ crc_nibble[crc & 15];

@@ -179,5 +179,8 @@ size_t os_mem_mismatch16(const void *a, const void *b, size_t n16);
 size_t os_mem_find_byte(const void *p, size_t len, int byte);
 size_t os_mem_count_byte(const void *p, size_t len, int byte);
 
+/* ---- CRC-32 (pal_crc.s: PCLMULQDQ on x86_64, the CRC32 instructions on aarch64) ---- */
+size_t os_crc32_simd(uint32_t *crc, const uint8_t *buf, size_t len);   /* folds a prefix into *crc (raw value); bytes taken, 0 without */
+
 /* ---- Entry (pal_start.s -> application) ---- */
 int duop_main(int argc, char **argv, char **envp, const uintptr_t *auxv);

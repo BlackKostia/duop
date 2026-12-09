@@ -295,6 +295,7 @@ PAL_SRCS := \
 	src/os/$(OS)/$(ARCH)/pal_fault.s \
 	src/os/$(OS)/$(ARCH)/pal_uring.s \
 	src/os/$(OS)/$(ARCH)/pal_simd.s \
+	src/os/$(OS)/$(ARCH)/pal_crc.s \
 	src/os/$(OS)/$(ARCH)/pal_pty.s \
 	src/os/$(OS)/$(ARCH)/pal_thread.s \
 	src/os/$(OS)/$(ARCH)/pal_du.s \
@@ -429,6 +430,7 @@ test-serial: $(TARGET)
 	python3 tests/test_pal_selftest.py
 	python3 tests/test_c_utf8.py
 	python3 tests/test_c_hash.py
+	python3 tests/test_c_crc_simd.py
 	python3 tests/test_c_inflate.py
 	python3 tests/test_c_inflate_stream.py
 	python3 tests/test_c_gzip_dec.py

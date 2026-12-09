@@ -127,6 +127,28 @@ def zip_bytes(entries: list[Expect], method: int = zipfile.ZIP_DEFLATED, force64
     return bio.getvalue()
 
 
+def zip_slow(n: int, size: int, seed: int = 50) -> bytes:
+    """n bzip2 members (zip method 12) holding the same payload: the bzip2 decoder keeps an unpack busy for seconds (stored members copy
+    and check their CRC too fast to cancel or kill in the middle), yet the data is compressed only once - zipfile is handed the finished
+    stream for every member."""
+    data = payload(seed, size)
+    packed = bz2.compress(data, 9)
+
+    class Once:
+        def compress(self, _b: bytes) -> bytes:
+            return b""
+
+        def flush(self) -> bytes:
+            return packed
+
+    real = zipfile._get_compressor                                      # type: ignore[attr-defined]
+    zipfile._get_compressor = lambda *_a, **_k: Once()                  # type: ignore[attr-defined]
+    try:
+        return zip_bytes([Expect(f"f{i}.bin", data=data) for i in range(n)], zipfile.ZIP_BZIP2)
+    finally:
+        zipfile._get_compressor = real                                  # type: ignore[attr-defined]
+
+
 def many_entries(n: int) -> list[Expect]:
     return [Expect(f"d{i % 97:02d}/s{i % 11}/f{i:06d}.txt", data=f"entry {i}\n".encode()) for i in range(n)]
 

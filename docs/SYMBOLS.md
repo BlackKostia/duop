@@ -7,7 +7,7 @@
 - **Structs (`.struct`)**: 16
 - **OOP Classes (`CLASS_BEGIN`)**: 25
 - **Vtable Contracts (`VTBL_*`)**: 3
-- **Exported `.global` Symbols**: 812
+- **Exported `.global` Symbols**: 817
 
 ## Structs (`include/*.inc`)
 
@@ -72,6 +72,9 @@
 
 ### OS PAL (`src/os/`)
 
+- **`src/os/linux/aarch64/pal_crc.s`**
+  - `g_os_crc_feat`
+  - `os_crc32_simd`
 - **`src/os/linux/aarch64/pal_du.s`**
   - `os_du_usage`
   - `os_fstat_du`
@@ -136,6 +139,7 @@
   - `os_mem_find_byte`
   - `os_mem_count_byte`
 - **`src/os/linux/aarch64/pal_start.s`**
+  - `g_pal_auxv`
   - `_start`
 - **`src/os/linux/aarch64/pal_sys_fd.s`**
   - `os_dup2`
@@ -150,6 +154,9 @@
   - `os_batch_stat`
   - `os_uring_shutdown`
   - `os_uring_atfork_reset`
+- **`src/os/linux/x86_64/pal_crc.s`**
+  - `g_os_crc_feat`
+  - `os_crc32_simd`
 - **`src/os/linux/x86_64/pal_du.s`**
   - `os_du_usage` — (lstat semantics; out gets dev, ino, mode, nlink, ... for directory and hard-link checks)
   - `os_fstat_du` — int os_fstat_du(int fd, FileStat *out, int64_t *alloc_out) -> 0 or -errno

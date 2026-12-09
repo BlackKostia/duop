@@ -21,7 +21,7 @@ import zipfile
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from archive_fixtures import Expect, payload, zip_bytes  # noqa: E402
+from archive_fixtures import Expect, payload, zip_bytes, zip_slow  # noqa: E402
 from test_pty import PtySession  # noqa: E402
 
 BINARY = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "duop"))
@@ -222,7 +222,7 @@ def test_evil():
 
 
 def test_cancel():
-    big = zip_bytes([Expect(f"f{i}.bin", data=payload(50 + i, 24 * 1024 * 1024)) for i in range(8)], zipfile.ZIP_STORED)
+    big = zip_slow(8, 8 * 1024 * 1024)
     c = Case({"big.zip": big})
     try:
         c.keys(DOWN, ALT_F9, wait=0.3)
@@ -237,7 +237,7 @@ def test_cancel():
         done = [p for p in Path(c.right).rglob("f*.bin")]
         assert len(done) < 8, "the cancel came too late to prove anything"
         for p in done:
-            assert p.stat().st_size == 24 * 1024 * 1024, f"{p.name} is partial under its real name"
+            assert p.stat().st_size == 8 * 1024 * 1024, f"{p.name} is partial under its real name"
     finally:
         c.close()
     print("[PASS] AU7. Cancel stops a big unpack: 'Operation canceled', no temporary file, no partial file under a real name")

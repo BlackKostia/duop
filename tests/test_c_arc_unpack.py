@@ -32,7 +32,7 @@ import zlib
 from pathlib import Path
 
 import c_harness as H
-from archive_fixtures import MTIME, Expect, build_corpus, payload, tar_bytes, zip_bytes
+from archive_fixtures import MTIME, Expect, build_corpus, payload, tar_bytes, zip_bytes, zip_slow
 from arcunp_support import (EFBIG, OVERWRITE, RENAME, ROOT, SKIP, SRCS_ENGINE, UMASK, U, actual, build, expected, kv, make_evil, no_residue, norm, prep_evil_dst,
                             run, same_tree)
 
@@ -218,9 +218,9 @@ def test_write_failure(exe: Path, work: Path) -> None:
 def test_sigkill(exe: Path, work: Path) -> None:
     base = work / "kill"
     base.mkdir()
-    ents = [Expect(f"f{i}.bin", data=payload(40 + i, 24 * 1024 * 1024)) for i in range(5)]
+    ents = [Expect(f"f{i}.bin", data=payload(40, 8 * 1024 * 1024)) for i in range(5)]
     arc = base / "big.zip"
-    arc.write_bytes(zip_bytes(ents, zipfile.ZIP_STORED))
+    arc.write_bytes(zip_slow(5, 8 * 1024 * 1024, 40))                  # bzip2 members: stored ones unpack before the kill lands
     (base / "d").mkdir()
     p = subprocess.Popen([str(exe)], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL)
     p.stdin.write(U(arc, base / "d").encode())
