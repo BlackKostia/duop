@@ -37,8 +37,18 @@ uint64_t arc_lazy_budget(int type)
 
 static uint32_t crc_of(const void *p, size_t n) { return ~crc32_update(0xFFFFFFFFu, p, n); }
 
-/* the archive at path mapped read-only and its key in h (dev .. tail): 0, or -errno (not a regular non-empty file, cannot be read) */
-static int key_of(const char *path, CacheHdr *h, void **map, uint64_t *len)
+static void key_into(CacheHdr *h, const ArcCacheKey *k)
+{
+    h->dev = k->dev;
+    h->ino = k->ino;
+    h->size = k->size;
+    h->mtime = k->mtime;
+    h->nsec = k->nsec;
+    h->head = k->head;
+    h->tail = k->tail;
+}
+
+int arc_cache_key(const char *path, ArcCacheKey *h, void **map, uint64_t *len)
 {
     intptr_t fd = os_openat(AT_FDCWD, path, O_RDONLY | O_CLOEXEC | O_NONBLOCK, 0);
     if (os_is_err(fd)) return (int)fd;
@@ -77,8 +87,7 @@ static const char *env_value(const char *name, size_t n)
     return nullptr;
 }
 
-/* the cache file of the archive with key h into out (PATH_MAX); make: create the folders on the way (0700). false without a usable home */
-static bool slot_path(const CacheHdr *h, char *out, bool make)
+bool arc_cache_path(const ArcCacheKey *h, const char *ext, char *out, bool make)
 {
     const char *base = env_value("XDG_CACHE_HOME=", 15);
     if (base && base[0] == '/') {
@@ -95,10 +104,11 @@ static bool slot_path(const CacheHdr *h, char *out, bool make)
     if (make) (void)os_mkdirat(AT_FDCWD, out, 0700);                      /* fault-checked: may exist */
     uint64_t v = 0xCBF29CE484222325ull;                                   /* FNV-1a over device and inode picks the slot */
     for (int i = 0; i < 16; i++) v = (v ^ (uint8_t)((i < 8 ? h->dev : h->ino) >> (8 * (i & 7)))) * 0x100000001B3ull;
-    char name[16] = "/00.idx";
+    char name[16] = "/00";
     uint32_t slot = (uint32_t)(v % ARC_CACHE_SLOTS);
     name[1] = (char)('0' + slot / 10);
     name[2] = (char)('0' + slot % 10);
+    (void)str_cat(name, ext, sizeof name);
     return str_cat(out, name, PATH_MAX) < PATH_MAX - 1;
 }
 
@@ -129,11 +139,13 @@ int arc_cache_store(const char *path, const ArcSource *s, const ArcIndex *x, con
     if (x->names_len >= UINT32_MAX || sizeof(CacheHdr) + items + x->names_len > ARC_CACHE_MAX_FILE) return 0;
     CacheHdr h;
     mem_zero(&h, sizeof h);
+    ArcCacheKey k;
     void *m;
     uint64_t mlen;
-    int r = key_of(path, &h, &m, &mlen);
+    int r = arc_cache_key(path, &k, &m, &mlen);
     if (r) return r;
     os_munmap(m, (size_t)mlen);
+    key_into(&h, &k);
     mem_copy(h.magic, CACHE_MAGIC, sizeof h.magic);
     h.version = CACHE_VERSION;
     h.type = (uint32_t)s->type;
@@ -152,16 +164,16 @@ int arc_cache_store(const char *path, const ArcSource *s, const ArcIndex *x, con
     h.header_crc = crc_of(&h, offsetof(CacheHdr, header_crc));
     char *slot = mem_alloc(PATH_MAX);
     if (!slot) return -ENOMEM;
-    r = slot_path(&h, slot, true) ? write_slot(slot, &h, x) : -ENOENT;
+    r = arc_cache_path(&k, ".idx", slot, true) ? write_slot(slot, &h, x) : -ENOENT;
     mem_free(slot);
     return r ? r : 1;
 }
 
-/* the cache file of key h read whole into *buf (mem_alloc'd): its length, 0 when there is none usable */
-static uint64_t read_slot(const CacheHdr *h, uint8_t **buf)
+/* the cache file of key k read whole into *buf (mem_alloc'd): its length, 0 when there is none usable */
+static uint64_t read_slot(const ArcCacheKey *k, uint8_t **buf)
 {
     char slot[PATH_MAX];
-    if (!slot_path(h, slot, false)) return 0;
+    if (!arc_cache_path(k, ".idx", slot, false)) return 0;
     intptr_t fd = os_openat(AT_FDCWD, slot, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC, 0);
     if (os_is_err(fd)) return 0;
     FileStat st;
@@ -185,7 +197,7 @@ static uint64_t read_slot(const CacheHdr *h, uint8_t **buf)
 }
 
 /* the header of buf matches the archive (key k, type) and the sizes and checksums add up */
-static bool header_ok(const uint8_t *buf, uint64_t n, const CacheHdr *k, int type, CacheHdr *h)
+static bool header_ok(const uint8_t *buf, uint64_t n, const ArcCacheKey *k, int type, CacheHdr *h)
 {
     mem_copy(h, buf, sizeof *h);
     if (os_mem_cmp_fast(h->magic, CACHE_MAGIC, sizeof h->magic) || h->version != CACHE_VERSION || h->header_crc != crc_of(h, offsetof(CacheHdr, header_crc))) return false;
@@ -227,10 +239,11 @@ static bool replay(const uint8_t *buf, const CacheHdr *h, ArcIndex *x)
 int arc_cache_load(const char *path, int type, ArcSource *s, ArcIndex *x, ArcParseInfo *info)
 {
     if (type <= 0 || !arc_decoder_of(type)) return 0;
-    CacheHdr k, h;
+    ArcCacheKey k;
+    CacheHdr h;
     void *m;
     uint64_t mlen;
-    int r = key_of(path, &k, &m, &mlen);
+    int r = arc_cache_key(path, &k, &m, &mlen);
     if (r) return r;
     uint8_t *buf = nullptr;
     uint64_t n = read_slot(&k, &buf);
@@ -246,6 +259,7 @@ int arc_cache_load(const char *path, int type, ArcSource *s, ArcIndex *x, ArcPar
     s->len = h.ulen;
     s->type = type;
     s->lazy_max = arc_lazy_budget(type);
+    arc_points_load(&k, type, s);                                         /* gzip: the access points the first open left, if they still match */
     mem_zero(info, sizeof *info);
     info->damaged = h.damaged;
     info->skipped = h.skipped;
@@ -256,4 +270,42 @@ int arc_cache_load(const char *path, int type, ArcSource *s, ArcIndex *x, ArcPar
     info->end = h.end;
     info->comment_off = h.comment_off;
     return 1;
+}
+
+/* the header matches the archive and the table is sound for a file of fsize bytes */
+static bool points_ok(const ArcPtsHdr *h, const ArcPoint *pt, const ArcCacheKey *k, const ArcSource *s, uint64_t fsize)
+{
+    if (h->table_crc != crc_of(pt, (size_t)h->count * sizeof(ArcPoint))) return false;
+    uint64_t last = 0, end = sizeof *h + (uint64_t)h->count * sizeof(ArcPoint);
+    for (uint32_t i = 0; i < h->count; i++) {
+        const ArcPoint *p = &pt[i];
+        if (p->out <= last || p->out > s->len || p->in_bit / 8 >= (uint64_t)k->size || p->wlen > 32768 || p->wlen > p->out) return false;
+        if (p->win_off < end || p->win_off > fsize || p->wlen > fsize - p->win_off) return false;
+        last = p->out;
+    }
+    return true;
+}
+
+void arc_points_load(const ArcCacheKey *k, int type, ArcSource *s)
+{
+    char path[PATH_MAX];
+    if ((type != ARC_TGZ && type != ARC_GZ) || !arc_cache_path(k, ".cpt", path, false)) return;
+    intptr_t fd = os_openat(AT_FDCWD, path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC, 0);
+    if (os_is_err(fd)) return;
+    ArcPtsHdr h;
+    FileStat st;
+    ArcPoint *pt = nullptr;
+    bool ok = os_fstat((int)fd, &st) == 0 && (st.mode & S_IFMT) == S_IFREG && sys_read_retry((int)fd, &h, sizeof h) == (intptr_t)sizeof h;
+    ok = ok && !os_mem_cmp_fast(h.magic, ARC_PTS_MAGIC, sizeof h.magic) && h.version == ARC_PTS_VERSION && h.header_crc == crc_of(&h, offsetof(ArcPtsHdr, header_crc));
+    ok = ok && h.dev == k->dev && h.ino == k->ino && h.size == k->size && h.mtime == k->mtime && h.nsec == k->nsec && h.head == k->head && h.tail == k->tail;
+    ok = ok && h.count && h.count <= ARC_POINTS_MAX && (pt = mem_alloc(h.count * sizeof(ArcPoint))) != nullptr;
+    ok = ok && sys_read_retry((int)fd, pt, h.count * sizeof(ArcPoint)) == (intptr_t)(h.count * sizeof(ArcPoint));
+    if (!ok || !points_ok(&h, pt, k, s, (uint64_t)st.size)) {
+        mem_free(pt);
+        (void)os_close((int)fd);                                          /* fault-checked: read-only */
+        return;
+    }
+    s->points = pt;
+    s->npoints = h.count;
+    s->points_fd = (int)fd;
 }

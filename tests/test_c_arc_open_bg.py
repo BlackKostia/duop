@@ -27,7 +27,7 @@ from test_c_arc_detect import ENTRIES, kids
 from xz_support import xz
 
 ROOT = H.ROOT
-NEWSRC = ["src/fs/arc_open_bg.c", "src/fs/arc_open_task.c", "src/fs/arc_limits.c", "src/fs/arc_preview.c", "src/fs/arc_temp.c", "src/core/string_format.c"]
+NEWSRC = ["src/fs/arc_open_bg.c", "src/fs/arc_open_task.c", "src/fs/arc_points.c", "src/fs/arc_limits.c", "src/fs/arc_preview.c", "src/fs/arc_temp.c", "src/core/string_format.c"]
 EBADMSG, EINVAL, EFBIG, ENOSPC, ECANCELED = -74, -22, -27, -28, -125
 BIG = tar_bytes([Expect("zeros.bin", data=bytes(3 << 20)), Expect("t.txt", data=b"text")])      # 3 MiB unpacked, a few KiB packed
 
@@ -158,7 +158,7 @@ MUT_EXTRA = ("N {d}\nT 0 0 0\nB a.tar.gz\nD\nW\nF\nB plain.tar\nU\nB x.rar\nT 50
 MUTANTS = [
     ("cancel ignored", "arc_open_task.c", "if (fs_progress_cancelled()) return -ECANCELED;", ""),
     ("progress not counted", "arc_open_task.c", "s->shm->done_bytes += len;", ""),
-    ("cap ignored", "arc_open_task.c", "decode(m, len, g_arc_open_max,", "decode(m, len, CODEC_UNLIMITED,"),
+    ("cap ignored", "arc_open_task.c", "uint64_t cap = g_arc_open_max;", "uint64_t cap = CODEC_UNLIMITED;"),
     ("write error swallowed", "arc_open_task.c", "if (r < 0) return r;", "if (r < 0) return 0;"),
     ("phase not RUN", "arc_open_task.c", "shm->phase = TASK_PHASE_RUN;", ""),
     ("archive not named", "arc_open_task.c", "fs_progress_begin(job->src_dir);", ""),

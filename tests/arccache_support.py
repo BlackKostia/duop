@@ -19,7 +19,7 @@ SRCS = ["tests/harness/arccache_cli.c", "src/fs/arc_cache.c", "src/fs/arc_source
         "src/fs/zstd_huf.c", "src/fs/zstd_seq.c", "src/core/hash_xxh.c", "src/fs/xz_dec.c", "src/fs/xz_filter.c", "src/fs/lzma_alone.c", "src/fs/lzma2_dec.c",
         "src/fs/lzma_dec.c", "src/core/hash_crc64.c", "src/fs/bzip2_dec.c", "src/core/hash.c", *CONTAINERS, "src/fs/arc_limits.c", "src/fs/arc_temp.c",
         "src/core/tmpfile.c", "src/core/string.c", "src/core/string_path.c", "src/core/utf8.c", "src/core/memory.c", "src/core/syscall.c", "src/core/try_rt.c",
-        "src/core/mem_prims.c", "src/fs/archive_parse.c"]
+        "src/core/mem_prims.c", "src/fs/archive_parse.c", "src/fs/arc_points.c"]
 MIB = 1 << 20
 
 

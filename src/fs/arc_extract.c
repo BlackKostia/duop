@@ -94,16 +94,48 @@ static intptr_t lazy_write(void *ctx, const uint8_t *buf, size_t len)
     return c->pos >= c->hi ? -EALREADY_ : 0;
 }
 
+/* the history of access point p (its wlen bytes, from the points file of s) into win, checked against its CRC-32: 0 or -errno (-EBADMSG: damaged) */
+static intptr_t point_history(const ArcSource *s, const ArcPoint *p, uint8_t *win)
+{
+    intptr_t r = os_lseek(s->points_fd, (int64_t)p->win_off, 0);
+    for (uint32_t got = 0; r >= 0 && got < p->wlen;) {
+        r = sys_read_retry(s->points_fd, win + got, p->wlen - got);
+        if (r == 0) r = -EIO;
+        if (r > 0) got += (uint32_t)r;
+    }
+    return r < 0 ? r : ~crc32_update(0xFFFFFFFFu, win, p->wlen) == p->wcrc ? 0 : -EBADMSG;
+}
+
+/* the last access point at or before off (NULL: decode from the start) */
+static const ArcPoint *point_before(const ArcSource *s, uint64_t off)
+{
+    const ArcPoint *best = nullptr;
+    for (uint32_t i = 0; i < s->npoints && s->points[i].out <= off; i++) best = &s->points[i];
+    return best;
+}
+
 static intptr_t lazy_copy(const ArcSource *s, FdTee *t, uint64_t off, uint64_t size)
 {
     if (!size) return 0;
-    if (off + size > s->lazy_max) return -EFBIG;                               /* too far into the stream to decode here: unpack the archive */
+    const ArcPoint *p = point_before(s, off);
+    uint64_t from = p ? p->out : 0;
+    if (off + size - from > s->lazy_max) return -EFBIG;                        /* too far from where decoding can start: unpack the archive */
     ArcDecodeFn decode = arc_decoder_of(s->type);
     if (!decode) return -EINVAL;
-    LazyCut c = {t, 0, off, off + size};
+    LazyCut c = {t, from, off, off + size};
     CodecSink sink = {lazy_write, &c};
     CodecResult res;
-    intptr_t r = decode(s->map, s->map_len, off + size, &sink, &res);
+    intptr_t r;
+    if (p) {                                                                   /* gzip from its access point: the stored history first */
+        uint8_t *win = mem_alloc(32768);
+        if (!win) return -ENOMEM;
+        r = point_history(s, p, win);
+        InflateAt at = {p->in_bit, p->out, win, p->wlen};
+        if (!r) r = gzip_resume(s->map, s->map_len, &at, off + size - from, &sink, &res);
+        mem_free(win);
+    } else {
+        r = decode(s->map, s->map_len, off + size, &sink, &res);
+    }
     if (c.pos >= c.hi && (r == 0 || r == -EALREADY_ || r == -EFBIG)) return 0;   /* the member is out (the cap at its end may say -EFBIG) */
     return r < 0 && r != -EALREADY_ ? r : -EINVAL;                                /* the stream ends before the member does */
 }

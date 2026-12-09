@@ -7,7 +7,7 @@
 - **Structs (`.struct`)**: 16
 - **OOP Classes (`CLASS_BEGIN`)**: 25
 - **Vtable Contracts (`VTBL_*`)**: 3
-- **Exported `.global` Symbols**: 825
+- **Exported `.global` Symbols**: 833
 
 ## Structs (`include/*.inc`)
 
@@ -416,8 +416,11 @@
   - `arc_ar_plausible` — `bool arc_ar_plausible(const uint8_t *h, size_t n)`
 - **`src/fs/arc_cache.c`**
   - `arc_lazy_budget` — `uint64_t arc_lazy_budget(int type)`
+  - `arc_cache_key` — `int arc_cache_key(const char *path, ArcCacheKey *h, void **map, uint64_t *len)`
+  - `arc_cache_path` — `bool arc_cache_path(const ArcCacheKey *h, const char *ext, char *out, bool make)`
   - `arc_cache_store` — `int arc_cache_store(const char *path, const ArcSource *s, const ArcIndex *x, const ArcParseInfo *info)`
   - `arc_cache_load` — `int arc_cache_load(const char *path, int type, ArcSource *s, ArcIndex *x, ArcParseInfo *info)`
+  - `arc_points_load` — `void arc_points_load(const ArcCacheKey *k, int type, ArcSource *s)`
 - **`src/fs/arc_cpio.c`**
   - `arc_cpio_parse` — `int arc_cpio_parse(ArcIndex *x, const uint8_t *data, uint64_t len, ArcParseInfo *info)`
 - **`src/fs/arc_cpio_hdr.c`**
@@ -473,6 +476,8 @@
 - **`src/fs/arc_path.c`**
   - `arc_dest_parent` — `intptr_t arc_dest_parent(int root, const char *rel, bool create, const char **leaf)`
   - `arc_link_safe` — `bool arc_link_safe(const char *rel, const char *target)`
+- **`src/fs/arc_points.c`**
+  - `arc_points_gzip` — `intptr_t arc_points_gzip(const char *path, const void *src, uint64_t len, uint64_t max_out, const CodecSink *sink, CodecResult *res)`
 - **`src/fs/arc_preview.c`**
   - `arc_preview_try` — `int arc_preview_try(const char *path, char *out, int max_len)`
   - `arc_summary_try` — `int arc_summary_try(const char *path, char *info, int icap, char *facts, int fcap)`
@@ -651,6 +656,8 @@
   - `git_branch` — `const char *git_branch(DirModel *dm)`
 - **`src/fs/gzip_dec.c`**
   - `gzip_decode` — `intptr_t gzip_decode(const void *src, uint64_t src_len, uint64_t max_out, const CodecSink *sink, CodecResult *res)`
+  - `gzip_decode_points` — `intptr_t gzip_decode_points(const void *src, uint64_t src_len, uint64_t max_out, const CodecSink *sink, CodecResult *res, const InflatePoints *pts)`
+  - `gzip_resume` — `intptr_t gzip_resume(const void *src, uint64_t src_len, const InflateAt *at, uint64_t max_out, const CodecSink *sink, CodecResult *res)`
 - **`src/fs/huff_len.c`**
   - `huff_lengths` — `void huff_lengths(uint32_t *freq, uint32_t n, uint8_t *len, uint32_t max_bits)`
 - **`src/fs/img_bmp.c`**
@@ -687,6 +694,8 @@
   - `inflate_zlib` — `int64_t inflate_zlib(const void *src, uint64_t src_len, void *dst, uint64_t dst_cap)`
 - **`src/fs/inflate_stream.c`**
   - `inflate_stream` — `intptr_t inflate_stream(const void *src, uint64_t src_len, uint32_t flags, uint64_t max_out, const CodecSink *sink, CodecResult *res)`
+  - `inflate_stream_points` — `intptr_t inflate_stream_points(const void *src, uint64_t src_len, uint64_t max_out, const CodecSink *sink, CodecResult *res, const InflatePoints *pts)`
+  - `inflate_resume` — `intptr_t inflate_resume(const void *src, uint64_t src_len, const InflateAt *at, uint64_t max_out, const CodecSink *sink, CodecResult *res)`
 - **`src/fs/lzma2_dec.c`**
   - `xz_out_deliver` — `int xz_out_deliver(XzOut *o, const uint8_t *p, size_t n)`
   - `lzma_ring_flush` — `int lzma_ring_flush(Lzma *z, XzOut *o)`

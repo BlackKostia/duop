@@ -13,7 +13,16 @@
 #define ARC_CACHE_MIN (2ull << 20)            /* archives unpacking to less are opened again quickly: not stored */
 #define ARC_CACHE_MAX_FILE (32ull << 20)      /* a larger index (~ 300 000 members) is not stored */
 
+#define ARC_POINTS_MAX 512u                   /* access points kept per archive (16 MiB of history at most) */
+
+typedef struct ArcCacheKey {                  /* what identifies the state of an archive file */
+    uint64_t dev, ino;
+    int64_t size, mtime;
+    uint32_t nsec, head, tail;                /* head / tail: CRC-32 of the first and the last 64 KiB */
+} ArcCacheKey;
+
 extern uint64_t g_arc_lazy_cap;               /* 0: the per-codec budgets; else at most this many bytes decoded for a lazy member (the app sets a quarter of arc_open_max_mb) */
+extern uint64_t g_arc_point_step;             /* unpacked bytes between two access points at first (0: 1 MiB); doubled whenever ARC_POINTS_MAX is reached */
 
 /* bytes of the unpacked stream a lazy source may decode in the UI process to reach the end of a member: gzip, xz, lzma, cpio and rpm payloads, 7z 128 MiB,
  * zstd 512 MiB, bzip2 16 MiB (about a second each), capped by g_arc_lazy_cap */
@@ -24,3 +33,31 @@ int arc_cache_store(const char *path, const ArcSource *s, const ArcIndex *x, con
 /* 1: a cache of the archive at path (of ARC_* type) matched: x holds the finished index (initialised by the caller), info the parse report and s a lazy source
  * (arc_source_close frees it); 0: no usable cache (missing, stale, damaged), s and x untouched; -errno: the archive itself cannot be read */
 int arc_cache_load(const char *path, int type, ArcSource *s, ArcIndex *x, ArcParseInfo *info);
+
+/* the archive at path mapped read-only (*map, *len) and its key: 0, or -errno (not a regular non-empty file, cannot be read) */
+int arc_cache_key(const char *path, ArcCacheKey *k, void **map, uint64_t *len);
+/* the cache file of key k with extension ext (".idx", ".cpt") into out (PATH_MAX); make: create the folders on the way (0700). false without a usable home */
+bool arc_cache_path(const ArcCacheKey *k, const char *ext, char *out, bool make);
+
+/* ---- access points (src/fs/arc_points.c): the background open of a .tar.gz / .gz decodes through arc_points_gzip, which keeps an access point every
+ * g_arc_point_step unpacked bytes (the bit position, the output position and its 32 KiB history) and stores them beside the index (".cpt", same key,
+ * CRC-32 per history and over the table). A lazy source of that archive then decodes a member from the last point before it (gzip_resume) instead of
+ * from the start of the stream, so the budget bounds only the member's own size plus one step. ---- */
+/* as gzip_decode (same arguments and result) on the archive at path, mapped at src; on success the points are stored (best effort) */
+intptr_t arc_points_gzip(const char *path, const void *src, uint64_t len, uint64_t max_out, const CodecSink *sink, CodecResult *res);
+/* the stored points of the archive with key k (of ARC_* type) into the lazy source s (points, npoints, points_fd), when they match and the table is sound
+ * (ascending points inside the archive and the unpacked stream, histories inside the file): else s stays as it is (arc_cache.c) */
+void arc_points_load(const ArcCacheKey *k, int type, ArcSource *s);
+
+#define ARC_PTS_MAGIC "DUOPACP"
+#define ARC_PTS_VERSION 1u
+typedef struct ArcPtsHdr {                    /* the head of a ".cpt" file: the ArcPoint table and the histories follow */
+    char magic[8];
+    uint32_t version, pad;
+    uint64_t dev, ino;
+    int64_t size, mtime;
+    uint32_t nsec, head, tail, count;
+    uint64_t step;
+    uint32_t table_crc, header_crc;           /* the table; the 72 bytes before header_crc */
+} ArcPtsHdr;
+_Static_assert(sizeof(ArcPtsHdr) == 80, "the points header is 80 bytes");

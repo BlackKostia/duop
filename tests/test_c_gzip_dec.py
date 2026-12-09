@@ -154,7 +154,7 @@ MUTANTS = [
     ("fname loop", "for (uint32_t f = FNAME; f <= FCOMMENT; f <<= 1)", "for (uint32_t f = FNAME; f <= FNAME; f <<= 1)"),
     ("hcrc check", "if (want != got) return -EBADMSG;", ""),
     ("next member", "if (members && (src_len - pos < 2", "if (!members && (src_len - pos < 2"),
-    ("max_out budget", "max_out - produced", "max_out"),
+    ("max_out budget", "uint64_t room = max_out - produced;", "uint64_t room = max_out;"),
     ("consumed", "res->consumed = pos;", "res->consumed = tpos;"),
 ]
 

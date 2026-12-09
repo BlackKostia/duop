@@ -9,7 +9,7 @@ AC3 a damaged cache - any byte of the header, an item, a name or the checksum fl
     is a miss, never a fault; the next store replaces it; a cache folder that cannot be made is a store error, nothing more
 AC3b crafted caches that pass the checksums (names outside the arena, no NUL, a name that normalises to nothing, a member past the stream)
 AC4 the lazy budget: members ending past it are -EFBIG (the virtual folder unpacks the archive then), members before it are read; the budgets per codec
-AC5 qemu-aarch64 stores and loads the same
+AC5 qemu-aarch64 stores and loads the same;  AC7 the access points of a .tar.gz (tests below)
 AC6 mutation check (tests/arccache_mut.py)
 """
 
@@ -173,6 +173,37 @@ def test_budget(exe: Path, arcs: dict[str, Path], cache: Path) -> None:
           "the others read")
 
 
+def test_points(exe: Path, arcs: dict[str, Path], cache: Path) -> None:
+    """AC7: the access points of the first open let a lazy member decode from the last point before it"""
+    p = arcs["a.tar.gz"]
+    cap = 3 * MIB // 2
+    out = run(exe, f"S 262144\nP {p}\nO {p}\nC {cap}\nL {p}\n", cache)
+    assert out[0].startswith("P r=0 ") and out[2].startswith("L r=1 "), out[:3]
+    xs = [ln for ln in out if ln.startswith("X ")]
+    assert xs and all(x.startswith("X r=0 ") for x in xs), xs
+    full = run(exe, f"F {p}\n", cache)
+    assert same_listing(out[2:], full), "members read through the points equal the full open"
+    cpt = [f for f in (cache / "duop" / "arcidx").glob("*.cpt")]
+    assert len(cpt) == 1 and oct(cpt[0].stat().st_mode & 0o777) == "0o600", cpt
+    good = cpt[0].read_bytes()
+    count = struct.unpack_from("<I", good, 60)[0]
+    hist = 80 + 32 * count
+    for pos, expect in ((hist + 5, "X r=-74 "), (90, "X r=-27 "), (3, "X r=-27 ")):   # a history byte: -EBADMSG; the table or the header: no points
+        cpt[0].write_bytes(good[:pos] + bytes([good[pos] ^ 1]) + good[pos + 1:])
+        xs = [ln for ln in run(exe, f"C {cap}\nL {p}\n", cache) if ln.startswith("X ")]
+        assert any(x.startswith(expect) for x in xs), (pos, xs)
+    out = run(exe, f"S 4096\nP {p}\nC {cap}\nL {p}\n", cache)                 # ~830 points: thinned to every other one, the step doubled
+    assert same_listing(out[1:], full), "thinned points read the same bytes"
+    cpt[0].unlink()
+    xs = [ln for ln in run(exe, f"C {cap}\nL {p}\n", cache) if ln.startswith("X ")]
+    assert any(x.startswith("X r=-27 ") for x in xs), "without points the far members are past the budget again"
+    g = arcs["one.bin.gz"]
+    out = run(exe, f"S 262144\nP {g}\nO {g}\nC {cap}\nL {g}\n", cache)
+    assert out[2].startswith("L r=1 ") and any(ln.startswith("X r=-27 ") for ln in out), "a single 3 MiB member stays past a 1.5 MiB budget"
+    print(f"[PASS] AC7. access points (every 256 KiB): every member of a lazy .tar.gz reads within a 1.5 MiB budget; a damaged history is -EBADMSG, "
+          f"a damaged table or header or no points file falls back to decoding from the start ({count} points)")
+
+
 def main() -> None:
     with H.workdir() as d:
         w = Path(d).resolve()
@@ -184,6 +215,7 @@ def main() -> None:
         test_damage(exe, arcs, cache)
         test_crafted(exe, arcs, cache)
         test_budget(exe, arcs, cache)
+        test_points(exe, arcs, cache)
         if H.available("aarch64"):
             a64, c64 = build(w / "a64", "aarch64"), w / "cache64"
             script = "".join(f"O {p}\nL {p}\n" for n, p in arcs.items() if n in ("a.tar.gz", "a.tar.xz", "one.bin.bz2"))

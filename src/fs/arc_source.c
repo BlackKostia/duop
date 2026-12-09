@@ -143,6 +143,10 @@ int arc_source_open_max(ArcSource *s, const char *path, int type, uint64_t max_u
 void arc_source_close(ArcSource *s)
 {
     if (s->map) os_munmap(s->map, (size_t)s->map_len);
+    if (s->points) {
+        mem_free(s->points);
+        (void)os_close(s->points_fd);                                          /* fault-checked: read-only */
+    }
     mem_zero(s, sizeof *s);
 }
 

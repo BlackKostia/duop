@@ -315,7 +315,7 @@ def test_aarch64(x86: Path, work: Path, smp: list[tuple[bytes, bytes]]) -> None:
 # Equivalent, not listed: dropping "if (!all[256]) return -EINVAL;" - a block without an end-of-block code can only end by running out of
 # input, which is -EINVAL as well; the check is kept for the early, zlib-compatible verdict.
 MUTANTS = [
-    ("distance vs start", "if (dist > st->flushed + st->wpos)", "if (dist > st->flushed + st->wpos + 1)"),
+    ("distance vs start", "if (dist > st->flushed + st->wpos - st->wstart - st->floor)", "if (dist > st->flushed + st->wpos - st->wstart - st->floor + 1)"),
     ("truncation check", "st->bitcnt < st->virt * 8", "st->bitcnt < st->virt * 8 - 8"),
     ("limit clamp", "n = (uint32_t)(st->max_out - st->flushed);", "n = (uint32_t)(st->max_out - st->flushed + 1);"),
     ("flush at wrap", "if (st->wpos == WSIZE)", "if (st->wpos == WSIZE - 1)"),

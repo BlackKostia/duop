@@ -3,7 +3,9 @@
  * The UI created an unlinked temporary file and handed its descriptor to the forked worker (job->count); the worker decodes the archive
  * (job->src_dir, of ARC_* type job->join_dst) into it, publishes every byte unpacked as progress and stops at the cancel flag of the
  * shared page, at the size limit (g_arc_open_max: -EFBIG) or at a write error (-ENOSPC ...). The UI maps the file afterwards
- * (arc_enter_finish). The total is unknown while decoding (no decoder tells it up front), so only done_bytes moves. */
+ * (arc_enter_finish). The total is unknown while decoding (no decoder tells it up front), so only done_bytes moves. A .tar.gz / .gz is decoded through
+ * arc_points_gzip, which also stores its access points beside the index cache. */
+#include "duop_arccache.h"
 #include "duop_arclimits.h"
 #include "duop_arcvfs.h"
 #include "duop_pal.h"
@@ -41,7 +43,9 @@ intptr_t arc_open_decode(const TaskJob *job, TaskShared *shm)
     TryFrame f;
     volatile intptr_t rc = -EIO;
     if (os_try_begin(&f) == 0) {                                              /* the file may be cut short under the mapping */
-        rc = decode(m, len, g_arc_open_max, &sink, &res);
+        uint64_t cap = g_arc_open_max;
+        rc = type == ARC_TGZ || type == ARC_GZ ? arc_points_gzip(job->src_dir, m, len, cap, &sink, &res)   /* + the access points (arc_points.c) */
+                                               : decode(m, len, cap, &sink, &res);
         os_try_end(&f);
     }
     os_munmap(m, (size_t)len);

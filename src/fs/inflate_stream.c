@@ -29,7 +29,10 @@ typedef struct {
     uint32_t bitcnt;                /* bits held in bitbuf; bits above it may already hold the next real bytes */
     uint32_t virt;                  /* zero bytes fed after the end of the input (a symbol that used them means truncation) */
     uint32_t wpos;
+    uint32_t wstart;                /* bytes at the start of this lap of the ring delivered already (a resume: the history before its point) */
     bool d64;
+    const InflatePoints *pts;       /* the access-point hook (inflate_stream_points), NULL otherwise */
+    uint64_t floor;                 /* the first output position a distance may reach (a resume: its point minus its history) */
     uint64_t flushed, max_out;      /* bytes delivered; flushed <= max_out always */
     const CodecSink *sink;
     Code lit, dist;
@@ -73,19 +76,19 @@ static inline bool overran(const Inf *st) { return st->virt && st->bitcnt < st->
 /* delivers win[0, wpos) (at most up to max_out) and starts the next lap of the ring */
 static intptr_t flush(Inf *st)
 {
-    uint32_t n = st->wpos;
+    uint32_t n = st->wpos - st->wstart;
     bool over = false;
     if (st->max_out - st->flushed < n) {
         n = (uint32_t)(st->max_out - st->flushed);
         over = true;
     }
     if (n) {
-        intptr_t r = st->sink->write(st->sink->ctx, st->win, n);
+        intptr_t r = st->sink->write(st->sink->ctx, st->win + st->wstart, n);
         if (r < 0) return r;
         st->flushed += n;
     }
     if (over) return -EFBIG;
-    st->wpos = 0;
+    st->wpos = st->wstart = 0;
     return 0;
 }
 
@@ -198,7 +201,7 @@ static intptr_t block_huff(Inf *st)
         if (d < 0 || (uint32_t)d >= ndist) return -EINVAL;
         uint32_t dist = dist_base[d] + (dist_ext[d] ? take(st, dist_ext[d]) : 0);
         if (overran(st)) return -EINVAL;
-        if (dist > st->flushed + st->wpos) return -EINVAL;                     /* before the first byte (a code cannot reach beyond the window) */
+        if (dist > st->flushed + st->wpos - st->wstart - st->floor) return -EINVAL;   /* before the first byte or the history (never beyond the window) */
         intptr_t r = copy_match(st, dist, len);
         if (r) return r;
     }
@@ -301,6 +304,9 @@ static intptr_t inflate_blocks(Inf *st)
 {
     bool last;
     do {
+        uint64_t out = st->flushed + st->wpos - st->wstart;
+        if (st->pts && out && !st->virt)                                       /* a block boundary: where decoding can start again */
+            st->pts->fn(st->pts->ctx, (uint64_t)(st->src - st->base) * 8 - st->bitcnt, out, st->win, (uint32_t)(out & WMASK), out < 32768 ? (uint32_t)out : 32768);
         refill(st);
         last = take(st, 1) != 0;
         uint32_t type = take(st, 2);
@@ -320,21 +326,28 @@ static intptr_t inflate_blocks(Inf *st)
     return flush(st);
 }
 
-intptr_t inflate_stream(const void *src, uint64_t src_len, uint32_t flags, uint64_t max_out, const CodecSink *sink, CodecResult *res)
+static Inf *inf_new(const void *src, uint64_t src_len, uint64_t max_out, const CodecSink *sink)
 {
-    res->consumed = res->produced = 0;
     Inf *st = mem_alloc(sizeof *st);
-    if (!st) return -ENOMEM;
+    if (!st) return nullptr;
     st->src = st->base = src;
     st->src_end = (const uint8_t *)src + src_len;
     st->bitbuf = 0;
-    st->bitcnt = st->virt = st->wpos = 0;
-    st->d64 = flags & INFLATE_DEFLATE64;
+    st->bitcnt = st->virt = st->wpos = st->wstart = 0;
+    st->d64 = false;
+    st->pts = nullptr;
+    st->floor = 0;
     st->flushed = 0;
     st->max_out = max_out;
     st->sink = sink;
+    return st;
+}
+
+/* the blocks decoded; produced counts from out0; consumed is the end of the stream from base */
+static intptr_t inf_run(Inf *st, uint64_t out0, CodecResult *res)
+{
     intptr_t r = inflate_blocks(st);
-    res->produced = st->flushed;
+    res->produced = st->flushed - out0;
     if (r == 0) {
         int64_t real = (int64_t)(st->bitcnt >> 3) - (int64_t)st->virt;         /* whole unread bytes behind the final block */
         if (real < 0) r = -EINVAL;
@@ -342,4 +355,40 @@ intptr_t inflate_stream(const void *src, uint64_t src_len, uint32_t flags, uint6
     }
     mem_free(st);
     return r;
+}
+
+intptr_t inflate_stream(const void *src, uint64_t src_len, uint32_t flags, uint64_t max_out, const CodecSink *sink, CodecResult *res)
+{
+    res->consumed = res->produced = 0;
+    Inf *st = inf_new(src, src_len, max_out, sink);
+    if (!st) return -ENOMEM;
+    st->d64 = flags & INFLATE_DEFLATE64;
+    return inf_run(st, 0, res);
+}
+
+intptr_t inflate_stream_points(const void *src, uint64_t src_len, uint64_t max_out, const CodecSink *sink, CodecResult *res, const InflatePoints *pts)
+{
+    res->consumed = res->produced = 0;
+    Inf *st = inf_new(src, src_len, max_out, sink);
+    if (!st) return -ENOMEM;
+    st->pts = pts;
+    return inf_run(st, 0, res);
+}
+
+intptr_t inflate_resume(const void *src, uint64_t src_len, const InflateAt *at, uint64_t max_out, const CodecSink *sink, CodecResult *res)
+{
+    res->consumed = res->produced = 0;
+    if (at->in_bit / 8 > src_len || at->wlen > 32768 || at->wlen > at->out) return -EINVAL;
+    Inf *st = inf_new(src, src_len, max_out > UINT64_MAX - at->out ? UINT64_MAX : at->out + max_out, sink);
+    if (!st) return -ENOMEM;
+    st->src += at->in_bit / 8;
+    st->wpos = st->wstart = (uint32_t)(at->out & WMASK);                       /* the history counts as delivered: output position p stays at win[p & WMASK] */
+    st->flushed = at->out;
+    st->floor = at->out - at->wlen;
+    for (uint32_t i = 0; i < at->wlen; i++) st->win[(at->out - at->wlen + i) & WMASK] = at->win[i];
+    if (at->in_bit & 7) {
+        refill(st);
+        (void)take(st, (uint32_t)(at->in_bit & 7));
+    }
+    return inf_run(st, at->out, res);
 }

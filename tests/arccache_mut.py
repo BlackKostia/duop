@@ -10,7 +10,7 @@ import test_c_arc_cache as T
 from arccache_support import SRCS, build
 
 ROOT = H.ROOT
-CACHE, EXTRACT = "src/fs/arc_cache.c", "src/fs/arc_extract.c"
+CACHE, EXTRACT, POINTS = "src/fs/arc_cache.c", "src/fs/arc_extract.c", "src/fs/arc_points.c"
 MUTANTS = [
     (CACHE, "zstd budget", "ARC_TZST || type == ARC_ZST ? 512ull << 20", "ARC_TZST || type == ARC_ZST ? 256ull << 20"),
     (CACHE, "cap ignored", "return g_arc_lazy_cap && g_arc_lazy_cap < b ? g_arc_lazy_cap : b;", "return b;"),
@@ -29,12 +29,19 @@ MUTANTS = [
     (CACHE, "info lost", "    info->damaged = h.damaged;\n", ""),
     (CACHE, "ulen lost", "    s->len = h.ulen;\n", "    s->len = h.ulen / 2;\n"),
     (EXTRACT, "lazy skip", "uint64_t from = a < c->lo ? c->lo - a : 0,", "uint64_t from = 0,"),
-    (EXTRACT, "lazy budget", "    if (off + size > s->lazy_max) return -EFBIG;", ""),
+    (EXTRACT, "lazy budget", "    if (off + size - from > s->lazy_max) return -EFBIG;", ""),
     (EXTRACT, "short stream", "    return r < 0 && r != -EALREADY_ ? r : -EINVAL;", "    return 0;"),
+    (EXTRACT, "points ignored", "    const ArcPoint *p = point_before(s, off);", "    const ArcPoint *p = nullptr;"),
+    (EXTRACT, "history unchecked", "== p->wcrc ? 0 : -EBADMSG;", "== p->wcrc ? 0 : 0;"),
+    (POINTS, "history misread", "h[i] = ring[(end - valid + i) & 0xFFFFu];", "h[i] = ring[(end + i) & 0xFFFFu];"),
+    (POINTS, "point position", "    p->in_bit = in_bit;\n", "    p->in_bit = in_bit + 8;\n"),
+    (POINTS, "thinning keeps the old", "        c->pt[k] = c->pt[i];\n", "        c->pt[k] = c->pt[k];\n"),
+    (POINTS, "points not renamed", "        if (r >= 0) r = os_renameat2(AT_FDCWD, tmp, AT_FDCWD, path, 0);", "        r = r;"),
+    (CACHE, "points table unchecked", "    if (h->table_crc != crc_of(pt, (size_t)h->count * sizeof(ArcPoint))) return false;\n", ""),
 ]
 # Not listed: the size and count bounds of header_ok (the payload CRC and the size sum refuse the same files), the -EALREADY_ stop of lazy_write (without it
 # the decoder runs to the cap at the member's end and the result is the same), the lazy flag test of the store (the harness stores full opens only).
-CHECKS = ["roundtrip", "key", "damage", "crafted", "budget"]
+CHECKS = ["roundtrip", "key", "damage", "crafted", "budget", "points"]
 
 
 def check(exe: Path, arcs: dict[str, Path], work: Path, name: str) -> bool:
@@ -49,7 +56,7 @@ def check(exe: Path, arcs: dict[str, Path], work: Path, name: str) -> bool:
 
 
 def test_mutants(work: Path, arcs: dict[str, Path]) -> None:
-    texts = {f: (ROOT / f).read_text() for f in (CACHE, EXTRACT)}
+    texts = {f: (ROOT / f).read_text() for f in (CACHE, EXTRACT, POINTS)}
     for f, name, old, _ in MUTANTS:
         assert texts[f].count(old) == 1, f"mutation anchor vanished or not unique: {name}"
     memo, survivors = H.KillMemo(__file__), []

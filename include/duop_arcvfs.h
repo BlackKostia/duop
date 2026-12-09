@@ -12,6 +12,12 @@
                                                The normal open runs in the worker and is limited by arc_open_max_mb (include/duop_arclimits.h) */
 #endif
 
+typedef struct ArcPoint {                   /* an access point of a gzip stream kept beside the index cache (src/fs/arc_points.c) */
+    uint64_t in_bit, out;                   /* where decoding can start: the bit of the packed file, the position of the unpacked stream */
+    uint64_t win_off;                       /* the history (wlen bytes, CRC-32 wcrc) at this offset of the points file */
+    uint32_t wlen, wcrc;
+} ArcPoint;
+
 typedef struct ArcSource {
     const uint8_t *data;                    /* the tar / zip bytes (for .tar.gz: the unpacked tar in an unlinked temporary file); NULL when lazy */
     uint64_t len;                           /* the bytes of data (lazy: of the unpacked stream) */
@@ -19,7 +25,10 @@ typedef struct ArcSource {
     uint64_t map_len;
     int type;                               /* ARC_TAR / ARC_TGZ / ARC_ZIP / ARC_GZ / ARC_TZST / ARC_ZST */
     int64_t mtime;                          /* ARC_GZ: the time in the gzip header (0 when it has none) */
-    uint64_t lazy_max;                      /* > 0: a lazy source from the index cache (duop_arccache.h): members are decoded from map, up to this offset of the stream */
+    uint64_t lazy_max;                      /* > 0: a lazy source from the index cache (duop_arccache.h): members are decoded from map, up to this many bytes of the stream */
+    ArcPoint *points;                       /* lazy gzip: the access points (out ascending; mem_alloc'd), NULL when there are none */
+    uint32_t npoints;
+    int points_fd;                          /* the points file the histories are read from (open while points is set) */
 } ArcSource;
 
 typedef struct ArcVfs {                     /* DirModel.arc_ctx while virtual_mode == 2 */
