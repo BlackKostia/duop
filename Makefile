@@ -116,6 +116,7 @@ C_SRCS := \
 	src/fs/arc_rpm.c \
 	src/fs/arc_zip.c \
 	src/fs/arc_source.c \
+	src/fs/arc_cache.c \
 	src/fs/arc_detect.c \
 	src/fs/arc_extract.c \
 	src/fs/arc_path.c \
@@ -432,6 +433,8 @@ test-serial: $(TARGET)
 	python3 tests/test_c_utf8.py
 	python3 tests/test_c_hash.py
 	python3 tests/test_c_crc_simd.py
+	python3 tests/test_c_arc_cache.py
+	python3 tests/test_arc_cache_ui.py
 	python3 tests/test_c_inflate.py
 	python3 tests/test_c_inflate_stream.py
 	python3 tests/test_c_gzip_dec.py

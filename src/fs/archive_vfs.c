@@ -8,7 +8,12 @@
  * A member whose name says "archive" (a .tar.gz in a .zip, data.tar.xz of a .deb) opens as a nested archive: it is extracted into a folder of
  * its own in the private temp folder under its own name - a real file, so the worker can open it for F5 / unpack - and shown over the outer
  * archive, whose context stays; ".." at its root returns to the outer archive on the member. ARC_NEST_MAX levels at most; the files of a
- * nested archive go with its context, and whatever is still open when the program quits goes with arc_nest_cleanup_all (App_task_shutdown). */
+ * nested archive go with its context, and whatever is still open when the program quits goes with arc_nest_cleanup_all (App_task_shutdown).
+ *
+ * The index of a compressed archive is kept in the cache (arc_cache.c) after it was entered; entering it again with the cache intact maps only the packed file
+ * (a lazy source) and lists at once. A member of a lazy archive that lies past arc_lazy_budget answers ARC_ENTER_NEED_DATA (nested) or -EFBIG (extraction):
+ * the app then unpacks the archive in the worker (arc_materialize_begin, arc_open_bg.c). */
+#include "duop_arccache.h"
 #include "duop_arcvfs.h"
 #include "duop_pal.h"
 #include "duop_string.h"
@@ -219,6 +224,26 @@ int arc_vfs_enter(DirModel *m, ArcVfs *v, const char *path)
     (void)str_copy(v->orig, m->path, PATH_MAX);
     (void)str_copy(v->file, path, PATH_MAX);
     m->arc_ctx = v;
+    if (!v->nested) (void)arc_cache_store(path, &v->src, &v->idx, &v->info);   /* best effort: the next Enter lists at once */
+    arc_populate(m);
+    return v->info.damaged ? 3 : 1;
+}
+
+/* the archive at path (of ARC_* type) entered from its cached index with a lazy source: 1 / 3 (damaged) entered, 0 when there is no usable cache */
+int arc_vfs_enter_cached(DirModel *m, const char *path, int type)
+{
+    ArcVfs *v = mem_alloc(sizeof *v);
+    if (!v) return 0;
+    mem_zero(v, sizeof *v);
+    arc_idx_init(&v->idx);
+    if (arc_cache_load(path, type, &v->src, &v->idx, &v->info) != 1) {
+        mem_free(v);
+        return 0;
+    }
+    arc_free_ctx(m);
+    (void)str_copy(v->orig, m->path, PATH_MAX);
+    (void)str_copy(v->file, path, PATH_MAX);
+    m->arc_ctx = v;
     arc_populate(m);
     return v->info.damaged ? 3 : 1;
 }
@@ -235,6 +260,11 @@ static int arc_open(DirModel *m, const char *name)
     if (type <= 0 || type == ARC_UNSUPPORTED) {
         mem_free(path);
         return type ? 6 : 0;
+    }
+    int c = arc_vfs_enter_cached(m, path, type);                              /* entered before: the cached index, nothing unpacked */
+    if (c) {
+        mem_free(path);
+        return c;
     }
     arc_free_ctx(m);
     ArcVfs *v = mem_alloc(sizeof *v);
@@ -279,7 +309,7 @@ static int nest_extract(const ArcVfs *v, const ArcItem *it, const char *name, ch
     }
     if (fd >= 0 && os_close((int)fd) < 0 && !rc) rc = -EIO;
     if (rc) nest_unlink(path, dir);
-    return rc ? 4 : 0;
+    return !rc ? 0 : rc == -EFBIG && v->src.lazy_max ? ARC_ENTER_NEED_DATA : 4;   /* a lazy outer archive: unpack it first */
 }
 
 /* Enter on a member: a nested archive when its name says so - 1 / 3 entered, 0 not an archive or too deep (shown as a file), 4 unreadable,

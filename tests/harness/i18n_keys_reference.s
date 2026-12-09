@@ -346,6 +346,7 @@ i18n_keys:
     LK arc_edit_unsup, LangStrings.arc_edit_unsup
     LK arc_edit_exists, LangStrings.arc_edit_exists
     LK task_title_arcedit, LangStrings.task_title_arcedit
+    LK arc_ready, LangStrings.arc_ready
     .short 0xFFFF
 .if lk_slots * 8 != LangStrings._size
     .error "i18n_keys: every LangStrings slot needs exactly one key"

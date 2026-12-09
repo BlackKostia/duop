@@ -380,6 +380,7 @@ en_arc_edit_damaged:    .asciz "The archive is damaged: it is not written again,
 en_arc_edit_unsup:      .asciz "The archive holds members that cannot be written back (devices, encrypted or unknown compression)"
 en_arc_edit_exists:     .asciz "That name is already in the archive"
 en_task_title_arcedit:  .asciz "Updating the archive"
+en_arc_ready:           .asciz "The archive is unpacked for reading now: press the key again"
 
 .align 8
 .global lang_en_table
@@ -438,7 +439,7 @@ lang_en_table:
     .quad en_dlg_lbl_archive, en_task_queued, en_err_verify
     .quad en_pack_lbl_level, en_pack_lbl_exclude, en_pack_lvl_store, en_pack_lvl_fast, en_pack_lvl_normal, en_pack_lvl_best
     .quad en_cli_arc_usage, en_cli_arc_unpacked, en_cli_arc_tested, en_cli_arc_test_bad, en_cli_arc_created, en_cli_arc_kept, en_cli_arc_skipped, en_cli_arc_excluded, en_cli_arc_damaged, en_cli_arc_cancelled, en_cli_arc_bad_name, en_cli_arc_bad_option
-    .quad en_arc_edit_title_del, en_arc_edit_msg_del, en_arc_edit_title_ren, en_arc_edit_prm_ren, en_arc_edit_title_add, en_arc_edit_msg_add, en_arc_edit_done, en_arc_edit_kept, en_arc_edit_rofmt, en_arc_edit_nested, en_arc_edit_stale, en_arc_edit_damaged, en_arc_edit_unsup, en_arc_edit_exists, en_task_title_arcedit
+    .quad en_arc_edit_title_del, en_arc_edit_msg_del, en_arc_edit_title_ren, en_arc_edit_prm_ren, en_arc_edit_title_add, en_arc_edit_msg_add, en_arc_edit_done, en_arc_edit_kept, en_arc_edit_rofmt, en_arc_edit_nested, en_arc_edit_stale, en_arc_edit_damaged, en_arc_edit_unsup, en_arc_edit_exists, en_task_title_arcedit, en_arc_ready
 .if (. - lang_en_table) != LangStrings._size
     .error "lang_en_table size does not match LangStrings._size"
 .endif

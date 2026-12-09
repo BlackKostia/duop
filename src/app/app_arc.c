@@ -30,6 +30,10 @@ int arc_entered(App *app, FilePane *ap, int r)
         return 1;
     }
     if (r == ARC_ENTER_BACKGROUND) return 1;                         /* the worker runs: the progress dialog and arc_enter_finish follow */
+    if (r == ARC_ENTER_NEED_DATA) {                                  /* a nested archive in a lazy one, too far in: unpack the outer one first */
+        if (!App_arc_materialize(app, ap)) App_set_status(app, i18n_get()->s[LS_arc_too_big], MSG_WARN);
+        return 1;
+    }
     if (r >= 4) {                                                    /* an archive that cannot be entered: say why instead of opening it as a file */
         const LangStrings *lang = i18n_get();
         App_set_status(app, r == 5 ? lang->s[LS_arc_too_big] : r == 6 ? lang->s[LS_arc_format_unsupported] : lang->s[LS_arc_not_archive], MSG_WARN);

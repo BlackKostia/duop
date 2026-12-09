@@ -15,6 +15,7 @@ OB6 aarch64 (qemu-user) gives the x86_64 output;  OB7 mutation check
 import gzip
 import lzma
 import shutil
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -210,6 +211,7 @@ def test_mutants(w: Path, d: Path) -> None:
 
 
 def main() -> None:
+    os.environ["XDG_CACHE_HOME"] = "/nonexistent/duop-no-cache"         # every open here goes through the worker: no index cache (tests/test_c_arc_cache.py)
     with H.workdir() as t:
         w = Path(t).resolve()
         d = w / "d"

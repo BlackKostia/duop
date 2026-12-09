@@ -82,6 +82,7 @@ int App_arc_enter(App *app, FilePane *ap, const FileEntry *e);
 int App_arc_enter(App *app, FilePane *ap, const FileEntry *e) { (void)app; return fake_arc_enter_model((DirModel *)(uintptr_t)ap->model, e); }
 void task_status_errno(App *app, int64_t neg_errno);
 void task_status_errno(App *app, int64_t neg_errno) { (void)app; (void)neg_errno; }
+bool App_arc_materialize(App *app, FilePane *pane) { (void)app; (void)pane; return false; }   /* index cache (app_arc_open.c): no asm counterpart */
 int fake_arc_extract_entry(DirModel *m, const FileEntry *e, char *out);
 int fake_arc_extract_entry(DirModel *m, const FileEntry *e, char *out)
 {

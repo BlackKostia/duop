@@ -34,7 +34,7 @@ from archive_fixtures import Expect, build_corpus, payload, tar_bytes, zip_bytes
 from test_c_arc_index import normalize
 
 ROOT = H.ROOT
-VFS = ["src/fs/archive_vfs.c", "src/fs/arc_source.c", "src/fs/arc_extract.c"]
+VFS = ["src/fs/archive_vfs.c", "src/fs/arc_source.c", "src/fs/arc_extract.c", "src/fs/arc_cache.c"]
 NEW = ["src/fs/bzip2_dec.c", "src/fs/xz_dec.c", "src/fs/xz_filter.c", "src/fs/lzma_alone.c", "src/fs/lzma2_dec.c", "src/fs/lzma_dec.c", "src/core/hash_crc64.c", "src/fs/zstd_dec.c", "src/fs/zstd_fse.c", "src/fs/zstd_huf.c", "src/fs/zstd_seq.c", "src/core/hash_xxh.c", "src/fs/arc_detect.c", "src/fs/arc_index.c", "src/fs/arc_tar.c", "src/fs/arc_zip.c", "src/fs/gzip_dec.c", "src/fs/inflate_stream.c", "src/fs/archive_parse.c", "src/core/hash.c", *CONTAINERS]
 MODS = ["src/fs/dir_model.c", "src/fs/dir_model_filter.c", "src/fs/dir_model_load.c", "src/fs/dir_model_stream.c", "src/fs/dir_model_stat.c",
         "src/fs/dir_model_select.c", "src/fs/dir_sort.c", "src/fs/dir_sort_radix.c", "src/fs/dir_cache.c", "src/fs/dir_search.c",

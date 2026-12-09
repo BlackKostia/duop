@@ -147,6 +147,8 @@ def main() -> int:
     CHILD_ENV["DUOP_TEST_JOBS"] = "2"                                             # unified cap: total workers * 2 <= host threads
     state = Path(tempfile.mkdtemp(prefix="duop-test-state-"))                    # the journal of operations of the tests (src/fs/ops_log.c) stays
     CHILD_ENV["XDG_STATE_HOME"] = str(state)                                      # out of the user's ~/.local/state/duop/ops.log
+    CHILD_ENV["XDG_CACHE_HOME"] = str(state / "cache")                            # and the archive index cache out of ~/.cache/duop (src/fs/arc_cache.c)
+    CHILD_ENV["DUOP_TEST_CACHE_SET"] = "1"
     atexit.register(shutil.rmtree, state, True)
     t_start, failed, durations = time.monotonic(), [], {}
     total_workers = 1 if args.serial else max(1, args.jobs)

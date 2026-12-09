@@ -72,6 +72,42 @@ static intptr_t zip_data(const ArcSource *s, const ArcItem *it, const uint8_t **
     return 0;
 }
 
+/* a member of a lazy source (duop_arccache.h): the stream decoded from its start, the bytes before the member skipped, the member's bytes handed to the tee,
+ * the decoder stopped as soon as they are all out (-EALREADY_ from the sink is that stop) */
+enum { EALREADY_ = 114 };                                                       /* Linux EALREADY: only the sink's own stop signal here */
+
+typedef struct {
+    FdTee *t;
+    uint64_t pos, lo, hi;
+} LazyCut;
+
+static intptr_t lazy_write(void *ctx, const uint8_t *buf, size_t len)
+{
+    LazyCut *c = ctx;
+    uint64_t a = c->pos;
+    c->pos += len;
+    if (c->pos > c->lo && a < c->hi) {
+        uint64_t from = a < c->lo ? c->lo - a : 0, to = c->pos > c->hi ? c->hi - a : len;
+        intptr_t r = tee_write(c->t, buf + from, (size_t)(to - from));
+        if (r) return r;
+    }
+    return c->pos >= c->hi ? -EALREADY_ : 0;
+}
+
+static intptr_t lazy_copy(const ArcSource *s, FdTee *t, uint64_t off, uint64_t size)
+{
+    if (!size) return 0;
+    if (off + size > s->lazy_max) return -EFBIG;                               /* too far into the stream to decode here: unpack the archive */
+    ArcDecodeFn decode = arc_decoder_of(s->type);
+    if (!decode) return -EINVAL;
+    LazyCut c = {t, 0, off, off + size};
+    CodecSink sink = {lazy_write, &c};
+    CodecResult res;
+    intptr_t r = decode(s->map, s->map_len, off + size, &sink, &res);
+    if (c.pos >= c.hi && (r == 0 || r == -EALREADY_ || r == -EFBIG)) return 0;   /* the member is out (the cap at its end may say -EFBIG) */
+    return r < 0 && r != -EALREADY_ ? r : -EINVAL;                                /* the stream ends before the member does */
+}
+
 intptr_t arc_extract_to(const ArcSource *s, const ArcItem *it, int fd, ArcXfer *x)
 {
     if (x) x->sink_err = 0;
@@ -83,7 +119,7 @@ intptr_t arc_extract_to(const ArcSource *s, const ArcItem *it, int fd, ArcXfer *
     if (s->type != ARC_ZIP) {                                                  /* tar: the bytes in place */
         if (it->method) return -EOPNOTSUPP;                                    /* 7z: a folder that could not be decoded */
         if (it->off > s->len || it->size > s->len - it->off) return -EINVAL;
-        intptr_t c = tee_copy(&t, s->data + it->off, it->size);
+        intptr_t c = s->lazy_max ? lazy_copy(s, &t, it->off, it->size) : tee_copy(&t, s->data + it->off, it->size);
         return !c && (it->flags & ARC_F_CRC) && ~t.crc != it->crc32 ? -EBADMSG : c;
     }
     const uint8_t *p;

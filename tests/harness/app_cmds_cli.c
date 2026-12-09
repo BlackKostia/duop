@@ -134,6 +134,7 @@ void App_cmd_unpack(App *app) { (void)app; sc_put("call App_cmd_unpack\n"); }
 void App_cmd_arc_delete(App *app) { (void)app; sc_put("call App_cmd_arc_delete\n"); }      /* archive editing: no asm counterpart */
 void App_cmd_arc_rename(App *app) { (void)app; sc_put("call App_cmd_arc_rename\n"); }
 void App_cmd_arc_add(App *app) { (void)app; sc_put("call App_cmd_arc_add\n"); }
+bool App_arc_materialize(App *app, FilePane *pane) { (void)app; (void)pane; return false; }   /* index cache (app_arc_open.c): no asm counterpart, silent */
 
 #define FilePane_get_selected_entry fake_FilePane_get_selected_entry
 #define DirModel_entry_name fake_DirModel_entry_name

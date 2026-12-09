@@ -25,6 +25,7 @@ int arc_entered(App *app, FilePane *pane, int r);             /* the pane / stat
 /* app_arc_open.c: compressed archives are unpacked by a worker (TASK_OP_ARCOPEN) while the UI keeps running */
 int App_arc_enter(App *app, FilePane *pane, const struct FileEntry *ent);   /* arc_enter_model, or ARC_ENTER_BACKGROUND once the worker runs: App_arc_open_done follows */
 void App_arc_open_done(App *app, int64_t result);                           /* the worker was reaped: enter the archive, or say why not */
+bool App_arc_materialize(App *app, FilePane *pane);                        /* a lazy archive (cached index) unpacked in the worker for a member too far in: false when the pane's archive is not lazy */
 void App_arc_limits_init(void);                                             /* arc_open_max_mb, arc_mem_limit_mb and arc_bomb_ratio of duoprc, once */
 
 /* app_view.c */

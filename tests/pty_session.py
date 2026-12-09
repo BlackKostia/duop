@@ -11,6 +11,23 @@ import termios
 import time
 
 
+def _private_cache() -> None:
+    """duop keeps archive indexes in $XDG_CACHE_HOME/duop (src/fs/arc_cache.c): a test process gets its own empty one (removed at exit), never the
+    user's ~/.cache; tests/run_tests.py and tests/c_harness.py choose it the same way (DUOP_TEST_CACHE_SET marks it chosen)."""
+    if os.environ.get("DUOP_TEST_CACHE_SET"):
+        return
+    import atexit
+    import shutil
+    import tempfile
+    d = tempfile.mkdtemp(prefix="duop-xdgcache-")
+    os.environ["XDG_CACHE_HOME"] = d
+    os.environ["DUOP_TEST_CACHE_SET"] = "1"
+    atexit.register(shutil.rmtree, d, True)
+
+
+_private_cache()
+
+
 class VtScreen:
     """The cell grid of the virtual terminal: colours, cursor and the text accessors the tests assert on."""
 

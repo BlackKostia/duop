@@ -23,7 +23,7 @@ ROOT = H.ROOT
 SRC = "src/ui/status_bar.c"
 REFS = ["tests/harness/status_bar_reference.s", "tests/harness/status_bar_render_reference.s"]
 MODS = ["src/fs/dir_model.c", "src/fs/dir_model_filter.c", "src/fs/dir_model_load.c", "src/fs/dir_model_stream.c", "src/fs/dir_model_stat.c",
-        "src/fs/dir_model_select.c", "src/fs/dir_sort.c", "src/fs/dir_sort_radix.c", "src/fs/dir_cache.c", "src/fs/archive_vfs.c",
+        "src/fs/dir_model_select.c", "src/fs/dir_sort.c", "src/fs/dir_sort_radix.c", "src/fs/dir_cache.c", "src/fs/archive_vfs.c", "src/fs/arc_cache.c",
         "src/fs/archive_parse.c", "src/fs/inflate.c", "src/core/oop_rt.c", "src/tui/screen.c", "src/tui/screen_buffer.c",
         "src/tui/screen_text.c", "src/tui/screen_rect.c", "src/core/string_format.c", "src/core/string_datetime.c", "src/core/tmpfile.c"]
 CORE = ["src/core/string.c", "src/core/string_path.c", "src/core/utf8.c", "src/core/memory.c", "src/core/syscall.c", "src/core/try_rt.c",

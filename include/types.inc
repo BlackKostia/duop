@@ -270,5 +270,6 @@ LangStrings.arc_edit_damaged: .space 8
 LangStrings.arc_edit_unsup:   .space 8
 LangStrings.arc_edit_exists:  .space 8
 LangStrings.task_title_arcedit: .space 8
+LangStrings.arc_ready:        .space 8
 LangStrings._size:
 .section .text

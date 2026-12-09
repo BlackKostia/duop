@@ -13,12 +13,13 @@
 #endif
 
 typedef struct ArcSource {
-    const uint8_t *data;                    /* the tar / zip bytes (for .tar.gz: the unpacked tar in an unlinked temporary file) */
-    uint64_t len;
-    void *map;                              /* what to os_munmap, and its length */
+    const uint8_t *data;                    /* the tar / zip bytes (for .tar.gz: the unpacked tar in an unlinked temporary file); NULL when lazy */
+    uint64_t len;                           /* the bytes of data (lazy: of the unpacked stream) */
+    void *map;                              /* what to os_munmap, and its length (lazy: the packed archive) */
     uint64_t map_len;
     int type;                               /* ARC_TAR / ARC_TGZ / ARC_ZIP / ARC_GZ / ARC_TZST / ARC_ZST */
     int64_t mtime;                          /* ARC_GZ: the time in the gzip header (0 when it has none) */
+    uint64_t lazy_max;                      /* > 0: a lazy source from the index cache (duop_arccache.h): members are decoded from map, up to this offset of the stream */
 } ArcSource;
 
 typedef struct ArcVfs {                     /* DirModel.arc_ctx while virtual_mode == 2 */
@@ -62,6 +63,7 @@ intptr_t arc_extract_to(const ArcSource *s, const ArcItem *it, int fd, ArcXfer *
 intptr_t arc_extract_item(const ArcSource *s, const ArcItem *it, int fd);
 /* indexes v->src (already open) and makes v the archive of m's pane: 1, 3 (damaged: what was readable is listed), or 4 / 5 (unreadable / too many members) with v freed */
 int arc_vfs_enter(DirModel *m, ArcVfs *v, const char *path);
+int arc_vfs_enter_cached(DirModel *m, const char *path, int type);    /* entered from the index cache (a lazy source): 1 / 3, or 0 without a usable cache */
 
 /* The anonymous scratch file an archive is unpacked into (arc_temp.c): in $TMPDIR, the archive's folder or the private /tmp folder, the first with `need` bytes free
  * (the roomiest when none has): the descriptor, or -errno. It has no name (O_TMPFILE, else created and unlinked); the descriptor is close-on-exec. */
@@ -71,6 +73,7 @@ intptr_t arc_temp_open(const char *archive, uint64_t need);
  * worker (TASK_OP_ARCOPEN: job->src_dir = the archive, job->count = the descriptor, job->join_dst = the type) unpacks into it with progress and
  * Esc, and arc_enter_finish maps the result and enters the archive. A crash of either process leaves no file behind. ---- */
 #define ARC_ENTER_BACKGROUND 7                                         /* arc_enter_begin: start the worker, then arc_enter_finish */
+#define ARC_ENTER_NEED_DATA 8                                          /* a member of a lazy archive (index from the cache) lies too far in: arc_materialize_begin */
 typedef struct ArcOpening {
     int fd;                                                            /* the temporary file (-1: none) */
     int type;                                                          /* ARC_* of the archive */
@@ -83,6 +86,11 @@ int arc_enter_begin(DirModel *m, const FileEntry *ent, ArcOpening *o);
 /* the worker's result (0, -ECANCELED, -EFBIG, -ENOSPC ...) -> 1 / 3 entered, 5 too large, 4 not readable, 0 the pane left the folder meanwhile, or the -errno to report; closes o->fd */
 int arc_enter_finish(DirModel *m, ArcOpening *o, int64_t result);
 void arc_opening_abort(ArcOpening *o);                                 /* the worker could not start: close the temporary file */
+/* the pane shows a lazy archive: o prepared to unpack it in the worker as arc_enter_begin does (ARC_ENTER_BACKGROUND), 0 when its archive is not lazy, or -errno */
+int arc_materialize_begin(DirModel *m, ArcOpening *o);
+/* the worker's result for arc_materialize_begin: the pane's archive gets the unpacked data (same index and folder) - 1, 0 when the pane shows something else,
+ * 4 when the data does not match the index, 5 / 4 / -errno as arc_enter_finish; closes o->fd */
+int arc_materialize_finish(DirModel *m, ArcOpening *o, int64_t result);
 intptr_t arc_open_decode(const TaskJob *job, TaskShared *shm);          /* the worker's side: unpack job->src_dir into the descriptor job->count; 0 or -errno */
 
 const char *arc_vfs_sub(const DirModel *m);   /* the folder of a model in virtual_mode 2 */

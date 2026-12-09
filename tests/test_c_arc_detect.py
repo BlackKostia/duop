@@ -282,7 +282,7 @@ def test_mutants(work: Path) -> None:
         H.parallel([job(i, *m) for i, m in enumerate(MUTANTS)])
     finally:
         V.NEW = saved
-        V.VFS = ["src/fs/archive_vfs.c", "src/fs/arc_source.c", "src/fs/arc_extract.c"]
+        V.VFS = ["src/fs/archive_vfs.c", "src/fs/arc_source.c", "src/fs/arc_extract.c", "src/fs/arc_cache.c"]
     assert not survivors, f"mutants not noticed: {sorted(survivors)}"
     print(f"[PASS] DT7. {len(MUTANTS)}/{len(MUTANTS)} mutants of the detection and single-gzip code are noticed")
 

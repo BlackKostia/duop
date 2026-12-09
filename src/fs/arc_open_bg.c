@@ -4,7 +4,8 @@
  * entered or refused at once). For a compressed archive it only creates the anonymous scratch file (arc_temp.c: $TMPDIR, the archive's folder or the
  * private /tmp folder, whichever has the room) - the UI keeps the descriptor, the forked worker inherits it and unpacks into it. arc_enter_finish then maps the file, indexes it (archive_vfs.c) and enters the archive, or turns the
  * worker's failure into the code of arc_enter_model (5 too large, 4 not readable) or the -errno to report (-ECANCELED, -ENOSPC ...).
- * A pane that went elsewhere while the worker ran is left alone. */
+ * A pane that went elsewhere while the worker ran is left alone. An archive entered before opens from the index cache (arc_vfs_enter_cached) without the
+ * worker; when a member of such a lazy archive lies too far in, arc_materialize_begin / _finish unpack it the same way and hand the data to the pane. */
 #include "duop_arclimits.h"
 #include "duop_arcvfs.h"
 #include "duop_pal.h"
@@ -26,6 +27,8 @@ int arc_enter_begin(DirModel *m, const FileEntry *ent, ArcOpening *o)
     if (path_join(o->file, m->path, DirModel_entry_name(m, ent), PATH_MAX) < 0) return arc_enter_model(m, ent);   /* it says 4 */
     int type = arc_detect_file(o->file);                                       /* by contents */
     if (type <= 0 || type == ARC_UNSUPPORTED || !arc_decoder_of(type)) return arc_enter_model(m, ent);
+    int cached = arc_vfs_enter_cached(m, o->file, type);                       /* entered before: the cached index, no worker */
+    if (cached) return cached;
     FileStat st;
     uint64_t need = 64ull << 20;                                               /* room to ask for: the packed size times 4 (a typical tarball) and a little more, at most the limit */
     if (os_statat(AT_FDCWD, o->file, &st, 0) >= 0 && st.size > 0 && (uint64_t)st.size < g_arc_open_max / 4) need += 4 * (uint64_t)st.size;
@@ -75,4 +78,44 @@ int arc_enter_finish(DirModel *m, ArcOpening *o, int64_t result)
         return map_error(rc);
     }
     return arc_vfs_enter(m, v, o->file);
+}
+
+int arc_materialize_begin(DirModel *m, ArcOpening *o)
+{
+    o->fd = -1;
+    ArcVfs *v = m->virtual_mode == 2 ? (ArcVfs *)m->arc_ctx : nullptr;
+    if (!v || !v->src.lazy_max) return 0;
+    intptr_t fd = arc_temp_open(v->file, v->src.len + (1u << 20));            /* the unpacked length is known from the cache */
+    if (os_is_err(fd)) return (int)fd;
+    (void)str_copy(o->dir, v->orig, PATH_MAX);
+    (void)str_copy(o->file, v->file, PATH_MAX);
+    o->fd = (int)fd;
+    o->type = v->src.type;
+    o->mtime = v->src.mtime;
+    return ARC_ENTER_BACKGROUND;
+}
+
+int arc_materialize_finish(DirModel *m, ArcOpening *o, int64_t result)
+{
+    if (result != 0) {
+        close_fd(o);
+        return map_error(result);
+    }
+    ArcVfs *v = m->virtual_mode == 2 ? (ArcVfs *)m->arc_ctx : nullptr;
+    if (!v || !v->src.lazy_max || str_cmp(v->file, o->file) != 0) {           /* the pane shows something else now */
+        close_fd(o);
+        return 0;
+    }
+    ArcSource ns;
+    int fd = o->fd;
+    o->fd = -1;
+    int rc = arc_source_adopt(&ns, fd, o->type, o->mtime);                    /* closes fd */
+    if (rc != 0) return map_error(rc);
+    if (ns.len != v->src.len) {                                               /* not what the index describes: keep the lazy source */
+        arc_source_close(&ns);
+        return 4;
+    }
+    arc_source_close(&v->src);                                                /* the packed mapping */
+    v->src = ns;
+    return 1;
 }

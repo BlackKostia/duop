@@ -336,3 +336,4 @@ arc_edit_damaged    = "The archive is damaged: it is not written again, so nothi
 arc_edit_unsup      = "The archive holds members that cannot be written back (devices, encrypted or unknown compression)"
 arc_edit_exists     = "That name is already in the archive"
 task_title_arcedit  = "Updating the archive"
+arc_ready           = "The archive is unpacked for reading now: press the key again"

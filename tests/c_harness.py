@@ -32,6 +32,21 @@ ARCHS = {
 
 JOBS = max(1, int(os.environ.get("DUOP_TEST_JOBS", "0")) or min(8, os.cpu_count() or 2))   # parallel compiler / assembler processes per build
 
+def _private_cache() -> None:
+    """Programs under test keep archive indexes in $XDG_CACHE_HOME/duop (src/fs/arc_cache.c): every test process gets its own empty one (removed at exit),
+    never the user's ~/.cache. A runner that already chose one (tests/run_tests.py) keeps it."""
+    if os.environ.get("DUOP_TEST_CACHE_SET"):
+        return
+    d = tempfile.mkdtemp(prefix="duop-xdgcache-")
+    os.environ["XDG_CACHE_HOME"] = d
+    os.environ["DUOP_TEST_CACHE_SET"] = "1"
+    import atexit
+    atexit.register(shutil.rmtree, d, True)
+
+
+_private_cache()
+
+
 
 def parallel(jobs: list[Callable[[], None]]) -> None:
     """Run independent tool invocations concurrently; the first failure is raised after all have finished."""
