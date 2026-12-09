@@ -12,10 +12,10 @@
                                                The normal open runs in the worker and is limited by arc_open_max_mb (include/duop_arclimits.h) */
 #endif
 
-typedef struct ArcPoint {                   /* an access point of a gzip stream kept beside the index cache (src/fs/arc_points.c) */
+typedef struct ArcPoint {                   /* an access point of a gzip / xz / bzip2 stream kept beside the index cache (src/fs/arc_points.c) */
     uint64_t in_bit, out;                   /* where decoding can start: the bit of the packed file, the position of the unpacked stream */
-    uint64_t win_off;                       /* the history (wlen bytes, CRC-32 wcrc) at this offset of the points file */
-    uint32_t wlen, wcrc;
+    uint64_t win_off;                       /* gzip: the history (wlen bytes) at this offset of the points file */
+    uint32_t wlen, aux;                     /* gzip: the CRC-32 of the history; xz: the check id of the stream; bzip2: the block size level */
 } ArcPoint;
 
 typedef struct ArcSource {

@@ -9,7 +9,7 @@ AC3 a damaged cache - any byte of the header, an item, a name or the checksum fl
     is a miss, never a fault; the next store replaces it; a cache folder that cannot be made is a store error, nothing more
 AC3b crafted caches that pass the checksums (names outside the arena, no NUL, a name that normalises to nothing, a member past the stream)
 AC4 the lazy budget: members ending past it are -EFBIG (the virtual folder unpacks the archive then), members before it are read; the budgets per codec
-AC5 qemu-aarch64 stores and loads the same;  AC7 the access points of a .tar.gz (tests below)
+AC5 qemu-aarch64 stores and loads the same;  AC7 / AC8 the access points of a .tar.gz, a multi-block .tar.xz and a .tar.bz2
 AC6 mutation check (tests/arccache_mut.py)
 """
 
@@ -204,6 +204,22 @@ def test_points(exe: Path, arcs: dict[str, Path], cache: Path) -> None:
           f"a damaged table or header or no points file falls back to decoding from the start ({count} points)")
 
 
+def test_points_xz_bz2(exe: Path, arcs: dict[str, Path], cache: Path) -> None:
+    """AC8: the points of a multi-block .tar.xz and of a .tar.bz2 bring far members within the budget as well"""
+    for name, cap in (("b.tar.xz", 3 * MIB // 2), ("a.tar.bz2", 5 * MIB // 2)):
+        if name not in arcs:
+            print(f"[SKIP] AC8 {name}: no xz(1) to write blocks")
+            continue
+        p = arcs[name]
+        before = [ln for ln in run(exe, f"O {p}\nC {cap}\nL {p}\n", cache) if ln.startswith("X ")]
+        assert any(x.startswith("X r=-27 ") for x in before), (name, "without points a far member is past the budget")
+        out = run(exe, f"S 262144\nP {p}\nC {cap}\nL {p}\n", cache)
+        assert out[0].startswith("P r=0 "), out[0]
+        assert all(x.startswith("X r=0 ") for x in out if x.startswith("X ")), (name, [x for x in out if x.startswith("X ")])
+        assert same_listing(out[1:], run(exe, f"F {p}\n", cache)), name
+    print("[PASS] AC8. a .tar.xz of 256 KiB blocks and a .tar.bz2: without points a far member is -EFBIG, with them every member reads within the budget")
+
+
 def main() -> None:
     with H.workdir() as d:
         w = Path(d).resolve()
@@ -216,6 +232,7 @@ def main() -> None:
         test_crafted(exe, arcs, cache)
         test_budget(exe, arcs, cache)
         test_points(exe, arcs, cache)
+        test_points_xz_bz2(exe, arcs, cache)
         if H.available("aarch64"):
             a64, c64 = build(w / "a64", "aarch64"), w / "cache64"
             script = "".join(f"O {p}\nL {p}\n" for n, p in arcs.items() if n in ("a.tar.gz", "a.tar.xz", "one.bin.bz2"))

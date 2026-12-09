@@ -14,6 +14,11 @@
 extern uint32_t g_xz_dict_max;                  /* the largest dictionary decoded: XZ_DICT_MAX unless arc_mem_limit_mb says otherwise (arc_limits.c) */
 
 intptr_t xz_decode(const void *src, uint64_t src_len, uint64_t max_out, const CodecSink *sink, CodecResult *res);
+/* xz_decode telling pts about every block header after the first output byte (aux: the check id of its stream) */
+intptr_t xz_decode_points(const void *src, uint64_t src_len, uint64_t max_out, const CodecSink *sink, CodecResult *res, const CodecPoints *pts);
+/* decoding from a block header (at->in_bit / 8, at->aux the check id) to the end: the blocks after it, the index (whose last records must match them),
+ * the footer, then every following stream in full. max_out and res->produced count from the point */
+intptr_t xz_resume(const void *src, uint64_t src_len, const CodecAt *at, uint64_t max_out, const CodecSink *sink, CodecResult *res);
 
 /* LZMA1 (src/fs/lzma_alone.c). lzma_alone_decode: a .lzma file (13-byte header, then the stream; max_out as in the contract). lzma_zip_decode: the data of zip method 14
  * (version, properties size 5, properties, stream) of an entry of `usize` bytes. The stream ends with the end marker (required when the size is unknown, optional

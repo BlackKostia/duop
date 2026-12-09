@@ -435,6 +435,7 @@ test-serial: $(TARGET)
 	python3 tests/test_c_hash.py
 	python3 tests/test_c_crc_simd.py
 	python3 tests/test_c_inflate_points.py
+	python3 tests/test_c_codec_points.py
 	python3 tests/test_c_arc_cache.py
 	python3 tests/test_arc_cache_ui.py
 	python3 tests/test_c_inflate.py

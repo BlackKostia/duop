@@ -31,7 +31,7 @@ typedef struct {
     uint32_t wpos;
     uint32_t wstart;                /* bytes at the start of this lap of the ring delivered already (a resume: the history before its point) */
     bool d64;
-    const InflatePoints *pts;       /* the access-point hook (inflate_stream_points), NULL otherwise */
+    const CodecPoints *pts;       /* the access-point hook (inflate_stream_points), NULL otherwise */
     uint64_t floor;                 /* the first output position a distance may reach (a resume: its point minus its history) */
     uint64_t flushed, max_out;      /* bytes delivered; flushed <= max_out always */
     const CodecSink *sink;
@@ -305,8 +305,10 @@ static intptr_t inflate_blocks(Inf *st)
     bool last;
     do {
         uint64_t out = st->flushed + st->wpos - st->wstart;
-        if (st->pts && out && !st->virt)                                       /* a block boundary: where decoding can start again */
-            st->pts->fn(st->pts->ctx, (uint64_t)(st->src - st->base) * 8 - st->bitcnt, out, st->win, (uint32_t)(out & WMASK), out < 32768 ? (uint32_t)out : 32768);
+        if (st->pts && out && !st->virt) {                                     /* a block boundary: where decoding can start again */
+            CodecPoint pt = {(uint64_t)(st->src - st->base) * 8 - st->bitcnt, out, st->win, (uint32_t)(out & WMASK), out < 32768 ? (uint32_t)out : 32768, 0};
+            st->pts->fn(st->pts->ctx, &pt);
+        }
         refill(st);
         last = take(st, 1) != 0;
         uint32_t type = take(st, 2);
@@ -366,7 +368,7 @@ intptr_t inflate_stream(const void *src, uint64_t src_len, uint32_t flags, uint6
     return inf_run(st, 0, res);
 }
 
-intptr_t inflate_stream_points(const void *src, uint64_t src_len, uint64_t max_out, const CodecSink *sink, CodecResult *res, const InflatePoints *pts)
+intptr_t inflate_stream_points(const void *src, uint64_t src_len, uint64_t max_out, const CodecSink *sink, CodecResult *res, const CodecPoints *pts)
 {
     res->consumed = res->produced = 0;
     Inf *st = inf_new(src, src_len, max_out, sink);
@@ -375,7 +377,7 @@ intptr_t inflate_stream_points(const void *src, uint64_t src_len, uint64_t max_o
     return inf_run(st, 0, res);
 }
 
-intptr_t inflate_resume(const void *src, uint64_t src_len, const InflateAt *at, uint64_t max_out, const CodecSink *sink, CodecResult *res)
+intptr_t inflate_resume(const void *src, uint64_t src_len, const CodecAt *at, uint64_t max_out, const CodecSink *sink, CodecResult *res)
 {
     res->consumed = res->produced = 0;
     if (at->in_bit / 8 > src_len || at->wlen > 32768 || at->wlen > at->out) return -EINVAL;

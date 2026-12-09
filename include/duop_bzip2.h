@@ -9,3 +9,8 @@
 #include "duop_codec.h"
 
 intptr_t bzip2_decode(const void *src, uint64_t src_len, uint64_t max_out, const CodecSink *sink, CodecResult *res);
+/* bzip2_decode telling pts about every block magic after the first output byte (aux: the level of its stream) */
+intptr_t bzip2_decode_points(const void *src, uint64_t src_len, uint64_t max_out, const CodecSink *sink, CodecResult *res, const CodecPoints *pts);
+/* decoding from a block magic (at->in_bit, at->aux the level) to the end: the blocks of its stream (each checked against its CRC; the stream CRC needs the
+ * blocks before the point and is not checked), then every following stream in full. max_out and res->produced count from the point */
+intptr_t bzip2_resume(const void *src, uint64_t src_len, const CodecAt *at, uint64_t max_out, const CodecSink *sink, CodecResult *res);

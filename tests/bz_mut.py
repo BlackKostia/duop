@@ -34,7 +34,7 @@ MUTANTS: list[tuple[str, str, str]] = [
     ("origin", "if (origin >= (uint32_t)n) return -EINVAL;", ""),
     ("block crc", "if (~z->crc != stored) return -EBADMSG;", ""),
     ("combined crc", "*combined = (*combined << 1 | *combined >> 31) ^ stored;", "*combined ^= stored;"),
-    ("stream crc", "r = b->over ? -EINVAL : stored != combined ? -EBADMSG : 0;", "r = b->over ? -EINVAL : 0;"),
+    ("stream crc", "r = b->over ? -EINVAL : stored_combined && stored != combined ? -EBADMSG : 0;", "r = b->over ? -EINVAL : 0;"),
     ("block magic", "if (m1 == 0x314159 && m2 == 0x265359) {", "if (m1 == 0x314159) {"),
     ("stream alignment", "z->b.n &= ~7u;", ""),
     ("move to front", "__builtin_memmove(z->yy + 1, z->yy, nn);", "__builtin_memmove(z->yy + 1, z->yy, nn ? nn - 1 : 0);"),

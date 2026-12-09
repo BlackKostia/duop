@@ -4,7 +4,7 @@
  *   L <path>    arc_cache_load: "L r=<1 hit / 0 miss / -errno> n=<members> lazy=<0/1> len=<unpacked> dmg=<damaged>" and, on a hit, the listing
  *   F <path>    the listing of a fresh full open (what L must equal)
  *   C <bytes>   g_arc_lazy_cap (0: the per-codec budgets)          B <type>   "B <budget of ARC_* type>"
- *   S <bytes>   g_arc_point_step      P <path>   decode a gzip archive as the background open does (arc_points_gzip: points stored): "P r=<rc> out=<bytes>"
+ *   S <bytes>   g_arc_point_step      P <path>   decode a gzip / xz / bzip2 archive as the background open does (arc_points_decode: points stored): "P r=<rc> out=<bytes>"
  * A listing is one "I <name> <flags> <size> <off> <mtime> <mode> <link>" per member in name order, then for a regular member
  * "X r=<extract rc> n=<bytes> crc=<crc32>" (streamed through a CRC sink: no file is written). */
 #include "script_cli.h"
@@ -100,7 +100,7 @@ int duop_main(int argc, char **argv, char **envp, const uintptr_t *auxv)
             Sum sum = {0xFFFFFFFFu, 0};
             CodecSink out = {sum_write, &sum};
             CodecResult res = {0, 0};
-            intptr_t r = m ? arc_points_gzip(arg, m, len, CODEC_UNLIMITED, &out, &res) : err;
+            intptr_t r = m ? arc_points_decode(arg, m, len, CODEC_UNLIMITED, &out, &res) : err;
             if (m) os_munmap(m, (size_t)len);
             sc_put("P r="); sc_num(r); sc_put(" out="); sc_num((int64_t)res.produced); sc_put("\n");
         } else if (cmd == 'S') {

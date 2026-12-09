@@ -272,6 +272,11 @@ int arc_cache_load(const char *path, int type, ArcSource *s, ArcIndex *x, ArcPar
     return 1;
 }
 
+int arc_points_codec(int type)
+{
+    return type == ARC_TGZ || type == ARC_GZ ? ARC_PTS_GZIP : type == ARC_TXZ || type == ARC_XZ ? ARC_PTS_XZ : type == ARC_TBZ || type == ARC_BZ ? ARC_PTS_BZIP2 : 0;
+}
+
 /* the header matches the archive and the table is sound for a file of fsize bytes */
 static bool points_ok(const ArcPtsHdr *h, const ArcPoint *pt, const ArcCacheKey *k, const ArcSource *s, uint64_t fsize)
 {
@@ -280,6 +285,7 @@ static bool points_ok(const ArcPtsHdr *h, const ArcPoint *pt, const ArcCacheKey 
     for (uint32_t i = 0; i < h->count; i++) {
         const ArcPoint *p = &pt[i];
         if (p->out <= last || p->out > s->len || p->in_bit / 8 >= (uint64_t)k->size || p->wlen > 32768 || p->wlen > p->out) return false;
+        if ((h->codec == ARC_PTS_GZIP) != (p->wlen > 0)) return false;     /* only DEFLATE points carry history */
         if (p->win_off < end || p->win_off > fsize || p->wlen > fsize - p->win_off) return false;
         last = p->out;
     }
@@ -289,7 +295,8 @@ static bool points_ok(const ArcPtsHdr *h, const ArcPoint *pt, const ArcCacheKey 
 void arc_points_load(const ArcCacheKey *k, int type, ArcSource *s)
 {
     char path[PATH_MAX];
-    if ((type != ARC_TGZ && type != ARC_GZ) || !arc_cache_path(k, ".cpt", path, false)) return;
+    int codec = arc_points_codec(type);
+    if (!codec || !arc_cache_path(k, ".cpt", path, false)) return;
     intptr_t fd = os_openat(AT_FDCWD, path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC, 0);
     if (os_is_err(fd)) return;
     ArcPtsHdr h;
@@ -297,6 +304,7 @@ void arc_points_load(const ArcCacheKey *k, int type, ArcSource *s)
     ArcPoint *pt = nullptr;
     bool ok = os_fstat((int)fd, &st) == 0 && (st.mode & S_IFMT) == S_IFREG && sys_read_retry((int)fd, &h, sizeof h) == (intptr_t)sizeof h;
     ok = ok && !os_mem_cmp_fast(h.magic, ARC_PTS_MAGIC, sizeof h.magic) && h.version == ARC_PTS_VERSION && h.header_crc == crc_of(&h, offsetof(ArcPtsHdr, header_crc));
+    ok = ok && h.codec == (uint32_t)codec;
     ok = ok && h.dev == k->dev && h.ino == k->ino && h.size == k->size && h.mtime == k->mtime && h.nsec == k->nsec && h.head == k->head && h.tail == k->tail;
     ok = ok && h.count && h.count <= ARC_POINTS_MAX && (pt = mem_alloc(h.count * sizeof(ArcPoint))) != nullptr;
     ok = ok && sys_read_retry((int)fd, pt, h.count * sizeof(ArcPoint)) == (intptr_t)(h.count * sizeof(ArcPoint));

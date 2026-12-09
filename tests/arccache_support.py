@@ -53,6 +53,8 @@ def corpus(d: Path) -> dict[str, Path]:
              "one.bin.xz": lzma.compress(single, preset=0), "one.bin.bz2": bz2.compress(single, 1), "small.tar.gz": gzip.compress(tar_bytes(members()[:4]), 6)}
     if shutil.which("zstd"):
         kinds["a.tar.zst"] = subprocess.run(["zstd", "-q", "-c", "-3"], input=tar, capture_output=True, check=True).stdout
+    if shutil.which("xz"):                                               # blocks of 256 KiB: access points (a single-block .xz has none)
+        kinds["b.tar.xz"] = subprocess.run(["xz", "-q", "-c", "-1", "-T1", "--block-size=262144"], input=tar, capture_output=True, check=True).stdout
     out = {}
     for name, data in kinds.items():
         (d / name).write_bytes(data)

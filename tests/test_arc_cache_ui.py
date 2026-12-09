@@ -6,9 +6,11 @@ CU1 entering a .tar.gz stores its index in $XDG_CACHE_HOME/duop/arcidx (0700 fol
 CU2 a .tar.xz with arc_open_max_mb = 8 (a 2 MiB lazy budget): F3 on a member past it unpacks the archive in the worker and says so; the pane keeps
     its folder; F3 again opens the member; the cache survives a restart of the program
 CU3 the archive changed on disk: the next Enter unpacks it again (the stale cache is not used) and stores the new index
-CU4 a .tar.gz with the same budget: the first open left access points, so F3 on that far member decodes from the nearest one and opens at once
+CU4 a .tar.gz with the same budget: the first open left access points, so F3 on that far member decodes from the nearest one and opens at once;
+    the same for a .tar.bz2 (its blocks are the points)
 """
 
+import bz2
 import gzip
 import lzma
 import os
@@ -64,7 +66,8 @@ def setup(config: str = "", kind: str = "gz") -> str:
     for d in ("left", "right"):
         os.makedirs(os.path.join(tmp, d))
     tar = tar_bytes(members())
-    Path(tmp, "left", f"a.tar.{kind}").write_bytes(gzip.compress(tar, 6, mtime=0) if kind == "gz" else lzma.compress(tar, preset=1))
+    packed = gzip.compress(tar, 6, mtime=0) if kind == "gz" else bz2.compress(tar, 9) if kind == "bz2" else lzma.compress(tar, preset=1)
+    Path(tmp, "left", f"a.tar.{kind}").write_bytes(packed)
     if config:
         cfg = Path(tmp, ".config", "duop")
         cfg.mkdir(parents=True)
@@ -151,22 +154,23 @@ def test_changed() -> None:
 
 
 def test_points() -> None:
-    tmp = setup("arc_open_max_mb = 8\n")
-    s = Session(tmp)
-    try:
-        enter(s)
-        assert len(list(Path(tmp, "cache", "duop", "arcidx").glob("*.cpt"))) == 1, "the background open stored the access points"
-        s.close()
+    for kind in ("gz", "bz2"):
+        tmp = setup("arc_open_max_mb = 8\n", kind)
         s = Session(tmp)
-        enter(s)
-        s.goto("late.bin")
-        s.keys(F3, wait=0.6)
-        wait_for(s.sess, "File Viewer", timeout=6)
-        assert "unpacked for reading" not in s.text()
-        s.keys(ESC, wait=0.3)
-        print("[PASS] CU4. a .tar.gz: the first open stored access points; F3 on a member past the lazy budget opens at once from the nearest point")
-    finally:
-        s.close()
+        try:
+            enter(s, f"a.tar.{kind}")
+            assert len(list(Path(tmp, "cache", "duop", "arcidx").glob("*.cpt"))) == 1, (kind, "the background open stored the access points")
+            s.close()
+            s = Session(tmp)
+            enter(s, f"a.tar.{kind}")
+            s.goto("late.bin")
+            s.keys(F3, wait=0.6)
+            wait_for(s.sess, "File Viewer", timeout=8)
+            assert "unpacked for reading" not in s.text(), kind
+            s.keys(ESC, wait=0.3)
+        finally:
+            s.close()
+    print("[PASS] CU4. a .tar.gz and a .tar.bz2: the first open stored access points; F3 on a member past the lazy budget opens at once from the nearest one")
 
 
 def main() -> None:

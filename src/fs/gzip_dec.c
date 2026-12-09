@@ -57,18 +57,21 @@ static int64_t gz_header(const uint8_t *p, uint64_t len)
 }
 
 typedef struct {                   /* a member's access points told in the coordinates of the whole stream */
-    const InflatePoints *pts;
+    const CodecPoints *pts;
     uint64_t in0, out0;
 } GzPointMap;
 
-static void gz_point(void *ctx, uint64_t in_bit, uint64_t out, const uint8_t *ring, uint32_t end, uint32_t valid)
+static void gz_point(void *ctx, const CodecPoint *p)
 {
     const GzPointMap *m = ctx;
-    m->pts->fn(m->pts->ctx, m->in0 * 8 + in_bit, m->out0 + out, ring, end, valid);
+    CodecPoint q = *p;
+    q.in_bit += m->in0 * 8;
+    q.out += m->out0;
+    m->pts->fn(m->pts->ctx, &q);
 }
 
 /* the members from res->consumed on (res->produced bytes delivered before, counted against max_out); the first must be a member */
-static intptr_t gz_run(const uint8_t *p, uint64_t src_len, uint64_t max_out, const CodecSink *sink, CodecResult *res, const InflatePoints *pts)
+static intptr_t gz_run(const uint8_t *p, uint64_t src_len, uint64_t max_out, const CodecSink *sink, CodecResult *res, const CodecPoints *pts)
 {
     uint64_t pos = res->consumed, produced = res->produced;
     for (uint32_t members = 0;; members++) {
@@ -79,7 +82,7 @@ static intptr_t gz_run(const uint8_t *p, uint64_t src_len, uint64_t max_out, con
         CodecSink s = {tee_write, &tee};
         CodecResult r;
         GzPointMap map = {pts, pos + (uint64_t)h, produced};
-        InflatePoints mp = {gz_point, &map};
+        CodecPoints mp = {gz_point, &map};
         uint64_t room = max_out - produced;
         intptr_t rc = pts ? inflate_stream_points(p + pos + h, src_len - pos - (uint64_t)h, room, &s, &r, &mp)
                           : inflate_stream(p + pos + h, src_len - pos - (uint64_t)h, 0, room, &s, &r);
@@ -101,13 +104,13 @@ intptr_t gzip_decode(const void *src, uint64_t src_len, uint64_t max_out, const 
     return gz_run(src, src_len, max_out, sink, res, nullptr);
 }
 
-intptr_t gzip_decode_points(const void *src, uint64_t src_len, uint64_t max_out, const CodecSink *sink, CodecResult *res, const InflatePoints *pts)
+intptr_t gzip_decode_points(const void *src, uint64_t src_len, uint64_t max_out, const CodecSink *sink, CodecResult *res, const CodecPoints *pts)
 {
     res->consumed = res->produced = 0;
     return gz_run(src, src_len, max_out, sink, res, pts);
 }
 
-intptr_t gzip_resume(const void *src, uint64_t src_len, const InflateAt *at, uint64_t max_out, const CodecSink *sink, CodecResult *res)
+intptr_t gzip_resume(const void *src, uint64_t src_len, const CodecAt *at, uint64_t max_out, const CodecSink *sink, CodecResult *res)
 {
     const uint8_t *p = src;
     CodecResult r;

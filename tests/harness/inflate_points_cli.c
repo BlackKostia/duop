@@ -14,7 +14,7 @@
 #define MAXP 600
 static uint8_t g_in[64u << 20];
 static uint8_t g_win[MAXP][32768];
-static InflateAt g_at[MAXP];
+static CodecAt g_at[MAXP];
 static uint32_t g_np;
 
 typedef struct { uint32_t crc; uint64_t n; } Sum;
@@ -27,9 +27,12 @@ static intptr_t sum_write(void *ctx, const uint8_t *buf, size_t len)
     return 0;
 }
 
-static void on_point(void *ctx, uint64_t in_bit, uint64_t out, const uint8_t *ring, uint32_t end, uint32_t w)
+static void on_point(void *ctx, const CodecPoint *cp)
 {
     (void)ctx;
+    uint64_t in_bit = cp->in_bit, out = cp->out;
+    const uint8_t *ring = cp->ring;
+    uint32_t end = cp->end, w = cp->valid;
     uint32_t k = g_np < MAXP ? g_np++ : MAXP - 1;
     for (uint32_t i = 0; i < w; i++) g_win[k][i] = ring[(end - w + i) & 0xFFFF];
     g_at[k].in_bit = in_bit;
@@ -75,7 +78,7 @@ int duop_main(int argc, char **argv, char **envp, const uintptr_t *auxv)
         sc_flush();
         return 0;
     }
-    InflatePoints pts = {on_point, nullptr};
+    CodecPoints pts = {on_point, nullptr};
     intptr_t rc = gzip_decode_points(g_in, n, CODEC_UNLIMITED, &sink, &res, &pts);
     line("D", rc, &res, &s, true);
     uint64_t len = !str_cmp(mode, "cut") ? (arg < n ? arg : n) : n;

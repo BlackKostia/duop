@@ -4,7 +4,8 @@
  * The input is the whole file in memory and is read as an MSB-first bit stream; reading past its end yields zero bits and is noticed
  * when a symbol or a block is finished, so truncated input is -EINVAL and never an out-of-range read. A block is decoded into one table
  * of at most 900000 entries (level * 100000 bytes of symbols, 4 bytes each, the successor links in the upper 24 bits), then walked
- * once to produce the bytes. Every size read from the stream is checked against the limits of the format before it is used. */
+ * once to produce the bytes. Every size read from the stream is checked against the limits of the format before it is used. Each block stands alone,
+ * so its magic is an access point (bzip2_decode_points) and bzip2_resume decodes from one (the stream CRC of that stream is not checked then). */
 #include "duop_bzip2.h"
 #include "duop_oop.h"
 #include "duop_pal.h"
@@ -33,6 +34,7 @@ static inline uint32_t get(Bits *b, uint32_t k)                /* k <= 24 */
 
 typedef struct Bz {
     Bits b;
+    const CodecPoints *pts;            /* bzip2_decode_points: told about every block magic after the first output byte */
     const CodecSink *sink;
     uint64_t max_out, produced;
     uint32_t *tt;                      /* the block: symbols below, links above */
@@ -286,26 +288,29 @@ static int block(Bz *z, uint32_t max_block, uint32_t *combined)
     return b->over ? -EINVAL : 0;
 }
 
-/* one stream at the reader's position: 0 or an error */
-static int stream(Bz *z)
+/* the blocks of a stream from the reader's position (at a block magic or the end marker) up to its end marker; `combined` is the stream CRC to
+ * check there, or NULL after a resume (the blocks before the point are not in it) */
+static int blocks(Bz *z, uint32_t level, const uint32_t *stored_combined)
 {
     Bits *b = &z->b;
-    if (get(b, 8) != 'B' || get(b, 8) != 'Z' || get(b, 8) != 'h') return -EINVAL;
-    uint32_t level = get(b, 8);
-    if (level < '1' || level > '9' || b->over) return -EINVAL;
-    uint32_t max_block = (level - '0') * 100000u, combined = 0;
+    uint32_t max_block = level * 100000u, combined = 0;
     z->tt = mem_alloc((size_t)max_block * sizeof(uint32_t));
     if (!z->tt) return -ENOMEM;
     int r = 0;
     for (;;) {
+        uint64_t at = (uint64_t)(b->p - b->start) * 8 - b->n;
         uint32_t m1 = get(b, 24), m2 = get(b, 24);
         if (m1 == 0x314159 && m2 == 0x265359) {
+            if (z->pts && z->produced) {                              /* a block starts afresh: an access point at its magic */
+                CodecPoint pt = {at, z->produced, nullptr, 0, 0, level};
+                z->pts->fn(z->pts->ctx, &pt);
+            }
             r = block(z, max_block, &combined);
             if (r) break;
         } else if (m1 == 0x177245 && m2 == 0x385090) {
             uint32_t stored = get(b, 16) << 16;
             stored |= get(b, 16);
-            r = b->over ? -EINVAL : stored != combined ? -EBADMSG : 0;
+            r = b->over ? -EINVAL : stored_combined && stored != combined ? -EBADMSG : 0;
             break;
         } else {
             r = -EINVAL;
@@ -317,23 +322,78 @@ static int stream(Bz *z)
     return r;
 }
 
-intptr_t bzip2_decode(const void *src, uint64_t src_len, uint64_t max_out, const CodecSink *sink, CodecResult *res)
+/* one stream at the reader's position: 0 or an error */
+static int stream(Bz *z)
 {
-    res->consumed = res->produced = 0;
-    Bz *z = mem_alloc(sizeof *z);
-    if (!z) return -ENOMEM;
-    crc_init(z);
-    z->sink = sink;
-    z->max_out = max_out;
-    z->b.p = z->b.start = src;
-    z->b.end = z->b.p + src_len;
-    intptr_t rc = src_len ? 0 : -EINVAL;
+    Bits *b = &z->b;
+    if (get(b, 8) != 'B' || get(b, 8) != 'Z' || get(b, 8) != 'h') return -EINVAL;
+    uint32_t level = get(b, 8);
+    if (level < '1' || level > '9' || b->over) return -EINVAL;
+    static const uint32_t check = 1;
+    return blocks(z, level - '0', &check);
+}
+
+/* streams until the input ends (the reader at a stream boundary) */
+static intptr_t streams(Bz *z, uint64_t src_len, CodecResult *res)
+{
+    intptr_t rc = 0;
     while (!rc && z->b.p - z->b.start - (z->b.n >> 3) < (int64_t)src_len) {
         rc = stream(z);
         if (!rc) {
             z->b.n &= ~7u;                                          /* a stream ends on a byte boundary */
             res->consumed = (uint64_t)(z->b.p - z->b.start) - (z->b.n >> 3);
         }
+    }
+    return rc;
+}
+
+static Bz *bz_new(const void *src, uint64_t src_len, uint64_t max_out, const CodecSink *sink, const CodecPoints *pts)
+{
+    Bz *z = mem_alloc(sizeof *z);
+    if (!z) return nullptr;
+    crc_init(z);
+    z->pts = pts;
+    z->sink = sink;
+    z->max_out = max_out;
+    z->produced = 0;
+    z->tt = nullptr;
+    z->b.p = z->b.start = src;
+    z->b.end = z->b.p + src_len;
+    z->b.acc = 0;
+    z->b.n = 0;
+    z->b.over = false;
+    return z;
+}
+
+intptr_t bzip2_decode(const void *src, uint64_t src_len, uint64_t max_out, const CodecSink *sink, CodecResult *res)
+{
+    return bzip2_decode_points(src, src_len, max_out, sink, res, nullptr);
+}
+
+intptr_t bzip2_decode_points(const void *src, uint64_t src_len, uint64_t max_out, const CodecSink *sink, CodecResult *res, const CodecPoints *pts)
+{
+    res->consumed = res->produced = 0;
+    Bz *z = bz_new(src, src_len, max_out, sink, pts);
+    if (!z) return -ENOMEM;
+    intptr_t rc = src_len ? streams(z, src_len, res) : -EINVAL;
+    res->produced = z->produced;
+    mem_free(z);
+    return rc;
+}
+
+intptr_t bzip2_resume(const void *src, uint64_t src_len, const CodecAt *at, uint64_t max_out, const CodecSink *sink, CodecResult *res)
+{
+    res->consumed = res->produced = 0;
+    if (at->in_bit / 8 >= src_len || at->aux < 1 || at->aux > 9) return -EINVAL;
+    Bz *z = bz_new(src, src_len, max_out, sink, nullptr);
+    if (!z) return -ENOMEM;
+    z->b.p += at->in_bit / 8;
+    if (at->in_bit & 7) (void)get(&z->b, (uint32_t)(at->in_bit & 7));
+    intptr_t rc = blocks(z, at->aux, nullptr);                         /* this stream's combined CRC needs its first blocks too */
+    if (!rc) {
+        z->b.n &= ~7u;
+        res->consumed = (uint64_t)(z->b.p - z->b.start) - (z->b.n >> 3);
+        rc = streams(z, src_len, res);                                 /* the streams behind it in full */
     }
     res->produced = z->produced;
     mem_free(z);

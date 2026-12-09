@@ -103,7 +103,7 @@ static intptr_t point_history(const ArcSource *s, const ArcPoint *p, uint8_t *wi
         if (r == 0) r = -EIO;
         if (r > 0) got += (uint32_t)r;
     }
-    return r < 0 ? r : ~crc32_update(0xFFFFFFFFu, win, p->wlen) == p->wcrc ? 0 : -EBADMSG;
+    return r < 0 ? r : ~crc32_update(0xFFFFFFFFu, win, p->wlen) == p->aux ? 0 : -EBADMSG;
 }
 
 /* the last access point at or before off (NULL: decode from the start) */
@@ -126,13 +126,17 @@ static intptr_t lazy_copy(const ArcSource *s, FdTee *t, uint64_t off, uint64_t s
     CodecSink sink = {lazy_write, &c};
     CodecResult res;
     intptr_t r;
-    if (p) {                                                                   /* gzip from its access point: the stored history first */
+    if (p && p->wlen) {                                                        /* gzip from its access point: the stored history first */
         uint8_t *win = mem_alloc(32768);
         if (!win) return -ENOMEM;
         r = point_history(s, p, win);
-        InflateAt at = {p->in_bit, p->out, win, p->wlen};
+        CodecAt at = {p->in_bit, p->out, win, p->wlen, 0};
         if (!r) r = gzip_resume(s->map, s->map_len, &at, off + size - from, &sink, &res);
         mem_free(win);
+    } else if (p) {                                                            /* xz / bzip2 blocks start afresh: no history */
+        CodecAt at = {p->in_bit, p->out, nullptr, 0, p->aux};
+        bool xz = s->type == ARC_TXZ || s->type == ARC_XZ;
+        r = xz ? xz_resume(s->map, s->map_len, &at, off + size - from, &sink, &res) : bzip2_resume(s->map, s->map_len, &at, off + size - from, &sink, &res);
     } else {
         r = decode(s->map, s->map_len, off + size, &sink, &res);
     }

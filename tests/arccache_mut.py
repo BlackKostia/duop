@@ -32,16 +32,19 @@ MUTANTS = [
     (EXTRACT, "lazy budget", "    if (off + size - from > s->lazy_max) return -EFBIG;", ""),
     (EXTRACT, "short stream", "    return r < 0 && r != -EALREADY_ ? r : -EINVAL;", "    return 0;"),
     (EXTRACT, "points ignored", "    const ArcPoint *p = point_before(s, off);", "    const ArcPoint *p = nullptr;"),
-    (EXTRACT, "history unchecked", "== p->wcrc ? 0 : -EBADMSG;", "== p->wcrc ? 0 : 0;"),
-    (POINTS, "history misread", "h[i] = ring[(end - valid + i) & 0xFFFFu];", "h[i] = ring[(end + i) & 0xFFFFu];"),
-    (POINTS, "point position", "    p->in_bit = in_bit;\n", "    p->in_bit = in_bit + 8;\n"),
+    (EXTRACT, "history unchecked", "== p->aux ? 0 : -EBADMSG;", "== p->aux ? 0 : 0;"),
+    (POINTS, "history misread", "h[i] = cp->ring[(cp->end - valid + i) & 0xFFFFu];", "h[i] = cp->ring[(cp->end + i) & 0xFFFFu];"),
+    (POINTS, "point position", "    p->in_bit = cp->in_bit;\n", "    p->in_bit = cp->in_bit + 8;\n"),
     (POINTS, "thinning keeps the old", "        c->pt[k] = c->pt[i];\n", "        c->pt[k] = c->pt[k];\n"),
     (POINTS, "points not renamed", "        if (r >= 0) r = os_renameat2(AT_FDCWD, tmp, AT_FDCWD, path, 0);", "        r = r;"),
+    (POINTS, "xz by its magic", "if (len >= 6 && !os_mem_cmp_fast(p, xz, 6)) return ARC_PTS_XZ;", "if (len >= 6 && !os_mem_cmp_fast(p, xz, 6)) return 0;"),
+    (EXTRACT, "xz resume as bzip2", "bool xz = s->type == ARC_TXZ || s->type == ARC_XZ;", "bool xz = s->type == ARC_TXZ;"),
+    (CACHE, "points of another codec", "    ok = ok && h.codec == (uint32_t)codec;\n", ""),
     (CACHE, "points table unchecked", "    if (h->table_crc != crc_of(pt, (size_t)h->count * sizeof(ArcPoint))) return false;\n", ""),
 ]
 # Not listed: the size and count bounds of header_ok (the payload CRC and the size sum refuse the same files), the -EALREADY_ stop of lazy_write (without it
 # the decoder runs to the cap at the member's end and the result is the same), the lazy flag test of the store (the harness stores full opens only).
-CHECKS = ["roundtrip", "key", "damage", "crafted", "budget", "points"]
+CHECKS = ["roundtrip", "key", "damage", "crafted", "budget", "points", "points_xz_bz2"]
 
 
 def check(exe: Path, arcs: dict[str, Path], work: Path, name: str) -> bool:
