@@ -25,7 +25,7 @@ import test_c_arc_vfs as V
 from cpio_support import disk_state, extract_of, packed
 from rpm_support import header, lead, payload_cpio, rpm
 from test_c_arc_detect import kids
-from test_c_inflate_stream import EFBIG, EINVAL, crc, record, run as run_records
+from test_c_inflate_stream import EFBIG, EINVAL, base_records, crc, record, run as run_records, same_records
 
 ROOT = H.ROOT
 SRCS = ["tests/harness/rpm_cli.c", "src/fs/arc_rpm.c", "src/fs/arc_unwrap.c", "src/fs/arc_cpio_hdr.c", "src/fs/gzip_dec.c", "src/fs/inflate_stream.c", "src/fs/inflate.c", "src/fs/bzip2_dec.c",
@@ -219,7 +219,8 @@ def test_mutants(work: Path, pk: dict[str, tuple[bytes, bytes]]) -> None:
     recs += [record(pk["none"][0], max_out=100), record(pk["none"][0], max_out=len(cpio) + 100), record(pk["none"][1], flags=1), record(bytes.fromhex("04224d18") + bytes(40), flags=1),
              record(rpm(big)), record(rpm(stripped)), record(rpm(bytes.fromhex("502a4d18") + bytes(4) + zst)), record(rpm(packed(cpio)["gz"], sig_tags={62: b"x" * 8})),
              record(rpm(packed(cpio)["gz"], sig_tags={62: b"abc"})), record(rpm(packed(cpio)["gz"], hdr_tags={t: b"v" for t in range(2000, 2300)}))]
-    base = run_records(build(work / "mbase"), recs)
+    base, limit = base_records(build(work / "mbase"), recs)
+    memo = H.KillMemo(__file__)
     texts = {f: (ROOT / "src/fs" / f).read_text() for f in ("arc_rpm.c", "arc_unwrap.c")}
     for name, f, old, _ in MUTANTS:
         assert old in texts[f], f"mutation anchor vanished: {name}"
@@ -233,7 +234,7 @@ def test_mutants(work: Path, pk: dict[str, tuple[bytes, bytes]]) -> None:
             p.write_text(texts[f].replace(old, new, 1))
             try:
                 exe = H.build("x86_64", md, [str(p) if s.endswith("/" + f) else s for s in SRCS], cflags=["-I", str(ROOT / "tests/harness")])
-                same = run_records(exe, recs, timeout=60) == base
+                same = same_records(exe, recs, base, limit=limit, memo=memo, name=name)
             except (subprocess.CalledProcessError, subprocess.TimeoutExpired, AssertionError):
                 same = False
             if same:

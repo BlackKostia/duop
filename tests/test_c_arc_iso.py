@@ -363,6 +363,27 @@ def test_aarch64(x86: Path, work: Path, paths: list[Path], vfs_dir: Path) -> Non
     print(f"[PASS] IS7. {len(paths)} images parse and list identically under qemu-aarch64")
 
 
+def split_paths(paths: list, base: list[list[str]], size: int = 64) -> list[tuple[list, list[list[str]]]]:
+    """(script items, expected blocks) in pieces of `size` images; a piece starts with the "D <n>" limit in force there."""
+    pieces: list[tuple[list, list[list[str]]]] = []
+    items: list = []
+    limit, n, done = None, 0, 0
+    for p in paths:
+        if isinstance(p, str):
+            limit = p
+            items.append(p)
+            continue
+        items.append(p)
+        n += 1
+        if n == size:
+            pieces.append((items, base[done:done + n]))
+            items, done, n = ([limit] if limit else []), done + n, 0
+    if n:
+        pieces.append((items, base[done:done + n]))
+    assert sum(len(b) for _, b in pieces) == len(base)
+    return pieces
+
+
 def test_mutants(work: Path, paths: list[Path]) -> None:
     from iso_mut import MUTANTS
     texts: dict[str, str] = {}
@@ -370,7 +391,7 @@ def test_mutants(work: Path, paths: list[Path]) -> None:
         texts.setdefault(f, (ROOT / f).read_text())
         assert old in texts[f], f"mutation anchor vanished: {name} in {f}"
     base = parse(build(work / "mbase"), paths)
-    survivors: list[str] = []
+    pieces, memo, survivors = split_paths(paths, base), H.KillMemo(__file__), []
 
     def job(i: int, name: str, f: str, old: str, new: str):
         def go() -> None:
@@ -380,7 +401,7 @@ def test_mutants(work: Path, paths: list[Path]) -> None:
             q.write_text(texts[f].replace(old, new, 1))
             try:
                 exe = H.build("x86_64", md, [str(q) if s == f else s for s in SRCS], cflags=["-I", str(ROOT / "tests/harness"), "-DWITH_ISO"])
-                same = parse(exe, paths, timeout=60) == base
+                same = not memo.noticed(name, range(len(pieces)), lambda k: parse(exe, pieces[k][0], timeout=20) != pieces[k][1])
             except (subprocess.CalledProcessError, subprocess.TimeoutExpired, AssertionError):
                 same = False
             if same:

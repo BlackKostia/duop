@@ -228,10 +228,22 @@ MUTANTS = [
 ]
 
 
-def test_mutants(t: Path, script: str, expect: str) -> None:
+def chunks(items: list[tuple[Path, str]], lines: list[str]) -> list[tuple[str, list[str]]]:
+    """(script, expected lines) per piece of the corpus: tar and zip in one piece each (fast), the gzip members in pieces of 24 - each one
+    runs the inflater up to its 8 MiB cap when the stream is damaged, so a mutant should only run the piece that noticed it last time."""
+    out: list[tuple[str, list[str]]] = []
+    for kind, size in (("t", 10**6), ("z", 10**6), ("g", 24)):
+        idx = [i for i, (_, k) in enumerate(items) if k == kind]
+        out += [(parse_script([items[i] for i in idx[j:j + size]]), [lines[i] for i in idx[j:j + size]]) for j in range(0, len(idx), size)]
+    return out
+
+
+def test_mutants(t: Path, items: list[tuple[Path, str]], expect: str) -> None:
     src = (ROOT / SRCS[0]).read_text()
     for f, name, old, _ in MUTANTS:
         assert old in src, f"mutation anchor vanished: {name}"
+    pieces, memo = chunks(items, expect.splitlines()), H.KillMemo(__file__)
+    assert sum(len(e) for _, e in pieces) == len(items)
     noticed: dict[str, bool] = {}
 
     def job(i: int, f: str, name: str, old: str, new: str):
@@ -242,7 +254,7 @@ def test_mutants(t: Path, script: str, expect: str) -> None:
             p.write_text(src.replace(old, new, 1))
             try:
                 exe = build("x86_64", mt, [str(p)])
-                noticed[name] = run(exe, "c", script).strip() != expect.strip()
+                noticed[name] = memo.noticed(name, range(len(pieces)), lambda c: run(exe, "c", pieces[c][0]).splitlines() != pieces[c][1])
             except (subprocess.CalledProcessError, subprocess.TimeoutExpired, AssertionError):
                 noticed[name] = True
         return go
@@ -259,14 +271,15 @@ def main() -> None:
         exe = build("x86_64", t / "x86")
         parsed = test_parsers(exe, t)
         test_zip64_wrap(exe, t)
-        script = parse_script(corpus(t / "again"))
-        if H.available("aarch64"):
+        items = corpus(t / "again")
+        if H.available("aarch64"):                                  # every 4th gzip member: a damaged one inflates up to 8 MiB, slow under qemu
+            sub = parse_script([it for i, it in enumerate(items) if it[1] != "g" or i % 4 == 0])
             a64 = build("aarch64", t / "a64")
-            assert run(a64, "c", script, "aarch64") == run(exe, "c", script), "qemu-aarch64 differs"
-            print("[PASS] AR4. qemu-aarch64: the C parsers give the x86_64 results")
+            assert run(a64, "c", sub, "aarch64") == run(exe, "c", sub), "qemu-aarch64 differs"
+            print(f"[PASS] AR4. qemu-aarch64: the C parsers give the x86_64 results on {sub.count(chr(10))} inputs")
         else:
             print("[SKIP] AR4: aarch64 toolchain/qemu not installed")
-        test_mutants(t, script, run(exe, "c", script))
+        test_mutants(t, items, run(exe, "c", parse_script(items)))
     print("ALL C ARCHIVE TESTS PASSED.")
 
 

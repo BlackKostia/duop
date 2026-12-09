@@ -20,7 +20,7 @@ from pathlib import Path
 
 import c_harness as H
 from test_c_inflate import raw_deflate, sample_inputs
-from test_c_inflate_stream import record, run as run_records, crc, EINVAL, EFBIG, ECANCELED
+from test_c_inflate_stream import base_records, record, run as run_records, same_records, crc, EINVAL, EFBIG, ECANCELED
 
 ROOT = H.ROOT
 SRC = "src/fs/gzip_dec.c"
@@ -178,7 +178,8 @@ def test_mutants(work: Path, smp: list[tuple[bytes, bytes]]) -> None:
     bad2 = bytearray(member(small[1][0], FHCRC))
     bad2[10] ^= 1
     recs += [record(bytes(bad2)), record(g5[:3] + b"\xe0" + g5[4:]), record(g5[:3] + b"\x20" + g5[4:]), record(g5[:2] + b"\x08" + g5[3:])]
-    base = run_records(build(work / "mbase"), recs)
+    base, limit = base_records(build(work / "mbase"), recs)
+    memo = H.KillMemo(__file__)
     survivors: list[str] = []
 
     def job(i: int, name: str, old: str, new: str):
@@ -189,7 +190,7 @@ def test_mutants(work: Path, smp: list[tuple[bytes, bytes]]) -> None:
             p.write_text(text.replace(old, new, 1))
             try:
                 exe = H.build("x86_64", d, [s if s != SRC else str(p) for s in SRCS], cflags=["-I", str(ROOT / "tests/harness")])
-                same = run_records(exe, recs, timeout=20) == base
+                same = same_records(exe, recs, base, limit=limit, memo=memo, name=name)
             except (subprocess.CalledProcessError, subprocess.TimeoutExpired, AssertionError):
                 same = False
             if same:

@@ -7,7 +7,7 @@ from pathlib import Path
 
 import c_harness as H
 from bz_support import ROOT, SRCS, build, bz, fuzz_cases, text
-from test_c_inflate_stream import record, run as run_records
+from test_c_inflate_stream import base_records, record, same_records
 
 SRC = "src/fs/bzip2_dec.c"
 # Not listed: checks whose removal changes no verdict that a stream can reach - a code longer than 20 bits (the tables of a decodable stream are
@@ -60,7 +60,8 @@ def test_mutants(work: Path, smp: list[tuple[str, bytes, bytes]]) -> None:
     for name, old, _ in MUTANTS:
         assert old in text_, f"mutation anchor vanished: {name}"
     recs = mutation_records(smp)
-    base = run_records(build(work / "mbase"), recs)
+    base, limit = base_records(build(work / "mbase"), recs)
+    memo = H.KillMemo(__file__)
     survivors: list[str] = []
 
     def job(i: int, name: str, old: str, new: str):
@@ -70,7 +71,7 @@ def test_mutants(work: Path, smp: list[tuple[str, bytes, bytes]]) -> None:
             p = md / "bzip2_dec.c"
             p.write_text(text_.replace(old, new, 1))
             try:
-                same = run_records(build(md / "b", srcs=[str(p) if s == SRC else s for s in SRCS]), recs, timeout=120) == base
+                same = same_records(build(md / "b", srcs=[str(p) if s == SRC else s for s in SRCS]), recs, base, limit=limit, memo=memo, name=name)
             except (subprocess.CalledProcessError, subprocess.TimeoutExpired, AssertionError):
                 same = False
             if same:

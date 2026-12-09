@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """tests/run_tests.py - the parallel runner behind `make test`: it reads the registry from the Makefile `test-serial:` recipe, puts tests that
 write shared build output into an exclusive lane and PTY tests into their own pool, reports failures with the captured tail and exits non-zero,
-and remembers durations so that the slowest tests start first."""
+remembers durations so that the slowest tests start first, and drops objects of the test object cache that no build used for days."""
 
+import os
 import subprocess
 import sys
+import time
 import tempfile
 from pathlib import Path
 
@@ -69,12 +71,30 @@ def test_scratch_and_retry(tmp: Path) -> None:
     print("[PASS] RT4. tmpfs scratch with a second filesystem for the cross-device tests; fail-then-pass is FLAKY, always-failing stays FAILED")
 
 
+def test_prune(tmp: Path) -> None:
+    import c_harness
+    saved, c_harness.OBJ_CACHE = c_harness.OBJ_CACHE, tmp / "objcache"
+    try:
+        c_harness.OBJ_CACHE.mkdir()
+        old, fresh = c_harness.OBJ_CACHE / "old_p1.o", c_harness.OBJ_CACHE / "fresh_p2.o"
+        old.write_bytes(b"o")
+        fresh.write_bytes(b"f")
+        os.utime(old, (time.time() - 4 * 86400,) * 2)
+        assert R.prune_obj_cache() == 1 and not old.exists() and fresh.exists()
+        c_harness.OBJ_CACHE = tmp / "absent"
+        assert R.prune_obj_cache() == 0
+    finally:
+        c_harness.OBJ_CACHE = saved
+    print("[PASS] RT5. objects of the test cache unused for days are pruned, recent ones stay; a missing cache is no error")
+
+
 def main() -> None:
     test_registry_matches_makefile()
     test_lanes()
     with tempfile.TemporaryDirectory() as d:
         test_failure_and_output(Path(d))
         test_scratch_and_retry(Path(d))
+        test_prune(Path(d))
     print("ALL TEST-RUNNER TESTS PASSED.")
 
 

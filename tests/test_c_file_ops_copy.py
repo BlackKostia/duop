@@ -119,15 +119,19 @@ SECCOMP = {                                                              # fsync
 
 def run(exe: Path, impl: str, base: Path, script: str, arch: str = "x86_64") -> str:
     res = subprocess.run([*H.ARCHS[arch]["run"], str(exe), impl, str(base)], input=script.encode(), capture_output=True,
-                         env={"PATH": "/usr/bin:/bin"}, timeout=30)   # a mutant that blocks on the FIFO hangs
+                         env={"PATH": "/usr/bin:/bin"}, timeout=30 if arch != "x86_64" else 8)   # a mutant that blocks on the FIFO hangs
     assert res.returncode == 0, (impl, res.returncode, res.stderr[-300:])
     return res.stdout.decode()
 
 
 def snap(root: Path) -> list:
+    """The tree without the two 600-level chains, and how many entries the copied chain has (counted through directory fds: a walk by
+    path would resolve every level again for each entry)."""
     unlock(root)
-    s = H.snapshot(root, scrub=None)
-    return [e for e in s if not e[0].startswith("deep/") and not e[0].startswith("deep_copy/")] + [("deep_depth", sum(1 for e in s if e[0].startswith("deep_copy/")))]
+    s = H.snapshot(root, scrub=None, skip=("deep", "deep_copy"))
+    chain = root / "deep_copy"
+    depth = sum(len(d) + len(f) for _, d, f, _ in os.fwalk(chain)) if chain.is_dir() and not chain.is_symlink() else 0
+    return s + [("deep_depth", depth)]
 
 
 def one(exe: Path, t: Path, tag: str, impl: str, arch: str = "x86_64") -> tuple[str, list]:
@@ -190,6 +194,7 @@ def test_mutants(t: Path, expect: dict[str, tuple[str, list]]) -> None:
         assert old in src, f"mutation anchor vanished: {name}"
     noticed: dict[str, bool] = {}
 
+    memo = H.KillMemo(__file__)
     def job(i: int, name: str, old: str, new: str):
         def go() -> None:
             mt = t / f"m{i}"
@@ -197,7 +202,7 @@ def test_mutants(t: Path, expect: dict[str, tuple[str, list]]) -> None:
             (mt / "file_ops_copy.c").write_text(src.replace(old, new, 1))
             try:
                 exe = build("x86_64", mt, str(mt / "file_ops_copy.c"))
-                noticed[name] = any(one(exe, mt, tag, "c") != expect[tag] for tag in expect)
+                noticed[name] = memo.noticed(name, list(expect), lambda tag: one(exe, mt, tag, "c") != expect[tag])
             except (subprocess.CalledProcessError, subprocess.TimeoutExpired, AssertionError, OSError):
                 noticed[name] = True
         return go

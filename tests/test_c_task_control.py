@@ -43,7 +43,7 @@ def build(arch: str, t: Path, src: str = SRC) -> Path:
 
 
 def run(exe: Path, impl: str, script: str, arch: str = "x86_64") -> str:
-    res = H.run_impl(arch, exe, impl, stdin=script.encode(), timeout=25)
+    res = H.run_impl(arch, exe, impl, stdin=script.encode(), timeout=25 if arch != "x86_64" else 8)
     assert res.returncode == 0, (impl, res.returncode, res.stderr[-300:])
     return res.stdout.decode(errors="backslashreplace")
 
@@ -136,6 +136,7 @@ def test_mutants(t: Path, scripts: dict[str, str], expect: dict[str, str]) -> No
         assert old in src, f"mutation anchor vanished: {name}"
     noticed: dict[str, bool] = {}
 
+    memo = H.KillMemo(__file__)
     def job(i: int, name: str, old: str, new: str):
         def go() -> None:
             mt = t / f"m{i}"
@@ -143,7 +144,7 @@ def test_mutants(t: Path, scripts: dict[str, str], expect: dict[str, str]) -> No
             (mt / "task_control.c").write_text(src.replace(old, new, 1))
             try:
                 exe = build("x86_64", mt, str(mt / "task_control.c"))
-                noticed[name] = any(run(exe, "c", s) != expect[k] for k, s in scripts.items())
+                noticed[name] = memo.noticed(name, list(scripts), lambda k: run(exe, "c", scripts[k]) != expect[k])
             except (subprocess.CalledProcessError, subprocess.TimeoutExpired, AssertionError):
                 noticed[name] = True
         return go

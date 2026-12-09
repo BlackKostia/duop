@@ -22,6 +22,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import time
 import zipfile
 import zlib
 from pathlib import Path
@@ -41,7 +42,7 @@ def record(stream: bytes, flags: int = 0, max_out: int = 2**64 - 1, fail_after: 
     return struct.pack("<IIQQI", mode, flags, max_out, fail_after, len(stream)) + stream
 
 
-def run(exe: Path, recs: list[bytes], arch: str = "x86_64", timeout: int = 300) -> list[dict]:
+def run(exe: Path, recs: list[bytes], arch: str = "x86_64", timeout: float = 300) -> list[dict]:
     """One harness process per ~32 MiB of records (the harness buffers its whole stdin); results in record order."""
     out: list[dict] = []
     batch: list[bytes] = []
@@ -59,6 +60,42 @@ def run(exe: Path, recs: list[bytes], arch: str = "x86_64", timeout: int = 300) 
             batch.append(rec)
             size += len(rec)
     return out
+
+
+def base_records(exe: Path, recs: list[bytes], arch: str = "x86_64", timeout: float = 300) -> tuple[list[dict], float]:
+    """The results of the unchanged build for a mutation run, and the time limit of one batch of `same_records` (4x the whole run, at
+    least 4 s: a mutant that loops is noticed in seconds, not after a fixed minute). The records must not depend on how they are batched."""
+    t0 = time.monotonic()
+    base = run(exe, recs, arch, timeout)
+    limit = max(4.0, 4 * (time.monotonic() - t0))
+    assert same_records(exe, recs, base, arch, limit), "the results depend on how the records are batched"
+    return base, limit
+
+
+def same_records(exe: Path, recs: list[bytes], base: list[dict], arch: str = "x86_64", limit: float = 60.0, memo: "H.KillMemo | None" = None,
+                 name: str = "") -> bool:
+    """A mutant run: the record that noticed this mutant last time (memo) first, then all records in growing batches (8, 32, 128, ...),
+    stopping at the first result that differs from `base`; a crash or a batch slower than `limit` seconds is a difference too. True only
+    when every record gives the base result (the mutant survives)."""
+    def differs(lo: int, hi: int) -> bool:
+        try:
+            got = run(exe, recs[lo:hi], arch, timeout=limit)
+        except (AssertionError, subprocess.TimeoutExpired, subprocess.CalledProcessError, ValueError):
+            return True
+        bad = [k for k, (g, b) in enumerate(zip(got, base[lo:hi])) if g != b]
+        if bad and memo:
+            memo.put(name, lo + bad[0])
+        return bool(bad) or len(got) != hi - lo
+
+    h = memo.hint(name) if memo else None
+    if isinstance(h, int) and 0 <= h < len(recs) and differs(h, h + 1):
+        return False
+    i, n = 0, 8
+    while i < len(recs):
+        if differs(i, min(i + n, len(recs))):
+            return False
+        i, n = i + n, n * 4
+    return True
 
 
 def crc(data: bytes) -> int:
@@ -298,7 +335,8 @@ def test_mutants(work: Path, smp: list[tuple[bytes, bytes]]) -> None:
     pick = [s for p, s in smp if 0 < len(p) < 70000][:24] + [raw_deflate(rep, 6), raw_deflate(rep, 1), raw_deflate(rnd.randbytes(200000), 0)]
     recs = ([record(s, max_out=len(s) // 3) for s in pick] + [record(s) for s in pick] + [record(s[:-1]) for s in pick]
             + [record(s + b"zz") for s in pick] + [record(b, 0) for _, b, _ in malformed()] + [record(s, fail_after=5000) for s in pick])
-    base = run(build(work / "mbase"), recs)
+    base, limit = base_records(build(work / "mbase"), recs)
+    memo = H.KillMemo(__file__)
     survivors: list[str] = []
 
     def job(i: int, name: str, old: str, new: str):
@@ -309,7 +347,7 @@ def test_mutants(work: Path, smp: list[tuple[bytes, bytes]]) -> None:
             p.write_text(text.replace(old, new, 1))
             try:
                 exe = H.build("x86_64", d, [s if s != SRC else str(p) for s in SRCS], cflags=["-I", str(ROOT / "tests/harness")])
-                same = run(exe, recs, timeout=20) == base                # a mutant that hangs is noticed too
+                same = same_records(exe, recs, base, limit=limit, memo=memo, name=name)        # a mutant that hangs is noticed too
             except (subprocess.CalledProcessError, subprocess.TimeoutExpired, AssertionError):
                 same = False
             if same:

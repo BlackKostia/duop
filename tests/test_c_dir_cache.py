@@ -172,6 +172,7 @@ def test_mutants(t: Path, expect: list[str]) -> None:
     ss = scripts()
     noticed: dict[str, bool] = {}
 
+    memo = H.KillMemo(__file__)
     def job(i: int, name: str, old: str, new: str):
         def go() -> None:
             mt = t / f"m{i}"
@@ -179,7 +180,7 @@ def test_mutants(t: Path, expect: list[str]) -> None:
             (mt / "dir_cache.c").write_text(src.replace(old, new, 1))
             try:
                 exe = build("x86_64", mt, str(mt / "dir_cache.c"))
-                noticed[name] = any(run(exe, "c", s) != e for s, e in zip(ss, expect))
+                noticed[name] = memo.noticed(name, range(len(ss)), lambda k: run(exe, "c", ss[k]) != expect[k])
             except (subprocess.CalledProcessError, AssertionError):
                 noticed[name] = True
         return go

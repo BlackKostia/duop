@@ -67,6 +67,7 @@ def test_mutants(work: Path, smp: dict[str, bytes]) -> None:
 
     base = run_all(base_exe)
     survivors: list[str] = []
+    memo = H.KillMemo(__file__)
 
     def job(i: int, name: str, old: str, new: str):
         def go() -> None:
@@ -83,12 +84,11 @@ def test_mutants(work: Path, smp: dict[str, bytes]) -> None:
                     srcs.append(s)
             try:
                 exe = build(md / "b", srcs=srcs)
-                outs = run_all(exe)
+                if memo.noticed(name, range(len(cases)), lambda k: compress(exe, cases[k][1], cases[k][2], 0, timeout=60) != base[k]):
+                    return
             except (subprocess.CalledProcessError, subprocess.TimeoutExpired, AssertionError):
                 return                                                              # does not build, crashes or hangs: noticed
-            if outs != base:
-                return
-            for (_, d, _), o in zip(cases, outs):
+            for (_, d, _), o in zip(cases, base):
                 if Z.zstd_d(o) != d:
                     return
             survivors.append(name)

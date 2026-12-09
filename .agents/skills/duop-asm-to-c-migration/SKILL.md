@@ -30,8 +30,11 @@ callers keep working because the C honours the exact System V contract of the ol
      `tests/harness/ui_app_stub.h` (zeroed `App`, mutable English `i18n_get`, call logger), `build/duop_classes.h`,
      `include/duop_ui.h` (`WIDGET_VTBL`/`DIALOG_VTBL`/`DUOP_NEW`/`WIDGET_CALL`/`DIALOG_CALL`/`DUOP_TRY_BEGIN`),
      `include/duop_app.h`, and `c_harness.perf_gate` for hot render paths. Copy `tests/test_c_status_bar.py` or `tests/test_c_ui_leaf1.py`.
-   - `tests/c_harness.py` caches compiled PAL and repo C objects in `/dev/shm/duop_obj_cache_<uid>` (atomic writes; bypass via `DUOP_NO_TEST_CACHE=1`),
-     so mutation checks only recompile the mutated/harness unit.
+   - `tests/c_harness.py` caches compiled PAL and repo C objects in `/dev/shm/duop_obj_cache_<uid>` (atomic writes; bypass via `DUOP_NO_TEST_CACHE=1`);
+     harnesses and mutant copies are keyed by their preprocessed text, so a mutant recompiles only the file it changed.
+   - Mutation drivers check with `H.KillMemo(__file__).noticed(name, checks, differs)` (the check that noticed a mutant last time runs first;
+     `.test-state/mutkills/`), record corpora with `base_records` / `same_records` (`tests/test_c_inflate_stream.py`: growing batches, early exit,
+     a time limit of 4x the base run), and give x86_64 runs a short timeout so a hanging mutant costs seconds, not a minute.
 4. **Write the C** under the layer rules (`AGENTS.md` §1) with prototypes in `include/duop_<layer>.h`; no libc headers.
 5. **Mutation check**: apply 6–10 one-line mutations (limits ±1, flags dropped, comparison flipped, lock removed) with `sed`
    and require the test to fail for each; add a targeted case for every survivor unless the mutant is behaviourally

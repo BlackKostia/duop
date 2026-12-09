@@ -3,8 +3,8 @@
 
 Why it is safe: every test builds its fixtures in its own temp directory; the shared build tree is brought up to date once, up front, so the
 `make` calls some tests make are no-ops. Tests that write shared build output (selftest / headless / duop.sym) form an exclusive lane and
-run one at a time; PTY tests are timing sensitive and get their own, smaller worker pool. Slowest tests start first (timing history in
-build/test_times.json) so the wall time approaches max(longest test, total / jobs).
+run one at a time; PTY tests are timing sensitive and mostly wait, so they get their own, smaller pool next to the CPU-bound one. Slowest tests start first (timing history in
+.test-state/test_times.json, which survives `make clean`) so the wall time approaches max(longest test, total / jobs).
 
 Scratch files go to a tmpfs when one is available (TMPDIR for every child): many tests copy, move and delete trees and the product fsyncs, so on a
 shared disk the parallel tests starve each other (a copy that takes 1 s alone takes minutes). A test that fails in the parallel phase is run once
@@ -27,7 +27,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-TIMES = ROOT / "build/test_times.json"
+TIMES = ROOT / ".test-state/test_times.json"                                    # outside build/: `make release` (pre-push) cleans build/
 EXCLUSIVE = ("test_pal_selftest.py", "test_headless.py", "test_audit_live_regs.py", "test_memcheck.py")      # write shared build outputs
 PTY_MARKERS = ("PtySession", "import test_pty", "from test_pty", "pty.fork", "openpty")
 # Standalone harness/audit scripts that compile their own test binaries and do not depend on release vs debug ./duop
@@ -84,6 +84,25 @@ def child_env(rel: str) -> dict[str, str]:
 CHILD_ENV: dict[str, str] = {}
 
 
+def prune_obj_cache(days: float = 3.0) -> int:
+    """The object cache of tests/c_harness.py lives in RAM (/dev/shm): drop the objects no build has used for `days` (a hit refreshes
+    the mtime twice a day), so edits do not pile up old objects forever. Returns how many were removed."""
+    import c_harness
+    cut, gone = time.time() - days * 86400, 0
+    try:
+        entries = list(os.scandir(c_harness.OBJ_CACHE))
+    except OSError:
+        return 0
+    for e in entries:
+        try:
+            if e.stat().st_mtime < cut:
+                os.unlink(e.path)
+                gone += 1
+        except OSError:
+            pass
+    return gone
+
+
 def save_log(rel: str, out: str) -> None:
     """The full output of a failed run, kept next to the build so a flaky failure can be read after the retry has passed."""
     log = ROOT / "build/test-logs" / (Path(rel).stem + ".log")
@@ -124,26 +143,28 @@ def main() -> int:
     tests.sort(key=lambda t: -history.get(t, 30.0))
     if not args.no_tmpfs:
         setup_scratch()
+    prune_obj_cache()
     CHILD_ENV["DUOP_TEST_JOBS"] = "2"                                             # unified cap: total workers * 2 <= host threads
     state = Path(tempfile.mkdtemp(prefix="duop-test-state-"))                    # the journal of operations of the tests (src/fs/ops_log.c) stays
     CHILD_ENV["XDG_STATE_HOME"] = str(state)                                      # out of the user's ~/.local/state/duop/ops.log
     atexit.register(shutil.rmtree, state, True)
     t_start, failed, durations = time.monotonic(), [], {}
     total_workers = 1 if args.serial else max(1, args.jobs)
-    pty_sem = threading.Semaphore(1 if args.serial else max(1, min(args.pty_jobs, total_workers)))
     excl_lock = threading.Lock()
 
     def run_gated(rel: str) -> tuple[str, int, float, str]:
         if rel.endswith(EXCLUSIVE):
             with excl_lock:
                 return run_one(rel)
-        if is_pty(rel):
-            with pty_sem:
-                return run_one(rel)
         return run_one(rel)
 
-    with ThreadPoolExecutor(max_workers=total_workers) as pool:
-        futures = [pool.submit(run_gated, t) for t in tests]
+    # PTY tests mostly wait on the terminal: they get their own small pool next to the CPU-bound pool instead of taking its workers (one
+    # pool and one lane at a time with --serial)
+    pty_workers = max(1, args.pty_jobs)
+    with ThreadPoolExecutor(max_workers=total_workers) as pool, ThreadPoolExecutor(max_workers=pty_workers) as pty_pool:
+        if args.serial:
+            pty_pool = pool
+        futures = [(pty_pool if is_pty(t) else pool).submit(run_gated, t) for t in tests]
         done = 0
         for fut in as_completed(futures):
             rel, rc, dt, out = fut.result()

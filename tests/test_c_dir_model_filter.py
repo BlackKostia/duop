@@ -193,6 +193,7 @@ def test_mutants(t: Path, scripts: list[str], expect: list[str]) -> None:
         assert old in src, f"mutation anchor vanished: {name}"
     noticed: dict[str, bool] = {}
 
+    memo = H.KillMemo(__file__)
     def job(i: int, name: str, old: str, new: str):
         def go() -> None:
             mt = t / f"m{i}"
@@ -200,7 +201,7 @@ def test_mutants(t: Path, scripts: list[str], expect: list[str]) -> None:
             (mt / "dir_model_filter.c").write_text(src.replace(old, new, 1))
             try:
                 exe = build("x86_64", mt, str(mt / "dir_model_filter.c"))
-                noticed[name] = any(run(exe, "c", s) != e for s, e in zip(scripts, expect))
+                noticed[name] = memo.noticed(name, range(len(scripts)), lambda k: run(exe, "c", scripts[k]) != expect[k])
             except (subprocess.CalledProcessError, subprocess.TimeoutExpired, AssertionError):
                 noticed[name] = True
         return go

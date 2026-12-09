@@ -46,11 +46,17 @@ class Fixture:
 
 
 def payload(seed: int, size: int) -> bytes:
+    """Compressible but not trivial bytes. Past the first MiB the data is rotations of that MiB (the word loop would take ten seconds
+    for the 100 MiB some scale tests need); up to 1 MiB the bytes are what they always were."""
     rng = random.Random(seed)
     words = [rng.randbytes(rng.randrange(3, 9)) for _ in range(40)]
     out = bytearray()
-    while len(out) < size:                                   # compressible but not trivial
+    while len(out) < min(size, 1 << 20):
         out += rng.choice(words) if rng.random() < 0.8 else rng.randbytes(rng.randrange(1, 20))
+    base = bytes(out[:1 << 20])
+    while len(out) < size:
+        k = rng.randrange(1, len(base))
+        out += base[k:] + base[:k]
     return bytes(out[:size])
 
 

@@ -5,7 +5,7 @@ import subprocess
 from pathlib import Path
 
 import c_harness as H
-from test_c_inflate_stream import record, run as run_records
+from test_c_inflate_stream import base_records, record, same_records
 from xz_support import ROOT, SRCS, build
 
 MUT_FILES = ["src/fs/xz_filter.c", "src/fs/xz_dec.c"]
@@ -71,7 +71,8 @@ def test_mutants(work: Path, cs: list[tuple[str, bytes, bytes]]) -> None:
     pick += [s for _, _, s in cases_options()[::2] + cases_chains()]
     pick += list(refused_streams().values())
     recs = [record(s) for s in pick]
-    base = run_records(build(work / "mbase"), recs, timeout=300)
+    base, limit = base_records(build(work / "mbase"), recs)
+    memo = H.KillMemo(__file__)
     texts = {f: (ROOT / f).read_text() for f in MUT_FILES}
     for name, old, new in MUTANTS:
         assert any(old in t for t in texts.values()) and old != new, f"mutation anchor vanished: {name}"
@@ -88,7 +89,7 @@ def test_mutants(work: Path, cs: list[tuple[str, bytes, bytes]]) -> None:
                 (md / Path(f).name).write_text(t)
             srcs = [str(md / Path(s).name) if s in MUT_FILES else s for s in SRCS]
             try:
-                same = run_records(build(md / "b", srcs=srcs), recs, timeout=120) == base
+                same = same_records(build(md / "b", srcs=srcs), recs, base, limit=limit, memo=memo, name=name)
             except (subprocess.CalledProcessError, subprocess.TimeoutExpired, AssertionError):
                 same = False
             if same:

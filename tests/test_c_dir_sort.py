@@ -164,6 +164,7 @@ def test_mutants(t: Path, scripts: tuple[str, str], expect: tuple[str, str]) -> 
         assert old in srcs[f], f"mutation anchor vanished: {name}"
     noticed: dict[str, bool] = {}
 
+    memo = H.KillMemo(__file__)
     def job(i: int, f: str, name: str, old: str, new: str):
         def go() -> None:
             mt = t / f"m{i}"
@@ -175,7 +176,7 @@ def test_mutants(t: Path, scripts: tuple[str, str], expect: tuple[str, str]) -> 
                 paths.append(str(p))
             try:
                 exe = build("x86_64", mt, paths)
-                noticed[name] = any(run(exe, "c", sc) != e for sc, e in zip(scripts, expect))
+                noticed[name] = memo.noticed(name, range(len(scripts)), lambda k: run(exe, "c", scripts[k]) != expect[k])
             except (subprocess.CalledProcessError, subprocess.TimeoutExpired, AssertionError):
                 noticed[name] = True
         return go

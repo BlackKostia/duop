@@ -73,7 +73,7 @@ SCRIPTS = {
 
 def run(exe: Path, impl: str, base: Path, script: str, arch: str = "x86_64") -> str:
     res = subprocess.run([*H.ARCHS[arch]["run"], str(exe), impl, str(base)], input=script.encode(), capture_output=True,
-                         env={"PATH": "/usr/bin:/bin"}, timeout=25)
+                         env={"PATH": "/usr/bin:/bin"}, timeout=25 if arch != "x86_64" else 8)
     assert res.returncode == 0, (impl, res.returncode, res.stderr[-300:])
     return res.stdout.decode(errors="backslashreplace")
 
@@ -127,6 +127,7 @@ def test_mutants(t: Path, expect: dict[str, tuple[str, list]]) -> None:
         assert old in src, f"mutation anchor vanished: {name}"
     noticed: dict[str, bool] = {}
 
+    memo = H.KillMemo(__file__)
     def job(i: int, name: str, old: str, new: str):
         def go() -> None:
             mt = t / f"m{i}"
@@ -134,7 +135,7 @@ def test_mutants(t: Path, expect: dict[str, tuple[str, list]]) -> None:
             (mt / "task_conflict.c").write_text(src.replace(old, new, 1))
             try:
                 exe = build("x86_64", mt, str(mt / "task_conflict.c"))
-                noticed[name] = any(one(exe, mt, tag, "c") != expect[tag] for tag in SCRIPTS)
+                noticed[name] = memo.noticed(name, list(SCRIPTS), lambda tag: one(exe, mt, tag, "c") != expect[tag])
             except (subprocess.CalledProcessError, subprocess.TimeoutExpired, AssertionError, OSError):
                 noticed[name] = True
         return go

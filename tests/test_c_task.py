@@ -83,7 +83,7 @@ SCRIPTS = {
 
 def run(exe: Path, impl: str, base: Path, script: str, arch: str = "x86_64") -> str:
     res = subprocess.run([*H.ARCHS[arch]["run"], str(exe), impl, str(base)], input=script.encode(), capture_output=True,
-                         env={"PATH": "/usr/bin:/bin"}, timeout=25)   # a mutant that never hangs up the wake fd
+                         env={"PATH": "/usr/bin:/bin"}, timeout=25 if arch != "x86_64" else 8)   # a mutant that never hangs up the wake fd
     assert res.returncode == 0, (impl, res.returncode, res.stderr[-300:])
     return res.stdout.decode(errors="backslashreplace")
 
@@ -91,7 +91,7 @@ def run(exe: Path, impl: str, base: Path, script: str, arch: str = "x86_64") -> 
 def one(exe: Path, t: Path, tag: str, impl: str, arch: str = "x86_64") -> tuple[str, list]:
     base = tree(t / f"{tag}_{impl}_{arch}", tag == "deep")
     out = run(exe, impl, base, SCRIPTS[tag], arch)
-    snap = [e for e in H.snapshot(base) if "/deep/" not in "/" + e[0]]
+    snap = H.snapshot(base, skip=("deep",))                              # the 513-level chains: their own entry only
     return out, snap
 
 
@@ -151,6 +151,7 @@ def test_mutants(t: Path, expect: dict[str, tuple[str, list]]) -> None:
         assert old in srcs[f], f"mutation anchor vanished: {name}"
     noticed: dict[str, bool] = {}
 
+    memo = H.KillMemo(__file__)
     def job(i: int, f: str, name: str, old: str, new: str):
         def go() -> None:
             mt = t / f"m{i}"
@@ -162,7 +163,7 @@ def test_mutants(t: Path, expect: dict[str, tuple[str, list]]) -> None:
                 paths.append(str(p))
             try:
                 exe = build("x86_64", mt, paths)
-                noticed[name] = any(one(exe, mt, tag, "c") != expect[tag] for tag in SCRIPTS)
+                noticed[name] = memo.noticed(name, list(SCRIPTS), lambda tag: one(exe, mt, tag, "c") != expect[tag])
             except (subprocess.CalledProcessError, subprocess.TimeoutExpired, AssertionError, OSError):
                 noticed[name] = True
         return go

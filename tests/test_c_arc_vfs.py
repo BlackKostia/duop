@@ -80,23 +80,32 @@ def listing(line: str) -> tuple[dict[str, str], dict[bytes, tuple[str, int]]]:
     return fields, kids
 
 
+_KIDS: dict[tuple[int, bool], tuple[list, dict]] = {}
+
+
 def model_children(entries: list[Expect], prefix: bytes, zip_links: bool = False) -> dict[bytes, tuple[str, int]]:
-    uniq: dict[bytes, Expect] = {}
-    for e in entries:
-        n, unsafe, _ = normalize(e.name.encode(), 1 if e.kind == "dir" else 0)
-        if n is not None and not unsafe:
-            uniq[n] = e
-    kids: dict[bytes, tuple[str, int]] = {}
-    for n, e in uniq.items():
-        if not n.startswith(prefix) or n == prefix:
-            continue
-        rest = n[len(prefix):]
-        comp = rest.split(b"/")[0]
-        if b"/" in rest:
-            kids.setdefault(comp, ("d", 0))
-        else:
-            kids.setdefault(comp, ("f", len(e.data) if e.kind == "file" else len(e.link) if zip_links and e.kind == "symlink" else 0))   # a zip symlink holds its target
-    return kids
+    """The children the model expects in folder `prefix` ("" or ending in '/'). The children of every folder are indexed once per
+    archive (asking each folder of a 2000-member archive anew normalised every name thousands of times)."""
+    hit = _KIDS.get((id(entries), zip_links))
+    if hit is None or hit[0] is not entries:
+        uniq: dict[bytes, Expect] = {}
+        for e in entries:
+            n, unsafe, _ = normalize(e.name.encode(), 1 if e.kind == "dir" else 0)
+            if n is not None and not unsafe:
+                uniq[n] = e
+        index: dict[bytes, dict[bytes, tuple[str, int]]] = {}
+        for n, e in uniq.items():
+            for p in [b""] + [n[:j + 1] for j in range(len(n)) if n[j] == 0x2F]:
+                if p == n:
+                    continue
+                rest = n[len(p):]
+                comp = rest.split(b"/")[0]
+                if b"/" in rest:
+                    index.setdefault(p, {}).setdefault(comp, ("d", 0))
+                else:                                                   # a zip symlink holds its target
+                    index.setdefault(p, {}).setdefault(comp, ("f", len(e.data) if e.kind == "file" else len(e.link) if zip_links and e.kind == "symlink" else 0))
+        hit = _KIDS[(id(entries), zip_links)] = (entries, index)
+    return dict(hit[1].get(prefix, {}))
 
 
 def plan(entries: list[Expect], archive: str) -> tuple[str, list]:

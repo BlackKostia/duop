@@ -1,6 +1,6 @@
 /* Freestanding harness for src/fs/inflate_stream.c. stdin = records
  *   [u32 mode][u32 flags][u64 max_out][u64 fail_after][u32 len][len stream bytes]
- * mode 0: inflate_stream only;  mode 1: also inflate_raw on the same bytes (reference for the differential checks).
+ * mode 0: inflate_stream only;  mode 1: also inflate_raw on the same bytes where inflate_stream succeeded (reference for the differential checks).
  * The sink hashes everything (CRC-32, zlib.crc32 compatible), counts chunks, and fails with -ECANCELED once more than fail_after bytes (0 = never) would be
  * delivered. One line per record:
  *   rc=<r> in=<consumed> out=<produced> h=<crc32> chunks=<n> short=<chunks before the last that were not 65536 bytes> [raw=<n> rh=<crc32>] */
@@ -78,8 +78,9 @@ int duop_main(int argc, char **argv, char **envp, const uintptr_t *auxv)
         sc_put(" h="); sc_num((int64_t)(~(uint32_t)p.hash));
         sc_put(" chunks="); sc_num((int64_t)p.chunks);
         sc_put(" short="); sc_num((int64_t)p.shorts);
-        if (mode == 1) {
-            int64_t k = inflate_raw(stream, len, g_ref, sizeof g_ref);
+        if (mode == 1) {        /* the reference only where the stream decoded, capped at out + 1 (more output still fails): a damaged stream */
+            uint64_t cap = res.produced + 1 < sizeof g_ref ? res.produced + 1 : sizeof g_ref;     /* would inflate 24 MiB of padding zeros */
+            int64_t k = rc == 0 ? inflate_raw(stream, len, g_ref, cap) : -1;
             sc_put(" raw="); sc_num(k);
             sc_put(" rh="); sc_num(k >= 0 ? (int64_t)(~crc32_update(0xFFFFFFFFu, g_ref, (size_t)k)) : -1);
         }

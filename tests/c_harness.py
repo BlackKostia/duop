@@ -10,6 +10,8 @@ import shutil
 import stat
 import subprocess
 import tempfile
+import threading
+import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -87,6 +89,7 @@ def _cached_compile(cmd_base: list[str], src: Path, out_fallback: Path, key_part
     OBJ_CACHE.mkdir(parents=True, exist_ok=True)
     cached = OBJ_CACHE / f"{src.stem}_{key}.o"
     if cached.is_file():
+        _touch(cached)
         return cached, None
 
     def compile_atomic() -> None:
@@ -101,6 +104,49 @@ def _cached_compile(cmd_base: list[str], src: Path, out_fallback: Path, key_part
                 tmp.unlink(missing_ok=True)
 
     return cached, compile_atomic
+
+
+def _codegen_flags(cmd: list[str]) -> list[str]:
+    """The flags of a compiler command that can change the object once the source is preprocessed (-I / -D are already folded in)."""
+    out, skip = [], False
+    for f in cmd:
+        if skip:
+            skip = False
+        elif f in ("-I", "-D"):
+            skip = True
+        elif not f.startswith(("-I", "-D")):
+            out.append(f)
+    return out
+
+
+def _touch(cached: Path) -> None:
+    """Keep a used object young: run_tests.py prunes cache entries that no build has used for days."""
+    try:
+        if time.time() - cached.stat().st_mtime > 43200:
+            os.utime(cached)
+    except OSError:
+        pass
+
+
+def _pp_cached_compile(cc: list[str], src: Path, slot: list[str]) -> Callable[[], None]:
+    """Sources outside the repo modules (harnesses, mutant copies, generated tests) are cached by their preprocessed text: a mutant
+    recompiles only the file it changed (and the ones including a changed header). No source uses __FILE__ / __LINE__, so -P is safe."""
+    def go() -> None:
+        pre = subprocess.run([*cc[:-1], "-E", "-P", str(src)], check=True, capture_output=True).stdout
+        key = hashlib.sha256("\0".join(_codegen_flags(cc)).encode() + b"\0" + pre).hexdigest()[:32]
+        cached = OBJ_CACHE / f"{src.stem}_p{key}.o"
+        if not cached.is_file():
+            OBJ_CACHE.mkdir(parents=True, exist_ok=True)
+            tmp = OBJ_CACHE / f".{src.stem}_p{key}.{os.getpid()}.{threading.get_ident()}.tmp.o"
+            try:
+                subprocess.run([*cc, str(src), "-o", str(tmp)], check=True, capture_output=True)
+                os.replace(tmp, cached)
+            finally:
+                tmp.unlink(missing_ok=True)
+        else:
+            _touch(cached)
+        slot.append(str(cached))
+    return go
 
 
 def build(arch: str, work: Path, c_files: list[str], extra_objs: list[Path] | None = None, cflags: list[str] | None = None,
@@ -139,11 +185,16 @@ def build(arch: str, work: Path, c_files: list[str], extra_objs: list[Path] | No
             if job:
                 jobs.append(job)
             objs.append(str(cached))
+        elif os.environ.get("DUOP_NO_TEST_CACHE") != "1":
+            slot: list[str] = []
+            jobs.append(_pp_cached_compile(cc_base, src, slot))
+            objs.append(slot)                                                   # type: ignore[arg-type]  # filled by the job
         else:
             jobs.append(tool([*cc_base, str(src), "-o", str(o)]))
             objs.append(str(o))
     if jobs:
         parallel(jobs)
+    objs = [o[0] if isinstance(o, list) else o for o in objs]
     objs.extend(str(o) for o in extra_objs or [])
     exe = work / "prog"
     # pal_fault/pal_file reference mem_copy and try_rt helpers in some builds; --unresolved-symbols keeps unused paths gc'd
@@ -208,11 +259,22 @@ def build_with_refs(arch: str, work: Path, c_files: list[str], refs: list[str], 
     return build(arch, work, c_files, objs, cflags=["-I", str(ver), *(cflags or [])])
 
 
-def snapshot(root: Path, scrub: Callable[[bytes], bytes] | None = None) -> list[tuple]:
+def snapshot(root: Path, scrub: Callable[[bytes], bytes] | None = None, skip: tuple[str, ...] = ()) -> list[tuple]:
     """Deterministic picture of a tree for comparing what two implementations did to identical copies: (relative path, kind,
-    mode, content / link target). A FIFO, socket or device is recorded by mode only - opening a FIFO would block forever."""
+    mode, content / link target). A FIFO, socket or device is recorded by mode only - opening a FIFO would block forever.
+    skip: directory names recorded themselves but never walked into, at any level (a 600-level chain costs seconds of path lookups)."""
+    def walk(d: Path):                                                  # rglob("*") with pruning: no symlinked dirs, unreadable dirs skipped
+        try:
+            children = list(d.iterdir())
+        except OSError:
+            return
+        for c in children:
+            yield c
+            if c.name not in skip and c.is_dir() and not c.is_symlink():
+                yield from walk(c)
+
     snap: list[tuple] = []
-    for p in sorted(root.rglob("*")):
+    for p in sorted(walk(root) if skip else root.rglob("*")):
         rel, st = str(p.relative_to(root)), p.lstat()
         if p.is_symlink():
             snap.append((rel, "l", os.readlink(p)))
@@ -240,6 +302,65 @@ def mutcheck(source: Path, mutants: list[tuple[str, str, str]], detected: Callab
         if not detected(path, i):
             survivors.append(name)
     return survivors
+
+
+class KillMemo:
+    """Which check noticed each mutant last time (a script tag, a record index), kept in .test-state/mutkills/<suite>.json (outside build/,
+    which `make release` cleans): the next run tries that check first, so a mutant usually costs one check instead of all the ones before
+    it. Only the order changes - a mutant still survives only when every check passes - and a stale or missing memo merely costs time.
+    Thread safe; saved when the process exits."""
+
+    def __init__(self, suite: str):
+        import atexit
+        import json
+        self.path = ROOT / ".test-state/mutkills" / f"{Path(suite).stem}.json"
+        try:
+            self.hints: dict[str, object] = json.loads(self.path.read_text())
+        except (OSError, ValueError):
+            self.hints = {}
+        self.lock, self.dirty = threading.Lock(), False
+        atexit.register(self.save)
+
+    def hint(self, name: str) -> object:
+        with self.lock:
+            return self.hints.get(name)
+
+    def put(self, name: str, hint: object) -> None:
+        with self.lock:
+            if self.hints.get(name) != hint:
+                self.hints[name], self.dirty = hint, True
+
+    def order(self, name: str, checks: list) -> list:
+        h = self.hint(name)
+        return [h, *(c for c in checks if c != h)] if h in checks else list(checks)
+
+    def noticed(self, name: str, checks, differs: Callable[[object], bool]) -> bool:
+        """True at the first check for which differs(check) holds (remembered for the next run); False when none does. A check that
+        raises (a crash, a timeout) is remembered too, and the exception goes on to the caller, which counts it as noticed."""
+        for c in self.order(name, list(checks)):
+            try:
+                hit = differs(c)
+            except BaseException:
+                self.put(name, c)
+                raise
+            if hit:
+                self.put(name, c)
+                return True
+        return False
+
+    def save(self) -> None:
+        import json
+        with self.lock:
+            if not self.dirty:
+                return
+            try:
+                self.path.parent.mkdir(parents=True, exist_ok=True)
+                tmp = self.path.with_suffix(f".{os.getpid()}.tmp")
+                tmp.write_text(json.dumps(self.hints, sort_keys=True, indent=0))
+                os.replace(tmp, self.path)
+                self.dirty = False
+            except OSError:
+                pass
 
 
 def run_impl(arch: str, exe: Path, impl: str, *args: str, stdin: bytes = b"", env: dict[str, str] | None = None,

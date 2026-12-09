@@ -74,6 +74,7 @@ def test_mutants(work: Path, smp: dict[str, bytes]) -> None:
     for (n, d, lv), o in zip(cases, base):
         assert zlib.decompress(o, -15) == d, f"the baseline does not round-trip: {n} level {lv}"
     survivors: list[str] = []
+    memo = H.KillMemo(__file__)
 
     def job(i: int, name: str, old: str, new: str):
         def go() -> None:
@@ -87,7 +88,8 @@ def test_mutants(work: Path, smp: dict[str, bytes]) -> None:
             for s in SRCS:
                 srcs.append(str(md / Path(s).name) if s in MUT_FILES else s)
             try:
-                same = run_all(build(md / "b", srcs=srcs)) == base
+                exe = build(md / "b", srcs=srcs)
+                same = not memo.noticed(name, range(len(cases)), lambda k: deflate(exe, cases[k][1], cases[k][2], 0, timeout=20) != base[k])
             except (subprocess.CalledProcessError, subprocess.TimeoutExpired, AssertionError):
                 same = False                                    # a crash or an exit code is noticed too
             if same:

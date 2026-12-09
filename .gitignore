@@ -7,8 +7,9 @@ duop_memcheck
 nc
 *.o
 
-# Python test caches
+# Python test caches; the runner's timing history and mutant memo (tests/run_tests.py, tests/c_harness.py)
 __pycache__/
+.test-state/
 *.py[cod]
 
 # Editor & backup files

@@ -157,12 +157,12 @@ MUTANTS = [
 ]
 
 
-def test_mutants(t: Path, expect: str) -> None:
+def test_mutants(t: Path, parts: list[str]) -> None:
     src = (ROOT / SRC).read_text()
     for name, old, _ in MUTANTS:
         assert old in src, f"mutation anchor vanished: {name}"
     noticed: dict[str, bool] = {}
-    s = "\n".join(URIS) + "\n"
+    memo = H.KillMemo(__file__)
 
     def job(i: int, name: str, old: str, new: str):
         def go() -> None:
@@ -172,10 +172,9 @@ def test_mutants(t: Path, expect: str) -> None:
             try:
                 exe = build("x86_64", mt, str(mt / "pkg_vfs.c"))
                 d = tree(mt / "c")
-                o = run(exe, "c", s, d, timeout=30) + run(exe, "c", "mock://\n", d, {"DUOP_PKG_DIR": "/nonexistent"}, timeout=30)
-                noticed[name] = o + run(exe, "c", "fails://\n", d, timeout=30) != expect
+                noticed[name] = memo.noticed(name, range(len(parts)), lambda k: c_parts(exe, d, timeout=10)[k]() != parts[k])
             except (subprocess.CalledProcessError, subprocess.TimeoutExpired, AssertionError):
-                noticed[name] = True
+                noticed[name] = True                                   # a provider never killed: the 10 s limit notices it
         return go
 
     H.parallel([job(i, *m) for i, m in enumerate(MUTANTS)])
@@ -184,10 +183,16 @@ def test_mutants(t: Path, expect: str) -> None:
     print(f"[PASS] PV4. {len(MUTANTS)}/{len(MUTANTS)} mutants of the C module are noticed")
 
 
-def c_expect(exe: Path, d: Path, arch: str = "x86_64") -> str:
+def c_parts(exe: Path, d: Path, arch: str = "x86_64", timeout: int = 60) -> list:
+    """The three runs of the expected output, each a call (a mutant runs only the one that noticed it last time)."""
     s = "\n".join(URIS) + "\n"
-    o = run(exe, "c", s, d, arch=arch) + run(exe, "c", "mock://\n", d, {"DUOP_PKG_DIR": "/nonexistent"}, arch)
-    return o + run(exe, "c", "fails://\n", d, arch=arch)
+    return [lambda: run(exe, "c", s, d, arch=arch, timeout=timeout),
+            lambda: run(exe, "c", "mock://\n", d, {"DUOP_PKG_DIR": "/nonexistent"}, arch, timeout),
+            lambda: run(exe, "c", "fails://\n", d, arch=arch, timeout=timeout)]
+
+
+def c_expect(exe: Path, d: Path, arch: str = "x86_64") -> list[str]:
+    return [part() for part in c_parts(exe, d, arch)]
 
 
 def main() -> None:

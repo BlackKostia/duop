@@ -9,7 +9,7 @@ from pathlib import Path
 
 import c_harness as H
 import zstd_craft as Z
-from test_c_inflate_stream import record, run as run_records
+from test_c_inflate_stream import base_records, record, same_records
 from zstd_support import ROOT, SRCS, beyond_window, build, crafted_cases, fuzz_cases, text, zstd, frame_header, MAGIC
 
 MUT_FILES = ["src/fs/zstd_dec.c", "src/fs/zstd_fse.c", "src/fs/zstd_huf.c", "src/fs/zstd_seq.c", "include/duop_zstd_int.h", "src/core/hash_xxh.c"]
@@ -115,9 +115,8 @@ def literal_patches(s: bytes) -> list[bytes]:
 def mutation_records(smp: list[tuple[str, bytes, bytes]]) -> list[bytes]:
     seen: set[str] = set()
     small = [(l, p, s) for l, p, s in smp if len(p) < 400000 and not (l.split()[0] + str(len(p)) in seen or seen.add(l.split()[0] + str(len(p))))]
-    recs = [record(s) for _, _, s in smp if len(s) < 60000][::2]
-    recs += [record(c) for c in fuzz_cases(smp)[::2]]
-    label, plain, s = next(x for x in smp if x[0] == "tiny -3")
+    recs = [record(s) for _, _, s in smp if len(s) < 60000][::2]       # the hand-made records before the fuzz: same_records stops at the first
+    label, plain, s = next(x for x in smp if x[0] == "tiny -3")        # difference, and most mutants that only one record notices die here
     recs += [record(c) for c in crafted(s, plain)]
     recs += [record(st) for _, st, _, _ in crafted_cases()[::5]] + [record(st) for _, st, _, _ in crafted_cases()[500:]]
     recs.append(record(beyond_window()))
@@ -129,7 +128,7 @@ def mutation_records(smp: list[tuple[str, bytes, bytes]]) -> list[bytes]:
     rnd = random.Random(5)
     recs.append(record(zstd(text(rnd, 3 << 20) + bytes(100000) + text(rnd, 200000), "-3", "--zstd=wlog=10")))      # slides the history
     recs.append(record(zstd(rnd.randbytes(100000) + b"x" * 90000, "-1", via_file=True)))
-    return recs + [record(s) for _, _, s in small[:30]]
+    return recs + [record(c) for c in fuzz_cases(smp)[::2]] + [record(s) for _, _, s in small[:30]]
 
 
 def test_mutants(work: Path, smp: list[tuple[str, bytes, bytes]]) -> None:
@@ -138,7 +137,8 @@ def test_mutants(work: Path, smp: list[tuple[str, bytes, bytes]]) -> None:
         for o in old if isinstance(old, tuple) else (old,):
             assert any(o in t for t in texts.values()), f"mutation anchor vanished: {name}"
     recs = mutation_records(smp)
-    base = [run_records(build(work / "mbase"), recs), run_records(build(work / "mbase_lax", lax=True), recs)]    # the product build, and the one that tolerates more
+    base = [base_records(build(work / "mbase"), recs), base_records(build(work / "mbase_lax", lax=True), recs)]    # the product build, and the one that tolerates more
+    memo = H.KillMemo(__file__)
     survivors: list[str] = []
 
     def job(i: int, name: str, old: str | tuple[str, ...], new: str | tuple[str, ...]):
@@ -156,7 +156,7 @@ def test_mutants(work: Path, smp: list[tuple[str, bytes, bytes]]) -> None:
                 name_ = Path(src).name
                 srcs.append(str(md / name_) if (md / name_).exists() and src.startswith(("src/fs/zstd_", "src/core/hash_xxh")) else src)
             try:
-                same = all(run_records(build(md / f"b{k}", srcs=srcs, lax=bool(k)), recs, timeout=60) == base[k] for k in (0, 1))     # noticed in either build
+                same = all(same_records(build(md / f"b{k}", srcs=srcs, lax=bool(k)), recs, base[k][0], limit=base[k][1], memo=memo, name=f"{name}/{k}") for k in (0, 1))     # noticed in either build
             except (subprocess.CalledProcessError, subprocess.TimeoutExpired, AssertionError):
                 same = False
             if same:

@@ -7,7 +7,7 @@ from pathlib import Path
 
 import c_harness as H
 from lzma_support import ROOT, SRCS, alone, build, header, lit_file, literals, with_size, zip_lzma_members
-from test_c_inflate_stream import record, run as run_records
+from test_c_inflate_stream import base_records, record, same_records
 from xz_support import mutations
 
 MUT_FILES = ["src/fs/lzma_alone.c", "src/fs/lzma_dec.c"]
@@ -58,7 +58,8 @@ def test_mutants(work: Path, smp) -> None:
     members = zip_lzma_members({"t": b"zip lzma " * 100, "r": random.Random(3).randbytes(2000), "e": b""})
     recs += [record(raw, flags=1, max_out=len(plain)) for _, plain, raw in members] + [record(members[0][2], flags=1, max_out=len(members[0][1]) + 1), record(members[0][2][:-1], flags=1, max_out=len(members[0][1])), record(members[0][2][:8], flags=1, max_out=1), record(members[0][2][:9], flags=1, max_out=1)]
     recs += [record(files[0], max_out=10), record(files[2], max_out=len(b"lzma " * 400) - 1)]
-    base = run_records(build(work / "mbase"), recs, timeout=300)
+    base, limit = base_records(build(work / "mbase"), recs)
+    memo = H.KillMemo(__file__)
     texts = {f: (ROOT / f).read_text() for f in MUT_FILES}
     for name, old, new in MUTANTS:
         assert any(old in t for t in texts.values()) and old != new, f"mutation anchor vanished: {name}"
@@ -75,7 +76,7 @@ def test_mutants(work: Path, smp) -> None:
                 (md / Path(f).name).write_text(t)
             srcs = [str(md / Path(s).name) if s in MUT_FILES else s for s in SRCS]
             try:
-                same = run_records(build(md / "b", srcs=srcs), recs, timeout=120) == base
+                same = same_records(build(md / "b", srcs=srcs), recs, base, limit=limit, memo=memo, name=name)
             except (subprocess.CalledProcessError, subprocess.TimeoutExpired, AssertionError):
                 same = False
             if same:

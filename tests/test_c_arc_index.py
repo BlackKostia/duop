@@ -225,6 +225,7 @@ def test_mutants(work: Path) -> None:
     base = [run(build(work / "mbase"), sc) for sc in scripts]
     survivors: list[str] = []
 
+    memo = H.KillMemo(__file__)
     def job(i: int, name: str, old: str, new: str):
         def go() -> None:
             d = work / f"m{i}"
@@ -233,7 +234,7 @@ def test_mutants(work: Path) -> None:
             p.write_text(text.replace(old, new, 1))
             try:
                 exe = H.build("x86_64", d, [s if s != SRC else str(p) for s in SRCS], cflags=["-I", str(ROOT / "tests/harness")])
-                same = all(run(exe, sc, timeout=30) == b for sc, b in zip(scripts, base))
+                same = not memo.noticed(name, range(len(scripts)), lambda k: run(exe, scripts[k], timeout=30) != base[k])
             except (subprocess.CalledProcessError, subprocess.TimeoutExpired, AssertionError):
                 same = False
             if same:
