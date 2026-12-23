@@ -232,16 +232,21 @@ class PtySession:
         os.kill(self.pid, signal.SIGWINCH)
         self.drain(0.20)
 
+    def _close(self) -> None:
+        """closes the pty once: a caller that closes `master` again gets EBADF, not the pty of a session of another thread with the same number"""
+        fd, self.master = self.master, -1
+        os.close(fd)
+
     def wait_exit(self, timeout=2.0):
         deadline = time.monotonic() + timeout
         while time.monotonic() < deadline:
             pid, status = os.waitpid(self.pid, os.WNOHANG)
             if pid != 0:
                 self.drain(0.05)
-                os.close(self.master)
+                self._close()
                 return os.waitstatus_to_exitcode(status)
             self.drain(0.05)
         os.kill(self.pid, signal.SIGKILL)
         os.waitpid(self.pid, 0)
-        os.close(self.master)
+        self._close()
         raise AssertionError("Process did not exit within timeout")
