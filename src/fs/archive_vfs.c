@@ -310,6 +310,7 @@ static int nest_extract(const ArcVfs *v, const ArcItem *it, const char *name, ch
     }
     if (fd >= 0 && os_close((int)fd) < 0 && !rc) rc = -EIO;
     if (rc) nest_unlink(path, dir);
+    if (rc == -ENOKEY || rc == -EKEYREJECTED) return rc == -ENOKEY ? ARC_ENTER_LOCKED : ARC_ENTER_WRONG_KEY;
     return !rc ? 0 : rc == -EFBIG && v->src.lazy_max ? ARC_ENTER_NEED_DATA : 4;   /* a lazy outer archive: unpack it first */
 }
 

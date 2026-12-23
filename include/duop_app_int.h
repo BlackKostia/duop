@@ -10,6 +10,7 @@ typedef struct Event Event;
 typedef struct FilePane FilePane;
 typedef struct ViewAsDialog ViewAsDialog;
 struct TaskJob;
+typedef struct InputDialog InputDialog;
 struct FileEntry;
 
 /* app_choosedir.c */
@@ -33,6 +34,13 @@ void App_arc_limits_init(void);                                             /* a
 void App_open_viewer(App *app, const char *path);
 void App_view_as_done(App *app, ViewAsDialog *dlg);
 int App_cmd_view_mode(App *app);
+
+/* app_secret.c: the password of an encrypted archive */
+bool App_secret_wanted(App *app, int64_t rc, void (*again)(App *app));   /* true when rc asks for a password: the dialog is open, `again` runs once it is given */
+void App_secret_task_started(const struct TaskJob *job);
+bool App_secret_task_done(App *app, int64_t rc);              /* the job ended with rc: true when it only waits for a password now */
+void App_secret_confirm(App *app, const InputDialog *d);
+void App_secret_tick(App *app);                               /* forgets a password nothing needs any more */
 
 /* app_locks.c */
 void App_cmd_locks(App *app);                                 /* Alt+O: the programs that hold the entry under the cursor */
@@ -77,7 +85,6 @@ void app_jump_virtual_entry(App *app, FilePane *pane, const char *full_path);
 
 /* app_attr.c */
 typedef struct ChmodDialog ChmodDialog;
-typedef struct InputDialog InputDialog;
 void App_cmd_info(App *app);
 void App_cmd_chmod(App *app);
 void App_cmd_link(App *app, int is_hard);

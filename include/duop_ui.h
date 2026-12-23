@@ -212,7 +212,7 @@ enum {
     OP_NEWFILE = 6, OP_FILTER = 7, OP_GOTO = 8, OP_CHMOD = 9, OP_PROGRESS = 10, OP_QUIT = 11,
     OP_USERMENU = 12, OP_BOOKMARKS = 13, OP_FRECENCY = 14, OP_CONFLICT = 15, OP_SEARCH = 16,
     OP_INFO = 17, OP_SYMLINK = 18, OP_HARDLINK = 19, OP_PALETTE = 20, OP_FUZZY = 21, OP_VIEWAS = 22, OP_UNPACK = 23, OP_PACK = 24,
-    OP_PKG_INSTALL = 25, OP_ARCDEL = 26, OP_ARCREN = 27, OP_ARCADD = 28,      /* 25: the package install line (pkg_dialog.c); 26..: C only, not in classes.inc */
+    OP_PKG_INSTALL = 25, OP_ARCDEL = 26, OP_ARCREN = 27, OP_ARCADD = 28, OP_PASSWORD = 29,      /* 25: the package install line (pkg_dialog.c); 26..: C only, not in classes.inc */
 };
 enum { PV_MODE_AUTO = 0, PV_MODE_IMAGE = 1, PV_MODE_HEX = 2, PV_MODE_TEXT = 3 };
 /* Configurable action IDs (config.inc: ACT_*) */
@@ -260,6 +260,8 @@ ConfirmDialog *ConfirmDialog_new(App *app, const char *title, const char *messag
 void ConfirmDialog_layout(Widget *self, int x, int y, int w, int h);
 void ConfirmDialog_render(Widget *self, void *screen, void *theme);
 InputDialog *InputDialog_new(App *app, const char *title, const char *prompt, const char *initial_text, uint32_t op_tag);
+/* password_dialog.c: an InputDialog with OP_PASSWORD that shows asterisks; wrong: the last one did not fit, may_skip: an empty line means "without the encrypted files" */
+InputDialog *PasswordDialog_new(App *app, const char *name, bool wrong, bool may_skip);
 /* the Alt+F5 dialog (pack_dialog.c): an InputDialog with OP_PACK whose line is the archive, plus the level (0 store, 1 fast, 2 normal, 3 best) and the
  * patterns to leave out; PackDialog_choice reads both back from the text OP_PACK confirms (false when that text is not a Pack dialog's) */
 InputDialog *PackDialog_new(App *app, const char *title, const char *prompt, const char *name, uint32_t level, const char *exclude);

@@ -54,6 +54,8 @@
 .equ OS_SYS_getppid,          173
 .equ OS_SYS_gettid,           178
 .equ OS_SYS_munmap,           215
+.equ OS_SYS_mlock,            228
+.equ OS_SYS_madvise,          233
 .equ OS_SYS_mremap,           216
 .equ OS_SYS_clone,            220
 .equ OS_SYS_execve,           221

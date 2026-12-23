@@ -164,7 +164,7 @@ MUTANTS = [
     ("single member name", 'static const char *const sfx[] = {".gz", ".zst", ".xz", ".bz2", ".lzma", ".tgz", ".tzst", ".txz", ".tbz2", ".tbz", ".tlz"};', 'static const char *const sfx[] = {".gz", ".xz", ".bz2", ".lzma", ".tgz", ".tzst", ".txz", ".tbz2", ".tbz", ".tlz"};'),
     ("zstd decoder of zst", "if (type == ARC_TZST || type == ARC_ZST) return zstd_decode;", "if (type == ARC_TZST) return zstd_decode;"),
     ("empty zst", "type == ARC_GZ || type == ARC_ZST || type == ARC_XZ", "type == ARC_GZ || type == ARC_XZ"),
-    ("zip method 93", "} else if (it->method == 93) {", "} else if (0) {"),
+    ("zip method 93", "case 93: return", "case 993: return"),
 ]
 MUT_SRC = ["src/fs/arc_detect.c", "src/fs/arc_source.c", "src/fs/arc_extract.c"]
 

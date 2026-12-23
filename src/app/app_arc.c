@@ -6,6 +6,7 @@
 #include "duop_arcvfs.h"
 #include "duop_classes.h"
 #include "duop_fs.h"
+#include "duop_pal.h"
 #include "duop_tui.h"
 #include "duop_ui.h"
 #include "i18n_slots.h"
@@ -22,6 +23,8 @@ int arc_nav_up(FilePane *fp)
 
 /* what the archive layer's answer r means for the pane and the status line: 1 when it was an archive's business (entered a folder / archive, went up, said why not,
  * started the background open), 0 when the entry is no archive. A negative r is the -errno of a failed background open. */
+static void enter_again(App *app) { (void)arc_handle_enter(app); }
+
 int arc_entered(App *app, FilePane *ap, int r)
 {
     if (r == 0) return 0;
@@ -29,6 +32,7 @@ int arc_entered(App *app, FilePane *ap, int r)
         task_status_errno(app, r);
         return 1;
     }
+    if (r == ARC_ENTER_LOCKED || r == ARC_ENTER_WRONG_KEY) return App_secret_wanted(app, r == ARC_ENTER_LOCKED ? -ENOKEY : -EKEYREJECTED, enter_again);
     if (r == ARC_ENTER_BACKGROUND) return 1;                         /* the worker runs: the progress dialog and arc_enter_finish follow */
     if (r == ARC_ENTER_NEED_DATA) {                                  /* a nested archive in a lazy one, too far in: unpack the outer one first */
         if (!App_arc_materialize(app, ap)) App_set_status(app, i18n_get()->s[LS_arc_too_big], MSG_WARN);

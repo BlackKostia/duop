@@ -58,6 +58,11 @@ C_SRCS := \
 	src/core/hash_crc64.c \
 	src/core/crypto_sha1.c \
 	src/core/aes.c \
+	src/core/secret.c \
+	src/fs/arc_crypt.c \
+	src/ui/password_dialog.c \
+	src/app/app_secret.c \
+	src/app/cli_password.c \
 	src/core/string.c \
 	src/core/string_path.c \
 	src/core/string_format.c \
@@ -658,6 +663,8 @@ test-serial: $(TARGET)
 	python3 tests/test_diff_ui.py
 	python3 tests/test_c_proc_locks.py
 	python3 tests/test_locks_ui.py
+	python3 tests/test_c_arc_crypt.py
+	python3 tests/test_arc_password_ui.py
 	python3 tests/test_diff_menu_clip.py
 	python3 tests/test_term_pane.py
 	python3 tests/test_nav_viewer.py

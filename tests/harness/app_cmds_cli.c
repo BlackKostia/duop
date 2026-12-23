@@ -103,6 +103,7 @@ FileEntry *fake_FilePane_get_selected_entry(FilePane *fp) { (void)fp; return g_h
 const char *fake_DirModel_entry_name(const DirModel *m, const FileEntry *e) { (void)m; (void)e; return g_fe_name; }
 size_t fake_DirModel_count_selected(DirModel *m, int64_t *b) { (void)m; (void)b; return g_sel_cnt; }
 
+bool App_secret_wanted(App *app, int64_t rc, void (*again)(App *app)) { (void)app; (void)rc; (void)again; return false; }
 int fake_arc_extract_selected(FilePane *fp, char *out)
 {
     (void)fp;

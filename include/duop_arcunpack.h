@@ -34,7 +34,7 @@ typedef struct ArcUnpackReport {
 
 /* names: "<folder>\0<member>\0<member>..." (count members), the folder being the archive folder the members are listed in ("" or "a/b/");
  * count 0 unpacks everything. 0, -ECANCELED, -ENOSPC (not enough room, or the write failed), -EFBIG (cap / bomb), -ENOTDIR (destination),
- * -errno from opening the archive; per-member trouble is in the report, not in the result. */
+ * -ENOKEY / -EKEYREJECTED (g_secret_ask only: encrypted members and no or a wrong password; nothing was written), -errno from opening the archive; per-member trouble is in the report, not in the result. */
 intptr_t arc_unpack(const char *archive, const char *dst, const char *names, uint32_t count, const ArcUnpackOpts *o, ArcUnpackReport *r);
 /* decodes and verifies every regular member, writes nothing: report.files / bytes = members and bytes checked, skipped = failed */
 intptr_t arc_test(const char *archive, ArcUnpackReport *r);

@@ -67,7 +67,7 @@ typedef struct ArcXfer {
     const CodecSink *out;           /* when set (and no buf): the bytes go here instead of fd (arc_edit.c streams them into the new archive) */
 } ArcXfer;
 intptr_t arc_extract_to(const ArcSource *s, const ArcItem *it, int fd, ArcXfer *x);   /* as arc_extract_item; x may be NULL */
-/* writes the bytes of a regular member to fd, streaming: -EINVAL (not a plain member / damaged), -EACCES (encrypted), -EOPNOTSUPP (links, or a
+/* writes the bytes of a regular member to fd, streaming: -EINVAL (not a plain member / damaged), -EACCES (encrypted, not a zip), -ENOKEY / -EKEYREJECTED (no / a wrong password), -EOPNOTSUPP (links, or a
  * compression method that is not implemented), -EBADMSG (CRC-32 or size mismatch), -EFBIG, or the write error; 0 when complete and verified */
 /* the packed bytes of a zip member in place, comp_size of them: 0, or -EINVAL when its local header or its data is not there */
 intptr_t arc_zip_packed(const ArcSource *s, const ArcItem *it, const uint8_t **p);
@@ -84,6 +84,8 @@ intptr_t arc_temp_open(const char *archive, uint64_t need);
  * worker (TASK_OP_ARCOPEN: job->src_dir = the archive, job->count = the descriptor, job->join_dst = the type) unpacks into it with progress and
  * Esc, and arc_enter_finish maps the result and enters the archive. A crash of either process leaves no file behind. ---- */
 #define ARC_ENTER_BACKGROUND 7                                         /* arc_enter_begin: start the worker, then arc_enter_finish */
+#define ARC_ENTER_LOCKED 9                                             /* an encrypted member: a password is needed */
+#define ARC_ENTER_WRONG_KEY 10                                         /* ... and the one given does not fit */
 #define ARC_ENTER_NEED_DATA 8                                          /* a member of a lazy archive (index from the cache) lies too far in: arc_materialize_begin */
 typedef struct ArcOpening {
     int fd;                                                            /* the temporary file (-1: none) */

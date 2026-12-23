@@ -97,7 +97,7 @@ def test_archive_member_errors(exe: Path) -> None:
     (-EACCES, -EOPNOTSUPP) and damaged data (anything else); the viewer is not opened; success still opens it."""
     script = b"".join(f"V 1 0 2 {rc} 0\n".encode() for rc in (-13, -95, -74, -22, -5, 0))
     out = H.run_impl("x86_64", exe, "c", stdin=script).stdout.decode()
-    unsup, bad = "encrypted or uses an unsupported compression method", "its data is damaged or fails the checksum"
+    unsup, bad = "uses an unsupported encryption or compression method", "its data is damaged or fails the checksum"
     msgs = [ln for ln in out.splitlines() if ln.startswith("call App_set_status")]
     assert [unsup in m for m in msgs] == [True, True, False, False, False] and all(bad in m for m in msgs[2:]), msgs
     assert out.count("call App_open_viewer 1 p=|/tmp/arc_item|") == 1 and out.count("call App_open_viewer") == 1, out

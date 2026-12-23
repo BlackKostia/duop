@@ -319,5 +319,12 @@ LangStrings.lk_gone:            .space 8
 LangStrings.lk_hint:            .space 8
 LangStrings.lk_not_here:        .space 8
 LangStrings.err_in_use:         .space 8
+LangStrings.err_locked:         .space 8
+LangStrings.err_key:            .space 8
+LangStrings.pw_title:           .space 8
+LangStrings.pw_prompt:          .space 8
+LangStrings.pw_wrong:           .space 8
+LangStrings.pw_skip:            .space 8
+LangStrings.cli_arc_password:   .space 8
 LangStrings._size:
 .section .text

@@ -3,7 +3,7 @@
  * A file is streamed into a temporary sibling (".duop-part-<pid>-<n>", O_EXCL | O_NOFOLLOW), verified by the extractor (CRC-32 and size),
  * stamped with its modification time, flushed when large, and only then renamed to its name - never over a name the user was not asked
  * about (RENAME_NOREPLACE; an existing target goes through the conflict policy). So the real name never holds partial data, whatever
- * kills the process. Trouble with one member (damaged data, encrypted, unsupported method, an unusable name, a clash of kinds) skips
+ * kills the process. Trouble with one member (damaged data, a password that does not fit, unsupported method, an unusable name, a clash of kinds) skips
  * that member and goes on; trouble with the destination (full disk, no permission, I/O error) or a cancel stops the run.
  * Symlink targets are checked lexically (relative, never above the destination); a hard link is a copy of its target member. */
 #include "duop_arcunpack_int.h"
@@ -182,7 +182,7 @@ static int put_symlink(ArcUnp *u, const ArcItem *it, const char *rel, int pfd, c
 int arc_put_member(ArcUnp *u, const ArcItem *it, const char *rel)
 {
     if (it->flags & (ARC_F_UNSAFE | ARC_F_SPECIAL)) return note(u, -EPERM);
-    if (it->flags & ARC_F_ENCRYPTED) return note(u, -EACCES);
+    if ((it->flags & ARC_F_ENCRYPTED) && u->src.type != ARC_ZIP) return note(u, -EACCES);
     const char *leaf;
     intptr_t pfd = arc_dest_parent(u->root, rel, true, &leaf);
     if (pfd < 0) return skip(u, pfd);

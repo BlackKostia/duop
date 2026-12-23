@@ -139,6 +139,7 @@ void App_task_launch(App *app, const TaskJob *job)
         else task_status_errno(app, rc);
         return;
     }
+    App_secret_task_started(job);
     int op = (int)job->op;
 
     TaskSnap *snap = app_snap(app);
@@ -158,6 +159,7 @@ void App_task_launch(App *app, const TaskJob *job)
 static void task_finish_archive(App *app, uint32_t op, int64_t result)
 {
     const LangStrings *lang = i18n_get();
+    if (op != TASK_OP_PACK && App_secret_task_done(app, result)) return;
     if (op == TASK_OP_PACK && result == -EEXIST) {
         App_set_status(app, lang->s[LS_pack_exists], MSG_WARN);
         return;

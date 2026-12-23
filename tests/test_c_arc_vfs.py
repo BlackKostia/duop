@@ -188,8 +188,8 @@ def test_special(exe: Path, work: Path) -> None:
               f"E overlap.zip\nL\nU\nN {d}\nE unsafe.zip\nL\nX ok.txt\n")
     out = run(exe, script)
     assert out[1].startswith("E r=1") and "readme.txt:0" in out[1], out[1][:160]            # encrypted: listed ...
-    assert re.match(r"X r=-\d+", out[2]), out[2]                                           # ... and refused (-EACCES)
-    assert out[2].startswith("X r=-13"), out[2]
+    assert re.match(r"X r=-\d+", out[2]), out[2]                                           # ... and refused (-ENOKEY: no password)
+    assert out[2].startswith("X r=-126"), out[2]
     assert out[4].startswith("E r=1") and "readme.txt:0" in out[5] and out[6].startswith("X r=0 len=14 "), (out[5][:100], out[6])      # bzip2 (12) is read since v2.10.2
     assert out[9].startswith("X r=0 len=14 "), out[9]                                      # lzma (14) is read since v2.13.0
     assert listing(out[12])[1] == {}, f"overlapping members must not be listed: {out[12]}"
@@ -331,10 +331,10 @@ def test_aarch64(x86: Path, work: Path) -> None:
 
 
 MUTANTS = [
-    ("crc check", "if (~t.crc != it->crc32) return -EBADMSG;", ""),
-    ("size check", "if (t.n != it->size) return -EBADMSG;", ""),
-    ("unsupported method", "} else {\n        return -EOPNOTSUPP;\n    }", "} else {\n        return -EINVAL;\n    }"),
-    ("encrypted refused", "if (it->flags & ARC_F_ENCRYPTED) return -EACCES;", ""),
+    ("crc check", "(!no_crc && ~t->crc != it->crc32)", "(no_crc && t->crc)"),
+    ("size check", "t->n != it->size || ", ""),
+    ("unsupported method", "default: return -EOPNOTSUPP;", "default: return -EINVAL;"),
+    ("encrypted refused", "if (it->flags & ARC_F_ENCRYPTED) return zip_locked(s, it, &t);", "if ((it->flags & ARC_F_ENCRYPTED) && s->lazy_max) return zip_locked(s, it, &t);"),
     ("damaged flag", "return v->info.damaged ? 3 : 1;", "return 1;"),
     ("file wins over folder", "if (arc_idx_find(&p->v->idx, p->key) && is_dir) return 0;", ""),
     ("folder up", "while (i && v->sub[i - 1] != '/') i--;", "i = 0;"),

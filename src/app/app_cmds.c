@@ -70,6 +70,7 @@ void App_cmd_view(App *app)
     if (m->virtual_mode == 2) {
         int rc = arc_extract_selected(pane, full);
         if (rc == -EFBIG && App_arc_materialize(app, pane)) return;     /* a lazy archive (cached index): unpacked in the worker first */
+        if (App_secret_wanted(app, rc, App_cmd_view)) return;
         if (rc != 0) {                                                  /* the member could not be read: say why */
             bool unsupported = rc == -EOPNOTSUPP || rc == -EACCES;
             const LangStrings *lang = i18n_get();

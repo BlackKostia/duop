@@ -10,7 +10,7 @@
 #define ARC_F_DIR 1u                /* a directory (the name ends in '/') */
 #define ARC_F_SYMLINK 2u            /* link target in the names arena (ArcIndex link) */
 #define ARC_F_HARDLINK 4u
-#define ARC_F_ENCRYPTED 8u          /* listed, but its data cannot be read */
+#define ARC_F_ENCRYPTED 8u          /* zip: readable with the password (arc_crypt.c); elsewhere only listed */
 #define ARC_F_UNSAFE 16u            /* a ".." component: kept for reports, never listed and never unpacked */
 #define ARC_F_SPECIAL 32u           /* device, fifo, socket: listed, never created */
 #define ARC_F_TRUNCATED 64u         /* the archive ends inside this member: its data is incomplete and is never extracted */

@@ -12,6 +12,8 @@
 .equ SIGCHLD,                17
 .equ OS_SYS_sigaltstack,     131
 .equ OS_SYS_prctl,           157
+.equ OS_SYS_madvise,         28
+.equ OS_SYS_mlock,           149
 .equ OS_SYS_gettid,          186
 .equ OS_SYS_tgkill,          234
 .equ OS_SYS_prlimit64,       302

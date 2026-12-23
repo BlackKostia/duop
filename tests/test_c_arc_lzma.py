@@ -170,7 +170,7 @@ MUTANTS = [
     ("single member", "|| s->type == ARC_BZ || s->type == ARC_LZMA) return single_member(x, s, path);", "|| s->type == ARC_BZ) return single_member(x, s, path);"),
     ("empty lzma", "type == ARC_BZ || type == ARC_LZMA; }", "type == ARC_BZ; }"),
     ("lzma suffix", '".bz2", ".lzma", ".tgz"', '".bz2", ".tgz"'),
-    ("zip method 14", "} else if (it->method == 14) {", "} else if (0) {"),
+    ("zip method 14", "case 14: return", "case 914: return"),
 ]
 MUT_SRC = ["src/fs/arc_detect.c", "src/fs/arc_source.c", "src/fs/arc_extract.c", "src/fs/lzma_alone.c"]
 

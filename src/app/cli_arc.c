@@ -3,6 +3,7 @@
  *   duop l ARCHIVE                        one line per member in name order: type and permissions, size, local date, name (-> link target)
  *   duop t ARCHIVE...                     every member decoded and checked, nothing written
  *   duop x ARCHIVE [FOLDER [MEMBER...]]   unpack (the current folder by default); a file that is already there is kept, never replaced
+ *          [--password-fd N]              x, t: the password of an encrypted zip is the first line of descriptor N, else a terminal is asked
  *   duop a ARCHIVE [-C FOLDER] [-0..-9] [--exclude PATTERN]... NAME...   pack; the extension picks the format
  *
  * The same engines as the UI (arc_unpack / arc_test / arc_pack) with the same safety rules. x, t and a run in a forked child that reports
@@ -16,6 +17,7 @@
 #include "duop_fs.h"
 #include "duop_oop.h"
 #include "duop_pal.h"
+#include "duop_secret.h"
 #include "duop_string.h"
 #include "duop_sys.h"
 #include "duop_tui.h"
@@ -155,6 +157,7 @@ static intptr_t run_forked(CliRun *run, const CliJob *j)
     if (pid == 0) {
         os_mark_child_forked();
         os_uring_atfork_reset();
+        secret_after_fork();
         os_signals_worker_mode();
         g_fs_progress = &run->shm;
         g_task_parent_pid = ppid;
@@ -222,11 +225,33 @@ static int report(const CliJob *j, const CliRun *run)
     return u->skipped || u->kept || u->damaged ? EX_PARTIAL : EX_OK;
 }
 
+/* runs j; an encrypted archive asks for its password on the terminal, three times at most. Without a terminal its encrypted members are left out */
+static intptr_t run_asking(CliRun *run, const CliJob *j)
+{
+    size_t n;
+    bool given = j->cmd != 'a' && secret_get(&n);
+    g_secret_ask = j->cmd != 'a';
+    intptr_t rc = run_forked(run, j);
+    for (int tries = 0; !given && tries < 3 && (rc == -ENOKEY || rc == -EKEYREJECTED); tries++) {
+        if (tries) put(STDERR_FD, i18n_get()->s[LS_err_key]);
+        if (tries) put(STDERR_FD, "\n");
+        int p = cli_password_ask(j->archive);
+        if (p == -ECANCELED) return p;
+        if (p == -EINVAL) continue;                                    /* an empty line */
+        if (p) g_secret_ask = false;
+        mem_zero(run, sizeof *run);
+        rc = run_forked(run, j);
+        if (p) break;
+    }
+    if (!given) secret_forget();                                       /* the next archive has its own */
+    return rc;
+}
+
 static int run_job(const CliJob *j)
 {
     CliRun *run = (CliRun *)os_mmap(nullptr, sizeof(CliRun), PROT_READ | PROT_WRITE, MAP_SHARED_ANON, -1, 0);
     if (os_is_err((intptr_t)run)) return EX_FAIL;
-    intptr_t rc = run_forked(run, j);
+    intptr_t rc = run_asking(run, j);
     int ex = EX_OK;
     if (rc == -ECANCELED || (rc && g_sigterm)) {
         say(STDERR_FD, LS_cli_arc_cancelled, nullptr, 0);
@@ -255,6 +280,7 @@ typedef struct CliArc {
     const char *base;
     char *exclude;                     /* "pattern\0...\0" */
     size_t exl;
+    const char *pass_fd;               /* --password-fd */
     bool help;
     const char *bad;                   /* the first wrong option */
 } CliArc;
@@ -270,6 +296,8 @@ static void parse(CliArc *c, int argc, char **argv)
         else if (!str_cmp(a, "-h") || !str_cmp(a, "--help")) c->help = true;
         else if ((!str_cmp(a, "--lang") || !str_cmp(a, "-l")) && next) i++;
         else if (str_starts_with(a, "--lang=")) continue;
+        else if ((c->cmd == 'x' || c->cmd == 't') && str_starts_with(a, "--password-fd=")) c->pass_fd = a + 14;
+        else if ((c->cmd == 'x' || c->cmd == 't') && !str_cmp(a, "--password-fd") && next) c->pass_fd = argv[++i];
         else if (c->cmd == 'a' && a[1] >= '0' && a[1] <= '9' && !a[2]) c->level = (uint32_t)(a[1] - '0');
         else if (c->cmd == 'a' && !str_cmp(a, "-C") && next) c->base = argv[++i];
         else if (c->cmd == 'a' && (!str_cmp(a, "--exclude") || str_starts_with(a, "--exclude=")) && (a[9] || next)) {
@@ -314,8 +342,24 @@ static int cmd_pack(CliArc *c, CliJob *j, char *names)
     return run_job(j);
 }
 
+/* --password-fd: the first line of the descriptor becomes the password */
+static bool password_given(const char *s)
+{
+    int fd = 0;
+    for (const char *p = s; *p; p++) {
+        if (*p < '0' || *p > '9' || fd > 99999) return false;
+        fd = fd * 10 + *p - '0';
+    }
+    return *s && cli_password_fd(fd) == 0;
+}
+
 static int dispatch(CliArc *c, char *names)
 {
+    if (c->pass_fd && !password_given(c->pass_fd)) {
+        const char *what = "--password-fd";
+        say(STDERR_FD, LS_cli_arc_bad_option, &what, 1);
+        return EX_USAGE;
+    }
     CliJob j = {c->cmd, c->pos[0], nullptr, nullptr, 0, 6, 0, nullptr};
     if (c->cmd == 'l') return cmd_list(c->pos[0]);
     if (c->cmd == 'a') return cmd_pack(c, &j, names);
@@ -348,7 +392,7 @@ int cli_arc_main(int argc, char **argv, char **envp)
     (void)i18n_set_lang(lang >= 0 ? lang : i18n_detect_env(envp));
     size_t room = 0;
     for (int i = 0; i < argc; i++) room += str_len(argv[i]) + 2;
-    CliArc c = {argv[1][0], mem_alloc((size_t)argc * sizeof(char *)), 0, 6, nullptr, mem_alloc(room + 2), 0, false, nullptr};
+    CliArc c = {argv[1][0], mem_alloc((size_t)argc * sizeof(char *)), 0, 6, nullptr, mem_alloc(room + 2), 0, nullptr, false, nullptr};
     char *names = mem_alloc(room + PATH_MAX + 2);
     int ex = EX_FAIL;
     if (c.pos && c.exclude && names) {

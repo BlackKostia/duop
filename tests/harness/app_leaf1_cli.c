@@ -78,6 +78,7 @@ void fs_preview_stop(void);
 void fs_preview_stop(void) {}                                    /* the helper restart on a language switch: not part of the frozen assembly */
 
 /* app_arc_open.c / app_task.c: the background open is tested on its own (tests/test_arc_open_ui.py); here the archive layer answers as arc_enter_model does */
+bool App_secret_wanted(App *app, int64_t rc, void (*again)(App *app)) { (void)app; (void)rc; (void)again; return false; }
 int App_arc_enter(App *app, FilePane *ap, const FileEntry *e);
 int App_arc_enter(App *app, FilePane *ap, const FileEntry *e) { (void)app; return fake_arc_enter_model((DirModel *)(uintptr_t)ap->model, e); }
 void task_status_errno(App *app, int64_t neg_errno);

@@ -2,10 +2,12 @@
  *   U <archive> <dst> <policy> <smart> <bomb_floor> <bomb_ratio> <max_bytes> <folder|-> [member ...]
  *        arc_unpack; policy 0 / 1 overwrite / 2 skip / 3 rename (CONFLICT_ACT_*); no members = everything
  *        -> "U rc=<r> files=<n> dirs=<n> links=<n> bytes=<n> skipped=<n> kept=<n> err=<first_error> dmg=<damaged>"
+ *   W <password|->  the password from now on (- forgets it)     A <0|1>  g_secret_ask
  *   T <archive>   arc_test -> "T rc=<r> files=<n> bytes=<n> skipped=<n> err=<first_error> dmg=<damaged>" */
 #include "script_cli.h"
 #include "duop_arcunpack.h"
 #include "duop_pal.h"
+#include "duop_secret.h"
 
 static int tokens(char *line, char **tok, int max)
 {
@@ -45,6 +47,13 @@ int duop_main(int argc, char **argv, char **envp, const uintptr_t *auxv)
             sc_put("U rc="); sc_num(rc); sc_put(" files="); sc_num((int64_t)r.files); sc_put(" dirs="); sc_num((int64_t)r.dirs);
             sc_put(" links="); sc_num((int64_t)r.links); sc_put(" bytes="); sc_num((int64_t)r.bytes); sc_put(" skipped="); sc_num((int64_t)r.skipped);
             sc_put(" kept="); sc_num((int64_t)r.kept); sc_put(" err="); sc_num(r.first_error); sc_put(" dmg="); sc_num(r.damaged); sc_put("\n");
+        } else if (t[0][0] == 'W') {
+            size_t len = 0;
+            while (t[1][len]) len++;
+            if (len == 1 && t[1][0] == '-') secret_forget();
+            else sc_put(secret_set(t[1], len) ? "W refused\n" : "");
+        } else if (t[0][0] == 'A') {
+            g_secret_ask = t[1][0] == '1';
         } else if (t[0][0] == 'T') {
             ArcUnpackReport r = {0};
             intptr_t rc = arc_test(t[1], &r);

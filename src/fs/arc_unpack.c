@@ -4,8 +4,10 @@
  *
  * Order of events: index -> selection (de-duplicated, in name order) -> totals -> refuse a byte cap / decompression bomb -> open (or create)
  * the destination -> free-space check -> members -> folder times. Nothing is written before the checks pass. */
+#include "duop_arccrypt.h"
 #include "duop_arcunpack_int.h"
 #include "duop_pal.h"
+#include "duop_secret.h"
 #include "duop_string.h"
 #include "duop_sys.h"
 
@@ -93,6 +95,25 @@ static intptr_t open_root(const char *dst)
     intptr_t m = os_mkdirat(AT_FDCWD, dst, 0755);
     if (m < 0 && m != -EEXIST) return m;
     return os_openat(AT_FDCWD, dst, O_RDONLY | O_DIRECTORY | O_CLOEXEC, 0);
+}
+
+/* the password, when somebody can be asked for it: before anything is written */
+static intptr_t check_password(const ArcUnp *u, const uint32_t *sel, uint32_t n)
+{
+    TryFrame f;
+    volatile intptr_t rc = -EIO;
+    if (!g_secret_ask) return 0;
+    if (os_try_begin(&f) == 0) {
+        rc = arc_check_password(&u->src, &u->idx, sel, n);
+        os_try_end(&f);
+    }
+    return rc;
+}
+
+/* the check bytes of the traditional cipher let one wrong password in 256 pass: then no file could be read, and the password is the reason */
+static intptr_t judge(intptr_t rc, const ArcUnpackReport *r)
+{
+    return !rc && g_secret_ask && !r->files && !r->links && r->first_error == -EKEYREJECTED ? -EKEYREJECTED : rc;
 }
 
 /* "<name>" of a path "/x/name.tar.gz" without its archive extension */
@@ -196,6 +217,7 @@ intptr_t arc_unpack(const char *archive, const char *dst, const char *names, uin
     FileStat st = {0};
     if (rc == 0) rc = select_items(u, &s, names, count);
     if (rc == 0 && os_statat(AT_FDCWD, archive, &st, 1) < 0) st.size = 0;
+    if (rc == 0) rc = check_password(u, s.sel, s.n);
     if (rc == 0) rc = check_limits(o, s.bytes, (uint64_t)st.size);             /* nothing exists on disk yet */
     if (rc == 0) {
         intptr_t fd = open_root(dst);
@@ -209,7 +231,7 @@ intptr_t arc_unpack(const char *archive, const char *dst, const char *names, uin
         publish_totals(s.n, s.bytes);
         TryFrame f;
         if (os_try_begin(&f) == 0) {                                           /* a fault inside the mapped archive: stop, keep what is done */
-            rc = run_members(u, &s);
+            rc = judge(run_members(u, &s), r);
             os_try_end(&f);
         } else {
             rc = -EIO;
@@ -232,6 +254,7 @@ intptr_t arc_test(const char *archive, ArcUnpackReport *r)
     u->root = -1;
     u->r = r;
     volatile intptr_t rc = open_index(u, archive, r);
+    if (rc == 0) rc = check_password(u, u->idx.order, u->idx.unique);
     intptr_t null = rc == 0 ? os_openat(AT_FDCWD, "/dev/null", O_WRONLY | O_CLOEXEC, 0) : -ENOENT;
     if (rc == 0 && os_is_err(null)) rc = null;
     if (rc == 0) {
@@ -273,7 +296,7 @@ intptr_t arc_test(const char *archive, ArcUnpackReport *r)
     if (u->info.damaged) r->damaged = 1;
     close_all(u);
     mem_free(u);
-    return rc;
+    return judge(rc, r);
 }
 
 intptr_t arc_list(const char *archive, ArcEachFn fn, void *ctx, ArcUnpackReport *r)

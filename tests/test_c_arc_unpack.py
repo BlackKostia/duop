@@ -183,7 +183,7 @@ def test_damage(exe: Path, work: Path) -> None:
     assert sorted(os.listdir(base / "crc")) == ["b.txt", "c.txt"] and (base / "crc" / "b.txt").read_bytes() == ents[1].data, os.listdir(base / "crc")
     assert cut["rc"] == 0 and (base / "cut" / "a.txt").read_bytes() == ents[0].data and cut["files"] >= 1, cut
     assert lz["skipped"] == 1 and lz["err"] in (-22, -74) and lz["files"] == 9, lz       # tree_lzma.zip: ten members of method 14, one of them damaged
-    assert en["skipped"] == 2 and en["err"] == -13, en
+    assert en["skipped"] == 2 and en["err"] == -126, en
     for n in ("crc", "cut", "lzma", "enc"):
         no_residue(base / n, n)
     print("[PASS] UP5. a flipped byte, a torn tar, a damaged lzma member and encrypted members: only the member is skipped, nothing partial is left")

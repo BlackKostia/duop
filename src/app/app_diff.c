@@ -31,6 +31,7 @@ static bool pane_file(App *app, FilePane *pane, Side *s)
         int rc = arc_extract_selected(pane, s->path);
         s->temp = rc == 0;
         if (rc == -EFBIG && App_arc_materialize(app, pane)) return false;   /* unpacked in the worker first */
+        if (App_secret_wanted(app, rc, App_cmd_diff_files)) return false;
         if (rc) App_set_status(app, ls->s[rc == -EOPNOTSUPP || rc == -EACCES ? LS_arc_member_unsupported : LS_arc_member_bad], MSG_ERR);
         return rc == 0;
     }

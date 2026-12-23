@@ -27,3 +27,8 @@ bool cli_print_info(const CliArgs *args, char **envp);
 /* `duop x|t|l|a ...` without the terminal UI (src/app/cli_arc.c): the exit status - 0 done, 1 done but members were skipped, kept or damaged,
  * 2 failed, 64 wrong usage, 130 interrupted */
 int cli_arc_main(int argc, char **argv, char **envp);
+
+/* cli_password.c: the password of an encrypted archive into duop_secret.h - 0, -EINVAL (nothing there, too long), the read error;
+ * ask: typed unseen on standard input, -ECANCELED (Ctrl+C), -ENOTTY when that is no terminal */
+int cli_password_fd(int fd);
+int cli_password_ask(const char *archive);

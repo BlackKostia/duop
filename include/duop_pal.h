@@ -29,6 +29,8 @@
 #define EBADMSG 74
 #define EOPNOTSUPP 95
 #define ECANCELED 125
+#define ENOKEY 126
+#define EKEYREJECTED 129
 
 #define AT_FDCWD (-100)
 #define AT_SYMLINK_NOFOLLOW 0x100
@@ -89,6 +91,8 @@
 #define SIGCONT 18                            /* pause / resume of the background worker */
 #define SIGSTOP 19
 #define WNOHANG 1
+#define PR_SET_DUMPABLE 4
+#define MADV_DONTDUMP 16
 #define PR_SET_NO_NEW_PRIVS 38                /* prctl: a previewer child gains no privileges by exec */
 
 #define OS_AT_EXECFN 31                       /* auxv: path given to execve */

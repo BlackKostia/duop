@@ -2,7 +2,9 @@
  *
  * tar members are copied in place; zip members are stored or inflated (inflate_stream: 64 KiB window, so a member of any size costs
  * the same RAM) with the CRC-32 and the length compared against the central directory. A failed check is -EBADMSG and the caller
- * discards what was written. Methods other than 0 / 8 / 9 / 12 / 14 / 93 / 95 and encrypted members are refused, never guessed. */
+ * discards what was written. Encrypted zip members are decrypted on the way (arc_crypt.c). Methods other than 0 / 8 / 9 / 12 / 14 / 93 / 95
+ * are refused, never guessed. */
+#include "duop_arccrypt.h"
 #include "duop_arcvfs.h"
 #include "duop_bzip2.h"
 #include "duop_hash.h"
@@ -17,6 +19,7 @@ typedef struct {
     uint32_t crc;                   /* running CRC-32 (raw) */
     uint64_t n;
     ArcXfer *x;
+    intptr_t err;                   /* the destination failed or the user cancelled: not the data's fault */
 } FdTee;
 
 #define COPY_CHUNK (1u << 20)
@@ -41,8 +44,10 @@ static intptr_t tee_write(void *ctx, const uint8_t *buf, size_t len)
         if (r > 0) r = 0;
     }
     if (r == 0 && x && x->progress) r = x->progress(x->ctx, len);
-    if (r < 0 && x) x->sink_err = r;
-    return r < 0 ? r : 0;
+    if (r >= 0) return 0;
+    t->err = r;
+    if (x) x->sink_err = r;
+    return r;
 }
 
 /* data already in memory (tar, stored zip): handed over in chunks so progress and cancellation see it */
@@ -144,50 +149,73 @@ static intptr_t lazy_copy(const ArcSource *s, FdTee *t, uint64_t off, uint64_t s
     return r < 0 && r != -EALREADY_ ? r : -EINVAL;                                /* the stream ends before the member does */
 }
 
+/* the packed bytes p[0, n) of a zip member unpacked into the tee */
+static intptr_t zip_unpack(uint32_t method, const uint8_t *p, uint64_t n, uint64_t size, FdTee *t)
+{
+    CodecSink sink = {tee_write, t};
+    CodecResult res;
+    switch (method) {
+    case 0: return size > n ? -EINVAL : tee_copy(t, p, size);
+    case 8: return inflate_stream(p, n, 0, size, &sink, &res);
+    case 9: return inflate_stream(p, n, INFLATE_DEFLATE64, size, &sink, &res);
+    case 12: return bzip2_decode(p, n, size, &sink, &res);
+    case 14: return lzma_zip_decode(p, n, size, &sink, &res);
+    case 93: return zstd_decode(p, n, size, &sink, &res);
+    case 95: return xz_decode(p, n, size, &sink, &res);
+    default: return -EOPNOTSUPP;
+    }
+}
+
+static intptr_t zip_verify(const FdTee *t, const ArcItem *it, bool no_crc)
+{
+    return t->n != it->size || (!no_crc && ~t->crc != it->crc32) ? -EBADMSG : 0;
+}
+
+/* an encrypted zip member. The traditional cipher only has a one-byte check of the password: data that does not decode after it means a wrong one */
+static intptr_t zip_locked(const ArcSource *s, const ArcItem *it, FdTee *t)
+{
+    ZipLock l;
+    ZipPlain z;
+    intptr_t r = zip_lock_open(s, it, &l);
+    if (r) return r;
+    bool weak = !l.aes, no_crc = l.no_crc;
+    if (!l.method) {                                                           /* stored: no copy in between */
+        CodecSink sink = {tee_write, t};
+        r = l.n == it->size ? zip_lock_read(&l, &sink, t->x) : -EINVAL;
+    } else {
+        r = zip_plain_read(&l, t->x, &z);
+        if (!r) {
+            r = zip_unpack(l.method, z.p, z.n, it->size, t);
+            zip_plain_free(&z);
+        }
+    }
+    zip_lock_close(&l);
+    if (!r) r = zip_verify(t, it, no_crc);
+    bool data = r == -EINVAL || r == -EBADMSG || r == -EFBIG;
+    if (weak && data && !t->err) r = -EKEYREJECTED;
+    return r;
+}
+
 intptr_t arc_extract_to(const ArcSource *s, const ArcItem *it, int fd, ArcXfer *x)
 {
     if (x) x->sink_err = 0;
     if (it->flags & (ARC_F_DIR | ARC_F_UNSAFE | ARC_F_SPECIAL)) return -EINVAL;
-    if (it->flags & ARC_F_ENCRYPTED) return -EACCES;
+    if ((it->flags & ARC_F_ENCRYPTED) && s->type != ARC_ZIP) return -EACCES;
     if (it->flags & ARC_F_TRUNCATED) return -EBADMSG;                          /* the archive ends inside this member */
     if ((it->flags & (ARC_F_SYMLINK | ARC_F_HARDLINK)) && !(x && x->buf)) return -EOPNOTSUPP;
-    FdTee t = {fd, 0xFFFFFFFFu, 0, x};
+    FdTee t = {fd, 0xFFFFFFFFu, 0, x, 0};
     if (s->type != ARC_ZIP) {                                                  /* tar: the bytes in place */
         if (it->method) return -EOPNOTSUPP;                                    /* 7z: a folder that could not be decoded */
         if (it->off > s->len || it->size > s->len - it->off) return -EINVAL;
         intptr_t c = s->lazy_max ? lazy_copy(s, &t, it->off, it->size) : tee_copy(&t, s->data + it->off, it->size);
         return !c && (it->flags & ARC_F_CRC) && ~t.crc != it->crc32 ? -EBADMSG : c;
     }
+    if (it->flags & ARC_F_ENCRYPTED) return zip_locked(s, it, &t);
     const uint8_t *p;
     uint64_t comp;
     intptr_t r = zip_data(s, it, &p, &comp);
-    if (r) return r;
-    CodecSink sink = {tee_write, &t};
-    if (it->method == 0) {
-        if (it->size > comp) return -EINVAL;
-        r = tee_copy(&t, p, it->size);
-    } else if (it->method == 8 || it->method == 9) {
-        CodecResult res;
-        r = inflate_stream(p, comp, it->method == 9 ? INFLATE_DEFLATE64 : 0, it->size, &sink, &res);
-    } else if (it->method == 93) {                                            /* Zstandard */
-        CodecResult res;
-        r = zstd_decode(p, comp, it->size, &sink, &res);
-    } else if (it->method == 12) {                                            /* bzip2 */
-        CodecResult res;
-        r = bzip2_decode(p, comp, it->size, &sink, &res);
-    } else if (it->method == 14) {                                            /* LZMA1 */
-        CodecResult res;
-        r = lzma_zip_decode(p, comp, it->size, &sink, &res);
-    } else if (it->method == 95) {                                            /* xz */
-        CodecResult res;
-        r = xz_decode(p, comp, it->size, &sink, &res);
-    } else {
-        return -EOPNOTSUPP;
-    }
-    if (r) return r;
-    if (t.n != it->size) return -EBADMSG;
-    if (~t.crc != it->crc32) return -EBADMSG;
-    return 0;
+    if (!r) r = zip_unpack(it->method, p, comp, it->size, &t);
+    return r ? r : zip_verify(&t, it, false);
 }
 
 intptr_t arc_zip_packed(const ArcSource *s, const ArcItem *it, const uint8_t **p)

@@ -171,6 +171,7 @@
 - [x] **Side-by-side Text Diff (`v2.37.0`)**: файли під курсорами двох панелей у дві колонки з палітри `Ctrl+K` (`text_diff.c` — Myers із лінійною пам'яттю, `text_diff_file.c`, `diff_dialog.c`, `app_diff.c`); доповнення до `Alt+=` для директорій.
 - [x] **Хто тримає файл (`v2.38.0`)**: `Alt+O` — процеси, що тримають файл чи теку (`/proc/*/fd`, `cwd`, `root`, `exe`, `maps`; збіг за `dev`/`ino`), `SIGTERM` через `pidfd` після підтвердження (`proc_locks.c`, `proc_locks_job.c`, `locks_dialog.c`, `app_locks.c`); підказка після `EBUSY`/`ETXTBSY`.
 - [x] **Криптографічна основа (`v2.39.0`)**: SHA-1, HMAC-SHA1, PBKDF2 (`crypto_sha1.c`) та AES-128/192/256 — CBC-розшифрування й лічильниковий режим WinZip (`aes.c`), без таблиць і гілок, залежних від секрету; вектори NIST / RFC. Основа для читання зашифрованих zip і 7z.
+- [x] **Читання зашифрованих zip (`v2.40.0`)**: ZipCrypto і WinZip AES (AE-1/AE-2) — `arc_crypt.c`; HMAC перевіряється до розпакування; діалог пароля (`password_dialog.c`, `app_secret.c`), `duop x|t --password-fd N` і запит у терміналі (`cli_password.c`), сторінка пароля з `mlock` / `MADV_DONTDUMP` / `PR_SET_DUMPABLE=0` (`secret.c`).
 - [ ] **Мікро-образ для debug-контейнерів**: офіційний `FROM scratch` OCI-образ / сценарій швидкої доставки в `kubectl debug` та `docker cp` як автономного rescue-інструменту.
 
 ### 4.3 Безпека екосистеми, кросплатформність і техборг (не реалізовано)

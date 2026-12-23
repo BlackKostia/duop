@@ -312,7 +312,7 @@ en_pkg_tab_inst:       .asciz " Installed "
 en_pkg_tab_avail:      .asciz " Available "
 en_arc_truncated:      .asciz "Archive is damaged or incomplete: showing what could be read"
 en_arc_readonly:        .asciz "Alt+F5 packs real files: to add files to this archive, use F5 in the other pane"
-en_arc_member_unsupported: .asciz "This archive member is encrypted or uses an unsupported compression method"
+en_arc_member_unsupported: .asciz "This archive member uses an unsupported encryption or compression method"
 en_arc_member_bad:     .asciz "Cannot read this archive member: its data is damaged or fails the checksum"
 en_app_title_unpack: .asciz "Unpack"
 en_app_prm_unpack: .asciz "Unpack destination path:"
@@ -353,7 +353,7 @@ en_pack_lvl_store:      .asciz "store"
 en_pack_lvl_fast:       .asciz "fast"
 en_pack_lvl_normal:     .asciz "normal"
 en_pack_lvl_best:       .asciz "best"
-en_cli_arc_usage:       .asciz "Archive commands (no terminal UI):\n  duop l ARCHIVE                          list the members\n  duop t ARCHIVE...                       test: decode and check every member, write nothing\n  duop x ARCHIVE [FOLDER [MEMBER...]]     unpack (into the current folder by default; files already there are kept)\n  duop a ARCHIVE [-C FOLDER] [-0..-9] [--exclude PATTERN]... NAME...\n                                          pack: .tar.zst, .tar.gz, .tar or .zip by the name (level 6 by default)\nExit status: 0 done, 1 done but members were skipped, kept or damaged, 2 failed, 64 wrong usage, 130 interrupted."
+en_cli_arc_usage:       .asciz "Archive commands (no terminal UI):\n  duop l ARCHIVE                          list the members\n  duop t ARCHIVE...                       test: decode and check every member, write nothing\n  duop x ARCHIVE [FOLDER [MEMBER...]]     unpack (into the current folder by default; files already there are kept)\n  duop a ARCHIVE [-C FOLDER] [-0..-9] [--exclude PATTERN]... NAME...\n                                          pack: .tar.zst, .tar.gz, .tar or .zip by the name (level 6 by default)\n  --password-fd N   x, t: read the password from descriptor N; without it a terminal is asked\nExit status: 0 done, 1 done but members were skipped, kept or damaged, 2 failed, 64 wrong usage, 130 interrupted."
 en_cli_arc_unpacked:    .asciz "Unpacked into %1: %2 files, %3 folders, %4 links, %5"
 en_cli_arc_tested:      .asciz "%1: OK, %2 members, %3"
 en_cli_arc_test_bad:    .asciz "%1: %2 of %3 members cannot be read"
@@ -429,6 +429,13 @@ en_lk_gone: .asciz "It had already ended"
 en_lk_hint: .asciz "T: End the program   R: Refresh   Esc: Close"
 en_lk_not_here: .asciz "Only files on this computer can be looked up"
 en_err_in_use: .asciz "Busy: in use or a mount point. Alt+O shows who uses it"
+en_err_locked: .asciz "It is encrypted: a password is needed"
+en_err_key: .asciz "Wrong password, or the encrypted data is damaged"
+en_pw_title: .asciz "Encrypted Archive"
+en_pw_prompt: .asciz "Password:"
+en_pw_wrong: .asciz "The password does not fit"
+en_pw_skip: .asciz "Leave it empty to skip the encrypted files"
+en_cli_arc_password: .asciz "Password for "
 
 .align 8
 .global lang_en_table
@@ -499,6 +506,8 @@ lang_en_table:
     .quad en_lk_none, en_lk_found, en_lk_hidden, en_lk_partial
     .quad en_lk_mount, en_lk_ask, en_lk_ask_keys, en_lk_sent
     .quad en_lk_gone, en_lk_hint, en_lk_not_here, en_err_in_use
+    .quad en_err_locked, en_err_key, en_pw_title, en_pw_prompt
+    .quad en_pw_wrong, en_pw_skip, en_cli_arc_password
 .if (. - lang_en_table) != LangStrings._size
     .error "lang_en_table size does not match LangStrings._size"
 .endif

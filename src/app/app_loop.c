@@ -83,6 +83,7 @@ static void stream_step(App *app, uint64_t *last_ms)
     App_events_tick(app);
     viewer_follow_tick();
     locks_tick();
+    App_secret_tick(app);
 
     DirModel *lm = (DirModel *)(uintptr_t)((FilePane *)(uintptr_t)app->left_pane)->model;
     DirModel *rm = (DirModel *)(uintptr_t)((FilePane *)(uintptr_t)app->right_pane)->model;

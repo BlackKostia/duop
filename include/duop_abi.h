@@ -88,6 +88,8 @@ intptr_t os_prlimit64(int pid, int resource, const void *new_limit, void *old_li
 intptr_t os_tgkill(int tgid, int tid, int sig);
 intptr_t os_mmap(void *addr, size_t len, int prot, int flags, int fd, int64_t off);
 intptr_t os_munmap_raw(void *addr, size_t len);                       /* plain munmap, no SIGBUS-registry update */
+intptr_t os_mlock(const void *addr, size_t len);
+intptr_t os_madvise(void *addr, size_t len, int advice);
 intptr_t os_sigaltstack(const void *ss, void *old_ss);
 intptr_t os_rt_sigaction(int sig, const void *act, void *old, size_t sigsetsize);
 intptr_t os_rt_sigprocmask(int how, const void *set, void *old, size_t sigsetsize);

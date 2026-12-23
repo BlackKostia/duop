@@ -395,6 +395,13 @@ i18n_keys:
     LK lk_hint, LangStrings.lk_hint
     LK lk_not_here, LangStrings.lk_not_here
     LK err_in_use, LangStrings.err_in_use
+    LK err_locked, LangStrings.err_locked
+    LK err_key, LangStrings.err_key
+    LK pw_title, LangStrings.pw_title
+    LK pw_prompt, LangStrings.pw_prompt
+    LK pw_wrong, LangStrings.pw_wrong
+    LK pw_skip, LangStrings.pw_skip
+    LK cli_arc_password, LangStrings.cli_arc_password
     .short 0xFFFF
 .if lk_slots * 8 != LangStrings._size
     .error "i18n_keys: every LangStrings slot needs exactly one key"

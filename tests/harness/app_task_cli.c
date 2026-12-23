@@ -248,6 +248,8 @@ void App_task_enqueue(App *app, const TaskJob *job)
 }
 void App_task_queue_next(App *app) { (void)app; g_queue_next++; }
 /* a TASK_OP_TRASH job was reaped (app_trash.c: not part of the frozen assembly; snap op 8 is a C-only scenario) */
+void App_secret_task_started(const struct TaskJob *job) { (void)job; }
+bool App_secret_task_done(App *app, int64_t rc) { (void)app; (void)rc; return false; }
 void App_trash_done(App *app, int64_t result) { sc_put("call App_trash_done "); sc_num(app != nullptr); sc_put(" res="); sc_num(result); sc_put("\n"); }
 /* verify_copy (config_parse.c, file_ops_copy.c, file_verify.c): App_task_launch passes it to the copy engine before the worker forks */
 int32_t g_cfg_verify_copy;
