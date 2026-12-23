@@ -84,6 +84,7 @@ void fake_vw_draw_img_scrollbars(ViewerDialog *v, ScreenBuffer *scr, const Theme
 #define vim_draw_picture fake_vim_draw_picture
 #define vim_draw_zoom_badge fake_vim_draw_zoom_badge
 #define vw_draw_img_scrollbars fake_vw_draw_img_scrollbars
+void viewer_follow_stop(const ViewerDialog *v) { (void)v; }
 #include VI_SRC
 #undef vw_draw_img_scrollbars
 #undef vim_draw_zoom_badge

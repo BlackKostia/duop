@@ -191,6 +191,7 @@ PATH_TEST_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("src/ui/viewer_image*", ("tests/test_c_viewer_image.py", "tests/test_viewer_pro.py", "tests/test_nav_viewer.py", "tests/test_img_preview.py")),
     ("src/ui/viewer_pixels*", ("tests/test_c_viewer_pixels.py", "tests/test_viewer_pro.py", "tests/test_nav_viewer.py", "tests/test_img_preview.py")),
     ("src/ui/viewer_zoom*", ("tests/test_c_viewer_zoom.py", "tests/test_viewer_pro.py", "tests/test_nav_viewer.py")),
+    ("src/ui/viewer_follow*", ("tests/test_c_viewer_follow.py", "tests/test_viewer_follow_ui.py", "tests/test_c_viewer_dialog.py")),
     ("src/ui/viewer_*", ("tests/test_viewer_pro.py", "tests/test_nav_viewer.py")),
     ("src/ui/view_as_dialog*", ("tests/test_viewer_pro.py",)),
     ("src/ui/syntax*", ("tests/test_c_syntax.py", "tests/test_viewer_pro.py")),

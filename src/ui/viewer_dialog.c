@@ -71,6 +71,7 @@ ViewerDialog *ViewerDialog_new(App *app, const char *path)
 static void ViewerDialog_dtor(Object *self)
 {
     ViewerDialog *v = (ViewerDialog *)(void *)self;
+    viewer_follow_stop(v);
     viewer_img_free(v);
     hex_edit_free(v);
     if (v->map_len != 0)
@@ -95,6 +96,7 @@ static void ViewerDialog_layout(Widget *self, int x, int y, int w, int h)
 
 void ViewerDialog_on_btn0(ViewerDialog *v)
 {
+    viewer_follow_stop(v);
     v->hex_mode ^= 1u;
     if (v->hex_mode) {
         v->hex_row = v->top_off >> 4;
@@ -138,6 +140,7 @@ static int vw_line_up(ViewerDialog *v)
 static void vw_scroll(ViewerDialog *v, int64_t delta)
 {
     if (v->hex_mode == 0) {
+        if (delta < 0 && v->top_off) viewer_follow_pause(v);
         while (delta > 0 && vw_line_down(v)) delta--;
         while (delta < 0 && vw_line_up(v)) delta++;
     } else {
@@ -153,13 +156,14 @@ static void vw_scroll(ViewerDialog *v, int64_t delta)
 
 static void vw_home(ViewerDialog *v)
 {
+    if (v->top_off) viewer_follow_pause(v);
     v->top_off = 0;
     v->top_line = 0;
     v->hex_row = 0;
     ((App *)(uintptr_t)v->base.app)->need_redraw = 1;
 }
 
-static void vw_end(ViewerDialog *v)
+void viewer_end(ViewerDialog *v)
 {
     uint64_t len = v->data_len;
     if (v->hex_mode != 0) {
@@ -220,7 +224,11 @@ static int ViewerDialog_on_key(Widget *self, void *event)
         vw_home(v);
         break;
     case KEY_END:
-        vw_end(v);
+        viewer_end(v);
+        viewer_follow_resume(v);
+        break;
+    case 'f': case 'F':
+        if (!v->hex_mode) viewer_follow_toggle(v);
         break;
     default:
         break;

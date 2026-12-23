@@ -32,6 +32,7 @@ static void viewer_img_enter(ViewerDialog *v)
 void ViewerDialog_set_mode(ViewerDialog *v, int mode)
 {
     if (mode == PV_MODE_IMAGE) {
+        viewer_follow_stop(v);
         viewer_img_enter(v);
         return;
     }

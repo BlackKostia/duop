@@ -282,5 +282,9 @@ LangStrings.stack_only_files:   .space 8
 LangStrings.stack_not_here:     .space 8
 LangStrings.stack_gone:         .space 8
 LangStrings.stack_no_base:      .space 8
+LangStrings.vw_follow_on:       .space 8
+LangStrings.vw_follow_paused:   .space 8
+LangStrings.vw_follow_gone:     .space 8
+LangStrings.vw_follow_no:       .space 8
 LangStrings._size:
 .section .text

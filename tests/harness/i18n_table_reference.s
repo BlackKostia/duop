@@ -77,7 +77,7 @@ en_dlg_title_help:
     DUOP_VER_ASCII
     .asciz ")"
 en_dlg_title_view:  .asciz "File Viewer"
-en_dlg_vw_hint:     .asciz "↑↓/Wheel: Scroll   H: Text/Hex   Esc/Q: Close"
+en_dlg_vw_hint:     .asciz "↑↓/Wheel: Scroll   H: Text/Hex   F: Follow   Esc/Q: Close"
 en_dlg_hlp_hint:    .asciz "↑↓/Wheel: Scroll   Esc/Enter: Close"
 
 en_hl_0:  .asciz "◆ KEYBOARD NAVIGATION"
@@ -287,7 +287,7 @@ en_hi_29: .asciz "  Alt+U / J / X / Z         User Menu / Tasks / Stack: add, op
 en_hi_30: .asciz "  Alt+A / Alt+I             chmod / File Info"
 en_hi_31: .asciz "  Alt+S / Alt+H             Create symlink / hardlink"
 en_hi_32: .asciz "◆ VIEWER (F3) & HEX EDITOR"
-en_hi_33: .asciz "  Up/Dn/PgUp/PgDn/Space     Scroll; Home/End: top/bottom; H: Text/Hex"
+en_hi_33: .asciz "  Up/Dn/PgUp/PgDn/Space     Scroll; Home/End: top/bottom; H: Text/Hex; F: Follow"
 en_hi_34: .asciz "  Image: +/-, 1(100%), 0/f(Fit), Arrows(Pan), B(Braille), O(Open)"
 en_hi_35: .asciz "  Hex Edit: E(Toggle edit), 0-9a-f(Nibbles), Ctrl+Z(Undo), Ctrl+S(Save)"
 en_hi_36: .asciz "  Esc / q / F3 / F10        Close viewer (Tab/Arrows switch Help tabs)"
@@ -392,6 +392,10 @@ en_stack_only_files:    .asciz "The stack holds files on disk only: leave the ar
 en_stack_not_here:      .asciz "Not available in the stack: its entries lie in different folders"
 en_stack_gone:          .asciz "Skipped, no longer there: "
 en_stack_no_base:       .asciz "These entries share no common folder: pack them separately"
+en_vw_follow_on: .asciz "FOLLOW"
+en_vw_follow_paused: .asciz "PAUSED"
+en_vw_follow_gone: .asciz "WAITING"
+en_vw_follow_no: .asciz "Only a regular file can be followed"
 
 .align 8
 .global lang_en_table
@@ -452,6 +456,7 @@ lang_en_table:
     .quad en_cli_arc_usage, en_cli_arc_unpacked, en_cli_arc_tested, en_cli_arc_test_bad, en_cli_arc_created, en_cli_arc_kept, en_cli_arc_skipped, en_cli_arc_excluded, en_cli_arc_damaged, en_cli_arc_cancelled, en_cli_arc_bad_name, en_cli_arc_bad_option
     .quad en_arc_edit_title_del, en_arc_edit_msg_del, en_arc_edit_title_ren, en_arc_edit_prm_ren, en_arc_edit_title_add, en_arc_edit_msg_add, en_arc_edit_done, en_arc_edit_kept, en_arc_edit_rofmt, en_arc_edit_nested, en_arc_edit_stale, en_arc_edit_damaged, en_arc_edit_unsup, en_arc_edit_exists, en_task_title_arcedit, en_arc_ready
     .quad en_fp_stack_badge, en_sb_stack_badge, en_stack_added, en_stack_removed, en_stack_empty, en_stack_full, en_stack_cleared, en_stack_only_files, en_stack_not_here, en_stack_gone, en_stack_no_base
+    .quad en_vw_follow_on, en_vw_follow_paused, en_vw_follow_gone, en_vw_follow_no
 .if (. - lang_en_table) != LangStrings._size
     .error "lang_en_table size does not match LangStrings._size"
 .endif

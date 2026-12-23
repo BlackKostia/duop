@@ -90,7 +90,7 @@ void ScreenBuffer_draw_text_pad(ScreenBuffer *s, int x, int y, const char *utf8,
  * src/tui/i18n_en.lang; i18n_keys.c: key lookup; i18n_env.c: registry; i18n_pack.c: *.lang packs) ----
  * One table = one pointer per slot; slot 0 is the language code, 1 its name. The order and count are the assembler's
  * `LangStrings` (include/types.inc), proven equal by tests/test_abi_layouts.py. */
-#define LANG_SLOTS 343
+#define LANG_SLOTS 347
 #define I18N_MAX 16                /* interface languages: built-in English + *.lang packs */
 #define I18N_FILE_MAX 65536        /* bytes read from one *.lang file */
 #define I18N_ARENA 524288          /* static storage for loaded packs (tables + text) */
@@ -128,7 +128,7 @@ int input_poll_event(Event *evt, int timeout_ms);   /* the same without the layo
 int input_is_eof(void);
 int input_probe_eof(void);                    /* non-blocking stdin EOF probe before raw mode */
 void input_set_wake_fd(int fd);               /* aux slot 0: background task pipe */
-void input_set_aux_fd(int slot, int fd);      /* slot 0..3; fd -1 = none: readability ends the idle wait early */
+void input_set_aux_fd(int slot, int fd);      /* slot 0..4; fd -1 = none: readability ends the idle wait early */
 int wait_and_read(int timeout_ms);            /* bytes read, 0 timeout, -1 EINTR, -2 EOF / fatal */
 int wait_and_read_fd(int timeout_ms, int use_aux);
 uint64_t parse_uint(const char *p);           /* leading decimal digits, wraps at 2^32 (zero-extended: asm callers store rax) */

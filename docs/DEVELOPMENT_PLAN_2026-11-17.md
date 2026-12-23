@@ -104,6 +104,7 @@ flowchart LR
   - Гаряча клавіша (`Alt+Space` або обрана користувачем) додає/прибирає поточний чи позначені файли в Drop Stack; пункт у `Command Palette` і `PopupMenu` відкриває Drop Stack у активній панелі.
 
 ### 2.2 Live Log-Tailing (`F`) та Side-by-side Text Diff у `ViewerDialog`
+> ✅ Follow-режим (`F`) реалізовано у `v2.36.0` (`src/ui/viewer_follow.c`, див. `USER_GUIDE.md`).
 - **`[NEW] src/ui/viewer_follow.c` & `src/ui/viewer_diff.c`**
   - **Follow-режим (`F` у [src/ui/viewer_dialog.c](../src/ui/viewer_dialog.c)):**
     - Підключає `os_watch_add` (`inotify` `IN_MODIFY | IN_TRUNCATE`) на відкритий файл у спільний `ppoll`-цикл ([src/app/app_events.c](../src/app/app_events.c)).

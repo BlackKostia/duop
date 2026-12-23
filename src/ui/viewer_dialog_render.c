@@ -122,5 +122,6 @@ void ViewerDialog_render(Widget *self, void *screen, void *theme)
         else
             end_off = vw_render_hex(self, v, scr, th, rows);
     }
+    viewer_follow_draw(v, scr, th);
     vw_draw_text_scrollbar(v, scr, th, end_off);
 }

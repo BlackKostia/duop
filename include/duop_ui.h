@@ -173,6 +173,15 @@ int vim_kitty_pan(ViewerDialog *v, int proto, ImgPlace *p);
 void vim_place(ViewerDialog *v, ImgPlace *p);
 void vim_draw_picture(ViewerDialog *v, ScreenBuffer *scr, const Theme *theme);
 void ViewerDialog_on_btn0(ViewerDialog *v);
+void viewer_end(ViewerDialog *v);                              /* the last page */
+/* src/ui/viewer_follow.c: the text view keeps up with a growing file */
+void viewer_follow_toggle(ViewerDialog *v);
+void viewer_follow_stop(const ViewerDialog *v);
+void viewer_follow_pause(const ViewerDialog *v);
+void viewer_follow_resume(const ViewerDialog *v);
+void viewer_follow_draw(const ViewerDialog *v, ScreenBuffer *scr, const Theme *th);
+void viewer_follow_tick(void);
+int viewer_follow_timeout(int timeout_ms);                     /* the wait of the event loop (-1 = none), shortened while a refresh is due */
 void ViewerDialog_set_mode(ViewerDialog *v, int mode);
 void ViewerDialog_render_image(ViewerDialog *v, ScreenBuffer *scr);
 int viewer_mode_key(ViewerDialog *v, Event *e);

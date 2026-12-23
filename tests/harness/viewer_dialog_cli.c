@@ -51,6 +51,13 @@ void *fake_object_alloc(const ObjectVtbl *vtbl, size_t size)
     return Object_alloc(vtbl, size);
 }
 
+/* following a file (tests/test_c_viewer_follow.py covers it) */
+void viewer_follow_toggle(ViewerDialog *v) { (void)v; }
+void viewer_follow_stop(const ViewerDialog *v) { (void)v; }
+void viewer_follow_pause(const ViewerDialog *v) { (void)v; }
+void viewer_follow_resume(const ViewerDialog *v) { (void)v; }
+void viewer_follow_draw(const ViewerDialog *v, ScreenBuffer *scr, const Theme *th) { (void)v; (void)scr; (void)th; }
+
 #define Object_alloc fake_object_alloc
 #define viewer_img_free fake_viewer_img_free
 #define hex_edit_free fake_hex_edit_free

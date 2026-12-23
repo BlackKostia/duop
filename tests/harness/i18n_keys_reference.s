@@ -358,6 +358,10 @@ i18n_keys:
     LK stack_not_here, LangStrings.stack_not_here
     LK stack_gone, LangStrings.stack_gone
     LK stack_no_base, LangStrings.stack_no_base
+    LK vw_follow_on, LangStrings.vw_follow_on
+    LK vw_follow_paused, LangStrings.vw_follow_paused
+    LK vw_follow_gone, LangStrings.vw_follow_gone
+    LK vw_follow_no, LangStrings.vw_follow_no
     .short 0xFFFF
 .if lk_slots * 8 != LangStrings._size
     .error "i18n_keys: every LangStrings slot needs exactly one key"

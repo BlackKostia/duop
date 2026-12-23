@@ -252,6 +252,7 @@ C_SRCS := \
 	src/ui/viewer_image.c \
 	src/ui/hex_edit.c \
 	src/ui/viewer_dialog.c \
+	src/ui/viewer_follow.c \
 	src/ui/viewer_dialog_render.c \
 	src/ui/preview_mode.c \
 	src/ui/preview_pane.c \
@@ -640,6 +641,8 @@ test-serial: $(TARGET)
 	python3 tests/test_git_status.py
 	python3 tests/test_bulk_rename.py
 	python3 tests/test_viewer_pro.py
+	python3 tests/test_c_viewer_follow.py
+	python3 tests/test_viewer_follow_ui.py
 	python3 tests/test_diff_menu_clip.py
 	python3 tests/test_term_pane.py
 	python3 tests/test_nav_viewer.py
