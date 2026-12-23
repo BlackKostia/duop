@@ -28,7 +28,8 @@ import test_c_arc_vfs as V
 from test_c_arc_detect import kids
 
 ROOT = H.ROOT
-SRCS = ["tests/harness/arcparse_cli.c", "src/fs/arc_7z.c", "src/fs/arc_7z_hdr.c", "src/fs/arc_7z_dec.c", "src/fs/arc_index.c", "src/fs/arc_source.c",
+SRCS = ["tests/harness/arcparse_cli.c", "src/fs/arc_7z.c", "src/fs/arc_7z_hdr.c", "src/fs/arc_7z_dec.c", "src/fs/arc_7z_key.c", "src/fs/arc_crypt.c", "src/fs/arc_temp.c", "src/core/secret.c",
+        "src/core/aes.c", "src/core/crypto_sha1.c", "src/fs/arc_index.c", "src/fs/arc_source.c",
         "src/fs/lzma_dec.c", "src/fs/lzma2_dec.c", "src/fs/lzma_alone.c", "src/fs/xz_filter.c", "src/fs/xz_dec.c", "src/fs/inflate_stream.c",
         "src/fs/bzip2_dec.c", "src/fs/gzip_dec.c", "src/fs/zstd_dec.c", "src/fs/zstd_fse.c", "src/fs/zstd_huf.c", "src/fs/zstd_seq.c",
         "src/core/hash.c", "src/core/hash_crc64.c", "src/core/hash_xxh.c", "src/core/string.c", "src/core/string_path.c", "src/core/utf8.c",
@@ -88,7 +89,7 @@ def test_real(exe: Path, work: Path) -> dict[str, Path]:
             if e["flags"] & DIR:
                 continue
             if want != "ok" and int(r["Size"]):
-                assert e["method"] == NONE and bool(e["flags"] & ENC) == (want == "encrypted"), (k, name, e)
+                assert e["method"] == (0 if want == "encrypted" else NONE) and bool(e["flags"] & ENC) == (want == "encrypted"), (k, name, e)
                 continue
             if name == "link":
                 assert e["flags"] & SYM and e["link"] == os.readlink(src / "link"), (k, e)
@@ -224,7 +225,7 @@ def test_vfs_unpack(work: Path, real: dict[str, Path]) -> Path:
     big = (src / "big.bin").read_bytes()
     assert out[6] == f"X r=0 len={len(big)} crc={zlib.crc32(big)}", out[6]
     assert out[8].startswith("E r=1 ") and out[9] == "X r=0 len=0 crc=0", out[8:10]
-    assert out[11].startswith("E r=1 ") and out[12].startswith("X r=-13"), out[11:13]                     # encrypted: EACCES
+    assert out[11].startswith("E r=1 ") and out[12].startswith("X r=-126"), out[11:13]                    # encrypted: ENOKEY
     exe = US.build(work / "ux86")
     o = work / "uo"
     o.mkdir()

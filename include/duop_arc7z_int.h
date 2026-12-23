@@ -8,6 +8,7 @@
 #pragma once
 #include "duop_arcparse.h"
 #include "duop_codec.h"
+#include "duop_crypto.h"
 
 #define SZ_MAX_FILES (1u << 22)
 #define SZ_MAX_FOLDERS (1u << 20)
@@ -60,6 +61,7 @@ typedef struct Sz {
     char *names;
     size_t names_len;
     uint8_t *hdr;                       /* a decoded (kEncodedHeader) header: coder properties point into it */
+    uint64_t hdr_locked;                /* its length when it was encrypted, else 0 */
 } Sz;
 
 /* arc_7z_hdr.c */
@@ -68,7 +70,28 @@ int sz_streams_info(SzCursor *c, Sz *s);                        /* PackInfo, Unp
 int sz_header(SzCursor *c, Sz *s);                              /* a whole Header (after its kHeader byte) */
 void sz_free(Sz *s);
 uint64_t sz_folder_size(const SzFolder *f);                     /* the size of its unbound out stream (the folder's output) */
-int sz_read(const uint8_t *arc, uint64_t len, Sz *s);           /* arc_7z.c: the header of the archive (an encoded one decoded first) */
-/* arc_7z_dec.c: the output of folder f from its pack stream pack[0, pack_len): 0, -EINVAL, -EBADMSG, -EFBIG, -EOPNOTSUPP, -EACCES, a sink error */
-intptr_t sz_decode_folder(const SzFolder *f, const uint8_t *pack, uint64_t pack_len, uint64_t max_out, const CodecSink *sink, uint64_t *produced);
-int sz_folder_support(const SzFolder *f);                       /* 0, -EOPNOTSUPP (a coder not implemented), -EACCES (encrypted) */
+/* arc_7z_key.c: the key of the encrypted folders, kept while they have the same one. tick: called with no bytes now and then, to be cancelled */
+typedef struct SzKeys {
+    Aes aes;
+    uint8_t salt[16];
+    uint32_t salt_len, cycles;
+    bool have;
+    uint64_t work_left;                 /* bytes still allowed (secret_work_max) */
+    const CodecSink *tick;
+} SzKeys;
+void sz_keys_init(SzKeys *k, const CodecSink *tick);
+void sz_keys_wipe(SzKeys *k);
+/* p[0, n) decrypted with coder c, usize bytes of it into sink: 0, -ENOKEY (no password), -EOPNOTSUPP (too much work), -EINVAL, -ENOMEM, the sink's error */
+intptr_t sz_decrypt(SzKeys *k, const SzCoder *c, const uint8_t *p, uint64_t n, uint64_t usize, const CodecSink *sink);
+intptr_t sz_unlock(const Sz *s, const SzFolder *f, const uint8_t *p, uint64_t n, SzKeys *k);   /* the password against the encrypted folder f: 0, -EKEYREJECTED, as above */
+intptr_t sz_key_error(intptr_t r);      /* what looks damaged after decrypting means a wrong password: -EKEYREJECTED */
+
+/* arc_7z.c: the header of the archive, an encoded one decoded first. An encrypted one needs k (its password), or `tail`: where arc_7z_decode left it */
+typedef struct SzOpen { SzKeys *k; const uint8_t *tail; uint64_t tail_len; } SzOpen;
+int sz_read(const uint8_t *arc, uint64_t len, const SzOpen *o, Sz *s);
+
+/* arc_7z_dec.c: the output of folder f from its pack stream pack[0, pack_len): 0, -EINVAL, -EBADMSG, -EOPNOTSUPP, sz_decrypt's, a sink error */
+intptr_t sz_decode_folder(const SzFolder *f, const uint8_t *pack, uint64_t pack_len, const CodecSink *sink, SzKeys *k, uint64_t *produced);
+#define SZ_LOCKED 1
+int sz_folder_support(const SzFolder *f);                       /* 0, SZ_LOCKED (encrypted, readable with the password), -EOPNOTSUPP (a coder not implemented), -EINVAL */
+bool sz_folder_stored(const SzFolder *f);                       /* not packed at all */

@@ -34,7 +34,7 @@ void arc_nest_cleanup_all(void);                                  /* quitting: t
 int arc_nav_up_model(DirModel *m);                             /* -1: not in an archive; else the cursor */
 int arc_enter_model(DirModel *m, const FileEntry *ent);        /* 0 not an archive, 1 entered, 2 "..", 3 entered but damaged / incomplete, 4 an archive that cannot be read,
                                                                   5 too large to open here, 6 a format that is not supported yet */
-intptr_t arc_extract_entry(DirModel *m, const FileEntry *ent, char *out_tmp_path);   /* the member into a temp file: 0, or -errno (EACCES encrypted, EOPNOTSUPP method, EBADMSG checksum) */
+intptr_t arc_extract_entry(DirModel *m, const FileEntry *ent, char *out_tmp_path);   /* the member into a temp file: 0, or -errno (ENOKEY, EKEYREJECTED encrypted, EOPNOTSUPP method, EBADMSG checksum) */
 
 int ds_append_entry(DirModel *m, const char *rel_name, const FileStat *st);   /* dir_search.c */
 int ds_append_parent(DirModel *m);

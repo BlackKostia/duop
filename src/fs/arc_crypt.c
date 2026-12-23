@@ -152,7 +152,7 @@ intptr_t zip_lock_read(ZipLock *l, const CodecSink *sink, ArcXfer *x)
     return r;
 }
 
-static intptr_t plain_write(void *ctx, const uint8_t *buf, size_t n)
+intptr_t zip_plain_write(void *ctx, const uint8_t *buf, size_t n)
 {
     ZipPlain *z = ctx;
     if (z->fd < 0) {
@@ -165,30 +165,42 @@ static intptr_t plain_write(void *ctx, const uint8_t *buf, size_t n)
     return 0;
 }
 
-intptr_t zip_plain_read(ZipLock *l, ArcXfer *x, ZipPlain *out)
+intptr_t zip_plain_open(ZipPlain *z, uint64_t n)
 {
-    *out = (ZipPlain){nullptr, 0, -1};
-    uint64_t room = l->n ? l->n : 1;
+    *z = (ZipPlain){nullptr, 0, -1};
+    uint64_t room = n ? n : 1;
     if (room > MEM_MAX) {
         intptr_t fd = arc_temp_open("/", room);
         if (fd < 0) return fd;
-        out->fd = (int)fd;
-    } else {
-        intptr_t p = os_mmap(nullptr, room, PROT_READ | PROT_WRITE, MAP_PRIVATE_ANON, -1, 0);
-        if (os_is_err(p)) return -ENOMEM;
-        out->p = (uint8_t *)p;
+        z->fd = (int)fd;
+        return 0;
     }
-    CodecSink sink = {plain_write, out};
-    intptr_t r = zip_lock_read(l, &sink, x);
-    if (!r && out->fd >= 0) {
-        intptr_t p = os_mmap(nullptr, room, PROT_READ, MAP_SHARED, out->fd, 0);
+    intptr_t p = os_mmap(nullptr, room, PROT_READ | PROT_WRITE, MAP_PRIVATE_ANON, -1, 0);
+    if (os_is_err(p)) return -ENOMEM;
+    z->p = (uint8_t *)p;
+    return 0;
+}
+
+intptr_t zip_plain_done(ZipPlain *z, uint64_t n, intptr_t r)
+{
+    uint64_t room = n ? n : 1;
+    if (!r && z->fd >= 0) {
+        intptr_t p = os_mmap(nullptr, room, PROT_READ, MAP_SHARED, z->fd, 0);
         if (os_is_err(p)) r = p;
-        else out->p = (uint8_t *)p;
+        else z->p = (uint8_t *)p;
     }
-    out->n = out->p ? room : 0;                                                /* what zip_plain_free unmaps */
-    if (r) zip_plain_free(out);
-    else out->n = l->n;
+    z->n = z->p ? room : 0;                                                    /* what zip_plain_free unmaps */
+    if (r) zip_plain_free(z);
+    else z->n = n;
     return r;
+}
+
+intptr_t zip_plain_read(ZipLock *l, ArcXfer *x, ZipPlain *out)
+{
+    intptr_t r = zip_plain_open(out, l->n);
+    if (r) return r;
+    CodecSink sink = {zip_plain_write, out};
+    return zip_plain_done(out, l->n, zip_lock_read(l, &sink, x));
 }
 
 void zip_plain_free(ZipPlain *z)

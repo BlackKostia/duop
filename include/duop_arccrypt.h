@@ -27,6 +27,10 @@ void zip_lock_close(ZipLock *l);               /* wipes the keys */
 /* the decrypted, still packed bytes in one piece: memory up to 64 MiB, an unlinked temporary file above */
 typedef struct ZipPlain { uint8_t *p; uint64_t n; int fd; } ZipPlain;
 intptr_t zip_plain_read(ZipLock *l, ArcXfer *x, ZipPlain *out);        /* 0 or an error with nothing left behind */
+/* the same for other formats: room for n bytes; the sink that fills it; then sealed for reading (r: how the writing went, returned) */
+intptr_t zip_plain_open(ZipPlain *z, uint64_t n);
+intptr_t zip_plain_write(void *z, const uint8_t *buf, size_t n);
+intptr_t zip_plain_done(ZipPlain *z, uint64_t n, intptr_t r);
 void zip_plain_free(ZipPlain *z);                                       /* wipes the memory */
 /* the password against the first encrypted member among sel (n item numbers): 0 also when none is encrypted */
 intptr_t arc_check_password(const ArcSource *s, const ArcIndex *x, const uint32_t *sel, uint32_t n);

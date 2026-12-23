@@ -275,12 +275,14 @@ static int arc_open(DirModel *m, const char *name)
     if (rc != 0) {
         mem_free(v);
         mem_free(path);
-        return rc == -EFBIG ? 5 : 4;
+        return arc_open_code(rc);
     }
     rc = arc_vfs_enter(m, v, path);
     mem_free(path);
     return rc;
 }
+
+int arc_open_code(intptr_t r) { return r == -EFBIG ? 5 : r == -ENOKEY ? ARC_ENTER_LOCKED : r == -EKEYREJECTED ? ARC_ENTER_WRONG_KEY : 4; }
 
 /* a new folder of its own in the private temp folder (dir) and the member `it` of v extracted into it as `name` (path): 0, or 4 */
 static int nest_extract(const ArcVfs *v, const ArcItem *it, const char *name, char *dir, char *path)
@@ -310,8 +312,7 @@ static int nest_extract(const ArcVfs *v, const ArcItem *it, const char *name, ch
     }
     if (fd >= 0 && os_close((int)fd) < 0 && !rc) rc = -EIO;
     if (rc) nest_unlink(path, dir);
-    if (rc == -ENOKEY || rc == -EKEYREJECTED) return rc == -ENOKEY ? ARC_ENTER_LOCKED : ARC_ENTER_WRONG_KEY;
-    return !rc ? 0 : rc == -EFBIG && v->src.lazy_max ? ARC_ENTER_NEED_DATA : 4;   /* a lazy outer archive: unpack it first */
+    return !rc ? 0 : rc == -EFBIG ? (arc_source_grows(&v->src) ? ARC_ENTER_NEED_DATA : 4) : arc_open_code(rc);   /* a lazy outer archive: unpack it first */
 }
 
 /* Enter on a member: a nested archive when its name says so - 1 / 3 entered, 0 not an archive or too deep (shown as a file), 4 unreadable,
@@ -341,7 +342,7 @@ static int nest_enter(DirModel *m, const FileEntry *ent)
         int s = arc_source_open(&v->src, path, type);
         if (s) {
             mem_free(v);
-            rc = s == -EFBIG ? 5 : 4;
+            rc = arc_open_code(s);
         }
     }
     if (!rc) {

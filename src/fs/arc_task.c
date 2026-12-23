@@ -38,6 +38,7 @@ intptr_t arc_task_run(const TaskJob *job, TaskShared *shm)
         mem_free(names);
         return rc;
     }
+    secret_after_fork();
     if (job->op == TASK_OP_ARCOPEN) return arc_open_decode(job, shm);   /* a compressed archive unpacked for browsing (arc_open_task.c) */
     if (job->op == TASK_OP_ARCEDIT) {                                /* delete / rename / add: the archive written again (arc_edit.c) */
         ArcEditOpts eo = {job->join_dst & 3, 6, job->names, job->count, job->dst};
@@ -47,7 +48,6 @@ intptr_t arc_task_run(const TaskJob *job, TaskShared *shm)
         return rc;
     }
     g_secret_ask = !(job->join_dst & JOB_SKIP_LOCKED);
-    secret_after_fork();
     if (job->op == TASK_OP_ARCTEST) {
         rc = arc_test(job->src_dir, &r);
     } else {

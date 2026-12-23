@@ -14,7 +14,7 @@ CACHE, EXTRACT, POINTS, INDEX = "src/fs/arc_cache.c", "src/fs/arc_extract.c", "s
 MUTANTS = [
     (CACHE, "zstd budget", "ARC_TZST || type == ARC_ZST ? 512ull << 20", "ARC_TZST || type == ARC_ZST ? 256ull << 20"),
     (CACHE, "cap ignored", "return g_arc_lazy_cap && g_arc_lazy_cap < b ? g_arc_lazy_cap : b;", "return b;"),
-    (CACHE, "small archives stored", "s->len < ARC_CACHE_MIN) return 0;", "s->len < 1) return 0;"),
+    (CACHE, "small archives stored", "s->len < ARC_CACHE_MIN ||", "s->len < 1 ||"),
     (CACHE, "head not compared", "if (h->head != k->head || h->tail", "if (h->tail"),
     (CACHE, "tail not compared", "h->tail != k->tail || h->count", "h->count"),
     (CACHE, "mtime not compared", "h->size != k->size || h->mtime != k->mtime ||", "h->size != k->size ||"),

@@ -9,6 +9,7 @@
 #include "duop_arclimits.h"
 #include "duop_arcvfs.h"
 #include "duop_pal.h"
+#include "duop_secret.h"
 #include "duop_sys.h"
 
 typedef struct {
@@ -33,6 +34,7 @@ intptr_t arc_open_decode(const TaskJob *job, TaskShared *shm)
     if (!decode || (fd < 0 && !(job->join_dst & ARC_OPEN_STREAM))) return -EINVAL;
     fs_progress_begin(job->src_dir);
     shm->phase = TASK_PHASE_RUN;
+    g_secret_ask = (job->join_dst & ARC_OPEN_KEYED) != 0;
     if (job->join_dst & ARC_OPEN_STREAM) return arc_open_index(job->src_dir, type, shm);   /* no temporary file: index while decoding */
     uint64_t len = 0;
     int err = 0;

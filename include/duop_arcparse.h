@@ -15,7 +15,8 @@ typedef struct ArcParseInfo {
     uint32_t overlap;               /* zip members whose data overlaps an earlier member (a zip bomb): flagged ARC_F_UNSAFE */
     uint64_t end;                   /* tar: offset of the end-of-archive block (or the data length) */
     uint64_t comment_off;           /* zip: the archive comment of the end record, comment_len bytes at data + comment_off */
-    uint32_t comment_len, pad;
+    uint32_t comment_len;
+    uint32_t secret;                /* the index holds what only the password gave away: it is not cached */
 } ArcParseInfo;
 
 /* a 512-byte block is a valid tar header: the checksum (unsigned or signed sum) matches */
@@ -52,7 +53,7 @@ void arc_oci_mark(ArcIndex *x);
  * extent is read once. 0, -EINVAL (no primary descriptor, a block size that is none), -ENOMEM, -EFBIG */
 int arc_iso_parse(ArcIndex *x, const uint8_t *data, uint64_t len, ArcParseInfo *info);
 bool arc_iso_plausible(const uint8_t *vd, size_t n);
-/* .7z (arc_7z.c): arc_7z_decode writes every folder that can be decoded, in order (the codec contract); arc_7z_index builds the members from the
+/* .7z (arc_7z.c): arc_7z_decode writes every folder that can be decoded, the encrypted ones last (the codec contract; -ENOKEY, -EKEYREJECTED: see there); arc_7z_index builds the members from the
  * header of the archive a[0, alen) over that data; arc_7z_parse maps the archive file for it. 0, -EINVAL, -EBADMSG, -EOPNOTSUPP, -ENOMEM, -EFBIG */
 intptr_t arc_7z_decode(const void *src, uint64_t len, uint64_t max_out, const CodecSink *sink, CodecResult *res);
 int arc_7z_index(ArcIndex *x, const uint8_t *a, uint64_t alen, const uint8_t *data, uint64_t len, ArcParseInfo *info);

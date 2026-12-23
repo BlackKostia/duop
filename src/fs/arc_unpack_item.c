@@ -182,7 +182,6 @@ static int put_symlink(ArcUnp *u, const ArcItem *it, const char *rel, int pfd, c
 int arc_put_member(ArcUnp *u, const ArcItem *it, const char *rel)
 {
     if (it->flags & (ARC_F_UNSAFE | ARC_F_SPECIAL)) return note(u, -EPERM);
-    if ((it->flags & ARC_F_ENCRYPTED) && u->src.type != ARC_ZIP) return note(u, -EACCES);
     const char *leaf;
     intptr_t pfd = arc_dest_parent(u->root, rel, true, &leaf);
     if (pfd < 0) return skip(u, pfd);

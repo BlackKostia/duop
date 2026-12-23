@@ -31,6 +31,9 @@ typedef struct ArcSource {
     int points_fd;                          /* the points file the histories are read from (open while points is set) */
 } ArcSource;
 
+/* a member that fails with -EFBIG can be had by unpacking the archive in the worker: a lazy one, or a .7z whose encrypted folders were left out */
+static inline bool arc_source_grows(const ArcSource *s) { return s->lazy_max || s->type == ARC_7Z; }
+
 typedef struct ArcVfs {                     /* DirModel.arc_ctx while virtual_mode == 2 */
     ArcSource src;
     ArcIndex idx;
@@ -67,7 +70,7 @@ typedef struct ArcXfer {
     const CodecSink *out;           /* when set (and no buf): the bytes go here instead of fd (arc_edit.c streams them into the new archive) */
 } ArcXfer;
 intptr_t arc_extract_to(const ArcSource *s, const ArcItem *it, int fd, ArcXfer *x);   /* as arc_extract_item; x may be NULL */
-/* writes the bytes of a regular member to fd, streaming: -EINVAL (not a plain member / damaged), -EACCES (encrypted, not a zip), -ENOKEY / -EKEYREJECTED (no / a wrong password), -EOPNOTSUPP (links, or a
+/* writes the bytes of a regular member to fd, streaming: -EINVAL (not a plain member / damaged), -ENOKEY / -EKEYREJECTED (no / a wrong password), -EOPNOTSUPP (links, or a
  * compression method that is not implemented), -EBADMSG (CRC-32 or size mismatch), -EFBIG, or the write error; 0 when complete and verified */
 /* the packed bytes of a zip member in place, comp_size of them: 0, or -EINVAL when its local header or its data is not there */
 intptr_t arc_zip_packed(const ArcSource *s, const ArcItem *it, const uint8_t **p);
@@ -90,6 +93,7 @@ intptr_t arc_temp_open(const char *archive, uint64_t need);
 typedef struct ArcOpening {
     int fd;                                                            /* the temporary file (-1: none) */
     int type;                                                          /* ARC_* of the archive */
+    bool keyed;                                                        /* a password is known and has to fit */
     bool stream;                                                       /* indexed while decoding, no temporary file: the index arrives through the cache */
     int64_t mtime;                                                     /* ARC_GZ: the time of the gzip header */
     char dir[PATH_MAX];                                                /* the folder the pane showed */
@@ -98,14 +102,16 @@ typedef struct ArcOpening {
 /* as arc_enter_model for everything that needs no worker (folders, "..", tar, zip, text, formats not supported); ARC_ENTER_BACKGROUND with o filled for a compressed archive */
 int arc_enter_begin(DirModel *m, const FileEntry *ent, ArcOpening *o);
 /* the worker's result (0, -ECANCELED, -EFBIG, -ENOSPC ...) -> 1 / 3 entered, 5 too large, 4 not readable, 0 the pane left the folder meanwhile, or the -errno to report; closes o->fd */
+int arc_open_code(intptr_t r);                                         /* the error of an open as a code of arc_enter_model: 4, 5, ARC_ENTER_LOCKED, ARC_ENTER_WRONG_KEY */
 int arc_enter_finish(DirModel *m, ArcOpening *o, int64_t result);
 void arc_opening_abort(ArcOpening *o);                                 /* the worker could not start: close the temporary file */
-/* the pane shows a lazy archive: o prepared to unpack it in the worker as arc_enter_begin does (ARC_ENTER_BACKGROUND), 0 when its archive is not lazy, or -errno */
+/* the pane shows a lazy archive: o prepared to unpack it in the worker as arc_enter_begin does (ARC_ENTER_BACKGROUND), 0 when that gives nothing more, or -errno */
 int arc_materialize_begin(DirModel *m, ArcOpening *o);
 /* the worker's result for arc_materialize_begin: the pane's archive gets the unpacked data (same index and folder) - 1, 0 when the pane shows something else,
  * 4 when the data does not match the index, 5 / 4 / -errno as arc_enter_finish; closes o->fd */
 int arc_materialize_finish(DirModel *m, ArcOpening *o, int64_t result);
 intptr_t arc_open_decode(const TaskJob *job, TaskShared *shm);          /* the worker's side: unpack job->src_dir into the descriptor job->count; 0 or -errno */
+#define ARC_OPEN_KEYED 0x200u                                          /* ... : the encrypted members must come out too (g_secret_ask) */
 #define ARC_OPEN_STREAM 0x100u                                         /* TaskJob.join_dst: index while decoding, keep no data (arc_open_index) */
 bool arc_open_streams(int type);                                       /* a compressed tar or single file: the kinds the streaming open handles */
 /* the worker's streaming open (src/fs/arc_open_index.c): decode the archive at path, index it on the way, store the index in the cache for the UI: 0 or -errno */

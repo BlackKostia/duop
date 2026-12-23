@@ -50,7 +50,7 @@ static bool launch(App *app)
     mem_zero(job, sizeof *job + 16);
     job->op = TASK_OP_ARCOPEN;
     job->count = (uint32_t)g_open.fd;
-    job->join_dst = (uint32_t)g_open.type | (g_open.stream ? ARC_OPEN_STREAM : 0);
+    job->join_dst = (uint32_t)g_open.type | (g_open.stream ? ARC_OPEN_STREAM : 0) | (g_open.keyed ? ARC_OPEN_KEYED : 0);
     (void)str_copy(job->src_dir, g_open.file, PATH_MAX);
     g_task_run_hook = arc_task_run;
     App_task_launch(app, job);
@@ -80,7 +80,7 @@ bool App_arc_materialize(App *app, FilePane *ap)
     if (g_open_busy) return true;                                  /* already unpacking: the progress dialog shows it */
     DirModel *m = (DirModel *)(uintptr_t)ap->model;
     if (fs_task_is_active()) {                                     /* only one worker: say so instead of blocking the UI on the decode */
-        if (m->virtual_mode != 2 || !((ArcVfs *)m->arc_ctx)->src.lazy_max) return false;
+        if (m->virtual_mode != 2 || !arc_source_grows(&((ArcVfs *)m->arc_ctx)->src)) return false;
         App_set_status(app, i18n_get()->s[LS_err_busy], MSG_WARN);
         return true;
     }
@@ -107,11 +107,14 @@ void App_arc_open_done(App *app, int64_t result)
     if (g_open_materialize) {
         g_open_materialize = false;
         int r = arc_materialize_finish((DirModel *)(uintptr_t)ap->model, &g_open, result);
+        if (r == 1 && App_secret_resume(app, true)) return;           /* what waited for the password goes on */
         if (r == 1) App_set_status(app, i18n_get()->s[LS_arc_ready], MSG_OK);
         else if (r != 0) (void)arc_entered(app, ap, r);
+        (void)App_secret_resume(app, false);
         app->need_redraw = 1;
         return;
     }
     int r = arc_enter_finish((DirModel *)(uintptr_t)ap->model, &g_open, result);
     (void)arc_entered(app, ap, r);
+    (void)App_secret_resume(app, false);
 }

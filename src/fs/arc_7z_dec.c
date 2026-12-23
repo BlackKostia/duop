@@ -2,10 +2,11 @@
  *
  * Supported: a linear chain of one codec - Copy, LZMA, LZMA2, Deflate, Deflate64, BZip2 - behind up to three filters - BCJ for x86, PowerPC,
  * IA-64, ARM, ARM-Thumb, SPARC, ARM64 and Delta - which are the filters of xz (xz_filter.c) under other ids. The codec's output goes through
- * the filters (outermost last) to the sink. A folder with an encrypted coder (AES) is -EACCES; BCJ2 (four inputs), PPMd, RISC-V and other
- * coders are -EOPNOTSUPP: the reader shows such files and says why they cannot be opened. Sizes are checked: a codec must produce exactly
+ * the filters (outermost last) to the sink. An AES coder next to the pack stream is decrypted first (arc_7z_key.c); BCJ2 (four inputs), PPMd,
+ * RISC-V and other coders are -EOPNOTSUPP: the reader shows such files and says why they cannot be opened. Sizes are checked: a codec must produce exactly
  * its unpacked size, the folder exactly its own. */
 #include "duop_arc7z_int.h"
+#include "duop_arccrypt.h"
 #include "duop_bzip2.h"
 #include "duop_inflate.h"
 #include "duop_oop.h"
@@ -18,7 +19,8 @@ enum : uint64_t {
     ID_ARMT = 0x03030701, ID_SPARC = 0x03030805, ID_BCJ2 = 0x0303011B, ID_AES = 0x06F10701,
 };
 
-typedef struct Chain { uint32_t coder[SZ_MAX_CODERS], n; } Chain;          /* outermost first, the codec last */
+/* the filters outermost first, then the codec (`stored`: there is none), then the cipher (NULL: not encrypted) */
+typedef struct Chain { uint32_t coder[SZ_MAX_CODERS], n; const SzCoder *aes; bool stored; } Chain;
 
 /* the xz id of a filter coder, 0 when it is none */
 static uint32_t xz_filter_id(uint64_t id)
@@ -40,10 +42,9 @@ static uint32_t xz_filter_id(uint64_t id)
 static bool is_codec(uint64_t id) { return id == ID_COPY || id == ID_LZMA2 || id == ID_LZMA || id == ID_DEFLATE || id == ID_DEFLATE64 || id == ID_BZIP2; }
 
 /* the coders from the folder's output down to its pack stream; every coder must have one input and one output (coder i: in i, out i) */
-static int chain(const SzFolder *f, Chain *ch)
+static int links(const SzFolder *f, Chain *ch)
 {
     for (uint32_t i = 0; i < f->n_coders; i++) {
-        if (f->coders[i].id == ID_AES) return -EACCES;
         if (f->coders[i].n_in != 1 || f->coders[i].n_out != 1) return -EOPNOTSUPP;   /* BCJ2 and other multi-stream coders */
     }
     if (f->n_packed != 1) return -EOPNOTSUPP;
@@ -66,17 +67,35 @@ static int chain(const SzFolder *f, Chain *ch)
     return -EINVAL;
 }
 
+static int chain(const SzFolder *f, Chain *ch)
+{
+    int r = links(f, ch);
+    if (r) return r;
+    const SzCoder *last = &f->coders[ch->coder[ch->n - 1]];
+    ch->aes = last->id == ID_AES ? last : nullptr;
+    ch->n -= ch->aes != nullptr;
+    ch->stored = ch->aes && (!ch->n || xz_filter_id(f->coders[ch->coder[ch->n - 1]].id));
+    return 0;
+}
+
+bool sz_folder_stored(const SzFolder *f)
+{
+    Chain ch;
+    return !chain(f, &ch) && (ch.stored || f->coders[ch.coder[ch.n - 1]].id == ID_COPY);
+}
+
 int sz_folder_support(const SzFolder *f)
 {
     Chain ch;
     int r = chain(f, &ch);
     if (r) return r;
-    if (!is_codec(f->coders[ch.coder[ch.n - 1]].id)) return -EOPNOTSUPP;
-    for (uint32_t i = 0; i + 1 < ch.n; i++) {
+    if (!ch.stored && !is_codec(f->coders[ch.coder[ch.n - 1]].id)) return -EOPNOTSUPP;
+    uint32_t nf = ch.n - !ch.stored;
+    for (uint32_t i = 0; i < nf; i++) {
         uint32_t x = xz_filter_id(f->coders[ch.coder[i]].id);
         if (!x || x == 0x0B) return -EOPNOTSUPP;                              /* not a filter, or RISC-V (no reference to test against) */
     }
-    return ch.n > 4 ? -EOPNOTSUPP : 0;
+    return nf > 3 ? -EOPNOTSUPP : ch.aes ? SZ_LOCKED : 0;
 }
 
 static intptr_t to_filters(void *ctx, const uint8_t *p, size_t n) { return xz_out_write((XzOut *)ctx, p, n); }
@@ -115,10 +134,11 @@ static intptr_t codec(const SzCoder *k, uint64_t usize, const uint8_t *p, uint64
 static int filters(const SzFolder *f, const Chain *ch, XzFilters **out)
 {
     *out = nullptr;
-    if (ch->n == 1) return 0;
+    uint32_t nf = ch->n - !ch->stored;
+    if (!nf) return 0;
     XzFilters *x = xzf_new();
     if (!x) return -ENOMEM;
-    for (uint32_t i = 0; i + 1 < ch->n; i++) {
+    for (uint32_t i = 0; i < nf; i++) {
         const SzCoder *k = &f->coders[ch->coder[i]];
         int r = xzf_add(x, xz_filter_id(k->id), k->props, k->props_len);
         if (r) {
@@ -130,20 +150,42 @@ static int filters(const SzFolder *f, const Chain *ch, XzFilters **out)
     return 0;
 }
 
-intptr_t sz_decode_folder(const SzFolder *f, const uint8_t *pack, uint64_t pack_len, uint64_t max_out, const CodecSink *sink, uint64_t *produced)
+/* the encrypted pack stream through the codec: stored data goes straight on, packed data is decrypted as a whole first */
+static intptr_t locked(const SzFolder *f, const Chain *ch, const uint8_t *p, uint64_t n, const CodecSink *sink, SzKeys *k, CodecResult *res)
+{
+    uint64_t plain = f->out_size[ch->aes - f->coders];
+    const SzCoder *cod = ch->stored ? nullptr : &f->coders[ch->coder[ch->n - 1]];
+    if (!cod || cod->id == ID_COPY) {
+        res->consumed = n;
+        res->produced = plain;
+        return sz_decrypt(k, ch->aes, p, n, plain, sink);
+    }
+    if (n < plain) return -EINVAL;
+    ZipPlain z;
+    intptr_t r = zip_plain_open(&z, plain);
+    if (r) return r;
+    CodecSink into = {zip_plain_write, &z};
+    r = zip_plain_done(&z, plain, sz_decrypt(k, ch->aes, p, n, plain, &into));
+    if (r) return r;
+    r = codec(cod, f->out_size[cod - f->coders], z.p, plain, sink, res);
+    zip_plain_free(&z);
+    return r;
+}
+
+intptr_t sz_decode_folder(const SzFolder *f, const uint8_t *pack, uint64_t pack_len, const CodecSink *sink, SzKeys *k, uint64_t *produced)
 {
     *produced = 0;
     int r = sz_folder_support(f);
     Chain ch;
-    if (r || (r = chain(f, &ch))) return r;
-    uint32_t cod = ch.coder[ch.n - 1];
+    if (r < 0 || (r = chain(f, &ch))) return r;
+    if (ch.aes && !k) return -ENOKEY;
+    uint32_t cod = ch.stored ? (uint32_t)(ch.aes - f->coders) : ch.coder[ch.n - 1];
     uint64_t usize = f->out_size[cod], fsize = sz_folder_size(f);
-    if (fsize > max_out) return -EFBIG;
     XzOut o = {sink, fsize, 0, 0, nullptr, nullptr, nullptr};
     if ((r = filters(f, &ch, &o.flt))) return r;
     CodecSink mid = {to_filters, &o};
-    CodecResult res;
-    intptr_t rc = codec(&f->coders[cod], usize, pack, pack_len, &mid, &res);
+    CodecResult res = {0};
+    intptr_t rc = ch.aes ? locked(f, &ch, pack, pack_len, &mid, k, &res) : codec(&f->coders[cod], usize, pack, pack_len, &mid, &res);
     if (!rc && res.produced != usize) rc = -EINVAL;
     if (!rc && o.flt) rc = xzf_finish(&o);
     if (!rc && o.produced != fsize) rc = -EINVAL;

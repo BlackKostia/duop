@@ -7,7 +7,7 @@
 - **Structs (`.struct`)**: 16
 - **OOP Classes (`CLASS_BEGIN`)**: 25
 - **Vtable Contracts (`VTBL_*`)**: 3
-- **Exported `.global` Symbols**: 910
+- **Exported `.global` Symbols**: 918
 
 ## Structs (`include/*.inc`)
 
@@ -417,19 +417,24 @@
 
 - **`src/fs/arc_7z.c`**
   - `arc_7z_plausible` — `bool arc_7z_plausible(const uint8_t *h, size_t n)`
-  - `sz_read` — `int sz_read(const uint8_t *a, uint64_t len, Sz *s)`
+  - `sz_read` — `int sz_read(const uint8_t *a, uint64_t len, const SzOpen *o, Sz *s)`
   - `arc_7z_decode` — `intptr_t arc_7z_decode(const void *src, uint64_t len, uint64_t max_out, const CodecSink *sink, CodecResult *res)`
   - `arc_7z_index` — `int arc_7z_index(ArcIndex *x, const uint8_t *a, uint64_t alen, const uint8_t *data, uint64_t len, ArcParseInfo *info)`
   - `arc_7z_parse` — `int arc_7z_parse(ArcIndex *x, const uint8_t *data, uint64_t len, const char *path, ArcParseInfo *info)`
 - **`src/fs/arc_7z_dec.c`**
+  - `sz_folder_stored` — `bool sz_folder_stored(const SzFolder *f)`
   - `sz_folder_support` — `int sz_folder_support(const SzFolder *f)`
-  - `sz_decode_folder` — `intptr_t sz_decode_folder(const SzFolder *f, const uint8_t *pack, uint64_t pack_len, uint64_t max_out, const CodecSink *sink, uint64_t *produced)`
+  - `sz_decode_folder` — `intptr_t sz_decode_folder(const SzFolder *f, const uint8_t *pack, uint64_t pack_len, const CodecSink *sink, SzKeys *k, uint64_t *produced)`
 - **`src/fs/arc_7z_hdr.c`**
   - `sz_number` — `uint64_t sz_number(SzCursor *c)`
   - `sz_folder_size` — `uint64_t sz_folder_size(const SzFolder *f)`
   - `sz_streams_info` — `int sz_streams_info(SzCursor *c, Sz *s)`
   - `sz_header` — `int sz_header(SzCursor *c, Sz *s)`
   - `sz_free` — `void sz_free(Sz *s)`
+- **`src/fs/arc_7z_key.c`**
+  - `sz_keys_init` — `void sz_keys_init(SzKeys *k, const CodecSink *tick)`
+  - `sz_decrypt` — `intptr_t sz_decrypt(SzKeys *k, const SzCoder *c, const uint8_t *p, uint64_t n, uint64_t usize, const CodecSink *sink)`
+  - `sz_unlock` — `intptr_t sz_unlock(const Sz *s, const SzFolder *f, const uint8_t *p, uint64_t n, SzKeys *k)`
 - **`src/fs/arc_ar.c`**
   - `arc_ar_parse` — `int arc_ar_parse(ArcIndex *x, const uint8_t *data, uint64_t len, ArcParseInfo *info)`
   - `arc_ar_plausible` — `bool arc_ar_plausible(const uint8_t *h, size_t n)`
@@ -451,6 +456,9 @@
 - **`src/fs/arc_crypt.c`**
   - `zip_lock_open` — `intptr_t zip_lock_open(const ArcSource *s, const ArcItem *it, ZipLock *l)`
   - `zip_lock_read` — `intptr_t zip_lock_read(ZipLock *l, const CodecSink *sink, ArcXfer *x)`
+  - `zip_plain_write` — `intptr_t zip_plain_write(void *ctx, const uint8_t *buf, size_t n)`
+  - `zip_plain_open` — `intptr_t zip_plain_open(ZipPlain *z, uint64_t n)`
+  - `zip_plain_done` — `intptr_t zip_plain_done(ZipPlain *z, uint64_t n, intptr_t r)`
   - `zip_plain_read` — `intptr_t zip_plain_read(ZipLock *l, ArcXfer *x, ZipPlain *out)`
   - `zip_plain_free` — `void zip_plain_free(ZipPlain *z)`
   - `arc_check_password` — `intptr_t arc_check_password(const ArcSource *s, const ArcIndex *x, const uint32_t *sel, uint32_t n)`
@@ -1228,6 +1236,7 @@
   - `App_secret_task_started` — `void App_secret_task_started(const TaskJob *job)`
   - `App_secret_task_done` — `bool App_secret_task_done(App *app, int64_t rc)`
   - `App_secret_confirm` — `void App_secret_confirm(App *app, const InputDialog *d)`
+  - `App_secret_resume` — `bool App_secret_resume(App *app, bool ready)`
   - `App_secret_tick` — `void App_secret_tick(App *app)`
 - **`src/app/app_stack.c`**
   - `App_stack_status` — `void App_stack_status(App *app, int slot, uint64_t n, int kind)`

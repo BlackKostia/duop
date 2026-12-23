@@ -10,6 +10,7 @@
 #include "duop_hash.h"
 #include "duop_inflate.h"
 #include "duop_pal.h"
+#include "duop_secret.h"
 #include "duop_sys.h"
 #include "duop_xz.h"
 #include "duop_zstd.h"
@@ -200,7 +201,10 @@ intptr_t arc_extract_to(const ArcSource *s, const ArcItem *it, int fd, ArcXfer *
 {
     if (x) x->sink_err = 0;
     if (it->flags & (ARC_F_DIR | ARC_F_UNSAFE | ARC_F_SPECIAL)) return -EINVAL;
-    if ((it->flags & ARC_F_ENCRYPTED) && s->type != ARC_ZIP) return -EACCES;
+    if ((it->flags & ARC_F_ENCRYPTED) && s->type == ARC_7Z && (s->lazy_max || it->off > s->len || it->size > s->len - it->off)) {
+        size_t n;
+        return secret_get(&n) ? -EFBIG : -ENOKEY;                              /* left out when the archive was opened: arc_materialize_begin */
+    }
     if (it->flags & ARC_F_TRUNCATED) return -EBADMSG;                          /* the archive ends inside this member */
     if ((it->flags & (ARC_F_SYMLINK | ARC_F_HARDLINK)) && !(x && x->buf)) return -EOPNOTSUPP;
     FdTee t = {fd, 0xFFFFFFFFu, 0, x, 0};

@@ -115,6 +115,7 @@ C_SRCS := \
 	src/fs/arc_iso.c \
 	src/fs/arc_7z_hdr.c \
 	src/fs/arc_7z_dec.c \
+	src/fs/arc_7z_key.c \
 	src/fs/arc_7z.c \
 	src/fs/arc_ar.c \
 	src/fs/arc_cpio_hdr.c \
@@ -664,6 +665,7 @@ test-serial: $(TARGET)
 	python3 tests/test_c_proc_locks.py
 	python3 tests/test_locks_ui.py
 	python3 tests/test_c_arc_crypt.py
+	python3 tests/test_c_arc_7z_aes.py
 	python3 tests/test_arc_password_ui.py
 	python3 tests/test_diff_menu_clip.py
 	python3 tests/test_term_pane.py

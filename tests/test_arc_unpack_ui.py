@@ -65,7 +65,7 @@ class Case:
         os.makedirs(self.right)
         for n, d in files.items():
             Path(self.left, n).write_bytes(d)
-        self.sess = PtySession(BINARY, ["--lang", "en", self.left, self.right], cols=120, rows=35, extra_env={"HOME": self.tmp})
+        self.sess = PtySession(BINARY, ["--lang", "en", self.left, self.right], cols=120, rows=35, extra_env={"HOME": self.tmp, "XDG_CACHE_HOME": os.path.join(self.tmp, "cache")})
         self.sess.drain(0.4)
 
     def keys(self, *ks, wait=0.15):

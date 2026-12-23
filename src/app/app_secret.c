@@ -22,6 +22,7 @@
 static TaskJob *g_ran;                         /* the unpack / test job that runs */
 static TaskJob *g_wait;                        /* the one to start again with the password */
 static void (*g_again)(App *app);              /* or the command */
+static void (*g_resume)(App *app);             /* the command that got its password and waits for the worker to unpack the archive with it */
 
 static void drop(TaskJob **j)
 {
@@ -33,6 +34,8 @@ static void drop(TaskJob **j)
 static bool ask(App *app, int64_t rc, void (*again)(App *app), TaskJob *job)
 {
     if (rc != -ENOKEY && rc != -EKEYREJECTED) return false;
+    if (g_resume && !job) again = g_resume;    /* the worker found the password wrong: not Enter, but what was asked for */
+    g_resume = nullptr;
     const DirModel *m = (const DirModel *)(uintptr_t)((FilePane *)(uintptr_t)app->active_pane)->model;
     const char *path = job ? job->src_dir : (const char *)m->path;
     InputDialog *d = app->active_dialog ? nullptr : PasswordDialog_new(app, path_basename(path), rc == -EKEYREJECTED, job != nullptr);
@@ -82,11 +85,22 @@ void App_secret_confirm(App *app, const InputDialog *d)
     } else if (job) {
         if (d->len) job->join_dst &= ~JOB_SKIP_LOCKED;
         else job->join_dst |= JOB_SKIP_LOCKED;
+        if (!d->len) secret_forget();          /* the one known does not fit */
         App_task_launch(app, job);
     } else if (again && d->len) {
+        g_resume = again;
         again(app);
+        if (!app->task_active) g_resume = nullptr;
     }
     mem_free(job);
+}
+
+bool App_secret_resume(App *app, bool ready)
+{
+    void (*f)(App *) = g_resume;
+    g_resume = nullptr;
+    if (f && ready) f(app);
+    return f && ready;
 }
 
 void App_secret_tick(App *app)

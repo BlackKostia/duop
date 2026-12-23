@@ -12,6 +12,7 @@
 #include "duop_arclimits.h"
 #include "duop_arcvfs.h"
 #include "duop_pal.h"
+#include "duop_secret.h"
 #include "duop_string.h"
 #include "duop_sys.h"
 
@@ -36,7 +37,7 @@ int arc_enter_begin(DirModel *m, const FileEntry *ent, ArcOpening *o)
     if (cached) return cached;
     (void)str_copy(o->dir, m->path, PATH_MAX);
     o->type = type;
-    o->stream = false;
+    o->stream = o->keyed = false;                                             /* a password that does not fit is no reason not to list */
     o->mtime = 0;
     FileStat st;
     if (arc_open_streams(type) && os_statat(AT_FDCWD, o->file, &st, 1) >= 0 && st.size >= (int64_t)ARC_STREAM_MIN && arc_cache_writable(o->file)) {
@@ -62,9 +63,8 @@ int arc_enter_begin(DirModel *m, const FileEntry *ent, ArcOpening *o)
 /* the worker's failure as the code of arc_enter_model, or the -errno worth telling the user */
 static int map_error(int64_t r)
 {
-    if (r == -EFBIG) return 5;
-    if (r == -EINVAL || r == -EBADMSG || r == -EOPNOTSUPP) return 4;
-    return (int)r;
+    bool plain = r == -EINVAL || r == -EBADMSG || r == -EOPNOTSUPP || r == -EFBIG || r == -ENOKEY || r == -EKEYREJECTED;
+    return plain ? arc_open_code(r) : (int)r;
 }
 
 int arc_enter_finish(DirModel *m, ArcOpening *o, int64_t result)
@@ -101,16 +101,29 @@ int arc_materialize_begin(DirModel *m, ArcOpening *o)
 {
     o->fd = -1;
     ArcVfs *v = m->virtual_mode == 2 ? (ArcVfs *)m->arc_ctx : nullptr;
-    if (!v || !v->src.lazy_max) return 0;
+    if (!v || !arc_source_grows(&v->src)) return 0;
     intptr_t fd = arc_temp_open(v->file, v->src.len + (1u << 20));            /* the unpacked length is known from the cache */
     if (os_is_err(fd)) return (int)fd;
     (void)str_copy(o->dir, v->orig, PATH_MAX);
     (void)str_copy(o->file, v->file, PATH_MAX);
     o->fd = (int)fd;
+    size_t n;
     o->stream = false;
+    o->keyed = secret_get(&n) != nullptr;
     o->type = v->src.type;
     o->mtime = v->src.mtime;
     return ARC_ENTER_BACKGROUND;
+}
+
+/* the unpacked data is what the index describes. A .7z is longer with its encrypted folders than without */
+static bool same_data(const ArcVfs *v, const ArcSource *ns)
+{
+    if (ns->type != ARC_7Z) return ns->len == v->src.len;
+    for (uint32_t i = 0; i < v->idx.count; i++) {
+        const ArcItem *it = &v->idx.items[i];
+        if (!it->method && !(it->flags & (ARC_F_ENCRYPTED | ARC_F_TRUNCATED)) && (it->off > ns->len || it->size > ns->len - it->off)) return false;
+    }
+    return true;
 }
 
 int arc_materialize_finish(DirModel *m, ArcOpening *o, int64_t result)
@@ -120,7 +133,7 @@ int arc_materialize_finish(DirModel *m, ArcOpening *o, int64_t result)
         return map_error(result);
     }
     ArcVfs *v = m->virtual_mode == 2 ? (ArcVfs *)m->arc_ctx : nullptr;
-    if (!v || !v->src.lazy_max || str_cmp(v->file, o->file) != 0) {           /* the pane shows something else now */
+    if (!v || !arc_source_grows(&v->src) || str_cmp(v->file, o->file) != 0) {           /* the pane shows something else now */
         close_fd(o);
         return 0;
     }
@@ -129,7 +142,7 @@ int arc_materialize_finish(DirModel *m, ArcOpening *o, int64_t result)
     o->fd = -1;
     int rc = arc_source_adopt(&ns, fd, o->type, o->mtime);                    /* closes fd */
     if (rc != 0) return map_error(rc);
-    if (ns.len != v->src.len) {                                               /* not what the index describes: keep the lazy source */
+    if (!same_data(v, &ns)) {                                               /* not what the index describes: keep the lazy source */
         arc_source_close(&ns);
         return 4;
     }

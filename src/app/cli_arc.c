@@ -3,14 +3,16 @@
  *   duop l ARCHIVE                        one line per member in name order: type and permissions, size, local date, name (-> link target)
  *   duop t ARCHIVE...                     every member decoded and checked, nothing written
  *   duop x ARCHIVE [FOLDER [MEMBER...]]   unpack (the current folder by default); a file that is already there is kept, never replaced
- *          [--password-fd N]              x, t: the password of an encrypted zip is the first line of descriptor N, else a terminal is asked
+ *          [--password-fd N]              l, x, t: the password of an encrypted archive is the first line of descriptor N, else a terminal is asked
  *   duop a ARCHIVE [-C FOLDER] [-0..-9] [--exclude PATTERN]... NAME...   pack; the extension picks the format
  *
  * The same engines as the UI (arc_unpack / arc_test / arc_pack) with the same safety rules. x, t and a run in a forked child that reports
  * into a shared page, exactly like the TaskWorker: Ctrl+C in the terminal makes the parent ask the child to cancel, and the engines then
  * remove their temporary files, so an interrupted run leaves nothing half-done (exit 130). Exit status: 0 done, 1 done but members were
  * skipped, kept or damaged, 2 failed, 64 wrong usage. Messages are LangStrings slots with %1..%9 filled in. */
+#include "duop_arc.h"
 #include "duop_arcidx.h"
+#include "duop_arcvfs.h"
 #include "duop_arcpack.h"
 #include "duop_arcunpack.h"
 #include "duop_cli.h"
@@ -82,7 +84,8 @@ static void fail(const char *what, intptr_t err)
     put(STDERR_FD, "duop: ");
     put(STDERR_FD, what);
     put(STDERR_FD, ": ");
-    put(STDERR_FD, why(err, false));
+    bool format = err == -EOPNOTSUPP && arc_detect_file(what) == ARC_UNSUPPORTED;
+    put(STDERR_FD, format ? i18n_get()->s[LS_arc_format_unsupported] : why(err, err == -EOPNOTSUPP));
     put(STDERR_FD, "\n");
 }
 
@@ -123,16 +126,34 @@ static int list_one(void *ctx, const ArcIndex *x, const ArcItem *it)
     return 0;
 }
 
+/* asks on the terminal, after a wrong password saying so: 0, -EINVAL (nothing typed), -ECANCELED, another error (no terminal) */
+static int ask_password(const char *archive, bool again)
+{
+    if (again) put(STDERR_FD, i18n_get()->s[LS_err_key]);
+    if (again) put(STDERR_FD, "\n");
+    return cli_password_ask(archive);
+}
+
 static int cmd_list(const char *archive)
 {
     ListOut o = {mem_alloc(OUT_CAP), 0};
     if (!o.buf) return EX_FAIL;
     ArcUnpackReport r;
+    size_t n;
+    bool given = secret_get(&n);
     intptr_t rc = arc_list(archive, list_one, &o, &r);
+    for (int tries = 0; !given && tries < 3 && (rc == -ENOKEY || rc == -EKEYREJECTED); tries++) {   /* the names are encrypted: nothing was listed */
+        int p = ask_password(archive, tries > 0);
+        if (p == -EINVAL) continue;                                    /* an empty line */
+        if (p == -ECANCELED) rc = p;
+        if (p) break;
+        rc = arc_list(archive, list_one, &o, &r);
+    }
     out_flush(&o);
     mem_free(o.buf);
-    if (rc) fail(archive, rc);
-    return rc ? EX_FAIL : r.damaged || r.skipped ? EX_PARTIAL : EX_OK;
+    if (rc == -ECANCELED) say(STDERR_FD, LS_cli_arc_cancelled, nullptr, 0);
+    else if (rc) fail(archive, rc);
+    return rc == -ECANCELED ? EX_INT : rc ? EX_FAIL : r.damaged || r.skipped ? EX_PARTIAL : EX_OK;
 }
 
 /* ---- x, t, a: in a forked child ---- */
@@ -233,9 +254,7 @@ static intptr_t run_asking(CliRun *run, const CliJob *j)
     g_secret_ask = j->cmd != 'a';
     intptr_t rc = run_forked(run, j);
     for (int tries = 0; !given && tries < 3 && (rc == -ENOKEY || rc == -EKEYREJECTED); tries++) {
-        if (tries) put(STDERR_FD, i18n_get()->s[LS_err_key]);
-        if (tries) put(STDERR_FD, "\n");
-        int p = cli_password_ask(j->archive);
+        int p = ask_password(j->archive, tries > 0);
         if (p == -ECANCELED) return p;
         if (p == -EINVAL) continue;                                    /* an empty line */
         if (p) g_secret_ask = false;
@@ -296,8 +315,8 @@ static void parse(CliArc *c, int argc, char **argv)
         else if (!str_cmp(a, "-h") || !str_cmp(a, "--help")) c->help = true;
         else if ((!str_cmp(a, "--lang") || !str_cmp(a, "-l")) && next) i++;
         else if (str_starts_with(a, "--lang=")) continue;
-        else if ((c->cmd == 'x' || c->cmd == 't') && str_starts_with(a, "--password-fd=")) c->pass_fd = a + 14;
-        else if ((c->cmd == 'x' || c->cmd == 't') && !str_cmp(a, "--password-fd") && next) c->pass_fd = argv[++i];
+        else if (c->cmd != 'a' && str_starts_with(a, "--password-fd=")) c->pass_fd = a + 14;
+        else if (c->cmd != 'a' && !str_cmp(a, "--password-fd") && next) c->pass_fd = argv[++i];
         else if (c->cmd == 'a' && a[1] >= '0' && a[1] <= '9' && !a[2]) c->level = (uint32_t)(a[1] - '0');
         else if (c->cmd == 'a' && !str_cmp(a, "-C") && next) c->base = argv[++i];
         else if (c->cmd == 'a' && (!str_cmp(a, "--exclude") || str_starts_with(a, "--exclude=")) && (a[9] || next)) {

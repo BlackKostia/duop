@@ -40,6 +40,7 @@ bool App_secret_wanted(App *app, int64_t rc, void (*again)(App *app));   /* true
 void App_secret_task_started(const struct TaskJob *job);
 bool App_secret_task_done(App *app, int64_t rc);              /* the job ended with rc: true when it only waits for a password now */
 void App_secret_confirm(App *app, const InputDialog *d);
+bool App_secret_resume(App *app, bool ready);                 /* the archive was unpacked with the password: the command that asked runs again (ready), or is dropped */
 void App_secret_tick(App *app);                               /* forgets a password nothing needs any more */
 
 /* app_locks.c */

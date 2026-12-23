@@ -13,7 +13,7 @@
 
 uint64_t g_arc_lazy_cap;
 
-enum { CACHE_VERSION = 1, EDGE = 65536 };
+enum { CACHE_VERSION = 2, EDGE = 65536 };
 static const char CACHE_MAGIC[8] = "DUOPAIX";
 
 typedef struct {
@@ -134,7 +134,7 @@ static int write_slot(const char *slot, const CacheHdr *h, const ArcIndex *x)
 
 int arc_cache_store(const char *path, const ArcSource *s, const ArcIndex *x, const ArcParseInfo *info)
 {
-    if (!arc_decoder_of(s->type) || s->lazy_max || s->len < ARC_CACHE_MIN) return 0;
+    if (!arc_decoder_of(s->type) || s->lazy_max || s->len < ARC_CACHE_MIN || info->secret) return 0;
     return arc_cache_put(path, s->type, s->len, x, info);
 }
 

@@ -9,9 +9,13 @@
 bool g_secret_ask;
 static uint8_t *g_page;
 static size_t g_len;
+static bool g_worker;
+
+uint64_t secret_work_max(void) { return g_worker ? UINT64_MAX : 256ull << 20; }
 
 void secret_after_fork(void)
 {
+    g_worker = true;
     if (g_len) (void)os_mlock(g_page, PAGE);
 }
 
