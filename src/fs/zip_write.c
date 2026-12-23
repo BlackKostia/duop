@@ -11,9 +11,9 @@
 typedef struct ZEnt {
     uint64_t off, csize, usize;
     uint32_t name_off, name_len, crc, attr;
-    uint16_t method, time, date;
+    uint16_t method, flags, time, date;
     int64_t mtime;
-    bool z64;
+    bool z64, raw;
 } ZEnt;
 
 struct ZipWriter {
@@ -28,6 +28,8 @@ struct ZipWriter {
     size_t names_len, names_cap;
     ZEnt cur;                          /* the entry being written */
     bool open;
+    const uint8_t *comment;
+    uint32_t comment_len;
 };
 
 static int emit(ZipWriter *z, const void *p, size_t n)
@@ -90,6 +92,31 @@ static size_t put_ut(uint8_t *p, int64_t mtime)
     return 9;
 }
 
+void zip_comment(ZipWriter *z, const uint8_t *text, uint32_t n)
+{
+    z->comment = text;
+    z->comment_len = n > 0xFFFF ? 0xFFFF : n;
+}
+
+/* the version needed to extract: ZIP64, then the methods beyond DEFLATE (an edit takes them over) */
+static uint32_t need_version(const ZEnt *c, bool z64)
+{
+    if (c->method == 14 || c->method == 93 || c->method == 95) return 63;
+    if (c->method == 12) return 46;
+    return z64 ? 45 : c->method == 9 ? 21 : c->method ? 20 : 10;
+}
+
+/* an entry whose data comes packed: what the central directory of its old archive says */
+static void take_raw(ZEnt *c, const ZipRaw *r)
+{
+    c->raw = true;
+    c->method = r->method;
+    c->flags = r->flags & 6;
+    c->crc = r->crc;
+    c->usize = r->usize;
+    c->z64 = r->usize >= ARC_PACK_ZIP64_AT || r->csize >= ARC_PACK_ZIP64_AT;
+}
+
 int zip_begin(ZipWriter *z, const PackEntry *e)
 {
     ZEnt *c = &z->cur;
@@ -99,9 +126,10 @@ int zip_begin(ZipWriter *z, const PackEntry *e)
     if (nlen > 0xFFFF) return -ENAMETOOLONG;
     uint64_t expect = link ? str_len(e->link) : e->size;
     c->z64 = expect >= ARC_PACK_ZIP64_AT;
-    c->method = z->level > 0 && !dir && expect > 0 && !e->stored ? 8 : 0;
+    c->method = z->level > 0 && !dir && expect > 0 ? 8 : 0;
     c->off = z->pos;
     c->crc = 0xFFFFFFFFu;
+    if (e->raw) take_raw(c, e->raw);
     c->mtime = e->mtime;
     dos_time(e->mtime, &c->time, &c->date);
     c->attr = ((link ? 0120000u : dir ? 040000u : 0100000u) | (e->mode & 07777)) << 16 | (dir ? 0x10u : 0);
@@ -124,7 +152,7 @@ int zip_begin(ZipWriter *z, const PackEntry *e)
     c->name_off = (uint32_t)z->names_len;
     c->name_len = (uint32_t)nlen;
     z->names_len += nlen;
-    if (c->method == 8) {
+    if (c->method == 8 && !c->raw) {
         z->dsink = (CodecSink){def_sink, z};
         if (!z->def) z->def = deflate_new(z->level, &z->dsink);
         if (!z->def) return -ENOMEM;
@@ -140,8 +168,8 @@ int zip_begin(ZipWriter *z, const PackEntry *e)
         extra += 20;
     }
     put32(h, 0x04034B50);
-    put16(h + 4, c->z64 ? 45 : c->method ? 20 : 10);
-    put16(h + 6, 0x0808);                                         /* data descriptor, UTF-8 names */
+    put16(h + 4, need_version(c, c->z64));
+    put16(h + 6, 0x0808 | c->flags);                              /* data descriptor, UTF-8 names */
     put16(h + 8, c->method);
     put16(h + 10, c->time);
     put16(h + 12, c->date);
@@ -160,6 +188,10 @@ int zip_begin(ZipWriter *z, const PackEntry *e)
 int zip_data(ZipWriter *z, const uint8_t *p, size_t n)
 {
     ZEnt *c = &z->cur;
+    if (c->raw) {
+        c->csize += n;
+        return emit(z, p, n);
+    }
     c->crc = crc32_update(c->crc, p, n);
     c->usize += n;
     if (c->method == 8) return deflate_write(z->def, p, n);
@@ -170,11 +202,11 @@ int zip_data(ZipWriter *z, const uint8_t *p, size_t n)
 int zip_end(ZipWriter *z)
 {
     ZEnt *c = &z->cur;
-    if (c->method == 8) {
+    if (c->method == 8 && !c->raw) {
         int r = deflate_finish(z->def);
         if (r) return r;
     }
-    c->crc = ~c->crc;
+    if (!c->raw) c->crc = ~c->crc;
     if (c->usize >= ARC_PACK_ZIP64_AT || c->csize >= ARC_PACK_ZIP64_AT) c->z64 = true;
     uint8_t d[24];
     put32(d, 0x08074B50);
@@ -219,8 +251,8 @@ static int central_entry(ZipWriter *z, const ZEnt *c)
     }
     put32(h, 0x02014B50);
     put16(h + 4, 0x033F);                                         /* made by Unix, version 6.3 */
-    put16(h + 6, z64 ? 45 : c->method ? 20 : 10);
-    put16(h + 8, 0x0808);
+    put16(h + 6, need_version(c, z64));
+    put16(h + 8, 0x0808 | c->flags);
     put16(h + 10, c->method);
     put16(h + 12, c->time);
     put16(h + 14, c->date);
@@ -275,6 +307,7 @@ int zip_finish(ZipWriter *z)
     put16(t + k + 10, z64 ? 0xFFFF : (uint32_t)n);
     put32(t + k + 12, z64 ? 0xFFFFFFFFu : (uint32_t)cd_size);
     put32(t + k + 16, z64 ? 0xFFFFFFFFu : (uint32_t)cd_off);
-    put16(t + k + 20, 0);
-    return emit(z, t, k + 22);
+    put16(t + k + 20, z->comment_len);
+    int r = emit(z, t, k + 22);
+    return r || !z->comment_len ? r : emit(z, z->comment, z->comment_len);
 }

@@ -17,6 +17,7 @@ ED8 aarch64 (qemu-user) writes the same bytes;  ED9 mutation check (tests/arc_ed
 import io
 import os
 import signal
+import shutil
 import subprocess
 import sys
 import tarfile
@@ -253,6 +254,65 @@ def test_stale_and_stored(exe: Path, w: Path) -> None:
     ok("[PASS] ED6. a stored member (an EPUB's mimetype) stays stored and first; the others stay compressed")
 
 
+def packed_bytes(path: Path) -> dict[str, tuple]:
+    """zip: what a member is as it is stored: method, CRC-32, size and packed bytes"""
+    raw, out = path.read_bytes(), {}
+    with zipfile.ZipFile(path) as z:
+        for i in z.infolist():
+            at = i.header_offset + 30 + int.from_bytes(raw[i.header_offset + 26:i.header_offset + 28], "little") + int.from_bytes(raw[i.header_offset + 28:i.header_offset + 30], "little")
+            out[i.filename] = (i.compress_type, i.CRC, i.file_size, raw[at:at + i.compress_size])
+    return out
+
+
+def test_zip_as_packed(exe: Path, w: Path) -> None:
+    a, note = w / "m.zip", "made by hand\nсвій коментар".encode()
+    text = b"".join(b"line %d of the text\n" % (i * 7919 % 1000) for i in range(4000))
+    with zipfile.ZipFile(a, "w") as z:
+        for name, method, level in (("d1.txt", zipfile.ZIP_DEFLATED, 1), ("d9.txt", zipfile.ZIP_DEFLATED, 9), ("lz.txt", zipfile.ZIP_LZMA, None),
+                                    ("bz.txt", zipfile.ZIP_BZIP2, None), ("st.txt", zipfile.ZIP_STORED, None)):
+            z.writestr(name, text, method, level)
+        z.writestr("empty.txt", b"", zipfile.ZIP_DEFLATED)
+        ln = zipfile.ZipInfo("ln")
+        ln.external_attr = 0o120777 << 16
+        z.writestr(ln, b"d1.txt" * 20, zipfile.ZIP_DEFLATED)
+        z.writestr("gone.txt", text, zipfile.ZIP_DEFLATED)
+        z.comment = note
+    before = packed_bytes(a)
+    (w / "new.txt").write_bytes(text)
+    for op, to, arg, moved in ((DEL, "-", "gone.txt", None), (REN, "lzma.txt", "lz.txt", ("lz.txt", "lzma.txt"))):
+        assert edit(exe, a, op, to, "", arg, level=0)["rc"] == 0
+        before.pop("gone.txt", None)
+        if moved:
+            before[moved[1]] = before.pop(moved[0])
+        assert packed_bytes(a) == before, f"operation {op}: every kept member keeps its method and its packed bytes"
+        with zipfile.ZipFile(a) as z:
+            assert z.testzip() is None and z.comment == note and all(z.read(n) == text for n in ("d1.txt", "bz.txt", "st.txt"))
+        for tool in (["unzip", "-tqq", str(a)], ["7z", "t", str(a)]):
+            if shutil.which(tool[0]):
+                r = subprocess.run(tool, capture_output=True)
+                assert r.returncode == 0 or (tool[0] == "unzip" and r.returncode == 81), (tool, r.stdout[-300:], r.stderr[-300:])
+    assert edit(exe, a, ADD, "-", str(w), "new.txt")["rc"] == 0
+    after = packed_bytes(a)
+    assert after.pop("new.txt")[0] == zipfile.ZIP_DEFLATED and after == before
+    with zipfile.ZipFile(a) as z:
+        assert z.testzip() is None and z.comment == note and z.read("new.txt") == text
+    ok("[PASS] ED10. zip: kept members keep their method and packed bytes (deflate, LZMA, bzip2, stored, a symlink), the comment stays")
+    good = a.read_bytes()
+    with zipfile.ZipFile(a) as z:
+        at = z.getinfo("bz.txt").header_offset
+    bad = bytearray(good)
+    bad[at + 30 + 6 + 9 + 200] ^= 0x10
+    st = bytearray(good)
+    st[good.find(b"line 0 of", at + 60)] ^= 1                         # a stored member: only its CRC-32 tells
+    sl = bytearray(good)
+    sl[good.rfind(b"ln", 0, good.rfind(b"new.txt")) - 46 + 16] ^= 1      # the symlink's CRC-32 in the central directory
+    for data, want in ((bad, (-74, -27)), (st, (-74,)), (sl, (-74,))):              # damaged bzip2 data may also decode to more than the member's size (-EFBIG)
+        a.write_bytes(data)
+        r = edit(exe, a, DEL, "-", "", "d1.txt")
+        assert r["rc"] in want and a.read_bytes() == bytes(data), ("a damaged member is not taken over", r)
+    ok("[PASS] ED11. zip: a member that does not decode or whose CRC-32 is wrong stops the edit, the archive is unchanged")
+
+
 def test_sigkill(exe: Path, w: Path) -> None:
     big = w / "big.tar.zst"
     raw = io.BytesIO()
@@ -305,7 +365,7 @@ def main() -> None:
     with H.workdir() as t:
         w = Path(t).resolve()
         exe = build(w / "x86")
-        for i, test in enumerate((test_delete, test_rename, test_add, test_refusals, test_stale_and_stored, test_sigkill)):
+        for i, test in enumerate((test_delete, test_rename, test_add, test_refusals, test_stale_and_stored, test_zip_as_packed, test_sigkill)):
             d = w / f"t{i}"
             d.mkdir()
             test(exe, d)

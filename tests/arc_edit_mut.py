@@ -1,13 +1,16 @@
-"""Mutation check of archive editing (ED9 of tests/test_c_arc_edit.py): each mutant changes one line of arc_edit.c, arc_pack_out.c or arc_pack.c, and at
-least one of the checks ED1-ED6 must fail with it (or the build must)."""
+"""Mutation check of archive editing (ED9 of tests/test_c_arc_edit.py): each mutant changes one line of arc_edit.c, arc_pack_out.c, arc_pack.c or zip_write.c, and at
+least one of the checks ED1-ED6, ED10, ED11 must fail with it (or the build must)."""
 
+import lzma
 import subprocess
+import zipfile
+import zlib
 from pathlib import Path
 
 import c_harness as H
 import test_c_arc_edit as T
 
-FILES = ["src/fs/arc_edit.c", "src/fs/arc_pack_out.c", "src/fs/arc_pack.c"]
+FILES = ["src/fs/arc_edit.c", "src/fs/arc_pack_out.c", "src/fs/arc_pack.c", "src/fs/zip_write.c"]
 # Not listed: the progress totals of an edit (no check sees them) and the truncated-member check, which every cut tar also trips as a damaged archive.
 MUTANTS: list[tuple[str, str, str]] = [
     ("part boundary", "    return !c || c == '/';\n}", "    return true;\n}"),
@@ -15,7 +18,14 @@ MUTANTS: list[tuple[str, str, str]] = [
     ("rename boundary", "|| (n[ol] && n[ol] != '/')) return n;", ") return n;"),
     ("hard link follows", "e.link = str_copy(ed->link, new_name(ed, link), PATH_MAX) ? ed->link : link;", "e.link = link;"),
     ("hard link keeps data", "        if (deleted(ed, link)) {", "        if (false) {"),
-    ("stored stays stored", "it->method == 0 && ed->src.type == ARC_ZIP};", "false};"),
+    ("zip as packed", "bool packed = ed->src.type == ARC_ZIP && e.type != '5';", "bool packed = false;"),
+    ("zip member verified", "        r = x.sink_err ? x.sink_err : x_rc;\n    }\n    if (r) return (int)r;", "        (void)x_rc;\n    }\n    if (r) return (int)r;"),
+    ("zip comment kept", "    if (ed->info.comment_len) arc_pack_put_comment(", "    if (false) arc_pack_put_comment("),
+    ("zip comment length", "    put16(t + k + 20, z->comment_len);", "    put16(t + k + 20, 0);"),
+    ("raw flags", "c->flags = r->flags & 6;", "c->flags = 0;"),
+    ("raw method", "    c->method = r->method;\n", ""),
+    ("raw size", "    c->usize = r->usize;\n", ""),
+    ("raw not packed again", "    if (c->raw) {\n        c->csize += n;", "    if (false) {\n        c->csize += n;"),
     ("zip symlink target", "        if (!link) {                                                   /* a zip keeps", "        if (false) {                                                   /* a zip keeps"),
     ("current version only", "        if (!ed->cur[i] || (it->flags & ARC_F_UNSAFE)) continue;\n        if (fs_progress", "        if (it->flags & ARC_F_UNSAFE) continue;\n        if (fs_progress"),
     ("damaged refused", "    if (ed->info.damaged) return -EBADMSG;\n", ""),
@@ -34,7 +44,7 @@ MUTANTS: list[tuple[str, str, str]] = [
     ("prefix", "p->o->prefix ? p->o->prefix : \"\"", "\"\""),
     ("copy first", "    if (p->o->edit) rc = p->o->edit->copy(p->o->edit->ctx, p);", ""),
 ]
-CHECKS = (T.test_delete, T.test_rename, T.test_add, T.test_refusals, T.test_stale_and_stored)
+CHECKS = (T.test_delete, T.test_rename, T.test_add, T.test_refusals, T.test_stale_and_stored, T.test_zip_as_packed)
 
 
 def test_mutants(work: Path) -> None:
@@ -55,7 +65,7 @@ def test_mutants(work: Path) -> None:
                 for k, check in enumerate(CHECKS):
                     (md / f"c{k}").mkdir()
                     check(exe, md / f"c{k}")
-            except (subprocess.CalledProcessError, subprocess.TimeoutExpired, AssertionError, KeyError, IndexError, OSError):
+            except (subprocess.CalledProcessError, subprocess.TimeoutExpired, AssertionError, KeyError, IndexError, OSError, EOFError, ValueError, zlib.error, lzma.LZMAError, zipfile.BadZipFile):
                 return
             survivors.append(name)
         return go

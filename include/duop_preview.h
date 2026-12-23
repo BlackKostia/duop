@@ -50,4 +50,5 @@ intptr_t pv_elf_sections(const char *path, PvElfSections *out);   /* 0, or -errn
 /* other layers */
 int pkg_preview_try(char **envp, const char *path, char *out, int max_len);   /* bytes, or -1 when path is no package */
 int arc_preview_try(const char *path, char *out, int max_len);                /* the listing of an archive (src/fs/arc_preview.c): bytes, or -1 when path is no readable archive */
-int arc_summary_try(const char *path, char *info, int icap, char *facts, int fcap);   /* its info and facts lines for the Properties dialog: 1, or 0 when path is no readable archive */
+typedef struct ArcSummary { char info[200], facts[200], comment[280]; } ArcSummary;
+int arc_summary_try(const char *path, ArcSummary *s);          /* its info, facts and zip comment lines for the Properties dialog ("" when it has none): 1, or 0 when path is no readable archive */

@@ -69,6 +69,8 @@ typedef struct ArcXfer {
 intptr_t arc_extract_to(const ArcSource *s, const ArcItem *it, int fd, ArcXfer *x);   /* as arc_extract_item; x may be NULL */
 /* writes the bytes of a regular member to fd, streaming: -EINVAL (not a plain member / damaged), -EACCES (encrypted), -EOPNOTSUPP (links, or a
  * compression method that is not implemented), -EBADMSG (CRC-32 or size mismatch), -EFBIG, or the write error; 0 when complete and verified */
+/* the packed bytes of a zip member in place, comp_size of them: 0, or -EINVAL when its local header or its data is not there */
+intptr_t arc_zip_packed(const ArcSource *s, const ArcItem *it, const uint8_t **p);
 intptr_t arc_extract_item(const ArcSource *s, const ArcItem *it, int fd);
 /* indexes v->src (already open) and makes v the archive of m's pane: 1, 3 (damaged: what was readable is listed), or 4 / 5 (unreadable / too many members) with v freed */
 int arc_vfs_enter(DirModel *m, ArcVfs *v, const char *path);

@@ -5,7 +5,7 @@ packed -> unpacked), the zip comment and the members with their sizes - without 
 AP1 a zip: the info line, the comment and the members appear in the preview pane
 AP2 a tar.gz and a plain .gz: listing of the members / the one member;  a text file still previews as text
 AP3 the same in Ukrainian (--lang uk)
-AP4 Alt+I (Properties) on an archive: a "Format:" row with the info line and a row of facts under it; none for an ordinary file
+AP4 Alt+I (Properties) on an archive: a "Format:" row with the info line and rows of facts and of the zip comment under it; none for an ordinary file
 """
 
 import gzip
@@ -95,21 +95,22 @@ def test_ukrainian():
 
 
 def test_properties():
-    sess = session({"a.zip": zip_bytes(TREE, comment=b"x"), "c.txt": b"just some text\n"})
+    sess = session({"a.zip": zip_bytes(TREE, comment=b"kept\nby hand"), "c.txt": b"just some text\n"})
     try:
         sess.send(DOWN, wait=0.15)
         sess.send(b"\x1bi", wait=0.4)
         wait_for(sess, "Format:")
         t = sess.vt.full_text()
-        assert "ZIP · files: 2 · folders: 1" in t and "deflate" in t and "SHA256" in t, t
+        assert "ZIP · files: 2 · folders: 1" in t and "deflate" in t and "SHA256" in t and "Comment: kept by hand" in t and " Close " in t, t
         sess.send(b"q", wait=0.3)
         sess.send(DOWN, wait=0.15)
         sess.send(b"\x1bi", wait=0.4)
         wait_for(sess, "SHA256")
-        assert "Format:" not in sess.vt.full_text()
+        t = sess.vt.full_text()
+        assert "Format:" not in t and "Comment:" not in t.split("Path:")[-1].split("Close")[0], t
     finally:
         kill(sess)
-    print("[PASS] AP4. Alt+I on an archive shows its info line and facts; an ordinary file has no archive row")
+    print("[PASS] AP4. Alt+I on an archive shows its info line, facts and zip comment; an ordinary file has no archive row")
 
 
 def main() -> None:

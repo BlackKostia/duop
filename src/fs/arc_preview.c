@@ -344,21 +344,25 @@ int arc_preview_try(const char *path, char *out, int max_len)
     return n;
 }
 
-/* the info line and the line of facts of an archive, each one line without a line break (the Properties dialog): 1, or 0 when path is no readable archive */
-int arc_summary_try(const char *path, char *info, int icap, char *facts, int fcap)
+/* the newline that ends a line of the preview cut off */
+static void end_line(const Out *o) { o->p[o->len > 0 ? o->len - 1 : 0] = 0; }
+
+/* the info line, the line of facts and the zip comment, each one line without a line break (the Properties dialog): 1, or 0 when path is no readable archive */
+int arc_summary_try(const char *path, ArcSummary *s)
 {
-    if (icap < 64 || fcap < 64) return 0;
     Arc *a = mem_alloc(sizeof *a);
     if (!a) return 0;
     mem_zero(a, sizeof *a);
     int ok = 0;
     if (arc_load(a, path) == 0) {
         const LangStrings *ls = i18n_get();
-        Out oi = {info, icap - 1, 0, false}, of = {facts, fcap - 1, 0, false};
+        Out oi = {s->info, sizeof s->info - 1, 0, false}, of = {s->facts, sizeof s->facts - 1, 0, false}, oc = {s->comment, sizeof s->comment - 1, 0, false};
         emit_info(&oi, a->type, &a->x, &a->st, ls);
         emit_facts(&of, &a->st, &a->info, a->src.partial, ls);
-        info[oi.len > 0 ? oi.len - 1 : 0] = 0;                                /* both end in the newline of the preview: cut it */
-        facts[of.len > 0 ? of.len - 1 : 0] = 0;
+        emit_comment(&oc, a->src.src.data, &a->info, ls);
+        end_line(&oi);
+        end_line(&of);
+        end_line(&oc);
         ok = 1;
     }
     arc_unload(a);

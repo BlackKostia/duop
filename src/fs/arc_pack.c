@@ -135,6 +135,10 @@ static int end(Pack *p) { return p->tar ? tar_end(p->tar) : zip_end(p->zip); }
 int arc_pack_put(Pack *p, const PackEntry *e) { return begin(p, e); }
 int arc_pack_put_data(Pack *p, const uint8_t *b, size_t n) { return data(p, b, n); }
 int arc_pack_put_end(Pack *p) { return end(p); }
+void arc_pack_put_comment(Pack *p, const uint8_t *text, uint32_t n)
+{
+    if (p->zip) zip_comment(p->zip, text, n);
+}
 
 /* editing: a name the archive already holds is not added (its folder is still walked) */
 static bool taken(Pack *p, size_t n)
@@ -151,7 +155,7 @@ static bool taken(Pack *p, size_t n)
 static int put_dir(Pack *p, const FileStat *st)
 {
     if (p->dry) return 0;
-    PackEntry e = {p->ent, nullptr, 0, 0, 0, 0, 0, '5', false};
+    PackEntry e = {p->ent, nullptr, 0, 0, 0, 0, 0, '5', nullptr};
     meta(p, st, &e, '5');
     int r = begin(p, &e);
     if (!r) r = end(p);
@@ -165,7 +169,7 @@ static int put_link(Pack *p, int dfd, const char *name, const FileStat *st)
     if (n < 0) return skip(p, n);
     p->link[n] = 0;
     if (p->dry) return 0;
-    PackEntry e = {p->ent, p->link, (uint64_t)n, 0, 0, 0, 0, '2', false};
+    PackEntry e = {p->ent, p->link, (uint64_t)n, 0, 0, 0, 0, '2', nullptr};
     meta(p, st, &e, '2');
     int r = begin(p, &e);
     if (!r && p->zip) r = data(p, (const uint8_t *)p->link, (size_t)n);
@@ -179,7 +183,7 @@ static int put_hardlink(Pack *p, const FileStat *st, const char *first)
 {
     if (p->dry) return 0;
     (void)str_copy(p->link, first, sizeof p->link);
-    PackEntry e = {p->ent, p->link, 0, 0, 0, 0, 0, '1', false};
+    PackEntry e = {p->ent, p->link, 0, 0, 0, 0, 0, '1', nullptr};
     meta(p, st, &e, '1');
     int r = begin(p, &e);
     if (!r) r = end(p);
@@ -206,7 +210,7 @@ static int put_file(Pack *p, int dfd, const char *name, const FileStat *st)
         p->r->changed++;
         return skip(p, -EAGAIN);
     }
-    PackEntry e = {p->ent, nullptr, (uint64_t)now.size, 0, 0, 0, 0, '0', false};
+    PackEntry e = {p->ent, nullptr, (uint64_t)now.size, 0, 0, 0, 0, '0', nullptr};
     meta(p, &now, &e, '0');
     fs_progress_begin(p->ent);
     int r = begin(p, &e);

@@ -8,7 +8,7 @@
  *   D                  swap the temporary file of the open for /dev/full (a write fails with -ENOSPC)
  *   F                  arc_enter_finish with the worker's result: "F r=<rc>" and the listing           A   arc_opening_abort
  *   Y <archive> <need> arc_temp_open (the scratch file of an open; need = bytes it should have room for): "Y fd=<1|-errno> nlink=<n> at=<where it lives>"
- *   S <file>           arc_summary_try (the info and facts lines of the Properties dialog): "S r=<0|1> info=<line> facts=<line>"
+ *   S <file>           arc_summary_try (the lines of the Properties dialog): "S r=<0|1> info=<line> facts=<line> comment=<line>"
  *   P <file>           arc_preview_try: "P n=<bytes>", then one "| <line>" per line (bytes \xNN-escaped)   Q <file> <cap>   the same into a buffer of cap bytes */
 #include "script_cli.h"
 #include "duop_arclimits.h"
@@ -154,9 +154,9 @@ int duop_main(int argc, char **argv, char **envp, const uintptr_t *auxv)
             break;
         } else continue;
         case 'S': if (n > 1) {
-            char info[200], facts[200];
-            int r = arc_summary_try(f[1], info, sizeof info, facts, sizeof facts);
-            sc_put("S r="); sc_num(r); sc_put(" info="); sc_esc(r ? info : ""); sc_put(" facts="); sc_esc(r ? facts : "");
+            static ArcSummary s;
+            int r = arc_summary_try(f[1], &s);
+            sc_put("S r="); sc_num(r); sc_put(" info="); sc_esc(r ? s.info : ""); sc_put(" facts="); sc_esc(r ? s.facts : ""); sc_put(" comment="); sc_esc(r ? s.comment : "");
             break;
         } else continue;
         case 'P': if (n > 1) preview(f[1], (int)sizeof g_text); break;

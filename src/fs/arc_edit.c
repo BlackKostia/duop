@@ -2,7 +2,8 @@
  *
  * The archive is indexed as for unpacking, checked (a writable format, not damaged, nothing that cannot be written back), and then written
  * again by arc_pack with an edit hook: copy() streams every current member - in the order of the archive, renamed or left out as asked - into
- * the new archive (the data decoded and verified by arc_extract_to on the way), then the files to add are walked as arc_pack walks them, and
+ * the new archive (the data decoded and verified by arc_extract_to on the way; a zip
+ * member is then copied as it was packed, whatever its method, and the comment of the zip follows), then the files to add are walked as arc_pack walks them, and
  * arc_pack_out.c puts the result in place of the old file only while that is still the file that was read. A hard link whose target leaves the
  * archive becomes a file with the target's data; one whose target is renamed follows it. */
 #include "duop_arcedit.h"
@@ -14,6 +15,7 @@
 #include "duop_sys.h"
 
 enum { EROFS_ = 30, ELOOP_ = 40 };
+#define RAW_CHUNK (1u << 20)
 #define EDIT_UNPACK_MAX (4ull << 30)                                   /* a compressed tar is unpacked up to this size to be rewritten */
 
 typedef struct Edit {
@@ -63,6 +65,46 @@ static const char *new_name(Edit *ed, const char *n)
     return ed->name;
 }
 
+static intptr_t to_nowhere(void *ctx, const uint8_t *b, size_t n)
+{
+    (void)ctx;
+    (void)b;
+    (void)n;
+    return 0;
+}
+
+/* the packed bytes of a zip member (its header is written) */
+static int put_packed(Pack *p, const uint8_t *b, uint64_t n)
+{
+    int r = 0;
+    while (n && !r) {
+        size_t c = n < RAW_CHUNK ? (size_t)n : RAW_CHUNK;
+        r = arc_pack_put_data(p, b, c);
+        b += c;
+        n -= c;
+    }
+    return r;
+}
+
+/* a file or symlink from zip to zip: decoded once to verify it (a symlink was, for its target), then its header and its packed bytes */
+static int put_zip_member(Edit *ed, Pack *p, const ArcItem *it, PackEntry *e)
+{
+    const uint8_t *b;
+    intptr_t r = arc_zip_packed(&ed->src, it, &b);
+    if (!r && e->type == '0') {
+        CodecSink sink = {to_nowhere, nullptr};
+        ArcXfer x = {arc_xfer_progress, nullptr, nullptr, 0, 0, 0, &sink};
+        intptr_t x_rc = arc_extract_to(&ed->src, it, -1, &x);
+        r = x.sink_err ? x.sink_err : x_rc;
+    }
+    if (r) return (int)r;
+    ZipRaw raw = {it->comp_size, it->size, it->crc32, it->method, load_le16(ed->src.data + it->off + 6)};
+    e->raw = &raw;
+    int w = arc_pack_put(p, e);
+    e->raw = nullptr;
+    return w ? w : put_packed(p, b, it->comp_size);
+}
+
 static intptr_t to_pack(void *ctx, const uint8_t *b, size_t n) { return arc_pack_put_data(ctx, b, n); }
 
 /* one member into the new archive under `name` */
@@ -70,7 +112,7 @@ static int put_member(Edit *ed, Pack *p, const ArcItem *it, const char *name)
 {
     const char *link = arc_item_link(&ed->idx, it);
     uint16_t f = it->flags;
-    PackEntry e = {name, nullptr, it->size, it->mtime, it->mode & 07777, 0, 0, '0', it->method == 0 && ed->src.type == ARC_ZIP};
+    PackEntry e = {name, nullptr, it->size, it->mtime, it->mode & 07777, 0, 0, '0', nullptr};
     const ArcItem *data = it;
     if (f & ARC_F_DIR) {
         e.type = '5';
@@ -99,9 +141,9 @@ static int put_member(Edit *ed, Pack *p, const ArcItem *it, const char *name)
         }
     }
     fs_progress_begin(name);
-    int r = arc_pack_put(p, &e);
-    if (!r && e.type == '2' && ed->src.type == ARC_ZIP) r = arc_pack_put_data(p, (const uint8_t *)e.link, e.size);
-    if (!r && e.type == '0') {
+    bool packed = ed->src.type == ARC_ZIP && e.type != '5';
+    int r = packed ? put_zip_member(ed, p, it, &e) : arc_pack_put(p, &e);
+    if (!r && !packed && e.type == '0') {
         CodecSink sink = {to_pack, p};
         ArcXfer x = {arc_xfer_progress, nullptr, nullptr, 0, 0, 0, &sink};
         intptr_t x_rc = arc_extract_to(&ed->src, data, -1, &x);
@@ -116,6 +158,7 @@ static int put_member(Edit *ed, Pack *p, const ArcItem *it, const char *name)
 static int copy_members(void *ctx, Pack *p)
 {
     Edit *ed = ctx;
+    if (ed->info.comment_len) arc_pack_put_comment(p, ed->src.data + ed->info.comment_off, ed->info.comment_len);
     for (uint32_t i = 0; i < ed->idx.count; i++) {
         const ArcItem *it = &ed->idx.items[i];
         if (!ed->cur[i] || (it->flags & ARC_F_UNSAFE)) continue;

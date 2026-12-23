@@ -11,6 +11,13 @@
 #define ARC_PACK_ZIP64_AT 0xFFFF0000ull        /* an entry this big (or bigger) gets ZIP64 records; tests lower it */
 #endif
 
+/* zip: a member of another zip taken over as it is stored there - its packed bytes follow through zip_data */
+typedef struct ZipRaw {
+    uint64_t csize, usize;
+    uint32_t crc;
+    uint16_t method, flags;            /* flags: the bits 1 and 2 of the general flags (what they say depends on the method: LZMA's end marker) */
+} ZipRaw;
+
 typedef struct PackEntry {
     const char *name;                  /* path inside the archive, '/' separated; a folder's ends with '/' */
     const char *link;                  /* symlink target, else NULL */
@@ -19,7 +26,7 @@ typedef struct PackEntry {
     uint32_t mode;                     /* permission bits */
     uint32_t uid, gid;
     char type;                         /* '0' file, '5' folder, '2' symlink, '1' hard link */
-    bool stored;                       /* zip: kept uncompressed (an edit keeps members that were stored so, e.g. the mimetype of an EPUB) */
+    const ZipRaw *raw;                 /* zip: already packed (arc_edit.c), else NULL */
 } PackEntry;
 
 /* ---- rewriting an existing archive (arc_edit.c drives arc_pack with this) ---- */
@@ -34,6 +41,7 @@ typedef struct ArcPackEdit {
 int arc_pack_put(Pack *p, const PackEntry *e);                         /* one entry's header (its data follows through arc_pack_put_data) */
 int arc_pack_put_data(Pack *p, const uint8_t *b, size_t n);
 int arc_pack_put_end(Pack *p);
+void arc_pack_put_comment(Pack *p, const uint8_t *text, uint32_t n);     /* the comment of a zip (at most 65535 bytes, valid until the end of the run) */
 extern void (*g_pack_before_commit)(const char *dst);                  /* tests: runs just before the rename (NULL in the product) */
 
 /* ---- what a run leaves out and stores once (arc_pack_sel.c) ---- */
@@ -63,6 +71,7 @@ ZipWriter *zip_new(const CodecSink *out, int level);
 int zip_begin(ZipWriter *z, const PackEntry *e);
 int zip_data(ZipWriter *z, const uint8_t *p, size_t n);
 int zip_end(ZipWriter *z);
+void zip_comment(ZipWriter *z, const uint8_t *text, uint32_t n);
 int zip_finish(ZipWriter *z);
 void zip_free(ZipWriter *z);
 

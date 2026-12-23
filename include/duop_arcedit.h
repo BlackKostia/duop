@@ -3,8 +3,8 @@
  * arc_edit deletes, renames or adds members of a .tar, .tar.gz, .tar.zst or .zip by writing the whole archive again into a temporary sibling
  * (arc_pack with an edit hook) and putting it in place of the old one only when it is complete, fsynced, and the old file is still the one
  * that was read (device, inode, size, modification time): the original is never touched before that rename, so a crash or a kill at any point
- * leaves either the old archive or the new one. Members keep their order, names, modes, times and link targets; a zip member that was stored
- * uncompressed stays so; owners and extra metadata (PAX records, zip extra fields) are not carried over. The archive keeps its permissions. */
+ * leaves either the old archive or the new one. Members keep their order, names, modes, times and link targets; the data of a zip member
+ * is verified and copied as it is packed (its method and size stay), and the comment of a zip stays; owners and extra metadata (PAX records, zip extra fields) are not carried over. The archive keeps its permissions. */
 #pragma once
 #include "duop_arcpack.h"
 
@@ -13,7 +13,7 @@
 #define ARC_EDIT_ADD 3         /* names: "<folder on disk>\0<name>\0...", to: the archive folder they go into ("" or "a/b/") */
 
 typedef struct ArcEditOpts {
-    uint32_t op, level;        /* ARC_EDIT_*; the compression level of what is written (0 .. 9, as arc_pack) */
+    uint32_t op, level;        /* ARC_EDIT_*; the compression level of what is written (0 .. 9, as arc_pack); not of the members a zip already has */
     const char *names;
     uint32_t count;            /* entries after the folder */
     const char *to;

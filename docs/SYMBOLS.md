@@ -7,7 +7,7 @@
 - **Structs (`.struct`)**: 16
 - **OOP Classes (`CLASS_BEGIN`)**: 25
 - **Vtable Contracts (`VTBL_*`)**: 3
-- **Exported `.global` Symbols**: 842
+- **Exported `.global` Symbols**: 845
 
 ## Structs (`include/*.inc`)
 
@@ -437,6 +437,7 @@
   - `arc_edit` — `intptr_t arc_edit(const char *archive, const ArcEditOpts *o, ArcEditReport *r)`
 - **`src/fs/arc_extract.c`**
   - `arc_extract_to` — `intptr_t arc_extract_to(const ArcSource *s, const ArcItem *it, int fd, ArcXfer *x)`
+  - `arc_zip_packed` — `intptr_t arc_zip_packed(const ArcSource *s, const ArcItem *it, const uint8_t **p)`
 - **`src/fs/arc_index.c`**
   - `arc_idx_free` — `void arc_idx_free(ArcIndex *x)`
   - `arc_item_link` — `const char *arc_item_link(const ArcIndex *x, const ArcItem *it)`
@@ -471,6 +472,7 @@
 - **`src/fs/arc_open_task.c`**
   - `arc_open_decode` — `intptr_t arc_open_decode(const TaskJob *job, TaskShared *shm)`
 - **`src/fs/arc_pack.c`**
+  - `arc_pack_put_comment` — `void arc_pack_put_comment(Pack *p, const uint8_t *text, uint32_t n)`
   - `arc_pack_format` — `int arc_pack_format(const char *name)`
   - `arc_pack` — `intptr_t arc_pack(const char *dst, const char *names, uint32_t count, const ArcPackOpts *o, ArcPackReport *r)`
 - **`src/fs/arc_pack_out.c`**
@@ -488,7 +490,7 @@
   - `arc_points_decode` — `intptr_t arc_points_decode(const char *path, const void *src, uint64_t len, uint64_t max_out, const CodecSink *sink, CodecResult *res)`
 - **`src/fs/arc_preview.c`**
   - `arc_preview_try` — `int arc_preview_try(const char *path, char *out, int max_len)`
-  - `arc_summary_try` — `int arc_summary_try(const char *path, char *info, int icap, char *facts, int fcap)`
+  - `arc_summary_try` — `int arc_summary_try(const char *path, ArcSummary *s)`
 - **`src/fs/arc_rpm.c`**
   - `arc_rpm_plausible` — `bool arc_rpm_plausible(const uint8_t *h, size_t n)`
   - `arc_rpm_decode` — `intptr_t arc_rpm_decode(const void *src, uint64_t len, uint64_t max_out, const CodecSink *sink, CodecResult *res)`
@@ -851,6 +853,7 @@
 - **`src/fs/zip_write.c`**
   - `zip_new` — `ZipWriter *zip_new(const CodecSink *out, int level)`
   - `zip_free` — `void zip_free(ZipWriter *z)`
+  - `zip_comment` — `void zip_comment(ZipWriter *z, const uint8_t *text, uint32_t n)`
   - `zip_begin` — `int zip_begin(ZipWriter *z, const PackEntry *e)`
   - `zip_data` — `int zip_data(ZipWriter *z, const uint8_t *p, size_t n)`
   - `zip_end` — `int zip_end(ZipWriter *z)`

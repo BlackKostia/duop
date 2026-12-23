@@ -190,4 +190,11 @@ intptr_t arc_extract_to(const ArcSource *s, const ArcItem *it, int fd, ArcXfer *
     return 0;
 }
 
+intptr_t arc_zip_packed(const ArcSource *s, const ArcItem *it, const uint8_t **p)
+{
+    uint64_t comp;
+    intptr_t r = zip_data(s, it, p, &comp);
+    return r ? r : comp < it->comp_size ? -EINVAL : 0;
+}
+
 intptr_t arc_extract_item(const ArcSource *s, const ArcItem *it, int fd) { return arc_extract_to(s, it, fd, nullptr); }

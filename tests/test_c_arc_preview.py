@@ -163,17 +163,18 @@ def test_not_archives(exe: Path, d: Path) -> None:
 
 
 def test_summary(exe: Path, d: Path) -> None:
-    """the Properties dialog's two lines are the preview's info line and facts line"""
+    """the Properties dialog's lines are the preview's info line, facts line and zip comment"""
     names = ["a.zip", "a.tar", "a.tar.gz", "e.gz", "mixed.zip", "enc.zip", "cut.tar", "big.tar.gz", "odd.zip"]
     out = V.run(exe, "".join(f"S {d / n}\n" for n in names + ["text.txt", "junk.zip", "x.7z", "missing.tar"]))
     for n, line in zip(names, out):
         _, _, lines = preview(exe, d / n)
         facts = lines[1] if lines[1] != "" and not lines[1].startswith("Comment: ") else ""
-        got = {k: v for k, v in (t.split("=", 1) for t in re.split(r" (?=info=|facts=)", line)[1:])}
-        assert V.unesc(got["info"]).decode() == lines[0] and V.unesc(got["facts"]).decode() == facts, (n, line, lines[:2])
+        note = next((ln for ln in lines[1:3] if ln.startswith("Comment: ")), "")
+        got = {k: v for k, v in (t.split("=", 1) for t in re.split(r" (?=info=|facts=|comment=)", line)[1:])}
+        assert V.unesc(got["info"]).decode() == lines[0] and V.unesc(got["facts"]).decode() == facts and V.unesc(got["comment"]).decode() == note, (n, line, lines[:2])
         assert line.startswith("S r=1 "), line
-    assert all(ln == "S r=0 info= facts=" for ln in out[len(names):]), out[len(names):]
-    print("[PASS] PV9. arc_summary_try: the info line and the line of facts of the preview, nothing for what is no archive")
+    assert all(ln == "S r=0 info= facts= comment=" for ln in out[len(names):]), out[len(names):]
+    print("[PASS] PV9. arc_summary_try: the info line, the line of facts and the zip comment of the preview, nothing for what is no archive")
 
 
 def test_aarch64(exe: Path, d: Path) -> None:
@@ -186,7 +187,7 @@ def test_aarch64(exe: Path, d: Path) -> None:
     print("[PASS] PV7. aarch64 (qemu-user) gives the x86_64 text")
 
 
-# Not mutated, being behaviourally equal: the buffer-size guard of arc_summary_try (the harness gives 200 bytes) and the cap given to the decoder and the check of the sink guard the same buffer (either one stops the unpack at 8 MiB).
+# Not mutated, being behaviourally equal: the cap given to the decoder and the check of the sink guard the same buffer (either one stops the unpack at 8 MiB).
 MUTANTS = [
     ("unsafe members listed", "if (it->flags & ARC_F_UNSAFE) continue;\n        if (it->flags & ARC_F_DIR) {", "if (it->flags & ARC_F_DIR) {"),
     ("folders not counted", "st->dirs++;", ""),
@@ -205,8 +206,8 @@ MUTANTS = [
     ("budget not kept", "if (o->cap - o->len < (int)(PV_TAIL + 2 * PV_NAME_MAX)) break;", ""),
     ("tiny buffer accepted", "if (max_len < 512) return -1;", ""),
     ("symlink target lost", "put(o, \" -> \");", ""),
-    ("summary info newline kept", "info[oi.len > 0 ? oi.len - 1 : 0] = 0;", ""),
-    ("summary facts newline kept", "facts[of.len > 0 ? of.len - 1 : 0] = 0;", ""),
+    ("summary newline kept", "o->p[o->len > 0 ? o->len - 1 : 0] = 0;", "o->p[o->len] = 0;"),
+    ("summary without comment", "        emit_comment(&oc, a->src.src.data, &a->info, ls);\n", ""),
     ("deb label", 'arc_idx_find(x, "debian-binary") ? "DEB" : "AR"', '"AR"'),
     ("name not cut", "for (size_t i = 0; i < n && i < max; i++) {", "for (size_t i = 0; i < n; i++) {"),
 ]
