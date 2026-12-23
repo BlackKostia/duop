@@ -15,6 +15,7 @@
 #define ENOMEM 12
 #define EACCES 13
 #define EBUSY 16
+#define ETXTBSY 26
 #define EEXIST 17
 #define EXDEV 18
 #define ENOTDIR 20
@@ -43,6 +44,7 @@
 #define O_APPEND 0x400
 #define O_NONBLOCK 0x800
 #define O_CLOEXEC 0x80000
+#define O_PATH 0x200000
 #if defined(__x86_64__)
 #define O_DIRECTORY 0x10000
 #define O_NOFOLLOW 0x20000

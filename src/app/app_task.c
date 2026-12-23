@@ -135,7 +135,8 @@ void App_task_launch(App *app, const TaskJob *job)
     g_copy_verify = g_cfg_verify_copy ? fs_verify_same : nullptr;    /* verify_copy: the worker forked below inherits it */
     intptr_t rc = fs_task_start(job);
     if (rc < 0) {
-        task_status_errno(app, rc);
+        if (rc == -EBUSY) App_set_status(app, i18n_get()->s[LS_err_busy], MSG_ERR);   /* another task, not the file */
+        else task_status_errno(app, rc);
         return;
     }
     int op = (int)job->op;

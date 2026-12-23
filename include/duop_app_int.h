@@ -34,6 +34,9 @@ void App_open_viewer(App *app, const char *path);
 void App_view_as_done(App *app, ViewAsDialog *dlg);
 int App_cmd_view_mode(App *app);
 
+/* app_locks.c */
+void App_cmd_locks(App *app);                                 /* Alt+O: the programs that hold the entry under the cursor */
+
 /* app_diff.c */
 void App_cmd_diff_files(App *app);                            /* the files under the cursors of the two panes, side by side */
 

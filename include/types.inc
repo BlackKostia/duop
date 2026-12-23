@@ -295,5 +295,29 @@ LangStrings.diff_binary:        .space 8
 LangStrings.diff_too_big:       .space 8
 LangStrings.diff_too_far:       .space 8
 LangStrings.diff_need:          .space 8
+LangStrings.pal_locks:          .space 8
+LangStrings.lk_title:           .space 8
+LangStrings.lk_prog:            .space 8
+LangStrings.lk_how:             .space 8
+LangStrings.lk_read:            .space 8
+LangStrings.lk_write:           .space 8
+LangStrings.lk_lock:            .space 8
+LangStrings.lk_map:             .space 8
+LangStrings.lk_exe:             .space 8
+LangStrings.lk_cwd:             .space 8
+LangStrings.lk_root:            .space 8
+LangStrings.lk_scan:            .space 8
+LangStrings.lk_none:            .space 8
+LangStrings.lk_found:           .space 8
+LangStrings.lk_hidden:          .space 8
+LangStrings.lk_partial:         .space 8
+LangStrings.lk_mount:           .space 8
+LangStrings.lk_ask:             .space 8
+LangStrings.lk_ask_keys:        .space 8
+LangStrings.lk_sent:            .space 8
+LangStrings.lk_gone:            .space 8
+LangStrings.lk_hint:            .space 8
+LangStrings.lk_not_here:        .space 8
+LangStrings.err_in_use:         .space 8
 LangStrings._size:
 .section .text

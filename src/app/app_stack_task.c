@@ -129,7 +129,7 @@ void App_stack_task(App *app, int op, const char *dst)
     if (join < 0) {
         task_status_errno(app, join);
     } else if (groups(&p) > room) {                                    /* all of them or none */
-        task_status_errno(app, -EBUSY);
+        App_set_status(app, i18n_get()->s[LS_err_busy], MSG_ERR);
     } else {
         for (uint32_t i = 0; leaving && i < p.n; i++) drop_stack_leaving(p.v[i].path);
         for (uint32_t i = 0; i < p.n; i++) {

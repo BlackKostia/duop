@@ -16,6 +16,8 @@
 PAL_SYS os_execve, OS_SYS_execve
 PAL_SYS os_wait4, OS_SYS_wait4
 PAL_SYS os_kill, OS_SYS_kill
+PAL_SYS os_pidfd_open, OS_SYS_pidfd_open
+PAL_SYS os_pidfd_send_signal, OS_SYS_pidfd_send_signal
 PAL_SYS os_exit, OS_SYS_exit_group
 PAL_SYS os_getpid, OS_SYS_getpid
 PAL_SYS os_getppid, OS_SYS_getppid

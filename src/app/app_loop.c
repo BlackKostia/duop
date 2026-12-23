@@ -5,6 +5,7 @@
 #include "duop_classes.h"
 #include "duop_fs.h"
 #include "duop_keys.h"
+#include "duop_locks.h"
 #include "duop_oop.h"
 #include "duop_sys.h"
 #include "duop_tui.h"
@@ -81,6 +82,7 @@ static void stream_step(App *app, uint64_t *last_ms)
     App_task_tick(app);
     App_events_tick(app);
     viewer_follow_tick();
+    locks_tick();
 
     DirModel *lm = (DirModel *)(uintptr_t)((FilePane *)(uintptr_t)app->left_pane)->model;
     DirModel *rm = (DirModel *)(uintptr_t)((FilePane *)(uintptr_t)app->right_pane)->model;
@@ -123,7 +125,7 @@ void App_run(App *app)
     if (lm->git_ctx || rm->git_ctx) App_render(app);
 
     while (app->running && !g_sigterm) {
-        int to = (lm->is_loading || rm->is_loading) ? 0 : viewer_follow_timeout(App_events_timeout(app));
+        int to = (lm->is_loading || rm->is_loading) ? 0 : locks_timeout(viewer_follow_timeout(App_events_timeout(app)));
         Event evt;
         int er = input_next_event(&evt, to);
 

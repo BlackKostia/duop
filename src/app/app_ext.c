@@ -196,6 +196,7 @@ static int handle_ext_alt(App *app, int key, int mods)
         else App_cmd_stack_toggle(app);
         return 1;
     }
+    if (lc == 'o') { App_cmd_locks(app); return 1; }
     if (lc == 'z') { App_cmd_stack_open(app); return 1; }
     if (lc == 'b') {
         if (App_stack_refuse(app)) return 1;                        /* its entries lie in different folders */

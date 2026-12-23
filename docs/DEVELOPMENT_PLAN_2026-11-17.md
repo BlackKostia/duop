@@ -115,6 +115,7 @@ flowchart LR
     - Рендерить дві синхронно прокручувані колонки у `ViewerDialog` з TrueColor-підсвіткою доданих/видалених/змінених рядків.
 
 ### 2.3 Виявлення блокувань файлів (`/proc/*/fd` Locksmith)
+> ✅ Реалізовано у `v2.38.0`: `Alt+O` (`src/fs/proc_locks.c`, `src/ui/locks_dialog.c`, див. `USER_GUIDE.md`).
 - **`[NEW] src/fs/proc_locks.c`**
   - Без жодних фонових демонів: викликається **лише за запитом** (дія `Who locks this file?` у `Alt+I` / `PopupMenu` або при `-EBUSY` / `-ETXTBSY`).
   - Одноразово сканує `/proc/<pid>/fd/*` через `os_dir_read` + `os_readlinkat`, звіряючи `dev:ino` з цільовим файлом, і читає `/proc/<pid>/comm` + `uid`.

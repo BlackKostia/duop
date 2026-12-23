@@ -63,7 +63,7 @@ fs_errno_message:
     ret
 .Lem_special:  mov rax, [rax + LangStrings.err_special]; ret
 .Lem_canceled: mov rax, [rax + LangStrings.err_canceled]; ret
-.Lem_busy:     mov rax, [rax + LangStrings.err_busy]; ret
+.Lem_busy:     mov rax, [rax + LangStrings.err_in_use]; ret     # changed on purpose in v2.38.0: the kernel's EBUSY is about the file
 .Lem_perm:     mov rax, [rax + LangStrings.err_perm]; ret
 .Lem_exists:   mov rax, [rax + LangStrings.err_exists]; ret
 .Lem_noent:    mov rax, [rax + LangStrings.err_noent]; ret

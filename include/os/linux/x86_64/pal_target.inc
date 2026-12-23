@@ -25,6 +25,8 @@
 .equ OS_SYS_exit,           60
 .equ OS_SYS_wait4,          61
 .equ OS_SYS_kill,           62
+.equ OS_SYS_pidfd_send_signal, 424
+.equ OS_SYS_pidfd_open,     434
 .equ OS_SYS_fcntl,          72
 .equ OS_SYS_fsync,          74
 .equ OS_SYS_getcwd,         79
@@ -55,7 +57,6 @@
 .equ OS_SYS_statx,          332
 .equ OS_SYS_io_uring_setup, 425
 .equ OS_SYS_io_uring_enter, 426
-
 # --- Portable POSIX File Descriptors & *at Flags ---
 .equ STDIN_FD,              0
 .equ STDOUT_FD,             1
@@ -64,7 +65,6 @@
 .equ AT_SYMLINK_NOFOLLOW,   0x100
 .equ AT_REMOVEDIR,          0x200
 .equ OS_AT_EXECFN,          31      # auxv: path given to execve
-
 # --- Portable Open Flags (Linux x86-64 values) ---
 .equ O_RDONLY,              0x0
 .equ O_WRONLY,              0x1

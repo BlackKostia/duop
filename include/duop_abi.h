@@ -75,6 +75,8 @@ DUOP_NODISCARD intptr_t os_fork(void);
 intptr_t os_execve(const char *path, char *const argv[], char *const envp[]);
 intptr_t os_wait4(int pid, int *status, int options, void *rusage);
 intptr_t os_kill(int pid, int sig);
+DUOP_NODISCARD intptr_t os_pidfd_open(int pid, unsigned flags);      /* a close-on-exec descriptor of the process, or -errno (Linux 5.3) */
+DUOP_NODISCARD intptr_t os_pidfd_send_signal(int pidfd, int sig, const void *info, unsigned flags);
 DUOP_NORETURN void os_exit(int code);
 intptr_t os_getpid(void);
 intptr_t os_getppid(void);

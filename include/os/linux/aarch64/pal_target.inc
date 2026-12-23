@@ -41,6 +41,8 @@
 .equ OS_SYS_exit_group,       94
 .equ OS_SYS_clock_gettime,    113
 .equ OS_SYS_kill,             129
+.equ OS_SYS_pidfd_send_signal, 424
+.equ OS_SYS_pidfd_open,       434
 .equ OS_SYS_tgkill,           131
 .equ OS_SYS_sigaltstack,      132
 .equ OS_SYS_rt_sigaction,     134

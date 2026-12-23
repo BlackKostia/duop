@@ -169,6 +169,7 @@
 - [x] **Drop Stack (`v2.35.0`)**: файли з різних тек в одному списку (`Alt+X`, `Alt+Z`, `Alt+Shift+X`; `virtual_mode = 4`; `drop_stack.c`, `drop_stack_pane.c`, `app_stack.c`, `app_stack_task.c`): `F5`/`F6`/`F8` — по одній задачі черги на теку-джерело, `Alt+F5` — архів від спільної теки.
 - [x] **Live Log-Tailing у `ViewerDialog` (`v2.36.0`)**: `F` стежить за файлом через окремий `inotify` у спільному `ppoll` (`viewer_follow.c`): дозапис, урізання, ротація, пауза прокруткою.
 - [x] **Side-by-side Text Diff (`v2.37.0`)**: файли під курсорами двох панелей у дві колонки з палітри `Ctrl+K` (`text_diff.c` — Myers із лінійною пам'яттю, `text_diff_file.c`, `diff_dialog.c`, `app_diff.c`); доповнення до `Alt+=` для директорій.
+- [x] **Хто тримає файл (`v2.38.0`)**: `Alt+O` — процеси, що тримають файл чи теку (`/proc/*/fd`, `cwd`, `root`, `exe`, `maps`; збіг за `dev`/`ino`), `SIGTERM` через `pidfd` після підтвердження (`proc_locks.c`, `proc_locks_job.c`, `locks_dialog.c`, `app_locks.c`); підказка після `EBUSY`/`ETXTBSY`.
 - [ ] **Мікро-образ для debug-контейнерів**: офіційний `FROM scratch` OCI-образ / сценарій швидкої доставки в `kubectl debug` та `docker cp` як автономного rescue-інструменту.
 
 ### 4.3 Безпека екосистеми, кросплатформність і техборг (не реалізовано)

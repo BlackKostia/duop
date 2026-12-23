@@ -371,6 +371,30 @@ i18n_keys:
     LK diff_too_big, LangStrings.diff_too_big
     LK diff_too_far, LangStrings.diff_too_far
     LK diff_need, LangStrings.diff_need
+    LK pal_locks, LangStrings.pal_locks
+    LK lk_title, LangStrings.lk_title
+    LK lk_prog, LangStrings.lk_prog
+    LK lk_how, LangStrings.lk_how
+    LK lk_read, LangStrings.lk_read
+    LK lk_write, LangStrings.lk_write
+    LK lk_lock, LangStrings.lk_lock
+    LK lk_map, LangStrings.lk_map
+    LK lk_exe, LangStrings.lk_exe
+    LK lk_cwd, LangStrings.lk_cwd
+    LK lk_root, LangStrings.lk_root
+    LK lk_scan, LangStrings.lk_scan
+    LK lk_none, LangStrings.lk_none
+    LK lk_found, LangStrings.lk_found
+    LK lk_hidden, LangStrings.lk_hidden
+    LK lk_partial, LangStrings.lk_partial
+    LK lk_mount, LangStrings.lk_mount
+    LK lk_ask, LangStrings.lk_ask
+    LK lk_ask_keys, LangStrings.lk_ask_keys
+    LK lk_sent, LangStrings.lk_sent
+    LK lk_gone, LangStrings.lk_gone
+    LK lk_hint, LangStrings.lk_hint
+    LK lk_not_here, LangStrings.lk_not_here
+    LK err_in_use, LangStrings.err_in_use
     .short 0xFFFF
 .if lk_slots * 8 != LangStrings._size
     .error "i18n_keys: every LangStrings slot needs exactly one key"

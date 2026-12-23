@@ -6,6 +6,7 @@
 #include "duop_app.h"
 #include "duop_app_int.h"
 #include "duop_oop.h"
+#include "duop_pal.h"
 #include "duop_string.h"
 #include "duop_task.h"
 #include "duop_tui.h"
@@ -16,7 +17,8 @@ void App_task_enqueue(App *app, const TaskJob *job)
 {
     intptr_t n = task_queue_push(job);
     if (n < 0) {
-        task_status_errno(app, n);
+        if (n == -EBUSY) App_set_status(app, i18n_get()->s[LS_err_busy], MSG_ERR);   /* the queue is full */
+        else task_status_errno(app, n);
         return;
     }
     char msg[256];

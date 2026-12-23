@@ -282,7 +282,7 @@ en_hi_24: .asciz "  Ctrl+N / Ctrl+R / Ctrl+Z  New file / Refresh panes / Undo tr
 en_hi_25: .asciz "  Ctrl+O / Ctrl+` / Ctrl+P  External $SHELL / Embedded terminal / Preview"
 en_hi_26: .asciz "  Ctrl+Q / Ctrl+C / q       Quit Duop"
 en_hi_27: .asciz "  Alt+T / Alt+L / Alt+V     Cycle Theme / Language / Preview Mode"
-en_hi_28: .asciz "  Alt+D / Alt+= / Alt+B     Disk Usage / Dir Diff / Bulk Rename"
+en_hi_28: .asciz "  Alt+D / = / B / O         Disk Usage / Dir Diff / Bulk Rename / Who Uses"
 en_hi_29: .asciz "  Alt+U / J / X / Z         User Menu / Tasks / Stack: add, open"
 en_hi_30: .asciz "  Alt+A / Alt+I             chmod / File Info"
 en_hi_31: .asciz "  Alt+S / Alt+H             Create symlink / hardlink"
@@ -405,6 +405,30 @@ en_diff_binary: .asciz "Binary files differ, first at offset "
 en_diff_too_big: .asciz "Too large to compare: at most 64 MB and 1048576 lines"
 en_diff_too_far: .asciz "The files are too different to compare"
 en_diff_need: .asciz "Put the cursor on a file in each pane"
+en_pal_locks: .asciz "Who Uses: Programs Holding the File (Alt+O)"
+en_lk_title: .asciz "Who Uses the File"
+en_lk_prog: .asciz "Program"
+en_lk_how: .asciz "Access"
+en_lk_read: .asciz "reads"
+en_lk_write: .asciz "writes"
+en_lk_lock: .asciz "locked it"
+en_lk_map: .asciz "mapped"
+en_lk_exe: .asciz "runs it"
+en_lk_cwd: .asciz "current folder"
+en_lk_root: .asciz "root folder"
+en_lk_scan: .asciz "Looking through the processes..."
+en_lk_none: .asciz "No program was seen to use it"
+en_lk_found: .asciz "Programs: "
+en_lk_hidden: .asciz "Not visible without more rights: "
+en_lk_partial: .asciz "not everything was checked"
+en_lk_mount: .asciz "It is a mount point"
+en_lk_ask: .asciz "Send SIGTERM to "
+en_lk_ask_keys: .asciz "Enter: Yes   Esc: No"
+en_lk_sent: .asciz "SIGTERM is sent"
+en_lk_gone: .asciz "It had already ended"
+en_lk_hint: .asciz "T: End the program   R: Refresh   Esc: Close"
+en_lk_not_here: .asciz "Only files on this computer can be looked up"
+en_err_in_use: .asciz "Busy: in use or a mount point. Alt+O shows who uses it"
 
 .align 8
 .global lang_en_table
@@ -469,6 +493,12 @@ lang_en_table:
     .quad en_pal_diff, en_diff_title, en_diff_hint, en_diff_count
     .quad en_diff_same, en_diff_binary, en_diff_too_big, en_diff_too_far
     .quad en_diff_need
+    .quad en_pal_locks, en_lk_title, en_lk_prog, en_lk_how
+    .quad en_lk_read, en_lk_write, en_lk_lock, en_lk_map
+    .quad en_lk_exe, en_lk_cwd, en_lk_root, en_lk_scan
+    .quad en_lk_none, en_lk_found, en_lk_hidden, en_lk_partial
+    .quad en_lk_mount, en_lk_ask, en_lk_ask_keys, en_lk_sent
+    .quad en_lk_gone, en_lk_hint, en_lk_not_here, en_err_in_use
 .if (. - lang_en_table) != LangStrings._size
     .error "lang_en_table size does not match LangStrings._size"
 .endif

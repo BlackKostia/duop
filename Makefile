@@ -257,6 +257,10 @@ C_SRCS := \
 	src/fs/text_diff.c \
 	src/fs/text_diff_file.c \
 	src/app/app_diff.c \
+	src/fs/proc_locks.c \
+	src/fs/proc_locks_job.c \
+	src/ui/locks_dialog.c \
+	src/app/app_locks.c \
 	src/ui/viewer_dialog_render.c \
 	src/ui/preview_mode.c \
 	src/ui/preview_pane.c \
@@ -649,6 +653,8 @@ test-serial: $(TARGET)
 	python3 tests/test_viewer_follow_ui.py
 	python3 tests/test_c_text_diff.py
 	python3 tests/test_diff_ui.py
+	python3 tests/test_c_proc_locks.py
+	python3 tests/test_locks_ui.py
 	python3 tests/test_diff_menu_clip.py
 	python3 tests/test_term_pane.py
 	python3 tests/test_nav_viewer.py

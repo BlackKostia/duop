@@ -103,7 +103,7 @@ def test_differential(exe: Path, t: Path) -> dict[str, tuple[str, list]]:
 
 MUTANTS = [
     ("errno same", "#define FS_ERR_SAME 9999", "#define FS_ERR_SAME 9998"),
-    ("errno busy", "case EBUSY: return l->s[LS_err_busy];", ""),
+    ("errno busy", "case EBUSY: case ETXTBSY: return l->s[LS_err_in_use];", ""),
     ("touch not exclusive", "O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC", "O_WRONLY | O_CREAT | O_CLOEXEC"),
     ("mkdir mode", "os_mkdirat(AT_FDCWD, path, 0755)", "os_mkdirat(AT_FDCWD, path, 0700)"),
     ("noreplace flag", "new_path, RENAME_NOREPLACE);", "new_path, 0);"),
