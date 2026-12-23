@@ -24,6 +24,10 @@
 .equ OS_SYS_fchmodat,         53
 .equ OS_SYS_fchownat,         54
 .equ OS_SYS_utimensat,        88
+.equ OS_SYS_fchmod,          52
+.equ OS_SYS_fsetxattr,        7
+.equ OS_SYS_fgetxattr,       10
+.equ OS_SYS_flistxattr,      13
 .equ OS_SYS_fstatfs,          44
 .equ OS_SYS_openat,           56
 .equ OS_SYS_close,            57

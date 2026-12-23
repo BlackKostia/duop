@@ -27,11 +27,11 @@ import c_harness as H
 ROOT = H.ROOT
 SRC = "src/fs/file_ops_copy.c"
 REFS = ["tests/harness/file_ops_copy_reference.s", "tests/harness/file_ops_copy_at_reference.s"]
-MODS = ["src/fs/file_ops.c", "src/fs/file_ops_read.c", "src/fs/file_ops_overwrite.c", "src/fs/file_verify.c", "src/core/hash.c", "build/i18n_en.c"]
+MODS = ["src/fs/copy_meta.c", "src/fs/copy_links.c", "src/core/string_path.c", "src/fs/file_ops.c", "src/fs/file_ops_read.c", "src/fs/file_ops_overwrite.c", "src/fs/file_verify.c", "src/core/hash.c", "build/i18n_en.c"]
 CORE = ["src/core/string.c", "src/core/utf8.c", "src/core/memory.c", "src/core/syscall.c", "src/core/try_rt.c", "src/core/mem_prims.c"]
 
 
-def build(arch: str, t: Path, src: str = SRC) -> Path:
+def build(arch: str, t: Path, src: str = SRC, mods: list[str] | None = None) -> Path:
     t.mkdir(parents=True, exist_ok=True)
     path = src if Path(src).is_absolute() else str(ROOT / src)
     extra: list[Path] = []
@@ -44,7 +44,7 @@ def build(arch: str, t: Path, src: str = SRC) -> Path:
         H.rename_defined_globals(extra, "ref_")
     stub = t / "i18n_stub.c"
     stub.write_text('#include "duop_tui.h"\nconst LangStrings *i18n_get(void) { return &lang_en_table; }\n')
-    return H.build(arch, t, ["tests/harness/file_ops_copy_cli.c", *MODS, str(stub), *CORE], extra,
+    return H.build(arch, t, ["tests/harness/file_ops_copy_cli.c", *(mods or MODS), str(stub), *CORE], extra,
                    cflags=["-I", str(ROOT / "tests/harness"), "-I", str(ROOT / "build"), f'-DFOC_SRC="{path}"'])
 
 
@@ -134,6 +134,13 @@ def snap(root: Path) -> list:
     return s + [("deep_depth", depth)]
 
 
+def writable(s: list, tag: str) -> list:
+    """The asm left every copy writable by its owner; the C engine keeps the source's mode (a deliberate change, tests/test_copy_metadata.py)."""
+    owner = {"f": 0o600, "d": 0o700}
+    s = [e for e in s if (tag, e[0]) != ("fsync", "target")]            # overwritten in place: now with the mode of the source
+    return [(e[0], e[1], oct(int(e[2], 8) | owner[e[1]]), *e[3:]) if e[1] in owner else e for e in s]
+
+
 def one(exe: Path, t: Path, tag: str, impl: str, arch: str = "x86_64") -> tuple[str, list]:
     base = tree(t / f"{tag}_{impl}_{arch}", 600 if tag == "tree" else 0)
     out = run(exe, impl, base, {**SCRIPTS, **SECCOMP, **COMMIT, **VERIFY}[tag], arch)
@@ -145,7 +152,7 @@ def test_differential(exe: Path, t: Path) -> dict[str, tuple[str, list]]:
     for tag in {**SCRIPTS, **SECCOMP}:
         a, b = one(exe, t, tag, "ref"), one(exe, t, tag, "c")
         assert a[0] == b[0], f"{tag}: oracle and C differ:\n" + "\n".join(f"  ref {x}\n  c   {y}" for x, y in zip(a[0].splitlines(), b[0].splitlines()) if x != y)
-        assert a[1] == b[1], f"{tag}: the trees differ afterwards"
+        assert writable(a[1], tag) == writable(b[1], tag), f"{tag}: the trees differ afterwards"
         got[tag] = b
     text = "".join(o for o, _ in got.values())
     assert got["fsync"][0].startswith("S 0 0\n"), "the seccomp filter is installed"
@@ -162,7 +169,6 @@ MUTANTS = [
     ("fifo in the UI", "static bool fifo_streamed(void) { return g_fs_progress && !g_copy_no_fifo; }", "static bool fifo_streamed(void) { return true; }"),
     ("UI blocking open", "(fifo_streamed() ? 0 : O_NONBLOCK)", "0"),
     ("trash fifo streamed", "static bool fifo_streamed(void) { return g_fs_progress && !g_copy_no_fifo; }", "static bool fifo_streamed(void) { return g_fs_progress != nullptr; }"),
-    ("target mode", "(st.mode & 0777) | 0600", "(st.mode & 0777)"),
     ("skip not counted", "            fs_progress_item();\n            (void)os_close((int)sfd);\n            return 0;", "            (void)os_close((int)sfd);\n            return 0;"),
     ("temp not committed", "if (r >= 0 && made == 2) r = fo_overwrite_commit(ddir, created, dname);", ""),
     ("partial kept", "if (made) (void)os_unlinkat(ddir, created, 0);", "(void)made;"),
@@ -177,15 +183,14 @@ MUTANTS = [
     ("cancel ignored", "r = fs_progress_cancelled() ? -ECANCELED : cdf_entry(sfd, dfd, name, type, depth);", "r = cdf_entry(sfd, dfd, name, type, depth);"),
     ("error ignored", "while (r >= 0 && (name", "while ((name"),
     ("root not skipped", "st.dev == g_copy_root_dev && st.ino == g_copy_root_ino) r = 0;", "false) r = 0;"),
-    ("dir mode", "os_mkdirat(ddir, name, (st.mode & 0777) | 0700)", "os_mkdirat(ddir, name, 0755)"),
-    ("merge refused", "if (r >= 0 || r == -EEXIST) {", "if (r >= 0) {"),
+    ("merge refused", "if (made || r == -EEXIST) {", "if (made) {"),
     ("self copy allowed", "if (path_is_same_or_descendant(src, dst)) return FO_SAME_FILE;", ""),
-    ("links followed", "if ((st.mode & S_IFMT) == S_IFLNK) return copy_link_at(AT_FDCWD, src_path, AT_FDCWD, dst_path);", ""),
+    ("links followed", "if ((st.mode & S_IFMT) == S_IFLNK) return copy_symlink(AT_FDCWD, src_path, AT_FDCWD, dst_path);", ""),
     ("same path allowed", "if (!str_cmp(src_path, dst_path)) return FO_SAME_FILE;", ""),
 ]
 
 
-# Not mutated: the look before the last-resort rename of cra_commit_new (it only matters when the name appears during the copy, a race
+# Not mutated: the creation modes (the final mode is set once the copy is complete: tests/test_copy_metadata.py); the look before the last-resort rename of cra_commit_new (it only matters when the name appears during the copy, a race
 # the harness cannot stage); the DT_UNKNOWN branch (tmpfs / ext4 always report d_type); "made" for an in-place target (its name is "", the
 # unlink of "" fails harmlessly).
 def test_mutants(t: Path, expect: dict[str, tuple[str, list]]) -> None:

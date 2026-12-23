@@ -103,7 +103,9 @@ intptr_t fs_move_recursive(const char *src_path, const char *dst_path)
     intptr_t r = fs_rename(src_path, dst);
     if (r != -EXDEV) return r;
     g_copy_had_skip = 0;
+    g_copy_keep_owner = 1;
     r = fs_copy_recursive(src_path, dst);
+    g_copy_keep_owner = 0;
     if (r < 0 || g_copy_had_skip) return r;
     TaskShared *progress = g_fs_progress;
     g_fs_progress = nullptr;

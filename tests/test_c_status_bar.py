@@ -27,7 +27,7 @@ MODS = ["src/fs/dir_model.c", "src/fs/dir_model_filter.c", "src/fs/dir_model_loa
         "src/fs/inflate.c", "src/core/oop_rt.c", "src/tui/screen.c", "src/tui/screen_buffer.c",
         "src/tui/screen_text.c", "src/tui/screen_rect.c", "src/core/string_format.c", "src/core/string_datetime.c", "src/core/tmpfile.c"]
 CORE = ["src/core/string.c", "src/core/string_path.c", "src/core/utf8.c", "src/core/memory.c", "src/core/syscall.c", "src/core/try_rt.c",
-        "src/core/mem_prims.c", "src/fs/file_ops_read.c", "src/fs/file_ops.c", "src/fs/file_ops_copy.c", "src/fs/file_ops_delete.c",
+        "src/core/mem_prims.c", "src/fs/file_ops_read.c", "src/fs/file_ops.c", "src/fs/file_ops_copy.c", "src/fs/copy_meta.c", "src/fs/copy_links.c", "src/fs/file_ops_delete.c",
         "src/fs/file_ops_overwrite.c", "src/fs/task.c", "src/fs/task_conflict.c", "src/fs/dir_search.c", "src/fs/dir_search_match.c",
         "src/fs/drop_stack.c", "build/i18n_en.c"]
 

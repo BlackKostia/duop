@@ -197,6 +197,8 @@ C_SRCS := \
 	src/fs/dir_model_stream.c \
 	src/fs/file_ops.c \
 	src/fs/file_ops_copy.c \
+	src/fs/copy_meta.c \
+	src/fs/copy_links.c \
 	src/fs/file_verify.c \
 	src/fs/file_ops_delete.c \
 	src/fs/task.c \
@@ -548,6 +550,7 @@ test-serial: $(TARGET)
 	python3 tests/test_c_dir_model_load.py
 	python3 tests/test_c_file_ops.py
 	python3 tests/test_c_file_ops_copy.py
+	python3 tests/test_copy_metadata.py
 	python3 tests/test_c_file_ops_delete.py
 	python3 tests/test_c_task.py
 	python3 tests/test_c_task_control.py

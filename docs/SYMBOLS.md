@@ -7,7 +7,7 @@
 - **Structs (`.struct`)**: 16
 - **OOP Classes (`CLASS_BEGIN`)**: 25
 - **Vtable Contracts (`VTBL_*`)**: 3
-- **Exported `.global` Symbols**: 918
+- **Exported `.global` Symbols**: 923
 
 ## Structs (`include/*.inc`)
 
@@ -572,6 +572,13 @@
   - `bzip2_decode` — `intptr_t bzip2_decode(const void *src, uint64_t src_len, uint64_t max_out, const CodecSink *sink, CodecResult *res)`
   - `bzip2_decode_points` — `intptr_t bzip2_decode_points(const void *src, uint64_t src_len, uint64_t max_out, const CodecSink *sink, CodecResult *res, const CodecPoints *pts)`
   - `bzip2_resume` — `intptr_t bzip2_resume(const void *src, uint64_t src_len, const CodecAt *at, uint64_t max_out, const CodecSink *sink, CodecResult *res)`
+- **`src/fs/copy_links.c`**
+  - `copy_links_reset` — `void copy_links_reset(void)`
+  - `copy_links_add` — `void copy_links_add(const FileStat *st, int ddir, const char *dname)`
+  - `copy_links_try` — `intptr_t copy_links_try(const FileStat *st, int ddir, const char *dname)`
+- **`src/fs/copy_meta.c`**
+  - `copy_meta_fd` — `void copy_meta_fd(int sfd, int dfd, const FileStat *st)`
+  - `copy_meta_link` — `void copy_meta_link(int ddir, const char *dname, const FileStat *st)`
 - **`src/fs/deflate.c`**
   - `deflate_new` — `Deflate *deflate_new(int level, const CodecSink *sink)`
   - `deflate_free` — `void deflate_free(Deflate *d)`

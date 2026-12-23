@@ -117,7 +117,7 @@ MUTANTS = [
     ("rw cancel ignored", "        fs_progress_bytes((uint64_t)w);\n        if (fs_progress_cancelled()) return -ECANCELED;", "        fs_progress_bytes((uint64_t)w);"),
     ("cfr cancel ignored", "            fs_progress_bytes((uint64_t)r);\n            if (fs_progress_cancelled()) return -ECANCELED;", "            fs_progress_bytes((uint64_t)r);"),
     ("EXDEV fatal", "if (r == -EXDEV || ", "if ("),
-    ("EIO falls back", "|| r == -EBADF) return copy_rw(sfd, dfd);", "|| r == -EBADF || r == -EIO) return copy_rw(sfd, dfd);"),
+    ("EIO falls back", "|| r == -EBADF) return copy_rw(sfd, dfd, left);", "|| r == -EBADF || r == -EIO) return copy_rw(sfd, dfd, left);"),
     ("short write ignored", "if (w < 0) return w;", ""),
 ]
 

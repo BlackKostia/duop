@@ -70,6 +70,7 @@ static intptr_t tw_item(const TaskJob *job, const char *name)
         (void)str_copy(g_tw_dst, job->dst, PATH_MAX);
     }
     fs_progress_begin(g_tw_src);
+    g_copy_meta_err = 0;
     if (job->op == TASK_OP_COPY) return fs_copy_recursive(g_tw_src, g_tw_dst);
     if (job->op == TASK_OP_TRASH) return trash_copy_move(g_tw_src, g_tw_dst);   /* the trash on another filesystem: dst is its free name */
     if (job->op == TASK_OP_MOVE) return fs_move_recursive(g_tw_src, g_tw_dst);
@@ -100,7 +101,7 @@ static intptr_t tw_item(const TaskJob *job, const char *name)
     for (uint32_t i = 0; i < job->count; i++, name += str_len(name) + 1) {
         if (fs_progress_cancelled()) task_worker_exit(shm, -ECANCELED);
         r = tw_item(job, name);
-        (void)ops_log_item(job->op, r, cum[i].bytes - (i ? cum[i - 1].bytes : 0), g_tw_src, job->op == TASK_OP_DELETE ? nullptr : g_tw_dst);   /* best effort */
+        (void)ops_log_item(job->op, r == 0 ? g_copy_meta_err : r, cum[i].bytes - (i ? cum[i - 1].bytes : 0), g_tw_src, job->op == TASK_OP_DELETE ? nullptr : g_tw_dst);   /* best effort */
         if (r < 0) task_worker_exit(shm, r);
         shm->done_bytes = cum[i].bytes;                               /* exact resync after each item */
         shm->done_files = cum[i].files;

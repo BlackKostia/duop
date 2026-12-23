@@ -21,7 +21,7 @@ ROOT = H.ROOT
 SRC = "src/fs/pkg_verify.c"
 REF = "tests/harness/pkg_verify_reference.s"
 CORE = ["src/core/string.c", "src/core/string_path.c", "src/core/utf8.c", "src/core/memory.c", "src/core/syscall.c", "src/core/try_rt.c",
-        "src/core/mem_prims.c", "src/core/hash.c", "src/core/hash_file.c", "src/fs/file_ops_delete.c", "src/fs/file_ops.c", "src/fs/file_ops_copy.c",
+        "src/core/mem_prims.c", "src/core/hash.c", "src/core/hash_file.c", "src/fs/file_ops_delete.c", "src/fs/file_ops.c", "src/fs/file_ops_copy.c", "src/fs/copy_meta.c", "src/fs/copy_links.c",
         "src/fs/file_ops_read.c", "src/fs/file_ops_overwrite.c", "src/fs/task.c", "src/fs/task_conflict.c", "build/i18n_en.c"]
 
 

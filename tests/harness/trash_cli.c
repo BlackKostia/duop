@@ -37,6 +37,7 @@ intptr_t fs_rename_noreplace(const char *o, const char *n)
     return os_renameat2(AT_FDCWD, o, AT_FDCWD, n, RENAME_NOREPLACE);
 }
 
+int g_copy_keep_owner;                  /* set around the copy of a move */
 int g_copy_no_fifo;                     /* set by trash_copy_move for the copy engine (file_ops_copy.c, not linked here) */
 
 intptr_t fs_copy_recursive(const char *src, const char *dst)

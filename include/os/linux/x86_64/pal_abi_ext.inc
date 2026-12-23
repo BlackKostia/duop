@@ -8,6 +8,10 @@
 .equ OS_SYS_getppid,         110
 .equ OS_SYS_lseek,           8
 .equ OS_SYS_ftruncate,       77
+.equ OS_SYS_fchmod,          91
+.equ OS_SYS_fsetxattr,      190
+.equ OS_SYS_fgetxattr,      193
+.equ OS_SYS_flistxattr,     196
 .equ OS_SYS_exit_group,      231
 .equ SIGCHLD,                17
 .equ OS_SYS_sigaltstack,     131

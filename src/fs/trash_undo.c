@@ -24,7 +24,9 @@ static CopyMove tmf_copy_move(const char *src, const char *dst)
 {
     FileStat st;
     if (os_statat(AT_FDCWD, dst, &st, 0) >= 0) return (CopyMove){-EEXIST, 0};
+    g_copy_keep_owner = 1;
     int r = fs_copy_recursive(src, dst);
+    g_copy_keep_owner = 0;
     if (r < 0) {
         (void)fs_delete_recursive(dst);
         return (CopyMove){r, 0};

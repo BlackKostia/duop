@@ -6,8 +6,12 @@
  * MAX_DIR_DEPTH, never descending into the destination root. An existing target goes through the conflict policy
  * (fo_resolve_eexist_open: skip, crash-safe overwrite through a temp file, ...); a new target is written to a hidden temp sibling and
  * gets its name only once it is complete and flushed (renameat2 RENAME_NOREPLACE), so a crash, a full disk or a cancel never leaves a
- * partial file under the real name; a failed or canceled copy removes what it created. */
+ * partial file under the real name; a failed or canceled copy removes what it created.
+ *
+ * Permissions, times and attributes follow the data before the fsync (copy_meta.c); a directory gets them after its entries, and only when
+ * this copy created it. Further names of a file already copied become hard links (copy_links.c). */
 #include "duop_task.h"
+#include "duop_fs.h"
 #include "duop_pal.h"
 #include "duop_string.h"
 
@@ -24,11 +28,13 @@ int g_copy_no_fifo;                                                    /* 1: ref
 /* a FIFO is streamed only by the background worker, and not while it moves something to the trash */
 static bool fifo_streamed(void) { return g_fs_progress && !g_copy_no_fifo; }
 
-/* data, fsync (EINVAL: not syncable, fine) and close of a fresh destination; the first error wins */
-static intptr_t cra_fill(int sfd, int dfd, const char *sname, uint32_t mode)
+/* data, metadata of a regular source, fsync (EINVAL: not syncable, fine) and close of a fresh destination; the first error wins */
+static intptr_t cra_fill(int sfd, int dfd, const char *sname, const FileStat *st)
 {
+    bool reg = (st->mode & S_IFMT) == S_IFREG;
     fs_progress_begin(sname);
-    intptr_t rc = copy_data(sfd, dfd, (mode & S_IFMT) == S_IFREG);
+    intptr_t rc = copy_data(sfd, dfd, reg);
+    if (rc >= 0 && reg) copy_meta_fd(sfd, dfd, st);
     if (rc >= 0) {
         intptr_t s;
         while ((s = os_fsync(dfd)) == -EINTR) {}
@@ -74,6 +80,16 @@ static intptr_t cra_commit_new(int ddir, const char *tmp, const char *dname)
     return os_renameat2(ddir, tmp, ddir, dname, 0);                    /* safe-overwrite: the name was just verified free */
 }
 
+/* a further name of a file this batch copied already: true when it is now a hard link to that copy */
+static bool cra_linked(const FileStat *st, const char *sname, int ddir, const char *dname)
+{
+    if (copy_links_try(st, ddir, dname) < 0) return false;
+    fs_progress_begin(sname);
+    fs_progress_bytes((uint64_t)st->size);
+    fs_progress_item();
+    return true;
+}
+
 /* Copies one entry that is neither a directory nor a symlink. A destination that is the source itself (hard link / symlink to it)
  * is rejected with -9999 instead of being truncated; a FIFO is streamed only by the background worker; a canceled or failed copy
  * unlinks what it created. 0, or -errno. */
@@ -90,6 +106,11 @@ static intptr_t cra_commit_new(int ddir, const char *tmp, const char *dname)
     if (r < 0) {
         (void)os_close((int)sfd);
         return r;
+    }
+    bool names = type == S_IFREG && st.nlink > 1;
+    if (names && cra_linked(&st, sname, ddir, dname)) {
+        (void)os_close((int)sfd);
+        return 0;
     }
     int made = 3;                                                      /* 1: created in place, 2: temp over the target, 3: temp for a new name */
     intptr_t dfd = cra_open_new(ddir, dname, (st.mode & 0777) | 0600, created);
@@ -113,7 +134,7 @@ static intptr_t cra_commit_new(int ddir, const char *tmp, const char *dname)
         (void)os_close((int)sfd);
         return dfd;
     }
-    r = cra_fill((int)sfd, (int)dfd, sname, st.mode);
+    r = cra_fill((int)sfd, (int)dfd, sname, &st);
     if (r >= 0 && g_copy_verify && type == S_IFREG) r = g_copy_verify(sdir, sname, ddir, made ? created : dname);
     if (r >= 0 && made == 2) r = fo_overwrite_commit(ddir, created, dname);   /* swap the finished copy in atomically */
     if (r >= 0 && made == 3) r = cra_commit_new(ddir, created, dname);
@@ -121,8 +142,18 @@ static intptr_t cra_commit_new(int ddir, const char *tmp, const char *dname)
         if (made) (void)os_unlinkat(ddir, created, 0);                 /* fault-checked: the partial target / temp file */
         return r;
     }
+    if (names && made) copy_links_add(&st, ddir, dname);
     fs_progress_item();
     return 0;
+}
+
+/* a symbolic link as a link, with its time */
+static intptr_t copy_symlink(int sdir, const char *sname, int ddir, const char *dname)
+{
+    FileStat st;
+    intptr_t r = copy_link_at(sdir, sname, ddir, dname);
+    if (r >= 0 && os_statat(sdir, sname, &st, 0) >= 0) copy_meta_link(ddir, dname, &st);
+    return r;
 }
 
 /* one directory entry of copy_dir_fd */
@@ -137,7 +168,7 @@ static intptr_t cdf_entry(int sfd, int dfd, const char *name, uint8_t type, int 
         }
     }
     if (type == PAL_DT_DIR) return copy_subdir(sfd, name, dfd, depth + 1);
-    if (type == PAL_DT_LNK) return copy_link_at(sfd, name, dfd, name);
+    if (type == PAL_DT_LNK) return copy_symlink(sfd, name, dfd, name);
     return copy_reg_at(sfd, name, dfd, name);
 }
 
@@ -179,13 +210,15 @@ intptr_t copy_subdir(int sdir, const char *name, int ddir, int depth)
     if (r >= 0 && st.dev == g_copy_root_dev && st.ino == g_copy_root_ino) r = 0;   /* never recurse into the destination root */
     else if (r >= 0) {
         r = os_mkdirat(ddir, name, (st.mode & 0777) | 0700);
-        if (r >= 0 || r == -EEXIST) {
+        bool made = r >= 0;
+        if (made || r == -EEXIST) {
             fs_progress_begin(name);
             fs_progress_item();
             intptr_t dfd = os_openat(ddir, name, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC, 0);
             r = dfd;
             if (dfd >= 0) {
                 r = copy_dir_fd((int)sfd, (int)dfd, depth);
+                if (r >= 0 && made) copy_meta_fd((int)sfd, (int)dfd, &st);
                 (void)os_close((int)dfd);
             }
         }
@@ -203,6 +236,7 @@ static intptr_t fcr_dir(const char *src, const char *dst, const FileStat *sst)
     if (os_statat(AT_FDCWD, dst, &dst_st, 1) >= 0 && dst_st.dev == sst->dev && dst_st.ino == sst->ino) return FO_SAME_FILE;
     intptr_t r = os_mkdirat(AT_FDCWD, dst, (sst->mode & 0777) | 0700);
     if (r < 0 && r != -EEXIST) return r;
+    bool made = r >= 0;
     fs_progress_begin(src);
     fs_progress_item();
     intptr_t sfd = os_openat(AT_FDCWD, src, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC, 0);
@@ -214,6 +248,7 @@ static intptr_t fcr_dir(const char *src, const char *dst, const FileStat *sst)
         g_copy_root_dev = ok ? root.dev : UINT64_MAX;
         g_copy_root_ino = ok ? root.ino : UINT64_MAX;
         r = copy_dir_fd((int)sfd, (int)dfd, 0);
+        if (r >= 0 && made) copy_meta_fd((int)sfd, (int)dfd, sst);
         (void)os_close((int)dfd);
     } else {
         r = dfd;
@@ -226,10 +261,11 @@ static intptr_t fcr_dir(const char *src, const char *dst, const FileStat *sst)
 intptr_t fs_copy_recursive(const char *src_path, const char *dst_path)
 {
     if (!str_cmp(src_path, dst_path)) return FO_SAME_FILE;
+    if (!g_fs_progress) copy_links_reset();                            /* the UI process outlives the batch */
     FileStat st;
     intptr_t r = os_statat(AT_FDCWD, src_path, &st, 0);
     if (r < 0) return r;
     if ((st.mode & S_IFMT) == S_IFDIR) return fcr_dir(src_path, dst_path, &st);
-    if ((st.mode & S_IFMT) == S_IFLNK) return copy_link_at(AT_FDCWD, src_path, AT_FDCWD, dst_path);
+    if ((st.mode & S_IFMT) == S_IFLNK) return copy_symlink(AT_FDCWD, src_path, AT_FDCWD, dst_path);
     return copy_reg_at(AT_FDCWD, src_path, AT_FDCWD, dst_path);
 }

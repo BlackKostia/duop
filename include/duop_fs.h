@@ -167,6 +167,15 @@ intptr_t fs_delete_recursive(const char *path);               /* file / symlink 
 intptr_t fs_move_recursive(const char *src_path, const char *dst_path);     /* rename, or copy + delete across file systems */
 intptr_t fs_read_file_head(const char *path, void *buf, size_t max_bytes, size_t *out_read);   /* 0 or -errno of the open */
 
+/* ---- what a copy keeps besides the bytes (copy_meta.c, copy_links.c) ---- */
+extern int g_copy_meta_err;                                   /* errno of the first attribute lost since it was cleared, 0 = none */
+extern int g_copy_keep_owner;                                 /* 1 while moving: the owner is kept where permitted */
+void copy_meta_fd(int sfd, int dfd, const FileStat *st);      /* mode, mtime, attributes, ACLs of a file or directory (best effort) */
+void copy_meta_link(int ddir, const char *dname, const FileStat *st);        /* mtime of a copied symlink */
+void copy_links_reset(void);
+void copy_links_add(const FileStat *st, int ddir, const char *dname);        /* the copy of a file with several names */
+intptr_t copy_links_try(const FileStat *st, int ddir, const char *dname);    /* 0: linked to that copy; -ENOENT: there is none */
+
 /* ---- navigation state: tab history, bookmarks, frecency (nav_state.c, nav_persist.c) ---- */
 #define NAV_TAB_MAX 8                  /* tabs per pane */
 #define NAV_HIST_MAX 32                /* remembered paths per tab */

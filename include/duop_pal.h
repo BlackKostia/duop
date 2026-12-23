@@ -6,6 +6,7 @@
 /* errno values returned as -errno by every os_* function (generic Linux numbering) */
 #define EPERM 1
 #define ENOENT 2
+#define ENXIO 6
 #define ESRCH 3
 #define EINTR 4
 #define EIO 5

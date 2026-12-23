@@ -30,7 +30,7 @@ from flab import K_DOWN, K_ESC, K_F3, K_F5, K_F6, K_F8, K_F10, SEV  # noqa: E402
 
 E = dict(EPERM=1, ENOENT=2, ESRCH=3, EINTR=4, EIO=5, ECHILD=10, EAGAIN=11, ENOMEM=12, EACCES=13,
          EBUSY=16, ENFILE=23, EMFILE=24, ENOSPC=28, EROFS=30, ERANGE=34, ENOSYS=38)
-SYS = {0: "read", 1: "write", 3: "close", 5: "fstat", 9: "mmap", 11: "munmap", 16: "ioctl", 25: "mremap",
+SYS = {0: "read", 1: "write", 3: "close", 5: "fstat", 8: "lseek", 9: "mmap", 77: "ftruncate", 91: "fchmod", 190: "fsetxattr", 193: "fgetxattr", 196: "flistxattr", 280: "utimensat", 11: "munmap", 16: "ioctl", 25: "mremap",
        33: "dup2", 56: "clone", 57: "fork", 59: "execve", 61: "wait4", 62: "kill", 72: "fcntl",
        79: "getcwd", 80: "chdir", 202: "futex", 217: "getdents64", 254: "inotify_add_watch",
        257: "openat", 258: "mkdirat", 260: "fchownat", 262: "newfstatat", 263: "unlinkat",
@@ -40,6 +40,8 @@ SYS = {0: "read", 1: "write", 3: "close", 5: "fstat", 9: "mmap", 11: "munmap", 1
 # syscall -> [(errno, fdsel)] realistic failure modes
 PLAN = {0: [("EIO", "file"), ("EINTR", "any"), ("EAGAIN", "tty")], 1: [("ENOSPC", "file"), ("EIO", "any"), ("EINTR", "any"), ("EAGAIN", "tty")],
         3: [("EIO", "any")], 5: [("EIO", "any")], 9: [("ENOMEM", "any")], 16: [("EINTR", "any"), ("EIO", "any")],
+        8: [("EIO", "any")], 77: [("EIO", "any"), ("ENOSPC", "any")], 91: [("EPERM", "any"), ("EIO", "any")], 190: [("ENOSPC", "any"), ("EIO", "any")],
+        193: [("EIO", "any")], 196: [("EIO", "any")], 265: [("EPERM", "any"), ("EIO", "any")], 280: [("EPERM", "any"), ("EIO", "any")],
         25: [("ENOMEM", "any")], 33: [("EBUSY", "any")], 56: [("EAGAIN", "any")], 57: [("EAGAIN", "any"), ("ENOMEM", "any")],
         59: [("ENOENT", "any"), ("ENOMEM", "any")], 61: [("EINTR", "any"), ("ECHILD", "any")], 62: [("ESRCH", "any")],
         72: [("EINTR", "any")], 79: [("ENOENT", "any"), ("ERANGE", "any")], 80: [("EACCES", "any"), ("EIO", "any")],

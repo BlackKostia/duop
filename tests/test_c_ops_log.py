@@ -94,7 +94,7 @@ MUTANTS = [
     ("no rotation", "st.size < (int64_t)g_ops_log_max) return fd;", "true) return fd;"),
     ("cancel is error", 'result == -ECANCELED ? "CANCEL" : "ERR"', '"ERR"'),
     ("no home fallback", 'if (!home || home[0] != \'/\' || path_join(out, home, ".local", PATH_MAX) < 0) return false;', "return false;"),
-    ("errno sign", "n += u64_to_dec(result < 0 ? (uint64_t)-result : 0, o + n);", "n += u64_to_dec(0, o + n);"),
+    ("errno sign", "n += u64_to_dec((uint64_t)(result < 0 ? -result : result), o + n);", "n += u64_to_dec(0, o + n);"),
     ("empty target", 'n += put_escaped(o + n, dst && dst[0] ? dst : "-");', 'n += put_escaped(o + n, dst ? dst : "");'),
 ]
 

@@ -4,6 +4,8 @@
  *   $XDG_STATE_HOME/duop/ops.log (else $HOME/.local/state/duop/ops.log), mode 0600, appended with O_APPEND (one write per line):
  *   <unix time> TAB <COPY|MOVE|DELETE|UNPACK|TEST|PACK|TRASH> TAB <OK|ERR|CANCEL> TAB <bytes> TAB <errno> TAB <source> TAB <target or ->
  *
+ * An errno with OK: the data arrived, an attribute (permission, time, xattr, ACL) was lost for that reason (copy_meta.c).
+ *
  * Names are escaped (\\ \t \n \r and other control bytes as \xHH), so a name can neither break a line nor forge one. Above g_ops_log_max bytes (1 MiB)
  * the file becomes ops.log.1 (the previous one is dropped) before the next line. The journal is best effort: a missing home, a full disk or
  * a read-only directory never fails or slows down the operation itself (the result of ops_log_item is for tests). */
@@ -71,11 +73,11 @@ static size_t format_line(char *o, uint32_t op, intptr_t result, uint64_t bytes,
     o[n++] = '\t';
     n += str_copy(o + n, op_name(op), 16);
     o[n++] = '\t';
-    n += str_copy(o + n, result == 0 ? "OK" : result == -ECANCELED ? "CANCEL" : "ERR", 8);
+    n += str_copy(o + n, result >= 0 ? "OK" : result == -ECANCELED ? "CANCEL" : "ERR", 8);
     o[n++] = '\t';
     n += u64_to_dec(bytes, o + n);
     o[n++] = '\t';
-    n += u64_to_dec(result < 0 ? (uint64_t)-result : 0, o + n);
+    n += u64_to_dec((uint64_t)(result < 0 ? -result : result), o + n);
     o[n++] = '\t';
     n += put_escaped(o + n, src ? src : "-");
     o[n++] = '\t';
