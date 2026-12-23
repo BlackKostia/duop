@@ -283,7 +283,7 @@ en_hi_25: .asciz "  Ctrl+O / Ctrl+` / Ctrl+P  External $SHELL / Embedded termina
 en_hi_26: .asciz "  Ctrl+Q / Ctrl+C / q       Quit Duop"
 en_hi_27: .asciz "  Alt+T / Alt+L / Alt+V     Cycle Theme / Language / Preview Mode"
 en_hi_28: .asciz "  Alt+D / Alt+= / Alt+B     Disk Usage / Dir Diff / Bulk Rename"
-en_hi_29: .asciz "  Alt+U / Alt+J             User Menu / Background Tasks"
+en_hi_29: .asciz "  Alt+U / J / X / Z         User Menu / Tasks / Stack: add, open"
 en_hi_30: .asciz "  Alt+A / Alt+I             chmod / File Info"
 en_hi_31: .asciz "  Alt+S / Alt+H             Create symlink / hardlink"
 en_hi_32: .asciz "◆ VIEWER (F3) & HEX EDITOR"
@@ -381,6 +381,17 @@ en_arc_edit_unsup:      .asciz "The archive holds members that cannot be written
 en_arc_edit_exists:     .asciz "That name is already in the archive"
 en_task_title_arcedit:  .asciz "Updating the archive"
 en_arc_ready:           .asciz "The archive is unpacked for reading now: press the key again"
+en_fp_stack_badge:      .asciz " [Stack] "
+en_sb_stack_badge:      .asciz "[Stack: "
+en_stack_added:         .asciz "Added to the stack: "
+en_stack_removed:       .asciz "Removed from the stack: "
+en_stack_empty:         .asciz "The stack is empty: Alt+X adds the marked files"
+en_stack_full:          .asciz "The stack is full (at most 1024 entries); added: "
+en_stack_cleared:       .asciz "The stack is emptied; the files are untouched"
+en_stack_only_files:    .asciz "The stack holds files on disk only: leave the archive first"
+en_stack_not_here:      .asciz "Not available in the stack: its entries lie in different folders"
+en_stack_gone:          .asciz "Skipped, no longer there: "
+en_stack_no_base:       .asciz "These entries share no common folder: pack them separately"
 
 .align 8
 .global lang_en_table
@@ -440,6 +451,7 @@ lang_en_table:
     .quad en_pack_lbl_level, en_pack_lbl_exclude, en_pack_lvl_store, en_pack_lvl_fast, en_pack_lvl_normal, en_pack_lvl_best
     .quad en_cli_arc_usage, en_cli_arc_unpacked, en_cli_arc_tested, en_cli_arc_test_bad, en_cli_arc_created, en_cli_arc_kept, en_cli_arc_skipped, en_cli_arc_excluded, en_cli_arc_damaged, en_cli_arc_cancelled, en_cli_arc_bad_name, en_cli_arc_bad_option
     .quad en_arc_edit_title_del, en_arc_edit_msg_del, en_arc_edit_title_ren, en_arc_edit_prm_ren, en_arc_edit_title_add, en_arc_edit_msg_add, en_arc_edit_done, en_arc_edit_kept, en_arc_edit_rofmt, en_arc_edit_nested, en_arc_edit_stale, en_arc_edit_damaged, en_arc_edit_unsup, en_arc_edit_exists, en_task_title_arcedit, en_arc_ready
+    .quad en_fp_stack_badge, en_sb_stack_badge, en_stack_added, en_stack_removed, en_stack_empty, en_stack_full, en_stack_cleared, en_stack_only_files, en_stack_not_here, en_stack_gone, en_stack_no_base
 .if (. - lang_en_table) != LangStrings._size
     .error "lang_en_table size does not match LangStrings._size"
 .endif

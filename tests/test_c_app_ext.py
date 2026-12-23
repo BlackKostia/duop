@@ -15,6 +15,7 @@ AE2 qemu-aarch64 matches x86_64 byte for byte
 AE3 mutation check (16 mutants)
 """
 
+import re
 import subprocess
 from pathlib import Path
 
@@ -160,6 +161,9 @@ def test_archive_keys(exe: Path) -> None:
     assert out.splitlines()[0] == "call App_cmd_pack 1" and out.splitlines()[1].startswith("EK rc=1"), out.splitlines()[:2]
     assert "call App_pack_confirm 1 d=|/dest/dir|" in out, out
     print("[PASS] AE1c. Alt+F5 -> pack, OP_PACK -> App_pack_confirm with the dialog text")
+    out = H.run_impl("x86_64", exe, "c", stdin="".join(f"K {ord(k)} {m} 0 0\n" for k, m in (("x", alt), ("X", alt_shift), ("z", alt))).encode()).stdout.decode()
+    assert re.findall(r"call App_cmd_stack_(\w+) 1\nEK rc=1", out) == ["toggle", "clear", "open"], out
+    print("[PASS] AE1d. Alt+X -> Drop Stack on / off, Alt+Shift+X -> empty it, Alt+Z -> open it")
 
 
 def test_mutations(t: Path, baseline: str) -> None:

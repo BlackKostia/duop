@@ -10,6 +10,7 @@
 #include "duop_fs.h"
 #include "duop_oop.h"
 #include "duop_pal.h"
+#include "duop_stack.h"
 #include "duop_string.h"
 #include "duop_task.h"
 #include "duop_tui.h"
@@ -94,6 +95,7 @@ void App_trash_done(App *app, int64_t result)
     TrashJob *t = pend_pop();
     if (!t) return;
     if (result == 0) {
+        drop_stack_leaving(t->src);
         undo_push(UNDO_TRASH, t->src, t->trash, t->info);
         App_set_status(app, i18n_get()->s[LS_msg_trashed], MSG_OK);
     } else {

@@ -16,6 +16,7 @@
 #include "duop_arccache.h"
 #include "duop_arcvfs.h"
 #include "duop_pal.h"
+#include "duop_stack.h"
 #include "duop_string.h"
 #include "duop_sys.h"
 
@@ -252,7 +253,7 @@ int arc_vfs_enter_cached(DirModel *m, const char *path, int type)
 static int arc_open(DirModel *m, const char *name)
 {
     char *path = mem_alloc(PATH_MAX);
-    if (!path || path_join(path, m->path, name, PATH_MAX) < 0) {             /* path-checked */
+    if (!path || path_join(path, m->virtual_mode == DM_STACK && name[0] == '/' ? "/" : m->path, name, PATH_MAX) < 0) {             /* path-checked */
         mem_free(path);
         return 4;
     }

@@ -8,6 +8,7 @@
 #include "duop_oop.h"
 #include "duop_pal.h"
 #include "duop_pkg.h"
+#include "duop_stack.h"
 #include "duop_string.h"
 #include "duop_task.h"
 #include "duop_tui.h"
@@ -53,13 +54,18 @@ static intptr_t cd_rename(App *app, FilePane *pane, const char *buf)
     RenameBuf *rb = mem_alloc(sizeof *rb);
     if (!rb) return -ENOMEM;
     DirModel *m = (DirModel *)(uintptr_t)pane->model;
-    intptr_t rc = path_join(rb->old_p, m->path, DirModel_entry_name(m, fe), PATH_MAX);
+    intptr_t rc = entry_full_path(rb->old_p, m, fe);
     if (rc >= 0) {
         if (buf[0] == '/') (void)str_copy(rb->new_p, buf, PATH_MAX);
-        else rc = path_join(rb->new_p, m->path, buf, PATH_MAX);
+        else {
+            char dir[PATH_MAX];                                        /* a stack entry is renamed in its own folder */
+            if (m->virtual_mode == DM_STACK) path_dirname(rb->old_p, dir, PATH_MAX);
+            rc = path_join(rb->new_p, m->virtual_mode == DM_STACK ? dir : m->path, buf, PATH_MAX);
+        }
     }
     if (rc >= 0) rc = fs_rename_noreplace(rb->old_p, rb->new_p);
     if (rc >= 0) {
+        drop_stack_rename(rb->old_p, rb->new_p);
         undo_push(UNDO_RENAME, rb->old_p, rb->new_p, nullptr);
         reload_both_panes(app, path_basename(buf));
         App_set_status(app, i18n_get()->s[LS_app_ok_rename], MSG_OK);

@@ -13,6 +13,7 @@
 #include "duop_fs.h"
 #include "duop_oop.h"
 #include "duop_pal.h"
+#include "duop_stack.h"
 #include "duop_string.h"
 #include "duop_task.h"
 #include "duop_tui.h"
@@ -30,8 +31,8 @@ static const char *archive_of(DirModel *m, FilePane *pane, char *out)
         return nullptr;
     }
     FileEntry *fe = FilePane_get_selected_entry(pane);
-    if (m->virtual_mode != 0 || !fe || (fe->flags & (FE_IS_DIR | FE_IS_PARENT))) return lang->s[LS_arc_not_archive];
-    if (path_join(out, m->path, DirModel_entry_name(m, fe), PATH_MAX) < 0) return lang->s[LS_arc_not_archive];
+    if ((m->virtual_mode != 0 && m->virtual_mode != DM_STACK) || !fe || (fe->flags & (FE_IS_DIR | FE_IS_PARENT))) return lang->s[LS_arc_not_archive];
+    if (entry_full_path(out, m, fe) < 0) return lang->s[LS_arc_not_archive];
     int type = arc_detect_file(out);                                          /* by contents: a renamed archive and a plain .gz count */
     if (type == ARC_UNSUPPORTED) return lang->s[LS_arc_format_unsupported];
     return type > 0 ? nullptr : lang->s[LS_arc_not_archive];
@@ -51,7 +52,7 @@ void App_cmd_unpack(App *app)
         return;
     }
     DirModel *im = (DirModel *)(uintptr_t)get_inactive_pane(app)->model;
-    const char *init = im->virtual_mode == 0 ? im->path : (m->virtual_mode == 2 ? arc_vfs_orig(m) : m->path);
+    const char *init = im->virtual_mode == 0 || im->virtual_mode == DM_STACK ? im->path : (m->virtual_mode == 2 ? arc_vfs_orig(m) : m->path);
     app->active_dialog = (uint64_t)(uintptr_t)InputDialog_new(app, lang->s[LS_app_title_unpack], lang->s[LS_app_prm_unpack], init, OP_UNPACK);
     app->need_redraw = 1;
 }

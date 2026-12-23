@@ -142,6 +142,8 @@ bool App_arc_materialize(App *app, FilePane *pane) { (void)app; (void)pane; retu
 #define arc_extract_selected fake_arc_extract_selected
 #define pkg_vfs_read_uri fake_pkg_vfs_read_uri
 #define sys_exec_sh_arg fake_sys_exec_sh_arg
+/* the Drop Stack (C side only; tests/test_drop_stack_ui.py covers it) */
+bool App_stack_refuse(App *app) { (void)app; sc_put("call App_stack_refuse\n"); return true; }
 #include CMDS_SRC
 #undef FilePane_get_selected_entry
 #undef DirModel_entry_name

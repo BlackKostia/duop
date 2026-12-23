@@ -7,6 +7,7 @@
 #include "duop_oop.h"
 #include "duop_pal.h"
 #include "duop_pkg.h"
+#include "duop_stack.h"
 #include "duop_string.h"
 #include "duop_sys.h"
 #include "duop_tui.h"
@@ -68,7 +69,7 @@ void App_exec_menu_tmpl(App *app, const char *tmpl)
     if (fe) {
         DirModel *m = (DirModel *)(uintptr_t)pane->model;
         name = DirModel_entry_name(m, fe);
-        if (path_join(full, m->path, name, PATH_MAX) < 0) return;
+        if (entry_full_path(full, m, fe) < 0) return;
     }
     App_run_expanded_cmd(app, tmpl, name, full);
 }
@@ -120,7 +121,7 @@ void App_run_pkg_action(App *app, PkgAction *act)
     FileEntry *fe = FilePane_get_selected_entry(act_pane);
     if (fe) {
         ctx[2] = DirModel_entry_name(am, fe);
-        if (path_join(buf->cur_path, ctx[0], ctx[2], PATH_MAX) < 0) {
+        if (entry_full_path(buf->cur_path, am, fe) < 0) {
             mem_free(buf);
             return;
         }

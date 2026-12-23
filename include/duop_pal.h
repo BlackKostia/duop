@@ -18,6 +18,7 @@
 #define EEXIST 17
 #define EXDEV 18
 #define ENOTDIR 20
+#define ENOSPC 28
 #define EISDIR 21
 #define EINVAL 22
 #define EFBIG 27

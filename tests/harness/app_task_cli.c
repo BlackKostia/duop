@@ -275,6 +275,8 @@ void arc_nest_cleanup_all(void) {}                                  /* archive_v
 #define DirModel_get_entry fake_DirModel_get_entry
 #define DirModel_entry_name fake_DirModel_entry_name
 #define FilePane_get_selected_entry fake_FilePane_get_selected_entry
+/* the Drop Stack (C side only; tests/test_drop_stack_ui.py covers it) */
+void App_stack_task(App *app, int op, const char *dst) { (void)app; sc_put("call App_stack_task "); sc_num(op); sc_put(" d=|"); sc_put(dst ? dst : "NULL"); sc_put("|\n"); }
 #include TASK_SRC
 #undef mem_alloc
 #undef os_statat

@@ -141,6 +141,8 @@ int fake_undo_pop_and_apply(void)
 #define trash_begin fake_trash_move_file
 #define undo_push fake_undo_push
 #define undo_pop_and_apply fake_undo_pop_and_apply
+/* the Drop Stack (C side only; tests/test_drop_stack_ui.py covers it) */
+void drop_stack_leaving(const char *path) { (void)path; }
 #include ATTR_SRC
 #undef FilePane_get_selected_entry
 #undef DirModel_entry_name

@@ -155,6 +155,8 @@ static const ObjectVtbl g_fake_vtbl = { .super = nullptr, .class_name = "FakeInp
 #define fs_touch fake_fs_touch
 #define fs_rename_noreplace fake_fs_rename_noreplace
 #define undo_push fake_undo_push
+/* the Drop Stack (C side only; tests/test_drop_stack_ui.py covers it) */
+void drop_stack_rename(const char *from, const char *to) { (void)from; (void)to; }
 #include CD_SRC
 #undef FilePane_get_selected_entry
 #undef DirModel_entry_name

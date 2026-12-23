@@ -29,7 +29,7 @@ MODS = ["src/fs/dir_model.c", "src/fs/dir_model_filter.c", "src/fs/dir_model_loa
 CORE = ["src/core/string.c", "src/core/string_path.c", "src/core/utf8.c", "src/core/memory.c", "src/core/syscall.c", "src/core/try_rt.c",
         "src/core/mem_prims.c", "src/fs/file_ops_read.c", "src/fs/file_ops.c", "src/fs/file_ops_copy.c", "src/fs/file_ops_delete.c",
         "src/fs/file_ops_overwrite.c", "src/fs/task.c", "src/fs/task_conflict.c", "src/fs/dir_search.c", "src/fs/dir_search_match.c",
-        "build/i18n_en.c"]
+        "src/fs/drop_stack.c", "build/i18n_en.c"]
 
 
 def build(arch: str, t: Path, src: str = SRC) -> Path:
@@ -137,7 +137,7 @@ MUTANTS = [
     ("link target", "if (e->flags & FE_IS_LINK) sb_link_target(m, e, line);", ""),
     ("filter shown", "if (m->filter[0]) { sb_filter(w, scr, t, m, line); return; }", ""),
     ("no pane", "if (!fp) return;", "if (!fp) { sb_hint(w, scr, t); return; }"),
-    ("fill", "ScreenBuffer_fill_rect(scr, w->x, w->y, w->w, 1, ' ');", ""),
+    ("fill", "ScreenBuffer_fill_rect(screen, widget->x, widget->y, widget->w, 1, ' ');", ""),
     ("hint pos", "w->x + w->w - hw - 1, w->y, hint, hw + 1);\n}\n\n/* the filter", "w->x + w->w - hw, w->y, hint, hw + 1);\n}\n\n/* the filter"),
     ("widget id", "Widget_init(&sb->base, app, 102);", "Widget_init(&sb->base, app, 101);"),
 ]

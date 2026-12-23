@@ -6,6 +6,7 @@
 #include "duop_fs.h"
 #include "duop_oop.h"
 #include "duop_preview.h"
+#include "duop_stack.h"
 #include "duop_string.h"
 #include "duop_sys.h"
 #include "duop_tui.h"
@@ -101,7 +102,7 @@ void App_preview_fire(App *app)
 
     char full[PATH_MAX];
     DirModel *m = (DirModel *)(uintptr_t)pane->model;
-    if (path_join(full, m->path, DirModel_entry_name(m, fe), PATH_MAX) < 0) {
+    if (entry_full_path(full, m, fe) < 0) {
         (void)PreviewPane_load(pv, nullptr, nullptr);
         app->need_redraw = 1;
         return;

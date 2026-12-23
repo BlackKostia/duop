@@ -191,7 +191,14 @@ static int handle_ext_alt(App *app, int key, int mods)
     if (lc == 's') { App_cmd_link(app, 0); return 1; }
     if (lc == 'h') { App_cmd_link(app, 1); return 1; }
     if (lc == 'd') { du_toggle(app); return 1; }
+    if (lc == 'x') {                                                /* Alt+X on / off the Drop Stack, Alt+Shift+X empties it */
+        if (key == 'X' || (mods & MOD_SHIFT)) App_cmd_stack_clear(app);
+        else App_cmd_stack_toggle(app);
+        return 1;
+    }
+    if (lc == 'z') { App_cmd_stack_open(app); return 1; }
     if (lc == 'b') {
+        if (App_stack_refuse(app)) return 1;                        /* its entries lie in different folders */
         BulkRenameDialog *d = BulkRenameDialog_new(app, (FilePane *)(uintptr_t)app->active_pane);
         if (d) { app->active_dialog = (uint64_t)(uintptr_t)d; app->need_redraw = 1; }
         return 1;

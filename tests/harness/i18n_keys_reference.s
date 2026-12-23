@@ -347,6 +347,17 @@ i18n_keys:
     LK arc_edit_exists, LangStrings.arc_edit_exists
     LK task_title_arcedit, LangStrings.task_title_arcedit
     LK arc_ready, LangStrings.arc_ready
+    LK fp_stack_badge, LangStrings.fp_stack_badge
+    LK sb_stack_badge, LangStrings.sb_stack_badge
+    LK stack_added, LangStrings.stack_added
+    LK stack_removed, LangStrings.stack_removed
+    LK stack_empty, LangStrings.stack_empty
+    LK stack_full, LangStrings.stack_full
+    LK stack_cleared, LangStrings.stack_cleared
+    LK stack_only_files, LangStrings.stack_only_files
+    LK stack_not_here, LangStrings.stack_not_here
+    LK stack_gone, LangStrings.stack_gone
+    LK stack_no_base, LangStrings.stack_no_base
     .short 0xFFFF
 .if lk_slots * 8 != LangStrings._size
     .error "i18n_keys: every LangStrings slot needs exactly one key"

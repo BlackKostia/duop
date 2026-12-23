@@ -68,8 +68,8 @@ FileEntry *fake_FilePane_get_selected_entry(FilePane *fp)
     return &m->entries[m->order[fp->cursor]];
 }
 
-const char *fake_DirModel_entry_name(DirModel *m, FileEntry *e);
-const char *fake_DirModel_entry_name(DirModel *m, FileEntry *e)
+const char *fake_DirModel_entry_name(const DirModel *m, const FileEntry *e);
+const char *fake_DirModel_entry_name(const DirModel *m, const FileEntry *e)
 {
     return m->name_pool + e->name_off;
 }

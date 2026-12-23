@@ -132,7 +132,7 @@ CLASS_BEGIN DirModel
     FIELD DirModel.flt_lc_len,     4   # byte length of flt_lc
     FIELD DirModel.flt_valid,      4   # 1: order[] == filter(flt_applied) over all raw entries
     FIELD DirModel.flt_hidden,     4   # show_hidden used for flt_applied
-    FIELD DirModel.virtual_mode,   4   # 0=normal, 1=VIRTUAL_SEARCH
+    FIELD DirModel.virtual_mode,   4   # 0=normal, 1=search hits, 2=archive, 3=VFS package, 4=Drop Stack
     FIELD DirModel.du_mode,        4   # 0=normal, 1=ncdu disk usage mode
     FIELD DirModel.du_total,       8   # total bytes in du_mode
     FIELD DirModel.arc_ctx,        8   # ArcVfs* when virtual_mode == 2

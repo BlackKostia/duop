@@ -95,6 +95,7 @@ flowchart LR
 ## Фаза 2 (`v2.8.x`) — Ергономіка потоку робіт та SRE/Dev-інструменти
 
 ### 2.1 Drop Stack (Крос-директорний буфер збору файлів)
+> ✅ Реалізовано у `v2.35.0`: `Alt+X` / `Alt+Z` / `Alt+Shift+X` (див. `USER_GUIDE.md`). Bulk Rename і `%F` для стеку не робилися.
 - **`[NEW] src/fs/drop_stack.c`**
   - Зберігає список унікальних абсолютних шляхів (`char **paths`, `uint32_t count, cap`), зібраних з будь-яких тек/вкладок.
   - Операції: `drop_stack_toggle(path)`, `drop_stack_clear()`, `drop_stack_remove_missing()`, `drop_stack_load_into_model(DirModel *m)` (віртуальний режим `virtual_mode = 4`, бейдж `[Stack: N]`).

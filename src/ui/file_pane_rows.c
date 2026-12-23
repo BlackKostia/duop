@@ -3,6 +3,7 @@
  * mtime/perms column (freestanding C23; split from src/ui/file_pane_render.s). */
 #include "duop_classes.h"
 #include "duop_fs.h"
+#include "duop_stack.h"
 #include "duop_string.h"
 #include "duop_tui.h"
 #include "duop_ui.h"
@@ -40,6 +41,18 @@ static void fp_draw_row_cols(FilePane *fp, ScreenBuffer *scr, const Theme *th,
     fp_draw_row_extra(fp, scr, e, cols, ry);
 }
 
+/* the text of an entry of the Drop Stack: "name  /its/folder" */
+static const char *stack_label(const char *path, char *buf, size_t cap)
+{
+    const char *base = path_basename(path);
+    size_t n = str_copy(buf, base, cap - 2);
+    buf[n++] = ' ';
+    buf[n++] = ' ';
+    size_t dir = base - path > 1 ? (size_t)(base - path - 1) : 1;
+    (void)str_copy(buf + n, path, dir + 1 < cap - n ? dir + 1 : cap - n);
+    return buf;
+}
+
 static void fp_render_one_row(FilePane *fp, DirModel *m, ScreenBuffer *scr, const Theme *th,
                               const FilePaneCols *cols, int r, int focused)
 {
@@ -63,6 +76,13 @@ static void fp_render_one_row(FilePane *fp, DirModel *m, ScreenBuffer *scr, cons
     else if (flags & FE_IS_EXEC) fg = th->exec_fg;
     else if (flags & FE_IS_HIDDEN) fg = th->hidden_fg;
 
+    const char *name = DirModel_entry_name(m, e);
+    char label[512];
+    if (m->virtual_mode == DM_STACK && name[0] == '/') {
+        if (!e->mode) fg = th->err_fg;                              /* the file is gone */
+        name = stack_label(name, label, sizeof label);
+    }
+
     int ry = fp->base.y + 3 + r;
     ScreenBuffer_set_pen(scr, fg, bg, attrs);
     ScreenBuffer_draw_hline(scr, fp->base.x + 1, ry, fp->base.w - 2, ' ');
@@ -77,7 +97,7 @@ static void fp_render_one_row(FilePane *fp, DirModel *m, ScreenBuffer *scr, cons
 
     int nw = cols->name_w - 5;
     if (nw < 1) nw = 1;
-    (void)ScreenBuffer_draw_text(scr, fp->base.x + 5, ry, DirModel_entry_name(m, e), nw);
+    (void)ScreenBuffer_draw_text(scr, fp->base.x + 5, ry, name, nw);
     if ((int)e->disp_width > cols->name_w - 5)
         ScreenBuffer_set_cell_pen(scr, fp->base.x + cols->name_w, ry, CH_ELLIPSIS);
 

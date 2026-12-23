@@ -9,6 +9,7 @@
 #include "duop_fs.h"
 #include "duop_oop.h"
 #include "duop_pal.h"
+#include "duop_stack.h"
 #include "duop_string.h"
 #include "duop_task.h"
 #include "duop_tui.h"
@@ -84,6 +85,10 @@ void App_task_start(App *app, int op, const char *dst_input)
 
     FilePane *pane = (FilePane *)(uintptr_t)app->active_pane;
     DirModel *m = (DirModel *)(uintptr_t)pane->model;
+    if (m->virtual_mode == DM_STACK) {                             /* one job for every folder its entries lie in (app_stack_task.c) */
+        App_stack_task(app, op, dst_input);
+        return;
+    }
     size_t sel_count = DirModel_count_selected(m, nullptr);
     size_t count = sel_count;
     size_t names_len = 0;

@@ -13,6 +13,7 @@
 #include "duop_fs.h"
 #include "duop_oop.h"
 #include "duop_pal.h"
+#include "duop_stack.h"
 #include "duop_string.h"
 #include "duop_task.h"
 #include "duop_tui.h"
@@ -70,6 +71,37 @@ static size_t names_size(DirModel *m)
     return total;
 }
 
+/* the entries of a stack pane for one archive: true, or false after saying why not */
+static bool stack_names(App *app, StackNames *out)
+{
+    int r = App_stack_names(app, out);
+    if (r == -EXDEV) App_set_status(app, i18n_get()->s[LS_stack_no_base], MSG_WARN);
+    else if (r < 0) task_status_errno(app, r);
+    return !r;
+}
+
+/* the name proposed for the archive, without an extension: the only entry's, or the folder's: false after saying why not */
+static bool pack_stem(App *app, DirModel *m, FilePane *pane, size_t marked, char *name)
+{
+    if (m->virtual_mode == DM_STACK) {
+        StackNames sn;
+        if (!stack_names(app, &sn)) return false;
+        (void)str_copy(name, path_basename(sn.count == 1 ? sn.names : sn.base), 256);
+        mem_free(sn.base);
+    } else if (marked > 1) {
+        const char *stem = path_basename(m->path);
+        (void)str_copy(name, stem[0] ? stem : "archive", 256);
+    } else {
+        char *one = mem_alloc(names_size(m) + 1);
+        uint32_t n = 0;
+        if (!one) return false;
+        (void)selected_names(m, pane, one, names_size(m), &n);
+        (void)str_copy(name, one, 256);
+        mem_free(one);
+    }
+    return true;
+}
+
 void App_cmd_pack(App *app)
 {
     FilePane *pane = (FilePane *)(uintptr_t)app->active_pane;
@@ -81,26 +113,16 @@ void App_cmd_pack(App *app)
     }
     FileEntry *cur = FilePane_get_selected_entry(pane);
     size_t marked = DirModel_count_selected(m, nullptr);
-    if (m->virtual_mode != 0 || (!marked && (!cur || (cur->flags & FE_IS_PARENT)))) {
+    if ((m->virtual_mode != 0 && m->virtual_mode != DM_STACK) || (!marked && (!cur || (cur->flags & FE_IS_PARENT)))) {
         App_set_status(app, lang->s[LS_pack_nothing], MSG_WARN);
         return;
     }
     char name[300];
-    const char *stem = marked == 1 || !marked ? nullptr : path_basename(m->path);
-    if (!stem) {
-        char *one = mem_alloc(names_size(m) + 1);
-        uint32_t n = 0;
-        if (!one) return;
-        (void)selected_names(m, pane, one, names_size(m), &n);
-        (void)str_copy(name, one, 256);
-        mem_free(one);
-    } else {
-        (void)str_copy(name, stem[0] ? stem : "archive", 256);
-    }
+    if (!pack_stem(app, m, pane, marked, name)) return;
     (void)str_cat(name, ".tar.zst", sizeof name);
     DirModel *om = (DirModel *)(uintptr_t)get_inactive_pane(app)->model;
     char full[PATH_MAX];
-    if (path_join(full, om->virtual_mode == 0 ? om->path : m->path, name, sizeof full) < 0) {
+    if (path_join(full, om->virtual_mode == 0 || om->virtual_mode == DM_STACK ? om->path : m->path, name, sizeof full) < 0) {
         task_status_errno(app, -ENAMETOOLONG);
         return;
     }
@@ -136,16 +158,26 @@ void App_pack_confirm(App *app, const char *text)
         App_set_status(app, lang->s[LS_pack_exists], MSG_WARN);
         return;
     }
-    size_t cap = names_size(m);
+    StackNames sn = {.used = names_size(m)};
+    if (m->virtual_mode == DM_STACK && !stack_names(app, &sn)) return;
+    size_t cap = sn.used;
     TaskJob *job = mem_alloc(sizeof *job + cap + 2 * str_len(g_pack_exclude) + 16);
     if (!job) {
+        mem_free(sn.base);
         task_status_errno(app, -ENOMEM);
         return;
     }
     mem_zero(job, sizeof *job);
-    (void)str_copy(job->src_dir, m->path, PATH_MAX);
+    (void)str_copy(job->src_dir, sn.base ? sn.base : m->path, PATH_MAX);
     (void)str_copy(job->dst, dst, PATH_MAX);
-    job->names_len = selected_names(m, pane, job->names, cap, &job->count);
+    if (sn.base) {
+        mem_copy(job->names, sn.names, cap);
+        job->names_len = cap;
+        job->count = sn.count;
+        mem_free(sn.base);
+    } else {
+        job->names_len = selected_names(m, pane, job->names, cap, &job->count);
+    }
     if (!job->count) {
         App_set_status(app, lang->s[LS_pack_nothing], MSG_WARN);
         mem_free(job);

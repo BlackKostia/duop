@@ -4,6 +4,7 @@
 #include "duop_classes.h"
 #include "duop_fs.h"
 #include "duop_pal.h"
+#include "duop_stack.h"
 #include "duop_string.h"
 #include "duop_sys.h"
 #include "duop_tui.h"
@@ -68,7 +69,7 @@ static void sb_link_target(DirModel *m, const FileEntry *e, char *line)
 {
     char *buf = mem_alloc(PATH_MAX + 512);
     if (!buf) return;
-    (void)path_join(buf, m->path, DirModel_entry_name(m, e), PATH_MAX);     /* a path that does not fit reads as "" */
+    (void)entry_full_path(buf, m, e);     /* a path that does not fit reads as "" */
     intptr_t n = os_readlinkat(AT_FDCWD, buf, buf + PATH_MAX, 511);
     if (n > 0) {
         buf[PATH_MAX + n] = 0;
@@ -121,15 +122,27 @@ static void sb_filter(const Widget *w, ScreenBuffer *scr, const Theme *t, const 
     sb_text(scr, w, line, w->w);
 }
 
-void StatusBar_render(Widget *widget, void *screen, void *theme)
+/* "[Stack: N] " at the right end while the Drop Stack holds anything: its width */
+static int sb_stack_badge(const Widget *w, ScreenBuffer *scr, const Theme *t)
 {
-    StatusBar *self = (StatusBar *)widget;
-    ScreenBuffer *scr = screen;
-    const Theme *t = theme;
+    uint32_t n = drop_stack_count();
+    if (!n) return 0;
+    char s[64];
+    size_t at = str_copy(s, i18n_get()->s[LS_sb_stack_badge], sizeof s - 24);
+    at += u64_to_dec(n, s + at);
+    (void)str_copy(s + at, "] ", 3);
+    int bw = utf8_display_width(s);
+    if (bw * 2 > w->w) return 0;
+    ScreenBuffer_set_pen(scr, t->accent, t->bg, ATTR_BOLD);
+    (void)ScreenBuffer_draw_text(scr, w->x + w->w - bw, w->y, s, bw);
+    return bw;
+}
+
+/* the line itself, in the width the badge leaves */
+static void sb_render(StatusBar *self, ScreenBuffer *scr, const Theme *t)
+{
     const Widget *w = &self->base;
     char line[SB_LINE];
-    ScreenBuffer_set_pen(scr, t->text, t->bg, ATTR_NONE);
-    ScreenBuffer_fill_rect(scr, w->x, w->y, w->w, 1, ' ');
     if (self->msg_expire_ms) {
         if ((uint64_t)sys_clock_ms() < self->msg_expire_ms) { sb_message(self, scr, t, line); return; }
         self->msg_expire_ms = 0;
@@ -154,4 +167,15 @@ void StatusBar_render(Widget *widget, void *screen, void *theme)
     ScreenBuffer_set_pen(scr, t->text, t->bg, ATTR_NONE);
     sb_text(scr, w, line, max);
     sb_hint(w, scr, t);
+}
+
+void StatusBar_render(Widget *widget, void *screen, void *theme)
+{
+    const Theme *t = theme;
+    ScreenBuffer_set_pen(screen, t->text, t->bg, ATTR_NONE);
+    ScreenBuffer_fill_rect(screen, widget->x, widget->y, widget->w, 1, ' ');
+    int bw = sb_stack_badge(widget, screen, t);
+    widget->w -= bw;
+    sb_render((StatusBar *)widget, screen, t);
+    widget->w += bw;
 }

@@ -8,6 +8,7 @@
 #include "duop_oop.h"
 #include "duop_pal.h"
 #include "duop_pkg.h"
+#include "duop_stack.h"
 #include "duop_string.h"
 #include "duop_ui.h"
 
@@ -70,7 +71,7 @@ void App_open_selected_entry(App *app, FilePane *pane)
         open_parent_entry(app, pane, full);
         return;
     }
-    if (path_join(full, m->path, name, PATH_MAX) < 0) {
+    if (entry_full_path(full, m, fe) < 0) {
         App_set_status(app, fs_errno_message(-ENAMETOOLONG), MSG_ERR);
         return;
     }
@@ -78,7 +79,7 @@ void App_open_selected_entry(App *app, FilePane *pane)
         open_dir_entry(app, pane, full);
         return;
     }
-    if (m->virtual_mode == 1) { app_jump_virtual_entry(app, pane, full); return; }
+    if (m->virtual_mode == 1 || m->virtual_mode == DM_STACK) { app_jump_virtual_entry(app, pane, full); return; }
     if (m->virtual_mode != 0) return;
 
     const char *tmpl = config_lookup_open(name);
@@ -89,6 +90,7 @@ void App_open_selected_entry(App *app, FilePane *pane)
 
 void App_reload_panes(App *app, const char *focus_name)
 {
+    drop_stack_settle();                                               /* what a move or a delete took away leaves the stack */
     FilePane *act = (FilePane *)(uintptr_t)app->active_pane;
     FilePane_reload_keep_cursor(act, focus_name);
     FilePane_reload_keep_cursor(get_inactive_pane(app), nullptr);

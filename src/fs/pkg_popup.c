@@ -2,6 +2,7 @@
  * the {marked_file} list of selected paths (freestanding C23; replaces pkg_popup.s, kept as tests/harness/pkg_popup_reference.s). */
 #include "duop_pkg.h"
 #include "duop_pal.h"
+#include "duop_stack.h"
 #include "duop_string.h"
 #include "duop_sys.h"
 
@@ -85,7 +86,7 @@ int pkg_write_marked_list(DirModel *model, const char *fallback_path, char *out_
     for (uint64_t i = 0; ok && i < model->count; i++) {
         FileEntry *e = DirModel_get_entry(model, (intptr_t)i);
         if (!e || !(e->flags & FE_SELECTED)) continue;
-        int64_t n = path_join(line, model->path, DirModel_entry_name(model, e), PATH_MAX);
+        int64_t n = entry_full_path(line, model, e);
         if (n < 0) { ok = false; break; }
         line[n] = '\n';
         ok = sys_write_all((int)fd, line, (size_t)n + 1) >= 0;

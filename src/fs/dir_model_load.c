@@ -5,6 +5,7 @@
  * ".." (except at "/") and reads the first batch; the event loop streams the rest. */
 #include "duop_fs.h"
 #include "duop_pal.h"
+#include "duop_stack.h"
 #include "duop_string.h"
 
 #define INITIAL_FILE_CAP 512
@@ -53,6 +54,7 @@ static void load_reset(DirModel *m)
     m->flt_valid = m->is_loading = m->load_aborted = m->huge_mode = m->is_unsorted = m->stats_complete = 0;
     m->count = m->raw_count = m->name_used = m->total_bytes = 0;
     m->dir_count = m->file_count = m->has_dotdot = 0;
+    if (m->virtual_mode == DM_STACK) m->virtual_mode = 0;              /* the folder itself again */
 }
 
 static void load_add_parent(DirModel *m)

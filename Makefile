@@ -194,6 +194,8 @@ C_SRCS := \
 	src/fs/task.c \
 	src/fs/task_worker.c \
 	src/fs/task_queue.c \
+	src/fs/drop_stack.c \
+	src/fs/drop_stack_pane.c \
 	src/fs/ops_log.c \
 	src/fs/task_control.c \
 	src/fs/task_conflict.c \
@@ -270,6 +272,8 @@ C_SRCS := \
 	src/app/app_arc_open.c \
 	src/app/app_arc_edit.c \
 	src/app/app_pack_cmds.c \
+	src/app/app_stack.c \
+	src/app/app_stack_task.c \
 	src/app/app_view.c \
 	src/app/app_toggles.c \
 	src/app/app_du.c \
@@ -614,6 +618,8 @@ test-serial: $(TARGET)
 	python3 tests/test_fs_reliability.py
 	python3 tests/test_performance_dir.py
 	python3 tests/test_bg_tasks.py
+	python3 tests/test_c_drop_stack.py
+	python3 tests/test_drop_stack_ui.py
 	python3 tests/test_fastpath.py
 	python3 tests/test_choosedir.py
 	python3 tests/test_config_usermenu.py

@@ -271,5 +271,16 @@ LangStrings.arc_edit_unsup:   .space 8
 LangStrings.arc_edit_exists:  .space 8
 LangStrings.task_title_arcedit: .space 8
 LangStrings.arc_ready:        .space 8
+LangStrings.fp_stack_badge:     .space 8
+LangStrings.sb_stack_badge:     .space 8
+LangStrings.stack_added:        .space 8
+LangStrings.stack_removed:      .space 8
+LangStrings.stack_empty:        .space 8
+LangStrings.stack_full:         .space 8
+LangStrings.stack_cleared:      .space 8
+LangStrings.stack_only_files:   .space 8
+LangStrings.stack_not_here:     .space 8
+LangStrings.stack_gone:         .space 8
+LangStrings.stack_no_base:      .space 8
 LangStrings._size:
 .section .text

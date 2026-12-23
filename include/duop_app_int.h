@@ -2,6 +2,7 @@
  * (and between migrated C modules and remaining src/app asm modules during Phase A).
  * UI -> App entry points remain in include/duop_app.h (checked by test_c_app_api.py). */
 #pragma once
+#include <stddef.h>
 #include <stdint.h>
 
 typedef struct App App;
@@ -78,6 +79,21 @@ void App_cmd_trash(App *app);
 void App_cmd_undo(App *app);
 void App_apply_chmod(App *app, ChmodDialog *dlg);
 void App_apply_link(App *app, InputDialog *dlg, int is_hard);
+
+/* the Drop Stack: app_stack.c, app_stack_task.c */
+void App_cmd_stack_toggle(App *app);                          /* Alt+X: the marked entries (or the cursor's) on the stack, or off it when all are there */
+void App_cmd_stack_open(App *app);                            /* Alt+Z: the stack in the active pane, and back */
+void App_cmd_stack_clear(App *app);                           /* Alt+Shift+X */
+bool App_stack_refuse(App *app);                              /* true (and says so) in a stack pane: the command needs one folder */
+void App_stack_status(App *app, int slot, uint64_t n, int kind);   /* the text of a slot followed by a number */
+void App_stack_task(App *app, int op, const char *dst);       /* TASK_OP_COPY / MOVE / DELETE of the chosen entries of a stack pane */
+typedef struct StackNames {                                    /* the chosen entries for one archive */
+    char *base;                                                /* the deepest folder that holds them all; one block with names: mem_free(base) */
+    char *names;                                               /* relative to base, "name\0name\0..." */
+    size_t used;
+    uint32_t count;
+} StackNames;
+int App_stack_names(App *app, StackNames *out);               /* 0, -ENOENT nothing there, -EXDEV no common folder but the root, -ENOMEM */
 
 /* app_ext.c */
 typedef struct Dialog Dialog;

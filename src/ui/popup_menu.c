@@ -5,6 +5,7 @@
 #include "duop_classes.h"
 #include "duop_fs.h"
 #include "duop_pkg.h"
+#include "duop_stack.h"
 #include "duop_string.h"
 #include "duop_tui.h"
 #include "duop_ui.h"
@@ -99,10 +100,9 @@ static void popup_copy_cur_path(App *app)
     FilePane *ap = (FilePane *)(uintptr_t)app->active_pane;
     DirModel *m = (DirModel *)(uintptr_t)ap->model;
     if ((uint64_t)ap->cursor >= m->count) return;
-    const char *name = m->name_pool + m->entries[m->order[ap->cursor]].name_off;
     char *buf = mem_alloc(PATH_MAX);
     if (!buf) return;
-    if (path_join(buf, m->path, name, PATH_MAX) >= 0) {
+    if (entry_full_path(buf, m, &m->entries[m->order[ap->cursor]]) >= 0) {
         osc52_copy_text(buf);
         App_set_status(app, i18n_get()->s[LS_msg_copied_path], MSG_INFO);
         app->need_redraw = 1;

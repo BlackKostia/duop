@@ -6,6 +6,7 @@
 #include "duop_fs.h"
 #include "duop_oop.h"
 #include "duop_pal.h"
+#include "duop_stack.h"
 #include "duop_string.h"
 #include "duop_tui.h"
 #include "duop_ui.h"
@@ -24,8 +25,7 @@ static int aa_get_selected_path(App *app, char *out_path, int allow_dotdot)
     if (!fe) return 0;
     if (!allow_dotdot && (fe->flags & FE_IS_PARENT)) return 0;
     DirModel *m = (DirModel *)(uintptr_t)pane->model;
-    const char *name = DirModel_entry_name(m, fe);
-    if (path_join(out_path, m->path, name, PATH_MAX) < 0) return 0;
+    if (entry_full_path(out_path, m, fe) < 0) return 0;
     return 1;
 }
 
@@ -62,7 +62,7 @@ void App_cmd_link(App *app, int is_hard)
     DirModel *im = (DirModel *)(uintptr_t)inact->model;
 
     char dst[PATH_MAX];
-    if (path_join(dst, im->path, name, PATH_MAX) < 0) return;
+    if (path_join(dst, im->path, m->virtual_mode == DM_STACK ? path_basename(name) : name, PATH_MAX) < 0) return;
 
     const LangStrings *lang = i18n_get();
     const char *title = is_hard ? lang->s[LS_dlg_title_hardlink] : lang->s[LS_dlg_title_symlink];
@@ -95,6 +95,7 @@ void App_cmd_trash(App *app)
         mem_free(tb);
         return;
     }
+    drop_stack_leaving(tb->src);
     undo_push(UNDO_TRASH, tb->src, tb->trash, tb->info);
     mem_free(tb);
     App_reload_panes(app, nullptr);

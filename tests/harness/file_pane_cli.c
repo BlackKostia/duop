@@ -173,6 +173,8 @@ void fake_nav_frecency_record(const char *path)
 #define fp_get_active_tab fake_fp_get_active_tab
 #define nav_hist_push fake_nav_hist_push
 #define nav_frecency_record fake_nav_frecency_record
+/* the Drop Stack (C side only; tests/test_drop_stack_ui.py covers it) */
+int drop_stack_populate(DirModel *m) { (void)m; sc_put("call drop_stack_populate\n"); return 0; }
 #include FP_SRC
 #undef nav_frecency_record
 #undef nav_hist_push

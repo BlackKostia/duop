@@ -3,6 +3,7 @@
  * tests/harness/search_dialog{,_input}_reference.s). */
 #include "duop_classes.h"
 #include "duop_fs.h"
+#include "duop_stack.h"
 #include "duop_string.h"
 #include "duop_tui.h"
 #include "duop_ui.h"
@@ -49,7 +50,7 @@ void fp_draw_search_badge(FilePane *pane, ScreenBuffer *scr)
     if (dm->virtual_mode == 0) { fp_draw_du_badge(pane, scr); return; }
 
     (void)ScreenBuffer_draw_text(scr, pane->base.x + pane->base.w - 12, pane->base.y,
-                                 i18n_get()->s[LS_fp_search_badge], 10);
+                                 i18n_get()->s[dm->virtual_mode == DM_STACK ? LS_fp_stack_badge : LS_fp_search_badge], 10);
 }
 
 static void SearchDialog_layout(Widget *self, int x, int y, int w, int h)

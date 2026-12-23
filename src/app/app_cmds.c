@@ -6,6 +6,7 @@
 #include "duop_fs.h"
 #include "duop_pal.h"
 #include "duop_pkg.h"
+#include "duop_stack.h"
 #include "duop_string.h"
 #include "duop_sys.h"
 #include "duop_tui.h"
@@ -76,8 +77,7 @@ void App_cmd_view(App *app)
             return;
         }
     } else {
-        const char *name = DirModel_entry_name(m, fe);
-        if (path_join(full, m->path, name, PATH_MAX) < 0) {
+        if (entry_full_path(full, m, fe) < 0) {
             App_set_status(app, fs_errno_message(-ENAMETOOLONG), MSG_ERR);
             return;
         }
@@ -99,7 +99,7 @@ void App_cmd_edit(App *app)
     }
     char full[PATH_MAX];
     DirModel *m = (DirModel *)(uintptr_t)pane->model;
-    if (path_join(full, m->path, DirModel_entry_name(m, fe), PATH_MAX) < 0) {
+    if (entry_full_path(full, m, fe) < 0) {
         App_set_status(app, fs_errno_message(-ENAMETOOLONG), MSG_ERR);
         return;
     }
@@ -149,6 +149,10 @@ static void open_transfer_dlg(App *app, uint32_t op_tag)
         return;
     }
     if (refuse_in_archive(app, m)) return;
+    if (m->virtual_mode == DM_STACK && ((DirModel *)(uintptr_t)get_inactive_pane(app)->model)->virtual_mode == 2) {
+        (void)App_stack_refuse(app);                                 /* an archive takes files of one folder only */
+        return;
+    }
     if (DirModel_count_selected(m, nullptr) == 0) {
         FileEntry *fe = FilePane_get_selected_entry(pane);
         if (!fe) return;

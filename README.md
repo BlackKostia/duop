@@ -135,6 +135,7 @@ Measured on Linux Mint 22.3 (`Linux 7.0.0-43-generic x86_64`, Intel Core 5 120U,
 | `Alt+=` | Dir Diff (mark differing/missing) | `Ctrl+\`` | Toggle Embedded PTY Terminal |
 | `Alt+K` / `Alt+U` | Package Manager / User Menu | `Ctrl+P` | Toggle Live Preview (`F9`) |
 | `Alt+T` / `Alt+L` | Cycle Theme / Next interface language | `Ctrl+Z` | Undo last Trash / Hex byte |
+| `Alt+X` / `Alt+Z` | Drop Stack: add or remove files of any folder / show it (`F5` `F6` `F8` act on all of them) | `Alt+Shift+X` | Empty the Drop Stack |
 | `Alt+F5` / `Alt+F9` | Pack marked files / Unpack an archive | `Alt+Shift+F9` | Test an archive (`F5` inside one unpacks) |
 
 Full reference: [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md) and [`docs/HOTKEYS.md`](docs/HOTKEYS.md).

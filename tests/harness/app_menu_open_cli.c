@@ -256,6 +256,8 @@ const char *fake_config_lookup_open(const char *name)
 #define pkg_vfs_load_dir fake_pkg_vfs_load_dir
 #define app_jump_virtual_entry fake_app_jump_virtual_entry
 #define config_lookup_open fake_config_lookup_open
+/* the Drop Stack (C side only; tests/test_drop_stack_ui.py covers it) */
+void drop_stack_settle(void) {}
 #include OPEN_SRC
 #include MENU_SRC
 #undef FilePane_get_selected_entry

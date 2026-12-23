@@ -5,6 +5,7 @@
 #include "duop_classes.h"
 #include "duop_du.h"
 #include "duop_fs.h"
+#include "duop_stack.h"
 #include "duop_string.h"
 #include "duop_tui.h"
 #include "duop_ui.h"
@@ -103,6 +104,7 @@ void FilePane_reload_keep_cursor(FilePane *self, const char *focus_name)
         }
     }
     if (m->virtual_mode == 2) arc_populate(m);                  /* an archive folder is rebuilt from its index, not read from a directory */
+    else if (m->virtual_mode == DM_STACK) (void)drop_stack_populate(m);
     else (void)DirModel_reload(m);
     if (target) {
         intptr_t idx = DirModel_find_by_name(m, target);
