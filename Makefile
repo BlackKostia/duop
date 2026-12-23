@@ -56,6 +56,8 @@ C_SRCS := \
 	src/core/hash.c \
 	src/core/hash_xxh.c \
 	src/core/hash_crc64.c \
+	src/core/crypto_sha1.c \
+	src/core/aes.c \
 	src/core/string.c \
 	src/core/string_path.c \
 	src/core/string_format.c \
@@ -447,6 +449,7 @@ test-serial: $(TARGET)
 	python3 tests/test_pal_selftest.py
 	python3 tests/test_c_utf8.py
 	python3 tests/test_c_hash.py
+	python3 tests/test_c_crypto.py
 	python3 tests/test_c_crc_simd.py
 	python3 tests/test_c_inflate_points.py
 	python3 tests/test_c_codec_points.py

@@ -7,7 +7,7 @@
 - **Structs (`.struct`)**: 16
 - **OOP Classes (`CLASS_BEGIN`)**: 25
 - **Vtable Contracts (`VTBL_*`)**: 3
-- **Exported `.global` Symbols**: 883
+- **Exported `.global` Symbols**: 895
 
 ## Structs (`include/*.inc`)
 
@@ -238,6 +238,13 @@
 
 ### Core Runtime (`src/core/`)
 
+- **`src/core/aes.c`**
+  - `aes_init` — `bool aes_init(Aes *a, const uint8_t *key, size_t n)`
+  - `aes_encrypt4` — `void aes_encrypt4(const Aes *a, uint8_t b[4 * AES_BLOCK])`
+  - `aes_decrypt4` — `void aes_decrypt4(const Aes *a, uint8_t b[4 * AES_BLOCK])`
+  - `aes_cbc_decrypt` — `void aes_cbc_decrypt(const Aes *a, uint8_t iv[AES_BLOCK], uint8_t *data, size_t blocks)`
+  - `aes_ctr_init` — `bool aes_ctr_init(AesCtr *c, const uint8_t *key, size_t n)`
+  - `aes_ctr_xor` — `void aes_ctr_xor(AesCtr *c, uint8_t *data, size_t n)`
 - **`src/core/config.c`**
   - `cfg_getenv` — `const char *cfg_getenv(char **envp, const char *key_eq)`
   - `skip_ws` — `char *skip_ws(char *p)`
@@ -254,6 +261,13 @@
   - `config_menu_item` — `int config_menu_item(int idx, const char **out_label, const char **out_cmd)`
 - **`src/core/config_parse.c`**
   - `parse_config_line` — `void parse_config_line(char *line)`
+- **`src/core/crypto_sha1.c`**
+  - `secret_equal` — `bool secret_equal(const uint8_t *a, const uint8_t *b, size_t n)`
+  - `sha1_update` — `void sha1_update(Sha1 *s, const void *data, size_t n)`
+  - `sha1_final` — `void sha1_final(Sha1 *s, uint8_t out[SHA1_LEN])`
+  - `hmac_sha1_init` — `void hmac_sha1_init(HmacSha1 *m, const void *key, size_t n)`
+  - `hmac_sha1_final` — `void hmac_sha1_final(HmacSha1 *m, uint8_t out[SHA1_LEN])`
+  - `pbkdf2_sha1` — `void pbkdf2_sha1(const void *pw, size_t pw_n, const void *salt, size_t salt_n, uint32_t rounds, uint8_t *out, size_t out_n)`
 - **`src/core/hash.c`**
   - `crc32_update` — `uint32_t crc32_update(uint32_t crc, const uint8_t *buf, size_t len)`
   - `sha256_init` — `void sha256_init(ShaCtx *c)`
