@@ -132,7 +132,7 @@ Measured on Linux Mint 22.3 (`Linux 7.0.0-43-generic x86_64`, Intel Core 5 120U,
 | `Ctrl+K` | Command Palette | `Ctrl+F` | Recursive Search / Grep |
 | `Ctrl+T` / `Ctrl+W` | New / Close Tab | `Ctrl+D` / `z` | Bookmarks / Frecency |
 | `Alt+D` | Disk Usage mode (progress window + `Esc` cancel on long scans) | `Alt+B` | Bulk Rename |
-| `Alt+=` | Dir Diff (mark differing/missing) | `Ctrl+\`` | Toggle Embedded PTY Terminal |
+| `Alt+=` | Dir Diff (mark differing/missing); two files side by side: `Ctrl+K` → Compare | `Ctrl+\`` | Toggle Embedded PTY Terminal |
 | `Alt+K` / `Alt+U` | Package Manager / User Menu | `Ctrl+P` | Toggle Live Preview (`F9`) |
 | `Alt+T` / `Alt+L` | Cycle Theme / Next interface language | `Ctrl+Z` | Undo last Trash / Hex byte |
 | `Alt+X` / `Alt+Z` | Drop Stack: add or remove files of any folder / show it (`F5` `F6` `F8` act on all of them) | `Alt+Shift+X` | Empty the Drop Stack |

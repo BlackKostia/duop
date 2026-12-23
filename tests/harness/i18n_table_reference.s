@@ -396,6 +396,15 @@ en_vw_follow_on: .asciz "FOLLOW"
 en_vw_follow_paused: .asciz "PAUSED"
 en_vw_follow_gone: .asciz "WAITING"
 en_vw_follow_no: .asciz "Only a regular file can be followed"
+en_pal_diff: .asciz "Compare: Files under Both Cursors"
+en_diff_title: .asciz "Compare Files"
+en_diff_hint: .asciz "N/P: Next/Previous   ←→: Scroll   Esc: Close"
+en_diff_count: .asciz "Difference "
+en_diff_same: .asciz "The files are identical"
+en_diff_binary: .asciz "Binary files differ, first at offset "
+en_diff_too_big: .asciz "Too large to compare: at most 64 MB and 1048576 lines"
+en_diff_too_far: .asciz "The files are too different to compare"
+en_diff_need: .asciz "Put the cursor on a file in each pane"
 
 .align 8
 .global lang_en_table
@@ -457,6 +466,9 @@ lang_en_table:
     .quad en_arc_edit_title_del, en_arc_edit_msg_del, en_arc_edit_title_ren, en_arc_edit_prm_ren, en_arc_edit_title_add, en_arc_edit_msg_add, en_arc_edit_done, en_arc_edit_kept, en_arc_edit_rofmt, en_arc_edit_nested, en_arc_edit_stale, en_arc_edit_damaged, en_arc_edit_unsup, en_arc_edit_exists, en_task_title_arcedit, en_arc_ready
     .quad en_fp_stack_badge, en_sb_stack_badge, en_stack_added, en_stack_removed, en_stack_empty, en_stack_full, en_stack_cleared, en_stack_only_files, en_stack_not_here, en_stack_gone, en_stack_no_base
     .quad en_vw_follow_on, en_vw_follow_paused, en_vw_follow_gone, en_vw_follow_no
+    .quad en_pal_diff, en_diff_title, en_diff_hint, en_diff_count
+    .quad en_diff_same, en_diff_binary, en_diff_too_big, en_diff_too_far
+    .quad en_diff_need
 .if (. - lang_en_table) != LangStrings._size
     .error "lang_en_table size does not match LangStrings._size"
 .endif

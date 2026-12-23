@@ -362,6 +362,15 @@ i18n_keys:
     LK vw_follow_paused, LangStrings.vw_follow_paused
     LK vw_follow_gone, LangStrings.vw_follow_gone
     LK vw_follow_no, LangStrings.vw_follow_no
+    LK pal_diff, LangStrings.pal_diff
+    LK diff_title, LangStrings.diff_title
+    LK diff_hint, LangStrings.diff_hint
+    LK diff_count, LangStrings.diff_count
+    LK diff_same, LangStrings.diff_same
+    LK diff_binary, LangStrings.diff_binary
+    LK diff_too_big, LangStrings.diff_too_big
+    LK diff_too_far, LangStrings.diff_too_far
+    LK diff_need, LangStrings.diff_need
     .short 0xFFFF
 .if lk_slots * 8 != LangStrings._size
     .error "i18n_keys: every LangStrings slot needs exactly one key"

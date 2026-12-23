@@ -3,7 +3,7 @@
 (tests/harness/fuzzy_dialog_reference.s): FuzzyDialog (Command Palette & Fuzzy Finder).
 
 FZ1 differential (x86_64):
-    - Mode 0 (Command Palette): 19 built-in commands + 2 pkg actions (payload 0x1000+i),
+    - Mode 0 (Command Palette): 20 built-in commands + 2 pkg actions (payload 0x1000+i),
       fuzzy filtering, insertion sort by descending score, scrolling past 14 visible rows,
       UP/DOWN, Backspace, ENTER/ESC, unhandled key delegation
     - Mode 1 (Fuzzy Finder): dir_fuzzy_collect on temp tree, filtering, empty match -> NULL,
@@ -61,7 +61,7 @@ def build(arch: str, t: Path, src_override: Path | None = None) -> Path:
 
 def build_script(tree: Path) -> str:
     return "\n".join([
-        # Mode 0: Command Palette (21 items: 19 built-in + 2 pkg)
+        # Mode 0: Command Palette (22 items: 20 built-in + 2 pkg)
         "N 0",
         "R",
         # Scroll down 16 times -> scroll advances past FUZ_VIS_ROWS (14) to 2, then back up to 0
@@ -97,7 +97,7 @@ def build_script(tree: Path) -> str:
 def test_differential(exe: Path, tree: Path) -> tuple[str, str]:
     s = build_script(tree).encode()
     out = H.diff_impls(exe, stdin=s).decode()
-    for needle in ("tot=21 mc=21", "scr=2", "sel=4096", "sel=4097",
+    for needle in ("tot=22 mc=22", "scr=2", "sel=4096", "sel=4097",
                    "q=zzz sel=0", "sel=src/main.c",
                    "call App_close_dialog 1 1", "call App_close_dialog 1 2"):
         assert needle in out, f"coverage missing: {needle}"

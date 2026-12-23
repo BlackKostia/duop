@@ -66,8 +66,9 @@ fuz_palette_cmds:                     # {action, LangStrings slot of the label}
     .quad ACT_REFRESH,   LangStrings.pal_refresh
     .quad ACT_USERMENU,  LangStrings.pal_usermenu
     .quad ACT_SHELL,     LangStrings.pal_shell
+    .quad ACT_DIFF_FILES, LangStrings.pal_diff
     .quad ACT_QUIT,      LangStrings.pal_quit
-.equ FUZ_CMD_CNT, 19
+.equ FUZ_CMD_CNT, 20
 
 fuz_prm:      .asciz "> "
 

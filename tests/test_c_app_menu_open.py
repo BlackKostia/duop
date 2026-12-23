@@ -85,7 +85,7 @@ def build_script(work: Path) -> str:
     return "\n".join([
         # app_menu
         "M 0",
-        *[f"M 1 {i}" for i in range(21)],
+        *[f"M 1 {i}" for i in (*range(20), 21)],
         "M 2 0 0 foo.txt echo:%f",         # NULL entry
         "M 2 1 0 foo.txt echo:%f",         # normal entry
         "M 2 1 1 longname.txt echo:%f",    # path_join overflow -> skip
@@ -197,6 +197,13 @@ def test_archive_first(exe: Path) -> None:
     print("[PASS] AM1b. double click / Enter in a pane: the archive layer gets the entry first, a handled archive opens no viewer")
 
 
+def test_compare(exe: Path) -> None:
+    """Action 20, "Compare: Files under Both Cursors", exists only in the C version"""
+    out = H.run_impl("x86_64", exe, "c", stdin=b"M 1 20\n").stdout.decode()
+    assert "call App_cmd_diff_files 1" in out, out
+    print("[PASS] AM1c. the Compare action reaches App_cmd_diff_files")
+
+
 def main() -> None:
     with H.workdir() as wd:
         t = Path(wd)
@@ -204,6 +211,7 @@ def main() -> None:
         exe = build("x86_64", t / "x86")
         out = test_differential(exe, t)
         test_archive_first(exe)
+        test_compare(exe)
         if H.available("aarch64"):
             exe_arm = build("aarch64", t / "arm64")
             r = H.run_impl("aarch64", exe_arm, "c", stdin=build_script(t / "w").encode())

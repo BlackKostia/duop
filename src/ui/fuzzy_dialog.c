@@ -25,15 +25,16 @@ typedef struct FuzMatch {
     uint64_t mask;
 } FuzMatch;
 
-static const struct { uint16_t act; uint16_t slot; } fuz_palette_cmds[19] = {
+static const struct { uint16_t act; uint16_t slot; } fuz_palette_cmds[] = {
     {ACT_THEME, LS_pal_theme},     {ACT_LANG, LS_pal_lang},       {ACT_PREVIEW, LS_pal_preview},
     {ACT_HIDDEN, LS_pal_hidden},   {ACT_HELP, LS_pal_help},       {ACT_RENAME, LS_pal_rename},
     {ACT_VIEW, LS_pal_view},       {ACT_EDIT, LS_pal_edit},       {ACT_COPY, LS_pal_copy},
     {ACT_MOVE, LS_pal_move},       {ACT_MKDIR, LS_pal_mkdir},     {ACT_DELETE, LS_pal_delete},
     {ACT_NEWFILE, LS_pal_newfile}, {ACT_FILTER, LS_pal_filter},   {ACT_GOTO, LS_pal_goto},
     {ACT_REFRESH, LS_pal_refresh}, {ACT_USERMENU, LS_pal_usermenu}, {ACT_SHELL, LS_pal_shell},
-    {ACT_QUIT, LS_pal_quit},
+    {ACT_DIFF_FILES, LS_pal_diff}, {ACT_QUIT, LS_pal_quit},
 };
+#define FUZ_PALETTE_CNT (sizeof fuz_palette_cmds / sizeof fuz_palette_cmds[0])
 
 static void FuzzyDialog_dtor(Object *self);
 static void FuzzyDialog_render(Widget *self, void *screen, void *theme);
@@ -77,12 +78,12 @@ static void fuz_populate_palette(FuzzyDialog *d, App *app)
 {
     const LangStrings *ls = i18n_get();
     FuzzyItem *items = (FuzzyItem *)(uintptr_t)d->items_ptr;
-    for (uint32_t i = 0; i < 19; i++) {
+    for (uint32_t i = 0; i < FUZ_PALETTE_CNT; i++) {
         items[i].path = ls->s[fuz_palette_cmds[i].slot];
         items[i].is_dir = 0;
         items[i].pad = (int32_t)fuz_palette_cmds[i].act;
     }
-    d->total_cnt = 19;
+    d->total_cnt = FUZ_PALETTE_CNT;
 
     (void)pkg_menu_refresh((char **)(uintptr_t)app->envp);
     int pc = pkg_menu_count();

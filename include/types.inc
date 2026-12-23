@@ -286,5 +286,14 @@ LangStrings.vw_follow_on:       .space 8
 LangStrings.vw_follow_paused:   .space 8
 LangStrings.vw_follow_gone:     .space 8
 LangStrings.vw_follow_no:       .space 8
+LangStrings.pal_diff:           .space 8
+LangStrings.diff_title:         .space 8
+LangStrings.diff_hint:          .space 8
+LangStrings.diff_count:         .space 8
+LangStrings.diff_same:          .space 8
+LangStrings.diff_binary:        .space 8
+LangStrings.diff_too_big:       .space 8
+LangStrings.diff_too_far:       .space 8
+LangStrings.diff_need:          .space 8
 LangStrings._size:
 .section .text

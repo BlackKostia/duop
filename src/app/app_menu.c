@@ -50,6 +50,7 @@ void App_dispatch_action(App *app, int act_id)
     case ACT_SHELL: App_cmd_shell(app); break;
     case ACT_REFRESH: App_reload_panes(app, nullptr); break;
     case ACT_USERMENU: App_cmd_usermenu(app); break;
+    case ACT_DIFF_FILES: App_cmd_diff_files(app); break;
     default: break;
     }
 }

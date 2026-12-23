@@ -86,6 +86,7 @@ STUB_CMD(App_cmd_start_filter)
 STUB_CMD(App_cmd_goto)
 STUB_CMD(App_cmd_newfile)
 STUB_CMD(App_cmd_shell)
+STUB_CMD(App_cmd_diff_files)      /* C only: the frozen asm has no such action */
 
 void App_sync_preview(App *app) { sc_put("call App_sync_preview "); sc_num(app != nullptr); sc_nl(); }
 

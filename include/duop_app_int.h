@@ -34,6 +34,9 @@ void App_open_viewer(App *app, const char *path);
 void App_view_as_done(App *app, ViewAsDialog *dlg);
 int App_cmd_view_mode(App *app);
 
+/* app_diff.c */
+void App_cmd_diff_files(App *app);                            /* the files under the cursors of the two panes, side by side */
+
 /* app_toggles.c / app_cmds.s / app_layout.s / app_task_tick.s */
 void App_layout(App *app);
 void App_task_confirm_quit(App *app);
