@@ -7,6 +7,7 @@
  * their path relative to root. */
 #include "duop_fs.h"
 #include "duop_pal.h"
+#include "duop_stack.h"
 #include "duop_string.h"
 
 #define SEARCH_MAX_DEPTH 16
@@ -109,7 +110,8 @@ static void ds_reset_model(DirModel *m, const char *root)
     DirModel_cancel_load(m);
     m->flt_valid = 0; m->is_loading = 0; m->load_aborted = 0; m->huge_mode = 0; m->is_unsorted = 0;
     m->stats_complete = 1;
-    m->virtual_mode = 1;
+    m->virtual_mode = DM_SEARCH;
+    m->dir_ino = 0;                                                    /* no stamp: the dir cache never keeps the hits as the folder's listing */
     m->count = m->raw_count = m->name_used = m->total_bytes = 0;
     m->dir_count = m->file_count = m->has_dotdot = 0;
     if (root[0] == '/' && !root[1]) return;

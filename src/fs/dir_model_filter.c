@@ -99,7 +99,7 @@ intptr_t DirModel_chdir(DirModel *m, const char *target)
     m->filter[0] = 0;
     int hit = dircache_fetch(m, &st);
     if (hit) {
-        if (m->virtual_mode == DM_STACK) m->virtual_mode = 0;
+        if (dm_is_list(m)) m->virtual_mode = 0;
         m->is_loading = m->load_aborted = m->flt_valid = 0;
         reset_entry_stats(m);
         if (hit != 1) {                                                  /* filter / view settings differ: re-filter and re-sort */

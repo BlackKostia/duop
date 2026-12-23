@@ -86,8 +86,62 @@ def test_recursive_name_search_and_jump() -> None:
     print("[PASS] S1. Recursive name mask (*.log), content grep (NEEDLE_42), virtual panel jump & EN/UA")
 
 
+def test_search_never_replaces_the_folder() -> None:
+    """The hits are not the listing of the folder: after a Ctrl+G away and back, or a reload, the folder itself is shown without the badge."""
+    with tempfile.TemporaryDirectory(prefix="duop_srch_") as tmp:
+        left, other = os.path.join(tmp, "left"), os.path.join(tmp, "other")
+        os.makedirs(os.path.join(left, "sub"))
+        os.makedirs(other)
+        for name in ("left/plain.txt", "left/sub/needle.txt", "other/there.txt"):
+            with open(os.path.join(tmp, name), "w") as f:
+                f.write("x")
+        sess = PtySession(BINARY, ["--lang", "en", left, tmp], extra_env={"HOME": tmp})
+
+        def search() -> None:
+            sess.send(b"\x06", wait=0.2)
+            wait_text(sess, "Recursive Search")
+            sess.send(b"needle\r", wait=0.3)
+            wait_text(sess, "sub/needle.txt")
+            wait_text(sess, "[Search]")
+            assert "plain.txt" not in sess.vt.full_text()
+
+        def folder(name: str) -> None:
+            wait_text(sess, name)
+            wait_for(sess, lambda: "[Search]" not in sess.vt.full_text() and "sub/needle.txt" not in sess.vt.full_text(), "the folder without hits or badge")
+
+        def go(path: str) -> None:
+            sess.send(b"\x07", wait=0.2)
+            sess.send(b"\x7f" * (len(tmp) + 8) + path.encode() + b"\r", wait=0.3)
+
+        try:
+            wait_text(sess, "plain.txt")
+            search()
+            go(other)
+            folder("there.txt")
+            go(left)
+            folder("plain.txt")
+            search()
+            sess.send(b"\x12", wait=0.3)                       # Ctrl+R
+            folder("plain.txt")
+            search()
+            sess.send(b"\x7f", wait=0.3)                       # Backspace
+            folder("plain.txt")
+            search()
+            go(other)                                          # from the dir cache this time
+            folder("there.txt")
+            sess.send(b"q", wait=0.1)
+            assert sess.wait_exit(2.0) == 0
+        finally:
+            try:
+                sess.wait_exit(0.5)
+            except Exception:
+                pass
+    print("[PASS] S2. search hits never pass for the folder: Ctrl+G away and back, Ctrl+R and Backspace show it without the badge")
+
+
 def main() -> None:
     test_recursive_name_search_and_jump()
+    test_search_never_replaces_the_folder()
     print("ALL SEARCH VIRTUAL PANEL TESTS PASSED.")
 
 

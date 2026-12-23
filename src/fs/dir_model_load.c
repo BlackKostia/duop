@@ -54,7 +54,7 @@ static void load_reset(DirModel *m)
     m->flt_valid = m->is_loading = m->load_aborted = m->huge_mode = m->is_unsorted = m->stats_complete = 0;
     m->count = m->raw_count = m->name_used = m->total_bytes = 0;
     m->dir_count = m->file_count = m->has_dotdot = 0;
-    if (m->virtual_mode == DM_STACK) m->virtual_mode = 0;              /* the folder itself again */
+    if (dm_is_list(m)) m->virtual_mode = 0;              /* the folder itself again */
 }
 
 static void load_add_parent(DirModel *m)

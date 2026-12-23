@@ -5,6 +5,7 @@
 #include "duop_fs.h"
 #include "duop_string.h"
 
+#define DM_SEARCH 1                                            /* DirModel.virtual_mode: the pane lists search hits (dir_search.c) */
 #define DM_STACK 4                                             /* DirModel.virtual_mode: the pane lists the Drop Stack */
 #define DROP_STACK_MAX 1024
 
@@ -19,6 +20,9 @@ void drop_stack_leaving(const char *path);                     /* a move or a de
 void drop_stack_settle(void);                                  /* drops the leaving entries whose files are gone */
 
 int drop_stack_populate(DirModel *m);                          /* m lists the stack, entries whose files are gone with mode 0: 0 or -ENOMEM (what fits is listed) */
+
+/* a listing of entries from several folders over the real folder m->path: any load of a folder ends it */
+static inline bool dm_is_list(const DirModel *m) { return m->virtual_mode == DM_SEARCH || m->virtual_mode == DM_STACK; }
 
 /* the full path of an entry into out (PATH_MAX): its length, or -ENAMETOOLONG */
 static inline int64_t entry_full_path(char *out, const DirModel *m, const FileEntry *e)
