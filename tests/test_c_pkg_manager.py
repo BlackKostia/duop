@@ -5,13 +5,15 @@ pkg_install_archive, pkg_remove, pkm_safe_name and pkm_safe_relpath.
 PM1 differential (x86_64), each implementation in its own identical tree (compared afterwards, the tree path masked): roots from
     DUOP_PKG_DIR / XDG_CONFIG_HOME / HOME; installs of .tar / .tar.gz / .tgz / .zip packages from paths and http(s) URLs (with the
     SHA-256 right, upper-case, wrong, absent), the manifest at any depth, unsafe / empty / missing names, hostile entry paths
-    ("../", absolute, "./", "a../b"), *.lang / *.layout activation, reinstalls; listings with max 0 / 1 / 3 / all; removals
+    ("../", "./", "a../b"), *.lang / *.layout activation, reinstalls; listings with max 0 / 1 / 3 / all; removals
     (activated files deleted, hostile files.list lines kept, unsafe names refused); name and relative-path checks
 PM2 defects of the asm, fixed:
     - without DUOP_PKG_DIR / XDG_CONFIG_HOME / HOME the root was "", so an install wrote and deleted ./manifest.ini and unpacked the
       package into the working directory; a root too long for "<root>/<name>" unpacked it there too (the C refuses both)
     - pkg_list read every manifest into the directory block it was still iterating: with long manifests later packages vanished
       or were misread (the C is checked against the expected set of 120 packages)
+    - an absolute member name ("/abs") was skipped; the archive engine drops the leading "/", so the file lands inside the package
+      (tests/test_c_pkg_unpack.py PU4; the packages of PM1 have none)
     - a download always got a ".tar.gz" temp name, so a .zip or .tar URL could never be installed; a failed download left its
       temp file behind
     - files.list and the hash list were capped at 8 KiB: a line was cut, the rest of the package's activations were orphaned on
@@ -30,27 +32,31 @@ import stat
 import subprocess
 import tarfile
 import zipfile
+import zlib
 from pathlib import Path
 
 import c_harness as H
+from pkg_srcs import PKG_ENGINE
 
 ROOT = H.ROOT
 SRC = "src/fs/pkg_manager.c"
 REF = "tests/harness/pkg_manager_reference.s"
-CORE = ["src/fs/pkg_archive.c", "src/fs/pkg_verify.c", "src/fs/archive_parse.c", "src/fs/inflate.c", "src/core/string.c",
+CORE = ["src/fs/pkg_archive.c", "src/fs/pkg_verify.c", *PKG_ENGINE, "src/core/string.c",
         "src/core/string_path.c", "src/core/utf8.c", "src/core/memory.c", "src/core/syscall.c", "src/core/try_rt.c", "src/core/mem_prims.c",
         "src/core/hash.c", "src/core/hash_file.c", "src/core/config.c", "src/core/tmpfile.c", "src/fs/file_ops_read.c", "src/fs/file_ops.c",
         "src/fs/file_ops_copy.c", "src/fs/file_ops_delete.c", "src/fs/file_ops_overwrite.c", "src/fs/task.c", "src/fs/task_conflict.c",
         "build/i18n_en.c"]
 
 
-def build(arch: str, t: Path, src: str = SRC) -> Path:
+def build(arch: str, t: Path, src: str = SRC, engine: str | None = None) -> Path:
+    """engine: another file in place of src/fs/pkg_unpack.c"""
     t.mkdir(parents=True, exist_ok=True)
     path = src if Path(src).is_absolute() else str(ROOT / src)
     inc = ["-I", str(ROOT / f"include/os/linux/{arch}"), "-I", str(ROOT / "include")]
     uring = t / "pal_uring.o"
     subprocess.run([*H.ARCHS[arch]["as_"], *inc, str(ROOT / f"src/os/linux/{arch}/pal_uring.s"), "-o", str(uring)], check=True, capture_output=True)
     extra = [uring]
+    ref_c = ["tests/harness/pkg_load_reference.c"] if arch == "x86_64" else []      # the archive loader the frozen asm calls
     if arch == "x86_64":
         o = t / "pkg_manager_ref.o"
         subprocess.run(["as", *inc, str(ROOT / REF), "-o", str(o)], check=True, capture_output=True)
@@ -59,7 +65,7 @@ def build(arch: str, t: Path, src: str = SRC) -> Path:
     stub = t / "stubs.c"
     stub.write_text('#include "duop_task.h"\n#include "duop_tui.h"\nconst LangStrings *i18n_get(void) { return &lang_en_table; }\n'
                     'int g_task_parent_pid; TaskShared *g_task_shm;\n')
-    return H.build(arch, t, ["tests/harness/pkg_manager_cli.c", str(stub), *CORE], extra,
+    return H.build(arch, t, ["tests/harness/pkg_manager_cli.c", str(stub), *(engine if engine and s == "src/fs/pkg_unpack.c" else s for s in CORE), *ref_c], extra,
                    cflags=["-I", str(ROOT / "tests/harness"), "-I", str(ROOT / "build"), f'-DPKM_SRC="{path}"'])
 
 
@@ -116,7 +122,7 @@ def archives(arc: Path) -> dict[str, str]:
     pk = {
         "alpha.tar.gz": tar_bytes([("manifest.ini", manifest("alpha")), ("bin/", None), ("bin/tool", b"#!/bin/sh\necho alpha\n"),
                                    ("uk.lang", b"k = v\n"), ("lang/de.lang", b"d = e\n"), ("en.layout", b"layout\n"),
-                                   ("./dot/x", b"dot"), ("../evil", b"evil"), ("/abs", b"abs"), ("a../b", b"ab"), ("deep/1/2/3/f", b"f"),
+                                   ("./dot/x", b"dot"), ("../evil", b"evil"), ("a../b", b"ab"), ("deep/1/2/3/f", b"f"),
                                    ("..", b"dd")], gz=True),
         "beta.zip": zip_bytes([("beta-2.0/manifest.ini", manifest("beta", "2.0", "theme")), ("beta-2.0/theme.ini", b"[c]\n" * 50),
                                ("fr.lang", b"f = r\n")]),
@@ -131,6 +137,7 @@ def archives(arc: Path) -> dict[str, str]:
         "dot.tar.gz": tar_bytes([("manifest.ini", manifest("."))], gz=True),
         "noname.tar.gz": tar_bytes([("manifest.ini", b"version=1\n")], gz=True),
         "big.tar.gz": tar_bytes([("manifest.ini", b"# " + b"c" * 5000 + b"\nname=late\n")], gz=True),
+        "badcrc.zip": zip_bytes([("manifest.ini", manifest("badcrc")), ("f", b"data" * 50)]).replace(zlib.crc32(b"data" * 50).to_bytes(4, "little"), b"\1\2\3\4"),
         "corrupt.tar.gz": b"\x1f\x8b\x08\x00" + b"\0" * 40,
         "many.tar": tar_bytes([("manifest.ini", manifest("many"))] + [(f"{'l' * 88}{i:02d}.lang", b"x") for i in range(80)]),
     }
@@ -303,13 +310,13 @@ MUTANTS = [
     ("list cap", "if (at + dl < PKG_LIST_CAP - 2) {", "if (at + dl < 8190) {"),
     ("parent dir", "    pkg_mkdir_p(buf);\n}", "}"),
     ("hashes", "        pkg_hashes_append(dst, lists + PKG_LIST_CAP, &lens[1]);\n", ""),
-    ("manifest any depth", "path_basename(ctx->entries[i].name)", "ctx->entries[i].name"),
-    ("manifest unlinked", "    (void)os_unlinkat(AT_FDCWD, tmp, 0);\n    if (r < 0)", "    if (r < 0)"),
+    ("manifest any depth", "path_basename(arc_item_name(&arc->idx, &arc->idx.items[i]))", "arc_item_name(&arc->idx, &arc->idx.items[i])"),
+    ("manifest unlinked", "    if (x) (void)os_unlinkat(AT_FDCWD, tmp, 0);\n", ""),
     ("unsafe name", "return pkm_safe_name(pe->name) ? 0 : -1;", "return pe->name[0] ? 0 : -1;"),
     ("sha file", "pkg_write_file(path, sha_hex, 64)", "pkg_write_file(path, sha_hex, 63)"),
-    ("sha compare", "!str_casecmp(sha, expected_sha256)", "!str_cmp(sha, expected_sha256)"),
-    ("zip suffix", 'case ARC_ZIP: return ".zip";', 'case ARC_ZIP: return ".tar.gz";'),
-    ("tmp unlink", "    if (dl) (void)os_unlinkat(AT_FDCWD, tmp, 0);\n", ""),
+    ("sha compare", "!str_casecmp(sha, expected)", "!str_cmp(sha, expected)"),
+    ("damaged member", "if (wanted && pkg_arc_check(arc) == 0)", "if (wanted)"),
+    ("tmp unlink", "    (void)os_unlinkat(AT_FDCWD, tmp, 0);                                /* a failed", "    /* a failed"),
     ("unlink layouts", "else if (str_starts_with(p, pkm_dir_lay)) p += sizeof pkm_dir_lay - 1;", ""),
     ("unlink slash", "return *p == '/' && pkm_safe_name(p + 1);", "return pkm_safe_name(p + 1);"),
     ("complete lines", "if (nl == end) break;", ""),
@@ -353,7 +360,7 @@ def c_reference(exe: Path, t: Path, arch: str = "x86_64") -> str:
     o += run(exe, "c", "I http://h/beta.zip -\nI http://h/fail.tar.gz -\nT\n", d, arch=arch)
     o += run(exe, "c", "R\n", d, {"DUOP_PKG_DIR": "/" + "r" * 4095}, arch)
     o += run(exe, "c", f"I {d}/arc/alpha.tar.gz -\nI {d}/arc/alpha2.tar.gz -\n", d, arch=arch)
-    o += run(exe, "c", f"I {d}/arc/many.tar -\n", d, arch=arch)
+    o += run(exe, "c", f"I {d}/arc/many.tar -\nI {d}/arc/badcrc.zip -\n", d, arch=arch)
     (d / "pkgs" / "longname-package-x" / "sha256").mkdir(parents=True)
     o += run(exe, "c", f"I {d}/arc/longname.tar.gz -\n", d, arch=arch)
     return o.replace(str(d), "<T>") + "\n".join(map(str, snapshot(d)))

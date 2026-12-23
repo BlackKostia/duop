@@ -7,7 +7,7 @@
 - **Structs (`.struct`)**: 16
 - **OOP Classes (`CLASS_BEGIN`)**: 25
 - **Vtable Contracts (`VTBL_*`)**: 3
-- **Exported `.global` Symbols**: 845
+- **Exported `.global` Symbols**: 842
 
 ## Structs (`include/*.inc`)
 
@@ -430,6 +430,8 @@
   - `arc_cpio_header` — `int arc_cpio_header(const uint8_t *h, uint64_t avail, CpioHdr *c)`
   - `arc_cpio_plausible` — `bool arc_cpio_plausible(const uint8_t *h, size_t n)`
 - **`src/fs/arc_detect.c`**
+  - `arc_is_archive` — `int arc_is_archive(const char *name)`
+  - `arc_unsupported_format` — `bool arc_unsupported_format(const char *name)`
   - `arc_detect_file` — `int arc_detect_file(const char *path)`
 - **`src/fs/arc_edit.c`**
   - `arc_edit` — `intptr_t arc_edit(const char *archive, const ArcEditOpts *o, ArcEditReport *r)`
@@ -519,12 +521,6 @@
   - `arc_unwrap_decode` — `intptr_t arc_unwrap_decode(const void *src, uint64_t len, uint64_t max_out, const CodecSink *sink, CodecResult *res)`
 - **`src/fs/arc_zip.c`**
   - `arc_zip_parse` — `int arc_zip_parse(ArcIndex *x, const uint8_t *data, uint64_t len, ArcParseInfo *info)`
-- **`src/fs/archive_parse.c`**
-  - `arc_is_archive` — `int arc_is_archive(const char *name)`
-  - `arc_unsupported_format` — `bool arc_unsupported_format(const char *name)`
-  - `arc_parse_tar` — `void arc_parse_tar(ArcCtx *ctx)`
-  - `arc_parse_zip` — `void arc_parse_zip(ArcCtx *ctx)`
-  - `arc_ungzip` — `void *arc_ungzip(const uint8_t *src, uint64_t len, uint64_t *out_len)`
 - **`src/fs/archive_vfs.c`**
   - `arc_vfs_file` — `const char *arc_vfs_file(const DirModel *m, bool *nested)`
   - `arc_populate` — `void arc_populate(DirModel *m)`
@@ -748,10 +744,6 @@
   - `pkg_write_file` — `int pkg_write_file(const char *path, const void *buf, uint64_t len)`
   - `pkg_ensure_exec` — `int pkg_ensure_exec(const char *path)`
   - `pkg_parse_manifest` — `void pkg_parse_manifest(const char *buf, int len, PkgEntry *out)`
-  - `pkg_free_archive` — `void pkg_free_archive(ArcCtx *ctx)`
-  - `pkg_load_archive_sha` — `ArcCtx *pkg_load_archive_sha(const char *path, char *out_sha_hex65)`
-  - `pkg_load_archive` — `ArcCtx *pkg_load_archive(const char *path)`
-  - `pkg_extract_entry_to` — `int pkg_extract_entry_to(ArcCtx *ctx, ArcEntry *ent, const char *dest_path)`
 - **`src/fs/pkg_cli.c`**
   - `pkg_cli_dispatch` — `int pkg_cli_dispatch(int argc, char **argv, char **envp)`
 - **`src/fs/pkg_fetch.c`**
@@ -778,6 +770,11 @@
   - `pkg_registry_find` — `int pkg_registry_find(char **envp, const char *name, PkgRegEntry *out)`
   - `pkg_registry_upgrade` — `int pkg_registry_upgrade(char **envp)`
   - `pkg_semver_cmp` — `int pkg_semver_cmp(const char *a, const char *b)`
+- **`src/fs/pkg_unpack.c`**
+  - `pkg_arc_open` — `int pkg_arc_open(PkgArc *a, const char *path, char *out_sha_hex65)`
+  - `pkg_arc_close` — `void pkg_arc_close(PkgArc *a)`
+  - `pkg_arc_check` — `int pkg_arc_check(const PkgArc *a)`
+  - `pkg_arc_extract` — `int pkg_arc_extract(const PkgArc *a, const ArcItem *it, const char *dest)`
 - **`src/fs/pkg_verify.c`**
   - `pkg_hashes_append` — `void pkg_hashes_append(const char *file_path, char *buf, uint64_t *len_ptr)`
   - `pkg_hashes_write` — `int pkg_hashes_write(const char *pkg_dir, const char *buf, uint64_t len)`

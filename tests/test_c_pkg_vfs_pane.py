@@ -23,6 +23,7 @@ import time
 from pathlib import Path
 
 import c_harness as H
+from pkg_srcs import PKG_ENGINE
 
 ROOT = H.ROOT
 SRC = "src/fs/pkg_vfs_pane.c"
@@ -30,7 +31,7 @@ REF = "tests/harness/pkg_vfs_pane_reference.s"
 MODS = ["src/fs/dir_model.c", "src/fs/dir_model_filter.c", "src/fs/dir_model_load.c", "src/fs/dir_model_stream.c", "src/fs/dir_model_stat.c",
         "src/fs/dir_model_select.c", "src/fs/dir_sort.c", "src/fs/dir_sort_radix.c", "src/fs/dir_cache.c", "src/fs/dir_search.c",
         "src/fs/dir_search_match.c", "src/fs/archive_vfs.c", "src/fs/arc_cache.c", "src/core/oop_rt.c"]
-CORE = ["src/fs/pkg_manager.c", "src/fs/pkg_archive.c", "src/fs/pkg_verify.c", "src/fs/archive_parse.c", "src/fs/inflate.c", "src/core/string.c",
+CORE = ["src/fs/pkg_manager.c", "src/fs/pkg_archive.c", "src/fs/pkg_verify.c", *PKG_ENGINE, "src/core/string.c",
         "src/core/string_path.c", "src/core/utf8.c", "src/core/memory.c", "src/core/syscall.c", "src/core/try_rt.c", "src/core/mem_prims.c",
         "src/core/hash.c", "src/core/hash_file.c", "src/core/config.c", "src/core/tmpfile.c", "src/fs/file_ops_read.c", "src/fs/file_ops.c",
         "src/fs/file_ops_copy.c", "src/fs/file_ops_delete.c", "src/fs/file_ops_overwrite.c", "src/fs/task.c", "src/fs/task_conflict.c",

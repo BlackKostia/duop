@@ -1,7 +1,6 @@
 /* include/duop_pkg.h - C view of the package-manager part of the filesystem layer (src/fs/pkg_*.c). */
 #pragma once
 #include "duop_fs.h"
-#include "duop_arc.h"
 
 #define PKG_FETCH_TIMEOUT_MS 60000   /* a download helper still running after this is killed */
 #define PKG_FETCH_POLL_MS 50         /* wake-up interval while waiting for the helper */
@@ -12,8 +11,8 @@
 int pkg_fetch_url(char **envp, const char *url, const char *dest_path);
 
 /* ---- file hashes of installed packages (pkg_verify.c) ---- */
-/* files.list and hashes.sha256 of a package: one line per archive entry at most, so a whole archive always fits */
-#define PKG_LIST_CAP ((uint64_t)ARC_MAX_ENTRIES * (PATH_MAX + 72))
+/* the size limit of files.list and hashes.sha256 of a package (about 100000 files); an install that would exceed it fails */
+#define PKG_LIST_CAP ((uint64_t)16 << 20)
 void pkg_hashes_append(const char *file_path, char *buf, uint64_t *len_ptr);   /* "<sha256> <path>\n" while it fits PKG_LIST_CAP */
 int pkg_hashes_write(const char *pkg_dir, const char *buf, uint64_t len);       /* <pkg_dir>/hashes.sha256: 0 / -1 */
 int pkg_verify(char **envp, const char *name);                 /* every recorded file unchanged, manifest included: 0, else -1 */
@@ -27,7 +26,7 @@ int pkg_registry_find(char **envp, const char *name, PkgRegEntry *out);   /* 0 /
 int pkg_registry_upgrade(char **envp);                         /* installed packages with a newer version reinstalled: 0 / -1 */
 int pkg_semver_cmp(const char *a, const char *b);              /* -1 / 0 / 1 over major.minor.patch */
 
-/* ---- still in assembly (pkg_manager.s, pkg_archive.s) ---- */
+/* ---- installing (pkg_manager.c, pkg_archive.c; the archive: pkg_unpack.c, duop_pkgarc.h) ---- */
 typedef struct PkgEntry { char name[64], version[32], kind[16], desc[112], rest[72]; } PkgEntry;   /* an installed package */
 _Static_assert(sizeof(PkgEntry) == 296, "PKG_ENTRY_SZ of the assembler");
 int pkg_list(char **envp, PkgEntry *out, int max);             /* installed packages */
@@ -42,10 +41,6 @@ int pkg_vfs_list_stdout(char **envp, const char *uri);          /* the entries o
 int pkg_write_file(const char *path, const void *buf, uint64_t len);   /* 0 / -1 */
 int pkg_ensure_exec(const char *path);                         /* a regular file (not a symlink), made 0755 if no x bit: 0 / -1 */
 void pkg_parse_manifest(const char *buf, int len, PkgEntry *out);   /* name / version / kind / description of "key = value" lines */
-ArcCtx *pkg_load_archive(const char *path);                    /* read (<= ARC_MAX_FILE) and indexed, or NULL */
-ArcCtx *pkg_load_archive_sha(const char *path, char *out_sha_hex65);   /* the same, with the SHA-256 of the bytes read */
-void pkg_free_archive(ArcCtx *ctx);
-int pkg_extract_entry_to(ArcCtx *ctx, ArcEntry *ent, const char *dest_path);   /* 0 / -1 */
 
 /* a declarative action of a package manifest (layout of the assembler's PKGA_*: 576 bytes) */
 typedef struct PkgAction {

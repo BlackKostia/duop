@@ -112,7 +112,33 @@ static bool ends_ci(const char *s, const char *sfx)
     return n >= k && !str_casecmp(s + n - k, sfx);
 }
 
-/* the type the name says: arc_is_archive and the Zstandard names (kept out of arc_is_archive: the package manager does not read them) */
+/* files that are zips under another name (office documents, packages, e-books, ...) */
+static const char *const zip_based[] = {".docx", ".xlsx", ".pptx", ".docm", ".xlsm", ".odt", ".ods", ".odp", ".odg", ".epub", ".jar", ".war", ".ear",
+                                        ".apk", ".aab", ".aar", ".whl", ".egg", ".xpi", ".crx", ".nupkg", ".vsix", ".cbz"};
+/* formats that are known by name but not implemented */
+static const char *const not_yet[] = {".7z", ".rar", ".lz4", ".lz", ".cab"};
+
+static bool arc_in_list(const char *name, const char *const *list, size_t count)
+{
+    for (size_t i = 0; i < count; i++)
+        if (ends_ci(name, list[i])) return true;
+    return false;
+}
+
+int arc_is_archive(const char *name)
+{
+    if (ends_ci(name, ".tar.gz") || ends_ci(name, ".tgz")) return ARC_TGZ;
+    if (ends_ci(name, ".tar")) return ARC_TAR;
+    if (ends_ci(name, ".zip") || arc_in_list(name, zip_based, sizeof zip_based / sizeof zip_based[0])) return ARC_ZIP;
+    return 0;
+}
+
+bool arc_unsupported_format(const char *name)
+{
+    return !arc_is_archive(name) && arc_in_list(name, not_yet, sizeof not_yet / sizeof not_yet[0]);
+}
+
+/* the type the name says: the kinds of arc_is_archive and every other extension */
 static int ext_type(const char *path)
 {
     int t = arc_is_archive(path);

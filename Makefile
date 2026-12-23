@@ -199,9 +199,9 @@ C_SRCS := \
 	src/fs/task_conflict.c \
 	src/fs/pkg_verify.c \
 	src/fs/pkg_registry.c \
-	src/fs/archive_parse.c \
 	src/fs/archive_vfs.c \
 	src/fs/pkg_archive.c \
+	src/fs/pkg_unpack.c \
 	src/fs/pkg_manager.c \
 	src/fs/pkg_cli.c \
 	src/fs/pkg_actions.c \
@@ -532,8 +532,8 @@ test-serial: $(TARGET)
 	python3 tests/test_c_task_conflict.py
 	python3 tests/test_c_pkg_verify.py
 	python3 tests/test_c_pkg_registry.py
-	python3 tests/test_c_archive.py
 	python3 tests/test_c_pkg_archive.py
+	python3 tests/test_c_pkg_unpack.py
 	python3 tests/test_c_pkg_manager.py
 	python3 tests/test_c_pkg_cli.py
 	python3 tests/test_c_pkg_actions.py

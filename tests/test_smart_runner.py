@@ -27,7 +27,7 @@ def test_pkg_change_selects_only_pkg_suites() -> None:
     assert not full
     assert tests == [
         "tests/test_c_stack_align.py",
-        "tests/test_c_pkg_manager.py",
+        "tests/test_c_pkg_manager.py", "tests/test_c_pkg_unpack.py",
         "tests/test_pkg_manager.py",
         "tests/test_pkg_extensions.py",
         "tests/test_pkg_improvements.py",

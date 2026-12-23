@@ -20,7 +20,7 @@ int pkg_fetch_url(char **envp, const char *url, const char *dest)
     size_t got = 0;
     bool fail = false;
     for (const char *p = url; *p; p++) if (str_starts_with(p, "fail")) fail = true;
-    sc_put("  fetch "); sc_esc(url); sc_put(" -> "); sc_esc(path_basename(dest) + str_len(path_basename(dest)) - 4); sc_put("\n");
+    sc_put("  fetch "); sc_esc(url); sc_put("\n");
     if (fail) return pkg_write_file(dest, "partial", 7) == 0 ? -1 : -1;
     if (!dir || path_join(src, dir, path_basename(url), PATH_MAX) < 0 || fs_read_file_head(src, g_fbuf, sizeof g_fbuf, &got) < 0) return -1;
     return pkg_write_file(dest, g_fbuf, got);

@@ -1,42 +1,54 @@
-/* src/fs/archive_parse.c - the index of a .tar / .tar.gz / .zip held in memory (freestanding C23; replaces the parsers of
- * archive_vfs.s and archive_extract.s, kept as tests/harness/archive_vfs_reference.s and archive_extract_reference.s).
- *
- * The input is untrusted: every offset and length is compared as "is it inside the remaining buffer" without forming sums that
- * could wrap (a ZIP64 directory may claim any 64-bit offset). Entries keep their sizes clamped to the data present. */
+/* Frozen reference oracle: the 4 MiB / 1024-member package loader (src/fs/archive_parse.c and the archive half of src/fs/pkg_archive.c up to
+ * v2.33.0) that src/fs/pkg_unpack.c replaced. The frozen asm package manager and package archive still call it. */
+#include "duop_pkg.h"
 #include "duop_arc.h"
+#include "duop_hash.h"
 #include "duop_inflate.h"
+#include "duop_pal.h"
 #include "duop_string.h"
+#include "duop_sys.h"
 
-static bool arc_ends_ci(const char *s, size_t len, const char *sfx, size_t sfx_len)
-{
-    return len >= sfx_len && !str_casecmp(s + len - sfx_len, sfx);
-}
+#define ARC_MAX_FILE 4194304
+#define ARC_MAX_ENTRIES 1024
+#define ARC_MAX_UNCOMP 67108864
 
-/* files that are zips under another name (office documents, packages, e-books, ...) */
-static const char *const zip_based[] = {".docx", ".xlsx", ".pptx", ".docm", ".xlsm", ".odt", ".ods", ".odp", ".odg", ".epub", ".jar", ".war", ".ear",
-                                        ".apk", ".aab", ".aar", ".whl", ".egg", ".xpi", ".crx", ".nupkg", ".vsix", ".cbz"};
-/* formats that are known but not implemented yet (xz / bzip2 / zstd / 7z / rar ...) */
-static const char *const not_yet[] = {".7z", ".rar", ".lz4", ".lz", ".cab"};
+typedef struct ArcEntry {            /* 288 bytes */
+    char name[256];
+    uint64_t off;                    /* tar: data offset; zip: local header offset */
+    uint64_t size;                   /* uncompressed */
+    uint64_t comp_size;
+    uint32_t method;                 /* 0 stored, 8 deflate */
+    uint32_t is_dir;
+} ArcEntry;
+_Static_assert(sizeof(ArcEntry) == 288, "AENT_SIZE of the assembler");
 
-static bool arc_in_list(const char *name, size_t n, const char *const *list, size_t count)
-{
-    for (size_t i = 0; i < count; i++)
-        if (arc_ends_ci(name, n, list[i], str_len(list[i]))) return true;
-    return false;
-}
+typedef struct ArcCtx {
+    uint32_t type;                   /* ARC_TAR / ARC_TGZ / ARC_ZIP */
+    uint32_t count;
+    uint8_t *raw;                    /* the archive (a .tar.gz already gunzipped) */
+    uint64_t raw_len;
+    ArcEntry *entries;               /* ARC_MAX_ENTRIES slots */
+    char sub[PATH_MAX];              /* the folder shown inside the archive ("" or "a/b/") */
+    char orig[PATH_MAX];             /* the real directory the archive was entered from */
+    char file[PATH_MAX];             /* the archive file */
+} ArcCtx;
+_Static_assert(sizeof(ArcCtx) == 32 + 3 * PATH_MAX, "ACTX_SIZE of the assembler");
 
-int arc_is_archive(const char *name)
+int arc_is_archive(const char *name);
+void arc_parse_tar(ArcCtx *ctx);
+void arc_parse_zip(ArcCtx *ctx);
+void *arc_ungzip(const uint8_t *src, uint64_t len, uint64_t *out_len);
+void pkg_free_archive(ArcCtx *ctx);
+ArcCtx *pkg_load_archive_sha(const char *path, char *out_sha_hex65);
+ArcCtx *pkg_load_archive(const char *path);
+int pkg_extract_entry_to(ArcCtx *ctx, ArcEntry *ent, const char *dest_path);
+
+/* only for the harnesses without src/fs/arc_detect.c */
+__attribute__((weak)) int arc_is_archive(const char *name)
 {
     size_t n = str_len(name);
-    if (arc_ends_ci(name, n, ".tar.gz", 7) || arc_ends_ci(name, n, ".tgz", 4)) return ARC_TGZ;
-    if (arc_ends_ci(name, n, ".tar", 4)) return ARC_TAR;
-    if (arc_ends_ci(name, n, ".zip", 4) || arc_in_list(name, n, zip_based, sizeof zip_based / sizeof zip_based[0])) return ARC_ZIP;
-    return 0;
-}
-
-bool arc_unsupported_format(const char *name)
-{
-    return !arc_is_archive(name) && arc_in_list(name, str_len(name), not_yet, sizeof not_yet / sizeof not_yet[0]);
+    if (n >= 4 && !str_casecmp(name + n - 4, ".zip")) return ARC_ZIP;
+    return n >= 4 && !str_casecmp(name + n - 4, ".tar") ? ARC_TAR : ARC_TGZ;
 }
 
 /* tar numbers: octal digits, blanks skipped, ended by NUL or anything else */
@@ -178,4 +190,83 @@ void *arc_ungzip(const uint8_t *src, uint64_t len, uint64_t *out_len)
     }
     *out_len = (uint64_t)r;
     return dst;
+}
+
+void pkg_free_archive(ArcCtx *ctx)
+{
+    if (!ctx) return;
+    mem_free(ctx->raw);
+    mem_free(ctx->entries);
+    mem_free(ctx);
+}
+
+/* the archive at path, indexed; out_sha_hex65 (may be NULL) gets the SHA-256 of the bytes read. NULL when unreadable or OOM. */
+ArcCtx *pkg_load_archive_sha(const char *path, char *out_sha_hex65)
+{
+    int type = arc_is_archive(path);
+    if (!type) return nullptr;
+    ArcCtx *ctx = mem_alloc(sizeof *ctx);
+    if (!ctx) return nullptr;
+    mem_zero(ctx, sizeof *ctx);
+    ctx->type = (uint32_t)type;
+    ctx->entries = mem_alloc(ARC_MAX_ENTRIES * sizeof(ArcEntry));
+    ctx->raw = mem_alloc(ARC_MAX_FILE);
+    size_t got = 0;
+    if (!ctx->entries || !ctx->raw || fs_read_file_head(path, ctx->raw, ARC_MAX_FILE, &got) < 0) goto fail;
+    ctx->raw_len = got;
+    if (out_sha_hex65) {
+        ShaCtx sha;
+        sha256_init(&sha);
+        sha256_update(&sha, ctx->raw, ctx->raw_len);
+        sha256_final_hex(&sha, out_sha_hex65);
+    }
+    if (type == ARC_TGZ) {
+        uint64_t n = 0;
+        uint8_t *plain = arc_ungzip(ctx->raw, ctx->raw_len, &n);
+        if (!plain) goto fail;
+        mem_free(ctx->raw);
+        ctx->raw = plain;
+        ctx->raw_len = n;
+    }
+    if (type == ARC_ZIP) arc_parse_zip(ctx);
+    else arc_parse_tar(ctx);
+    return ctx;
+fail:
+    pkg_free_archive(ctx);
+    return nullptr;
+}
+
+ArcCtx *pkg_load_archive(const char *path)
+{
+    return pkg_load_archive_sha(path, nullptr);
+}
+
+/* entry ent of ctx written to dest_path (stored, deflated or tar data): 0 / -1 */
+int pkg_extract_entry_to(ArcCtx *ctx, ArcEntry *ent, const char *dest_path)
+{
+    uint64_t avail = ctx->raw_len;
+    if (ent->off > avail) return -1;
+    const uint8_t *p = ctx->raw + ent->off;
+    avail -= ent->off;
+    uint64_t comp = avail;
+    if (ctx->type == ARC_ZIP) {
+        if (avail < 30) return -1;
+        uint64_t hdr = 30 + (uint64_t)load_le16(p + 26) + load_le16(p + 28);
+        if (avail < hdr) return -1;
+        p += hdr;
+        avail -= hdr;
+        comp = ent->comp_size < avail ? ent->comp_size : avail;
+    }
+    if (ent->method == 8) {
+        if (ent->size > ARC_MAX_UNCOMP) return -1;
+        uint8_t *out = mem_alloc(ent->size ? ent->size : 1);
+        if (!out) return -1;
+        int64_t n = inflate_raw(p, comp, out, ent->size);
+        int r = n < 0 ? -1 : pkg_write_file(dest_path, out, (uint64_t)n);
+        mem_free(out);
+        return r;
+    }
+    if (ent->method) return -1;
+    uint64_t len = ent->size < comp ? ent->size : comp;
+    return pkg_write_file(dest_path, p, len < avail ? len : avail);
 }

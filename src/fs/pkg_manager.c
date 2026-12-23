@@ -6,6 +6,7 @@
  * *.layout files copied to <root>/../lang and <root>/../layouts, removed again with the package or before a reinstall). Every path that does not fit
  * fails the operation: nothing is written to a truncated or empty path. */
 #include "duop_pkg.h"
+#include "duop_pkgarc.h"
 #include "duop_config.h"
 #include "duop_pal.h"
 #include "duop_string.h"
@@ -124,30 +125,37 @@ __attribute__((noinline)) static void pkm_ensure_parent(const char *path)   /* o
     pkg_mkdir_p(buf);
 }
 
-/* every safe file entry into pkg_dir; its hash and (for *.lang / *.layout) its activation recorded. lens: files.list, hashes. */
-static void pkm_extract_all(ArcCtx *ctx, const char *pkg_dir, const char *root, char *lists, uint64_t lens[2], char *dst)
+/* every safe file member into pkg_dir; its hash and (for *.lang / *.layout) its activation recorded: 0, or -1 when a file cannot be written or
+ * recorded (an unrecorded file could be neither verified nor removed). lens: files.list, hashes. */
+static int pkm_extract_all(const PkgArc *arc, const char *pkg_dir, const char *root, char *lists, uint64_t lens[2], char *dst)
 {
-    for (uint32_t i = 0; i < ctx->count; i++) {
-        ArcEntry *e = &ctx->entries[i];
-        const char *rel = e->is_dir ? nullptr : pkm_safe_relpath(e->name);
+    for (uint32_t i = 0; i < arc->idx.count; i++) {
+        const ArcItem *it = &arc->idx.items[i];
+        const char *rel = it->flags & ARC_F_DIR ? nullptr : pkm_safe_relpath(arc_item_name(&arc->idx, it));
         if (!rel || path_join(dst, pkg_dir, rel, PATH_MAX) < 0) continue;
         pkm_ensure_parent(dst);
-        if (pkg_extract_entry_to(ctx, e, dst) != 0) continue;
+        int r = pkg_arc_extract(arc, it, dst);
+        if (r < 0) return -1;
+        if (r == 0) continue;
+        uint64_t before = lens[1];
         pkg_hashes_append(dst, lists + PKG_LIST_CAP, &lens[1]);
+        if (lens[1] == before) return -1;
         pkm_activate_file(root, dst, path_basename(rel), lists, &lens[0]);
     }
+    return 0;
 }
 
-/* the manifest entry (any depth) extracted, read and removed again: 0 with *pe filled, or -1 */
-static int pkm_read_manifest(ArcCtx *ctx, const char *root, char *tmp, char *man, PkgEntry *pe)
+/* the manifest member (any depth) extracted, read and removed again: 0 with *pe filled, or -1 */
+static int pkm_read_manifest(const PkgArc *arc, const char *root, char *tmp, char *man, PkgEntry *pe)
 {
-    ArcEntry *mf = nullptr;
-    for (uint32_t i = 0; i < ctx->count && !mf; i++)
-        if (!str_cmp(path_basename(ctx->entries[i].name), pkm_manifest)) mf = &ctx->entries[i];
+    const ArcItem *mf = nullptr;
+    for (uint32_t i = 0; i < arc->idx.count && !mf; i++)
+        if (!str_cmp(path_basename(arc_item_name(&arc->idx, &arc->idx.items[i])), pkm_manifest)) mf = &arc->idx.items[i];
     size_t got;
-    if (!mf || path_join(tmp, root, pkm_manifest, PATH_MAX) < 0 || pkg_extract_entry_to(ctx, mf, tmp) != 0) return -1;
-    intptr_t r = fs_read_file_head(tmp, man, PKM_MANIFEST_MAX, &got);
-    (void)os_unlinkat(AT_FDCWD, tmp, 0);
+    if (!mf || path_join(tmp, root, pkm_manifest, PATH_MAX) < 0) return -1;
+    int x = pkg_arc_extract(arc, mf, tmp);
+    intptr_t r = x > 0 ? fs_read_file_head(tmp, man, PKM_MANIFEST_MAX, &got) : -1;
+    if (x) (void)os_unlinkat(AT_FDCWD, tmp, 0);
     if (r < 0) return -1;
     pkg_parse_manifest(man, (int)got, pe);
     return pkm_safe_name(pe->name) ? 0 : -1;
@@ -179,8 +187,8 @@ static void pkm_unlink_listed(const char *root, const char *dir, char *path, cha
     }
 }
 
-/* the package of ctx installed: files, sha256, files.list and hashes.sha256 written; 0, or -1 when any of them failed */
-static int pkm_install_from_ctx(char **envp, ArcCtx *ctx, const char *sha_hex)
+/* the package of arc installed: files, sha256, files.list and hashes.sha256 written; 0, or -1 when any of them failed */
+static int pkm_install_from(char **envp, const PkgArc *arc, const char *sha_hex)
 {
     char *mem = mem_alloc(4 * PATH_MAX + PKM_MANIFEST_MAX + 2 * PKG_LIST_CAP);
     if (!mem) return -1;
@@ -191,13 +199,12 @@ static int pkm_install_from_ctx(char **envp, ArcCtx *ctx, const char *sha_hex)
     pkg_get_root(envp, root, PATH_MAX);
     if (!root[0]) goto out;                                             /* never a package relative to the working directory */
     pkg_mkdir_p(root);
-    if (pkm_read_manifest(ctx, root, path, man, &pe) < 0 || path_join(dir, root, pe.name, PATH_MAX) < 0) goto out;
+    if (pkm_read_manifest(arc, root, path, man, &pe) < 0 || path_join(dir, root, pe.name, PATH_MAX) < 0) goto out;
     pkm_unlink_listed(root, dir, path, lists);                         /* a reinstall: the old version's activations go first */
     pkg_mkdir_p(dir);
     lists[0] = 0;
     uint64_t lens[2] = {0, 0};
-    pkm_extract_all(ctx, dir, root, lists, lens, dst);
-    r = 0;
+    r = pkm_extract_all(arc, dir, root, lists, lens, dst);             /* the records are written even then: what is there can be removed */
     if (path_join(path, dir, "sha256", PATH_MAX) < 0 || pkg_write_file(path, sha_hex, 64) != 0) r = -1;
     if (path_join(path, dir, "files.list", PATH_MAX) < 0 || pkg_write_file(path, lists, lens[0]) != 0) r = -1;
     if (pkg_hashes_write(dir, lists + PKG_LIST_CAP, lens[1]) != 0) r = -1;
@@ -206,32 +213,29 @@ out:
     return r;
 }
 
-/* the temp-file suffix of a download, so that its type is the one the URL names */
-static const char *pkm_dl_suffix(const char *url)
+/* the archive file at path, its SHA-256 equal to expected (when given), installed: 0 / -1. A package damaged anywhere installs nothing. */
+static int pkm_install_file(char **envp, const char *path, const char *expected)
 {
-    switch (arc_is_archive(url)) {
-    case ARC_TAR: return ".tar";
-    case ARC_ZIP: return ".zip";
-    default: return ".tar.gz";
+    PkgArc *arc = mem_alloc(sizeof *arc);
+    if (!arc) return -1;
+    char sha[80];
+    int r = -1;
+    if (pkg_arc_open(arc, path, sha) == 0) {
+        bool wanted = !expected || !expected[0] || !str_casecmp(sha, expected);
+        if (wanted && pkg_arc_check(arc) == 0) r = pkm_install_from(envp, arc, sha);
+        pkg_arc_close(arc);
     }
+    mem_free(arc);
+    return r;
 }
 
 int pkg_install_archive(char **envp, const char *path_or_url, const char *expected_sha256)
 {
-    char tmp[PATH_MAX], sha[80];
-    bool dl = str_starts_with(path_or_url, "http://") || str_starts_with(path_or_url, "https://");
-    int r = -1;
-    if (dl) {
-        if (tmp_make_path("pkg_dl", pkm_dl_suffix(path_or_url), tmp, PATH_MAX) < 0) return -1;
-        if (pkg_fetch_url(envp, path_or_url, tmp) != 0) goto clean;      /* a failed download leaves no temp file either */
-        path_or_url = tmp;
-    }
-    ArcCtx *ctx = pkg_load_archive_sha(path_or_url, sha);
-    if (!ctx) goto clean;
-    if (!expected_sha256 || !expected_sha256[0] || !str_casecmp(sha, expected_sha256)) r = pkm_install_from_ctx(envp, ctx, sha);
-    pkg_free_archive(ctx);
-clean:
-    if (dl) (void)os_unlinkat(AT_FDCWD, tmp, 0);
+    if (!str_starts_with(path_or_url, "http://") && !str_starts_with(path_or_url, "https://")) return pkm_install_file(envp, path_or_url, expected_sha256);
+    char tmp[PATH_MAX];
+    if (tmp_make_path("pkg_dl", ".tmp", tmp, PATH_MAX) < 0) return -1;
+    int r = pkg_fetch_url(envp, path_or_url, tmp) == 0 ? pkm_install_file(envp, tmp, expected_sha256) : -1;
+    (void)os_unlinkat(AT_FDCWD, tmp, 0);                                /* a failed download leaves no temp file either */
     return r;
 }
 

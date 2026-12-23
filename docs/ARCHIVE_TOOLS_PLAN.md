@@ -24,7 +24,7 @@
 | PAL | немає `futimens/utimensat`, `fchmod`(fd), `statfs`, `pwrite`, `geteuid`, `fallocate` ([duop_abi.h](../include/duop_abi.h)) |
 | Борг документації | [ARCHIVE_TOOLS_PLAN.md](ARCHIVE_TOOLS_PLAN.md) і §1.1 [DEVELOPMENT_PLAN](DEVELOPMENT_PLAN_2026-11-17.md) описують `.s`-модулі та `Alt+P`; ROADMAP §4.1 — невиконані чекбокси |
 
-Спільні залежності: [pkg_archive.c](../src/fs/pkg_archive.c) (пакетний менеджер) і [dir_search.c](../src/fs/dir_search.c) (`ds_append_entry`) використовують `archive_parse.c`/`ArcEntry` — не ламати (compat-обгортка до фази 5). Існуючі тести: `test_c_archive.py` (диференційний vs frozen asm), `test_archive_vfs.py`, `test_archive_hardening.py`, `test_c_pkg_archive.py`.
+Спільні залежності: [pkg_archive.c](../src/fs/pkg_archive.c) (пакетний менеджер) і [dir_search.c](../src/fs/dir_search.c) (`ds_append_entry`) використовують `archive_parse.c`/`ArcEntry` (до `v2.33.1`; тепер — `pkg_unpack.c` на новому рушії). Існуючі тести: `test_c_archive.py` (диференційний vs frozen asm), `test_archive_vfs.py`, `test_archive_hardening.py`, `test_c_pkg_archive.py`.
 
 ## Цільова архітектура (усе freestanding C23, шар `src/fs/`, ≤500 рядків/файл, ≤16 експортів, функція ≤80 рядків, кадр ≤4608 Б)
 
@@ -39,7 +39,7 @@
 | `src/fs/bzip2_dec.c` | BWT/MTF/Huffman, block CRC, multi-stream |
 | `src/fs/xz_dec.c`, `lzma_dec.c` | xz-контейнер (CRC32/CRC64/SHA-256 check), LZMA2, BCJ-x86/ARM64/Delta; ліміт словника → зрозуміла помилка |
 | `src/fs/zstd_dec.c`, `zstd_fse.c`, `zstd_huf.c` | кадри, FSE/Huffman, sequences, XXH64 (додати в [hash.c](../src/core/hash.c)), skippable frames, `windowLog ≤ 27` |
-| `src/fs/arc_tar.c`, `arc_zip.c` | парсери замість [archive_parse.c](../src/fs/archive_parse.c) (залишається тонкою compat-обгорткою) |
+| `src/fs/arc_tar.c`, `arc_zip.c` | парсери замість `archive_parse.c` (вилучено у `v2.33.1`) |
 | `src/fs/arc_index.c` | динамічний `mem_realloc` (перевірка OOM, стан не мутується до успіху), арена імен, **відсортований індекс** → листинг теки за `O(k log n)` |
 | `src/fs/arc_path.c` | `arc_sanitize_relpath`, безпечний FD-relative walk (`openat O_NOFOLLOW\|O_DIRECTORY`) |
 | `src/fs/archive_unpack.c`, `arc_unpack_meta.c` | розпаковування в `TaskWorker` (`TASK_OP_UNPACK`), метадані, конфлікти |

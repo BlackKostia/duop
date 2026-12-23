@@ -92,7 +92,7 @@ def tree(root: Path) -> tuple[Path, list[str]]:
     return root, files
 
 
-CAP = 1024 * (4096 + 72)                                                  # PKG_LIST_CAP: ARC_MAX_ENTRIES lines of PATH_MAX + 72
+CAP = 16 << 20                                                           # PKG_LIST_CAP
 
 
 def scripts(root: Path, files: list[str], fixed: bool = False) -> str:

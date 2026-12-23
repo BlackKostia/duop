@@ -1,31 +1,19 @@
 /* Freestanding harness: the frozen asm package-archive helpers (pkg_archive_reference.s, x86_64, ref_ prefix) or src/fs/pkg_archive.c
- * (compiled into this unit, path in PKA_SRC), over the real archive parsers. Paths are relative to the working directory, so the
+ * (compiled into this unit, path in PKA_SRC). Paths are relative to the working directory, so the
  * Python test runs each implementation in its own identical tree. argv[1] = ref | c. Script on stdin:
  *   M <path>            pkg_mkdir_p                 W <path> <len>   pkg_write_file of <len> pattern bytes
  *   X <path>            pkg_ensure_exec, then the mode
- *   F <file> [len]      pkg_parse_manifest of the file (or its first <len> bytes; negative allowed) between two canaries
- *   A <archive> <s|-> <oom>  pkg_load_archive(_sha) with the <oom>-th allocation failing (0: none), under the fault guard; then
- *                       every entry extracted to x<i> (result, length, hash) and freed */
+ *   F <file> [len]      pkg_parse_manifest of the file (or its first <len> bytes; negative allowed) between two canaries */
 #include "script_cli.h"
 #include "duop_pkg.h"
-#include "duop_arc.h"
 #include "duop_pal.h"
 
-static int g_alloc_n, g_alloc_fail;
-void *fake_mem_alloc(size_t n);
-void *fake_mem_alloc(size_t n) { return ++g_alloc_n == g_alloc_fail ? nullptr : mem_alloc(n); }
-
-#define mem_alloc fake_mem_alloc
 #include PKA_SRC
-#undef mem_alloc
 
 #ifdef __x86_64__
 extern void ref_pkg_mkdir_p(const char *);
 extern int ref_pkg_write_file(const char *, const void *, uint64_t), ref_pkg_ensure_exec(const char *);
 extern void ref_pkg_parse_manifest(const char *, int, PkgEntry *);
-extern ArcCtx *ref_pkg_load_archive(const char *), *ref_pkg_load_archive_sha(const char *, char *);
-extern void ref_pkg_free_archive(ArcCtx *);
-extern int ref_pkg_extract_entry_to(ArcCtx *, ArcEntry *, const char *);
 #define CALL(f, ...) (g_ref ? ref_##f(__VA_ARGS__) : f(__VA_ARGS__))
 #define CALLV(f, ...) do { if (g_ref) ref_##f(__VA_ARGS__); else f(__VA_ARGS__); } while (0)
 #else
@@ -56,13 +44,6 @@ static int64_t num(const char *s)
     return sign * v;
 }
 
-static uint64_t fnv(const uint8_t *p, size_t n)
-{
-    uint64_t h = 1469598103934665603ull;
-    for (size_t i = 0; i < n; i++) h = (h ^ p[i]) * 1099511628211ull;
-    return h;
-}
-
 static void cmd_manifest(char **f, int n)
 {
     size_t got = 0;
@@ -75,39 +56,6 @@ static void cmd_manifest(char **f, int n)
     for (size_t i = 0; i < 512; i++) bad += (g_man.pre[i] != 0xA5) + (g_man.post[i] != 0xA5);
     for (size_t i = 0; i < sizeof g_man.e.rest; i++) bad += g_man.e.rest[i] != 0;
     sc_put(" canary="); sc_num(bad);
-}
-
-static void cmd_archive(char **f)
-{
-    char sha[80];
-    mem_zero(sha, sizeof sha);
-    bool with_sha = f[2][0] == 's';
-    g_alloc_n = 0;
-    g_alloc_fail = (int)num(f[3]);
-    ArcCtx *volatile ctx = nullptr;
-    TryFrame tf;
-    if (os_try_begin(&tf) == 0) {
-        ctx = with_sha ? CALL(pkg_load_archive_sha, f[1], sha) : CALL(pkg_load_archive, f[1]);
-        os_try_end(&tf);
-    } else {
-        sc_put("A fault");
-        g_alloc_fail = 0;
-        return;
-    }
-    g_alloc_fail = 0;
-    sc_put("A ");
-    if (!ctx) { sc_put("null"); return; }
-    sc_put(sha); sc_put(" type="); sc_num(ctx->type); sc_put(" n="); sc_num(ctx->count); sc_put(" len="); sc_num((int64_t)ctx->raw_len);
-    for (uint32_t i = 0; i < ctx->count; i++) {
-        char out[32] = "x";
-        out[1 + u64_to_dec(i, out + 1)] = 0;
-        int r = CALL(pkg_extract_entry_to, ctx, &ctx->entries[i], out);
-        sc_put(" ["); sc_esc(ctx->entries[i].name); sc_put(" r="); sc_num(r);
-        size_t got = 0;
-        if (fs_read_file_head(out, g_buf, sizeof g_buf, &got) >= 0) { sc_put(" "); sc_num((int64_t)got); sc_put(" "); sc_num((int64_t)(fnv(g_buf, got) >> 1)); }
-        sc_put("]");
-    }
-    CALLV(pkg_free_archive, ctx);
 }
 
 int duop_main(int argc, char **argv, char **envp, const uintptr_t *auxv)
@@ -140,7 +88,6 @@ int duop_main(int argc, char **argv, char **envp, const uintptr_t *auxv)
             break;
         }
         case 'F': if (n < 2) continue; cmd_manifest(f, n); break;
-        case 'A': if (n < 4) continue; cmd_archive(f); break;
         default: continue;
         }
         sc_put("\n");
