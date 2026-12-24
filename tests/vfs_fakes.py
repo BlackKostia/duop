@@ -311,11 +311,16 @@ def fake_docker() -> None:
     if args[0] == b"ps":
         print("web\nbare,web/alias\nstopped\n\x1b[31mbad\nhalf")
     elif args[0] == b"exec":
+        script = b"-c" in args
+        args.remove(b"-i") if b"-i" in args else None
         name = args[1]
-        if name in (b"bare", b"stopped") or not os.path.isdir(root + b"/" + name):
+        if name == b"stopped":
+            print("Error response from daemon: container stopped is not running", file=sys.stderr)
+            sys.exit(1)
+        if name == b"bare" or not os.path.isdir(root + b"/" + name):
             sys.exit(126)
         call = [a if not a.startswith(b"/") else root + b"/" + name + a for a in args[2:]]
-        res = subprocess.run(call, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        res = subprocess.run(call, stdout=subprocess.PIPE, stderr=None if script else subprocess.DEVNULL)
         sys.stdout.buffer.write(res.stdout.replace(root + b"/" + name, b""))
         sys.exit(1 if name == b"half" else res.returncode)
     elif args[0] == b"cp":

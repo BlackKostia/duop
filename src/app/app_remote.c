@@ -8,6 +8,7 @@
 #include "duop_fs.h"
 #include "duop_oop.h"
 #include "duop_pal.h"
+#include "duop_pkg.h"
 #include "duop_sftp.h"
 #include "duop_string.h"
 #include "duop_task.h"
@@ -39,6 +40,14 @@ static bool address(const char *text)
 /* a folder or a file of a server; "sftp://" alone is the list of them */
 static bool on_server(const char *text) { return str_starts_with(text, "sftp://") && text[7]; }
 
+/* the place an address names can do all of `want` (VFS_CAN_*): a server everything, a package what its manifest says */
+static bool able(App *app, const char *text, uint32_t want)
+{
+    return on_server(text) || (vfs_caps((char **)(uintptr_t)app->envp, text) & want) == want;
+}
+
+static bool active_able(App *app, uint32_t want) { return able(app, (const char *)model_of(app->active_pane)->path, want); }
+
 static bool read_only(App *app)
 {
     App_set_status(app, i18n_get()->s[LS_remote_ro], MSG_WARN);
@@ -61,7 +70,11 @@ bool App_remote_adopt(App *app, TaskJob *job)
         to = address(job->dst);
     }
     if (!from && !to) return true;
-    if ((from && !on_server(job->src_dir)) || (to && !on_server(job->dst))) return !read_only(app);
+    if (from && to && str_starts_with(job->src_dir, "sftp://") != str_starts_with(job->dst, "sftp://")) {
+        App_set_status(app, i18n_get()->s[LS_remote_mixed], MSG_WARN);
+        return false;
+    }
+    if ((from && !able(app, job->src_dir, job->op == TASK_OP_COPY ? VFS_CAN_READ : VFS_CAN_REMOVE)) || (to && !able(app, job->dst, VFS_CAN_WRITE))) return !read_only(app);
     job->op += TASK_OP_SFTP;
     g.focus[0] = 0;
     return true;
@@ -192,7 +205,8 @@ bool App_remote_dialog(App *app, Dialog *dlg)
     case OP_MKDIR: case OP_NEWFILE: case OP_RENAME: case OP_CHMOD: break;
     default: return false;
     }
-    if (!on_server((const char *)m->path)) return read_only(app);
+    uint32_t want = dlg->op_tag == OP_MKDIR ? VFS_CAN_MKDIR : dlg->op_tag == OP_NEWFILE ? VFS_CAN_WRITE : VFS_CAN_RENAME;
+    if (dlg->op_tag == OP_CHMOD ? !on_server((const char *)m->path) : !active_able(app, want)) return read_only(app);
     if (dlg->op_tag == OP_CHMOD) set_rights(app, (const ChmodDialog *)dlg);
     else if (!text[0]) return true;
     else if (dlg->op_tag == OP_RENAME) rename_entry(app, m, text);
@@ -210,9 +224,14 @@ bool App_remote_trash(App *app)
 {
     const DirModel *m = model_of(app->active_pane);
     if (m->virtual_mode != 3) return false;
-    if (!on_server((const char *)m->path)) return read_only(app);
+    if (!active_able(app, VFS_CAN_REMOVE)) return read_only(app);
     App_cmd_delete(app);                                               /* a server has no trash: the window says that it is for good */
     return true;
+}
+
+bool App_remote_keeps(App *app)
+{
+    return model_of(app->active_pane)->virtual_mode == 3 && !active_able(app, VFS_CAN_REMOVE) && read_only(app);
 }
 
 bool App_remote_chmod(App *app)
@@ -263,6 +282,10 @@ bool App_remote_done(App *app, uint32_t op, int64_t result)
     char num[24];
     const LangStrings *ls = i18n_get();
     SftpWhy why = result == 0 || result == -EREMOTEIO ? sftp_say(g.report->line, g.why, sizeof g.why) : SFTP_OK;
+    if (result == -EREMOTEIO && !why && str_starts_with(g.report->line, "vfs:")) {      /* the words of a package */
+        (void)str_copy(g.why, g.report->line + 4, sizeof g.why);
+        why = SFTP_REFUSED;
+    }
     bool save = op == TASK_OP_SFTP + SFTP_OP_SAVE;
     g.other = false;
     if (result && why != SFTP_LOGIN && save && !App_remote_edit_done(app, g.job, result, why, g.why)) {

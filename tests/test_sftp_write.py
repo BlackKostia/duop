@@ -27,7 +27,7 @@ import c_harness as H  # noqa: E402
 from test_vfs_packages import DUOP, Box, put  # noqa: E402
 
 SFTP = [f"src/fs/sftp_{n}.c" for n in ("client", "xfer", "side", "file", "part", "save", "tree", "task", "conn", "uri", "proto", "login", "text")] + [f"src/fs/sync_{n}.c" for n in ("plan", "compare", "run")]
-MODS = [*SFTP, "src/fs/trash_undo.c", "src/fs/trash_info.c", "src/fs/trash_dirs.c", "src/core/string_datetime.c", "src/core/tz_local.c", "src/fs/proc_find.c", "src/fs/task.c", "src/fs/task_control.c", "src/fs/task_worker.c", "src/fs/task_conflict.c", "src/fs/ops_log.c", "src/fs/file_verify.c",
+MODS = [*SFTP, "src/fs/vfs_call.c", "src/fs/vfs_file.c", "src/fs/vfs_task.c", "src/fs/pkg_vfs_job.c", "src/fs/pkg_vfs_pane.c", "src/fs/pkg_vfs.c", "src/fs/pkg_verify.c", "src/fs/pkg_manager.c", "src/fs/pkg_archive.c", "src/fs/proc_stray.c", "src/core/config.c", "src/fs/trash_undo.c", "src/fs/trash_info.c", "src/fs/trash_dirs.c", "src/core/string_datetime.c", "src/core/tz_local.c", "src/fs/proc_find.c", "src/fs/task.c", "src/fs/task_control.c", "src/fs/task_worker.c", "src/fs/task_conflict.c", "src/fs/ops_log.c", "src/fs/file_verify.c",
         "src/fs/file_ops.c", "src/fs/file_ops_copy.c", "src/fs/copy_meta.c", "src/fs/copy_links.c", "src/fs/file_ops_delete.c", "src/fs/file_ops_overwrite.c", "src/fs/file_ops_read.c",
         "src/core/string.c", "src/core/string_path.c", "src/core/string_format.c", "src/core/mem_prims.c", "src/core/memory.c", "src/core/syscall.c", "src/core/try_rt.c",
         "src/core/tmpfile.c", "src/core/hash.c", "src/core/hash_file.c", "src/core/oop_rt.c", "src/core/utf8.c", "build/i18n_en.c"]

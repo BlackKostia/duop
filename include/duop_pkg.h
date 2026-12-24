@@ -75,9 +75,14 @@ typedef struct VfsJob {
     char why[256];                     /* the last line of its stderr, without control characters; "" when it said nothing */
     uint32_t why_n;
     bool why_all;                      /* that line is complete */
+    int32_t code;                      /* its exit status after a failure, -1 when it was stopped */
+    uint64_t counted, number;          /* the last number on a line of its own that WRITE or READ printed: bytes so far */
 } VfsJob;
 bool vfs_job_known(char **envp, const char *uri);                        /* something answers for its scheme */
 int vfs_job_start(VfsJob *j, char **envp, const char *uri, bool read);   /* LIST or READ, instead of what ran before: 0 or -errno (-ENOENT: no such package) */
+int vfs_job_call(VfsJob *j, char **envp, const char *cmd, const char *uri, const char *a, const char *b);   /* any command of the package of uri; its output is kept for LIST */
+enum { VFS_CAN_READ = 1, VFS_CAN_WRITE = 2, VFS_CAN_MKDIR = 4, VFS_CAN_REMOVE = 8, VFS_CAN_RENAME = 16 };
+uint32_t vfs_caps(char **envp, const char *uri);                         /* what the package of uri can do; 0: none is there. sftp:// is no package */
 bool vfs_job_poll(VfsJob *j);          /* true: it has just ended (VFS_DONE, VFS_FAILED) */
 int vfs_job_timeout(const VfsJob *j);  /* the longest time until the next vfs_job_poll, -1 when none is due */
 void vfs_job_stop(VfsJob *j);          /* ends the provider and what it started, drops the results */

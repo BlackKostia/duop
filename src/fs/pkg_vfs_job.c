@@ -27,7 +27,7 @@ static bool child_fds(int out, int err)
 }
 
 /* the provider with its stdout and stderr in fds: its pid or -errno. exe is argv[0] too, but the built-in one goes by its own name */
-[[gnu::noinline]] static int launch(const char *exe, const char *cmd, const char *uri, const char *file, char **envp, const int fds[2])
+[[gnu::noinline]] static int launch(const char *exe, const char *cmd, const char *uri, const char *const more[2], char **envp, const int fds[2])
 {
     int ui = (int)os_getpid(), pid = (int)os_fork();
     if (pid) return pid;
@@ -36,7 +36,7 @@ static bool child_fds(int out, int err)
     (void)os_setsid();
     (void)os_set_pdeathsig(ui, SIGKILL);
     if (child_fds(fds[0], fds[1])) {
-        const char *argv[] = {str_cmp(exe, SELF) ? exe : SFTP_PROGRAM, cmd, uri, file, nullptr};
+        const char *argv[] = {str_cmp(exe, SELF) ? exe : SFTP_PROGRAM, cmd, uri, more[0], more[0] ? more[1] : nullptr, nullptr};
         (void)os_execve(exe, (char *const *)argv, envp);
     }
     os_exit(127);
@@ -116,9 +116,13 @@ bool vfs_job_known(char **envp, const char *uri)
     return sftp_builtin(envp, uri) || pkg_vfs_find_by_uri(envp, uri, exe) == 0;
 }
 
-int vfs_job_start(VfsJob *j, char **envp, const char *uri, bool read)
+/* READ without a: into a new temporary file */
+static int begin(VfsJob *j, char **envp, const char *cmd, const char *uri, const char *a, const char *b)
 {
+    bool read = !a && !str_cmp(cmd, "READ"), list = !str_cmp(cmd, "LIST");
     vfs_job_stop(j);
+    j->code = -1;
+    j->counted = j->number = 0;
     j->fd = j->err_fd = -1;
     j->len = j->cap = 0;
     j->why_n = 0;
@@ -126,7 +130,7 @@ int vfs_job_start(VfsJob *j, char **envp, const char *uri, bool read)
     char *exe = mem_alloc(PATH_MAX);
     int out[2] = {-1, -1}, err[2] = {-1, -1}, r = -ENOMEM;
     if (!exe) return r;
-    if (!read) {
+    if (list) {
         j->buf = mem_alloc(VFS_LIST_FIRST);
         j->cap = VFS_LIST_FIRST;
         if (!j->buf) goto out;
@@ -144,7 +148,7 @@ int vfs_job_start(VfsJob *j, char **envp, const char *uri, bool read)
     r = os_pipe_cloexec(err);
     if (r < 0) goto out;
     j->err_fd = err[0];
-    r = launch(exe, read ? "READ" : "LIST", uri, read ? j->tmp : nullptr, str_cmp(exe, SELF) ? envp : sftp_env(envp), (const int[]){out[1], err[1]});
+    r = launch(exe, cmd, uri, (const char *const[]){read ? j->tmp : a, b}, str_cmp(exe, SELF) ? envp : sftp_env(envp), (const int[]){out[1], err[1]});
     if (r < 0) goto out;
     j->pid = r;
     j->state = VFS_RUNNING;
@@ -162,6 +166,10 @@ out:
     return r < 0 ? r : 0;
 }
 
+int vfs_job_start(VfsJob *j, char **envp, const char *uri, bool read) { return begin(j, envp, read ? "READ" : "LIST", uri, nullptr, nullptr); }
+
+int vfs_job_call(VfsJob *j, char **envp, const char *cmd, const char *uri, const char *a, const char *b) { return begin(j, envp, cmd, uri, a, b); }
+
 /* room for more output: false beyond the limit or without memory */
 static bool grow(VfsJob *j)
 {
@@ -174,10 +182,23 @@ static bool grow(VfsJob *j)
     return true;
 }
 
+/* what others than LIST print is nobody's, but for a number: how many bytes are done */
+static void take_numbers(VfsJob *j, const char *p, size_t n)
+{
+    for (; n; n--, p++) {
+        if ((uint8_t)(*p - '0') <= 9 && j->number < UINT64_MAX / 10 - 9) {
+            j->number = j->number * 10 + (uint64_t)(*p - '0');
+            continue;
+        }
+        if (*p == '\n' && j->number) j->counted = j->number;
+        j->number = 0;
+    }
+}
+
 /* the output that has arrived: 1 more may come, 0 it has ended, -1 failed */
 static int take_output(VfsJob *j)
 {
-    static char drain[4096];                                        /* what READ prints is nobody's */
+    static char drain[4096];
     for (int turns = 0; turns < 64; turns++) {                      /* keys come first: at most so much at once */
         if (j->buf && !grow(j)) return -1;
         intptr_t n = j->buf ? os_read(j->fd, j->buf + j->len, j->cap - j->len) : os_read(j->fd, drain, sizeof drain);
@@ -185,6 +206,7 @@ static int take_output(VfsJob *j)
         if (n == -EAGAIN) return 1;
         if (n <= 0) return n ? -1 : 0;
         if (j->buf) j->len += (size_t)n;
+        else take_numbers(j, drain, (size_t)n);
         j->heard = os_clock_ms();
     }
     return 1;
@@ -212,6 +234,7 @@ bool vfs_job_poll(VfsJob *j)
                 close_fd(&j->err_fd);
                 j->state = VFS_DONE;
             } else {
+                if (w > 0 && !(status & 0x7F)) j->code = status >> 8 & 0xFF;
                 fail(j);
             }
             return true;

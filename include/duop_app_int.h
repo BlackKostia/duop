@@ -71,6 +71,7 @@ bool App_remote_dialog(App *app, Dialog *dlg);               /* a window with an
 bool App_remote_refuse(App *app, bool both);                 /* true and said: the active pane (or one of both) has no files of this computer */
 bool App_remote_trash(App *app);                             /* the same for the active pane; these two do what a server can instead */
 bool App_remote_chmod(App *app);
+bool App_remote_keeps(App *app);                             /* true and said: the active pane shows something that nobody can delete from */
 void App_remote_single(App *app, uint32_t op, const char *src, const void *dst, const char *names, const char *focus);   /* SFTP_OP_*; names: "" or for SAVE */
 
 /* app_remote_edit.c: F4 on a server */

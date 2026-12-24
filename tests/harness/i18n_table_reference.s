@@ -528,6 +528,7 @@ en_sync_stopped: .asciz "Stopped. Copied: "
 en_sync_deleted: .asciz ", deleted: "
 en_sync_changed: .asciz ", changed meanwhile, left alone: "
 en_sync_failed: .asciz ", failed: "
+en_remote_mixed: .asciz "Not between a server and a package at once: copy to this computer first"
 en_sftp_e_part: .asciz "The connection ended, what has arrived is kept: repeat to go on from there. %1"
 en_pal_sync: .asciz "Synchronise the folders of both panes"
 
@@ -614,7 +615,7 @@ lang_en_table:
     .quad en_sftp_login_title, en_sftp_login_ask, en_sftp_login_hello, en_sftp_login_bye
     .quad en_sftp_e_replace, en_sftp_noflush, en_sftp_left, en_remote_ro
     .quad en_edit_title, en_edit_other, en_edit_owner, en_edit_ask, en_edit_saved, en_edit_same, en_edit_failed, en_edit_kept
-    .quad en_sync_title, en_sync_compare, en_sync_need, en_sync_alike, en_sync_m0, en_sync_m1, en_sync_m2, en_sync_m3, en_sync_m4, en_sync_by_time, en_sync_by_bytes, en_sync_files, en_sync_link, en_sync_kind, en_sync_unread, en_sync_copy, en_sync_replace, en_sync_delete, en_sync_none, en_sync_same, en_sync_odd, en_sync_ask_del, en_sync_ask, en_sync_hint, en_sync_start, en_sync_cannot, en_sync_done, en_sync_stopped, en_sync_deleted, en_sync_changed, en_sync_failed, en_pal_sync, en_sftp_e_part
+    .quad en_sync_title, en_sync_compare, en_sync_need, en_sync_alike, en_sync_m0, en_sync_m1, en_sync_m2, en_sync_m3, en_sync_m4, en_sync_by_time, en_sync_by_bytes, en_sync_files, en_sync_link, en_sync_kind, en_sync_unread, en_sync_copy, en_sync_replace, en_sync_delete, en_sync_none, en_sync_same, en_sync_odd, en_sync_ask_del, en_sync_ask, en_sync_hint, en_sync_start, en_sync_cannot, en_sync_done, en_sync_stopped, en_sync_deleted, en_sync_changed, en_sync_failed, en_pal_sync, en_sftp_e_part, en_remote_mixed
 .if (. - lang_en_table) != LangStrings._size
     .error "lang_en_table size does not match LangStrings._size"
 .endif

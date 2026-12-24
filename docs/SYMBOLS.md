@@ -7,7 +7,7 @@
 - **Structs (`.struct`)**: 16
 - **OOP Classes (`CLASS_BEGIN`)**: 25
 - **Vtable Contracts (`VTBL_*`)**: 3
-- **Exported `.global` Symbols**: 1061
+- **Exported `.global` Symbols**: 1073
 
 ## Structs (`include/*.inc`)
 
@@ -856,7 +856,6 @@
 - **`src/fs/pkg_vfs_job.c`**
   - `vfs_job_stop` — `void vfs_job_stop(VfsJob *j)`
   - `vfs_job_known` — `bool vfs_job_known(char **envp, const char *uri)`
-  - `vfs_job_start` — `int vfs_job_start(VfsJob *j, char **envp, const char *uri, bool read)`
   - `vfs_job_poll` — `bool vfs_job_poll(VfsJob *j)`
   - `vfs_job_timeout` — `int vfs_job_timeout(const VfsJob *j)`
 - **`src/fs/pkg_vfs_pane.c`**
@@ -1026,6 +1025,21 @@
   - `trash_move_file` — `int trash_move_file(const char *src_path, const char *const *envp, char *out_trash_path, char *out_info_path)`
   - `undo_push` — `void undo_push(int kind, const char *orig_path, const char *cur_path, const char *info_path)`
   - `undo_pop_and_apply` — `int undo_pop_and_apply(void)`
+- **`src/fs/vfs_call.c`**
+  - `vfs_uri` — `bool vfs_uri(const char *text)`
+  - `vfs_caps` — `uint32_t vfs_caps(char **envp, const char *uri)`
+  - `vfs_begin` — `void vfs_begin(char **envp)`
+  - `vfs_read` — `SftpWhy vfs_read(const char *uri, const char *file)`
+  - `vfs_list` — `SftpWhy vfs_list(const char *uri, VfsNames *l)`
+  - `vfs_decode` — `bool vfs_decode(const char *name, char *out, size_t cap)`
+  - `vfs_next` — `bool vfs_next(const VfsNames *l, size_t *at, VfsEntry *e)`
+  - `vfs_find` — `bool vfs_find(const VfsNames *l, const char *name, VfsEntry *e)`
+  - `vfs_stat` — `SftpWhy vfs_stat(const char *uri, VfsEntry *e)`
+- **`src/fs/vfs_file.c`**
+  - `vfs_copy_file` — `SftpWhy vfs_copy_file(VfsTree *t, const VfsEntry *e, const VfsNames *there)`
+  - `vfs_save_file` — `SftpWhy vfs_save_file(const char *uri, const char *edited, const char *original)`
+- **`src/fs/vfs_task.c`**
+  - `vfs_task` — `SftpWhy vfs_task(const TaskJob *job, uint32_t op, TaskShared *shm)`
 - **`src/fs/xz_dec.c`**
   - `xz_decode` — `intptr_t xz_decode(const void *src, uint64_t src_len, uint64_t max_out, const CodecSink *sink, CodecResult *res)`
   - `xz_decode_points` — `intptr_t xz_decode_points(const void *src, uint64_t src_len, uint64_t max_out, const CodecSink *sink, CodecResult *res, const CodecPoints *pts)`
@@ -1371,6 +1385,7 @@
   - `App_remote_dialog` — `bool App_remote_dialog(App *app, Dialog *dlg)`
   - `App_remote_refuse` — `bool App_remote_refuse(App *app, bool both)`
   - `App_remote_trash` — `bool App_remote_trash(App *app)`
+  - `App_remote_keeps` — `bool App_remote_keeps(App *app)`
   - `App_remote_chmod` — `bool App_remote_chmod(App *app)`
   - `App_remote_done` — `bool App_remote_done(App *app, uint32_t op, int64_t result)`
   - `App_remote_login` — `void App_remote_login(App *app)`

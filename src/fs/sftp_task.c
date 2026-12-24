@@ -8,6 +8,7 @@
 #include "duop_string.h"
 #include "duop_sys.h"
 #include "sftp_tree.h"
+#include "vfs_tree.h"
 
 static SftpReport *g_report;
 static char **g_env;
@@ -24,6 +25,7 @@ const SftpReport *sftp_task_prepare(char **envp)
         g_report = (SftpReport *)m;
     }
     g_env = sftp_env(envp);
+    (void)tmp_ensure_dir(nullptr, 0);                                  /* before the fork: a worker with a folder of its own would leave it behind */
     g_task_remote_hook = sftp_task_run;
     return g_report;
 }
@@ -213,6 +215,16 @@ intptr_t sftp_task_run(const TaskJob *job, TaskShared *shm)
     if (!g_report) return -ENOSYS;
     uint32_t op = job->op - TASK_OP_SFTP;
     *g_report = (SftpReport){};
+    if (vfs_uri(job->src_dir) || (op <= TASK_OP_MOVE && vfs_uri(job->dst))) {      /* a provider package */
+        SftpWhy why = vfs_task(job, op, shm);
+        if (why == SFTP_REFUSED) {
+            (void)str_copy(g_report->line, "vfs:", sizeof g_report->line);
+            (void)str_cat(g_report->line, vfs_words(), sizeof g_report->line);
+        } else if (why && why != SFTP_CANCELLED && why != SFTP_ERRNO) {
+            sftp_line(g_report->line, sizeof g_report->line, why, 0);
+        }
+        return result_of(why);
+    }
     SftpWhy why = op <= TASK_OP_DELETE ? items(job, op, shm) : op >= SFTP_OP_COMPARE ? sides(job, op) : single(job, op);
     if (why && why != SFTP_CANCELLED && why != SFTP_ERRNO) sftp_line(g_report->line, sizeof g_report->line, why, 0);
     return why == SFTP_NO_FLUSH || why == SFTP_OWNER ? 0 : result_of(why);

@@ -242,6 +242,9 @@ C_SRCS := \
 	src/fs/sftp_save.c \
 	src/fs/sftp_tree.c \
 	src/fs/sftp_task.c \
+	src/fs/vfs_call.c \
+	src/fs/vfs_file.c \
+	src/fs/vfs_task.c \
 	src/fs/sync_plan.c \
 	src/fs/sync_compare.c \
 	src/fs/sync_run.c \
@@ -615,6 +618,8 @@ test-serial: $(TARGET)
 	python3 tests/test_sftp_write_ui.py
 	python3 tests/test_sftp_edit.py
 	python3 tests/test_sftp_part.py
+	python3 tests/test_vfs_write.py
+	python3 tests/test_vfs_write_ui.py
 	python3 tests/test_sync.py
 	python3 tests/test_sync_ui.py
 	python3 tests/test_c_sftp_proto.py

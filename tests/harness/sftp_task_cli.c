@@ -10,6 +10,10 @@
 #include "duop_string.h"
 #include "duop_sys.h"
 #include "duop_task.h"
+#include "duop_tui.h"
+
+extern const LangStrings lang_en_table;
+const LangStrings *i18n_get(void) { return &lang_en_table; }
 
 static char g_line[2048];
 static size_t g_n;

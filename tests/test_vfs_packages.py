@@ -8,6 +8,7 @@ VP4 names from outside: nothing that leaves the folder, control characters as %X
 VP5 docker: containers, folders by find / stat and by `docker cp`, files, a stream that is cut
 VP6 search: names and contents, with and without rg / fd, an index of one's own, limits, nothing outside the folder
 VP7 a slow provider gets its time: empty lines go out while it waits
+VP8 docker: writing, folders, removing, a new name; what is in the way, a container that is stopped or has no tools, words that are no command
 """
 
 import os
@@ -48,7 +49,7 @@ class Box:
         r = self.call(scheme, "LIST", uri, **env)
         assert r.returncode == 0 and not r.stderr, (uri, r)
         rows = [line.split(b"\t") for line in r.stdout.split(b"\n") if line]
-        assert all(len(x) == 3 or x[3] == b"d" and len(x) == 4 or x[3] in b"df" and 0 <= int(x[4]) <= 0o7777 and len(x) == 5 for x in rows), rows
+        assert all(len(x) == 3 or x[3] == b"d" and len(x) == 4 or x[3] in b"df" and 0 <= int(x[4]) <= 0o7777 and x[5:] in ([], [b"l"]) for x in rows), rows
         assert len({x[0] for x in rows}) == len(rows), rows
         return {x[0]: (int(x[1]), int(x[2]), x[3:4] == [b"d"]) for x in rows}
 
@@ -172,6 +173,63 @@ def test_docker(b: Box) -> None:
     print("[PASS] VP5. docker: containers, folders with and without tools in them, files; a cut stream is no file")
 
 
+def test_docker_write(b: Box) -> None:
+    web, new = b.root / "web/w", b.t / "new"
+    web.mkdir()
+    put(new, b"\0binary\n" * 50_000)
+    new.chmod(0o640)
+
+    def do(status: int, words: str, *args: str | bytes) -> None:
+        r = b.call("docker", *args)
+        assert r.returncode == status and words.encode() in r.stderr and len(r.stderr.splitlines()) == (status != 0), (args, r)
+        assert all(x.isdigit() for x in r.stdout.split()), r.stdout
+        assert not [p for p in (b.root / "web").rglob(".duop-part*")], args
+
+    f = web / "a b;$(id)"
+    uri = "docker://web/w/a b;$(id)"
+    do(0, "", "WRITE", uri, str(new), "new")
+    assert f.read_bytes() == new.read_bytes() and f.stat().st_mode & 0o777 == 0o640 and int(f.stat().st_mtime) == MTIME
+    put(new, b"")
+    do(17, "there is something", "WRITE", uri, str(new), "new")
+    assert f.stat().st_size
+    do(0, "", "WRITE", uri, str(new), "replace")
+    assert f.stat().st_size == 0
+    os.symlink("a b;$(id)", web / "link")
+    put(new, b"by the link")
+    do(17, "there is something", "WRITE", "docker://web/w/link", str(new), "new")
+    do(0, "", "WRITE", "docker://web/w/link", str(new), "replace")
+    assert (web / "link").is_symlink() and f.read_bytes() == b"by the link"
+    do(0, "", "WRITE", "docker://web/w/-n%0Ax", str(new), "new")
+    assert (web / "-n\nx").exists()
+    do(0, "", "MKDIR", "docker://web/w/-d")
+    do(17, "there is something", "MKDIR", "docker://web/w/-d")
+    do(1, "a folder is in the way", "WRITE", "docker://web/w/-d", str(new), "replace")
+    put(web / "-d/x", b"x")
+    do(1, "docker: ", "REMOVE", "docker://web/w/-d")
+    assert (web / "-d/x").exists()
+    os.symlink("-d", web / "to_d")
+    do(17, "there is something", "RENAME", "docker://web/w/-d", "docker://web/w/link")
+    do(17, "there is something", "RENAME", "docker://web/w/link", "docker://web/w/-d")
+    do(0, "", "REMOVE", "docker://web/w/to_d", "all")
+    assert (web / "-d/x").exists(), "only the link went"
+    do(0, "", "RENAME", "docker://web/w/-d", "docker://web/w/-e")
+    do(0, "", "REMOVE", "docker://web/w/-e", "all")
+    do(1, "no such file", "REMOVE", "docker://web/w/-e")
+    do(1, "no such file", "RENAME", "docker://web/w/-e", "docker://web/w/-f")
+    do(1, "same container", "RENAME", uri, "docker://bare/x")
+    for top in ("docker://web", "docker://web/", "docker://web//", "docker://"):
+        do(1, "docker: ", "REMOVE", top, "all")
+    for up in ("docker://web/w/..", "docker://web/w/%2e%2e/w", "docker://web/."):
+        do(1, "docker: ", "REMOVE", up, "all")
+    do(1, "is not running", "MKDIR", "docker://stopped/x")
+    do(1, "does not run", "WRITE", "docker://bare/x", str(new), "new")
+    for words in (["WRITE", uri, str(new)], ["WRITE", uri, str(new), "maybe"], ["REMOVE", uri, "most"], ["RENAME", uri], ["MKDIR"], ["MKDIR", "sftp://x/y"], ["TOUCH", uri], []):
+        assert b.call("docker", *words).returncode == 2, words
+    assert b.call("search", "MKDIR", "search:///x").returncode == 2
+    assert sorted(p.name for p in web.iterdir()) == ["-n\nx", "a b;$(id)", "link"]
+    print("[PASS] VP8. docker: files are written whole, nothing is replaced unasked, a link stays, a container is never removed")
+
+
 def test_search(b: Box) -> None:
     where = b.root / "src"
     put(where / "one/Needle.c", b"nothing")
@@ -224,6 +282,7 @@ def main() -> None:
         test_build(b)
         test_sftp(b)
         test_docker(b)
+        test_docker_write(b)
         test_names(b)
         with ThreadPoolExecutor(3) as pool:
             for job in [pool.submit(f, b) for f in (test_sftp_trouble, test_search, test_beats)]:

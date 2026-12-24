@@ -1,6 +1,6 @@
 """What the VFS providers of Duop share (scripts/build_vfs_pkgs.py puts a copy into every package).
 
-A provider is run as `<exec> LIST <uri>` or `<exec> READ <uri> <file>`. Duop stops it after a moment without output, so an empty line goes out while
+A provider is run as `<exec> LIST <uri>` or `<exec> READ <uri> <file>`, and with `caps` in its manifest also as WRITE, MKDIR, REMOVE, RENAME. Duop stops it after a moment without output, so an empty line goes out while
 it works - an empty line is no entry - and the provider itself ends at its own deadline. What a server, a container or a search tool says is
 data: a name never leaves its folder, never reaches a shell and never brings a control character to the terminal.
 """
@@ -17,6 +17,8 @@ from typing import Callable, Iterable, NamedTuple, NoReturn
 
 LIST_SECONDS, READ_SECONDS = 10.0, 25.0
 BEAT = 0.4
+JOB = "DUOP_VFS_JOB" in os.environ                 # a copy in the background: the user decides how long it takes, notes go to stderr
+EXISTS = 17                                        # exit status: something has the new name already
 MAX_ENTRIES = 100_000
 NAME_BYTES = 255                                   # Duop keeps no more of a name
 LIST_BYTES = 7 << 20                               # Duop refuses a listing above 8 MiB
@@ -30,23 +32,29 @@ class Timeout(Fail):
     pass
 
 
+class Exists(Fail):
+    """there is something under the new name"""
+
+
 class Entry(NamedTuple):
     name: bytes
     size: int = 0
     mtime: int = 0
     is_dir: bool = False
+    mode: int = -1                                 # rights, -1: not known
+    link: bool = False                             # is_dir and size are those of what it leads to
 
 
-def start_clock(seconds: float) -> None:
-    """an empty line every BEAT seconds; Timeout wherever the program is once the time is over"""
-    left = [int(seconds / BEAT)]
+def start_clock(seconds: float, done: Callable[[], int] | None = None) -> None:
+    """an empty line every BEAT seconds, or the bytes that are done; Timeout wherever the program is once the time is over (0: never)"""
+    left = [int(seconds / BEAT) or -1]
 
     def beat(_sig: int, _frame: object) -> None:
         left[0] -= 1
-        if left[0] <= 0:
+        if left[0] == 0:
             stop_clock()
             raise Timeout(f"no answer within {seconds:g} s")
-        os.write(1, b"\n")
+        os.write(1, b"%d\n" % done() if done else b"\n")
 
     signal.signal(signal.SIGALRM, beat)
     signal.setitimer(signal.ITIMER_REAL, BEAT, BEAT)
@@ -79,12 +87,18 @@ def print_listing(entries: Iterable[Entry], note: str = "", inner: bool = False)
         if not safe_name(e.name, inner) or len(name) > NAME_BYTES or len(lines) >= MAX_ENTRIES or size > LIST_BYTES:
             missing += 1
             continue
-        lines.append(b"%s\t%d\t%d%s\n" % (name, max(e.size, 0), max(e.mtime, 0), b"\td" if e.is_dir else b""))
+        more = b"\td" if e.is_dir else b""
+        if e.mode >= 0 or e.link:
+            more = b"\t%s\t%d%s" % (b"d" if e.is_dir else b"f", e.mode & 0o7777 if e.mode >= 0 else 0o755 if e.is_dir else 0o644, b"\tl" if e.link else b"")
+        lines.append(b"%s\t%d\t%d%s\n" % (name, max(e.size, 0), max(e.mtime, 0), more))
         size += len(lines[-1])
     notes = [note] if note else []
     if missing:
         notes.append(f"{missing} not shown")
-    lines += [b"(%s)\t0\t0\n" % n.encode() for n in notes]
+    if notes and JOB:
+        print(", ".join(notes), file=sys.stderr)
+    else:
+        lines += [b"(%s)\t0\t0\n" % n.encode() for n in notes]
     stop_clock()
     out = memoryview(b"".join(lines))
     while out:
@@ -95,7 +109,7 @@ class Target:
     """the file Duop made for READ: written in place, never above the limit"""
 
     def __init__(self, path: str) -> None:
-        self.max = int(os.environ.get("DUOP_VFS_MAX_MB") or 256) << 20
+        self.max = 1 << 62 if JOB else int(os.environ.get("DUOP_VFS_MAX_MB") or 256) << 20
         self.fd = os.open(path, os.O_WRONLY | os.O_TRUNC | os.O_NOFOLLOW | os.O_CLOEXEC)
 
     def write_at(self, offset: int, data: bytes) -> None:
@@ -149,22 +163,33 @@ def output(argv: list[str | bytes], limit: int = 32 << 20, **kw: object) -> tupl
         raise
 
 
-def main(scheme: str, listing: Callable[[bytes], None], read: Callable[[bytes, str], None]) -> NoReturn:
-    """listing and read get what follows <scheme>:// ; exit status 0 only when all of it was done"""
+def main(scheme: str, listing: Callable[[bytes], None], read: Callable[[bytes, str], None], **change: Callable[..., None]) -> NoReturn:
+    """listing and read get what follows <scheme>:// ; exit status 0 only when all of it was done. change, for the words in `caps` of the manifest:
+    write(rest, file, replace), mkdir(rest), remove(rest, everything), rename(rest, new rest)"""
     args, prefix = sys.argv[1:], f"{scheme}://"
-    if not (len(args) == 2 and args[0] == "LIST" or len(args) == 3 and args[0] == "READ") or not args[1].startswith(prefix):
-        print(f"usage: LIST {prefix}... | READ {prefix}... <file>", file=sys.stderr)
+    verb, uris = args[0] if args else "", 2 if args[:1] == ["RENAME"] else 1
+    rest = args[1 + uris:]
+    fits = {"LIST": not rest, "READ": len(rest) == 1, "WRITE": len(rest) == 2 and rest[1] in ("new", "replace"), "MKDIR": not rest, "REMOVE": rest in ([], ["all"]), "RENAME": not rest}
+    if not fits.get(verb) or len(args) < 1 + uris or not all(a.startswith(prefix) for a in args[1:1 + uris]) or not (verb in ("LIST", "READ") or verb.lower() in change):
+        print(f"usage: LIST {prefix}... | READ {prefix}... <file>" + "".join(f" | {c.upper()} ..." for c in change), file=sys.stderr)
         sys.exit(2)
-    rest = os.fsencode(args[1][len(prefix):])
+    at = [os.fsencode(a[len(prefix):]) for a in args[1:1 + uris]]
     try:
-        start_clock(LIST_SECONDS if args[0] == "LIST" else READ_SECONDS)
-        if args[0] == "LIST":
-            listing(rest)
+        if verb != "WRITE":
+            start_clock(0 if JOB else LIST_SECONDS if verb == "LIST" else READ_SECONDS)
+        if verb == "LIST":
+            listing(at[0])
+        elif verb == "READ":
+            read(at[0], rest[0])
+        elif verb == "WRITE":
+            change["write"](at[0], rest[0], rest[1] == "replace")
+        elif verb == "REMOVE":
+            change["remove"](at[0], bool(rest))
         else:
-            read(rest, args[2])
+            change[verb.lower()](*at)
         stop_clock()
     except (Fail, OSError, ValueError) as e:
         stop_clock()
         print(f"{scheme}: {encode(str(e).encode(errors='replace')).decode(errors='replace')}", file=sys.stderr)
-        sys.exit(1)
+        sys.exit(EXISTS if isinstance(e, Exists) else 1)
     sys.exit(0)

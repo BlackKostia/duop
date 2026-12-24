@@ -201,7 +201,7 @@ JOB_MUTANTS = [
     ("stderr", " && !os_is_err(os_dup2(err, 2))", ""),
     ("stdin", " && !os_is_err(os_dup2((int)null, 0))", ""),
     ("grow", "size_t nc = j->cap * 2 > VFS_LIST_MAX ? VFS_LIST_MAX : j->cap * 2;", "size_t nc = j->cap;"),
-    ("read arg", "uri, read ? j->tmp : nullptr,", "uri, nullptr,"),
+    ("read arg", "{read ? j->tmp : a, b}", "{a, b}"),
     ("unlink", "    if (j->tmp[0]) (void)os_unlinkat(AT_FDCWD, j->tmp, 0);", ""),
     ("group", "        (void)os_kill(-j->pid, SIGKILL);", ""),
 ]

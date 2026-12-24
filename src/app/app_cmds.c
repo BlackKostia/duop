@@ -184,7 +184,7 @@ void App_cmd_delete(App *app)
         App_cmd_arc_delete(app);
         return;
     }
-    if (refuse_in_archive(app, m)) return;
+    if (refuse_in_archive(app, m) || App_remote_keeps(app)) return;
     size_t cnt = DirModel_count_selected(m, nullptr);
     const LangStrings *lang = i18n_get();
     if (cnt != 0) {

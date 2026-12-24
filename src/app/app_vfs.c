@@ -231,7 +231,8 @@ static void next_again(App *app)
         g.again[i] = false;
         FilePane *pane = (FilePane *)(uintptr_t)(i ? app->right_pane : app->left_pane);
         const DirModel *m = (const DirModel *)(uintptr_t)pane->model;
-        if (m->virtual_mode != 3 || !str_starts_with((const char *)m->path, "sftp://")) continue;
+        if (m->virtual_mode != 3) continue;
+        if (!str_starts_with((const char *)m->path, "sftp://") && !(vfs_caps((char **)(uintptr_t)app->envp, (const char *)m->path) & ~VFS_CAN_READ)) continue;
         const FileEntry *fe = FilePane_get_selected_entry(pane);
         bool named = g.again_focus[0] && pane == (FilePane *)(uintptr_t)app->active_pane;
         char focus[256];

@@ -52,7 +52,7 @@
 >
 > **Current limitations:**
 > - Linux-only (`x86_64` & `aarch64`; a FreeBSD PAL is an idea for later).
-> - `.rar` and writing encrypted archives are not supported; the `docker://` pane is a read-only package.
+> - `.rar` and writing encrypted archives are not supported; the `docker://` pane is a separate package that needs `python3`.
 >
 > Happy to answer any questions about zero-`libc` C23, `io_uring`, terminal graphics, or the assembly-to-C23 differential migration!
 

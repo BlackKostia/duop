@@ -9,6 +9,11 @@ All notable changes of Duop, newest first. Versions follow [SemVer](https://semv
 - Right before each row both sides are looked at again: what somebody changed after the comparison stays as it is and is counted. A folder that cannot be read never counts as empty. What goes from this computer goes to the trash; a server has none.
 - A copy of a file to or from a server goes on where the connection ended: repeat it with the same source and target. The part that arrived is used only while the source is unchanged and its last MiB is still the same; otherwise the copy starts anew.
 
+### Packages
+- A provider package can change files: `caps = write, mkdir, remove, rename` in its `manifest.ini` turns on `F4` to `F8`, `Ctrl+N` and `F2` in its pane, with progress, conflicts and the queue as elsewhere. A move reads the copy back before the source goes, and what a provider did not list in full is never deleted. Packages without the field stay for reading only.
+- `duop-vfs-docker` 1.1.0 writes into containers that run and have a shell. A file gets its name when it is complete.
+- `F5` copies files out of the pane of every provider package, also `search://`.
+
 ## 3.3.0 - unreleased
 
 ### Servers

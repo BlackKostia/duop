@@ -8,6 +8,7 @@
 #include "duop_fs.h"
 #include "duop_oop.h"
 #include "duop_pal.h"
+#include "duop_pkg.h"
 #include "duop_sftp.h"
 #include "duop_string.h"
 #include "duop_sys.h"
@@ -131,7 +132,7 @@ bool App_remote_edit(App *app, const char *address)
 {
     const DirModel *m = (const DirModel *)(uintptr_t)((FilePane *)(uintptr_t)app->active_pane)->model;
     if (m->virtual_mode != 3) return false;
-    if (!str_starts_with(address, "sftp://")) return App_remote_refuse(app, false);
+    if (!str_starts_with(address, "sftp://") && !(vfs_caps((char **)(uintptr_t)app->envp, address) & VFS_CAN_WRITE)) return App_remote_refuse(app, false);
     (void)str_copy(g_address, address, PATH_MAX);
     App_vfs_read(app, address, fetched);
     return true;

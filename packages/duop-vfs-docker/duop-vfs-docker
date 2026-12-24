@@ -2,7 +2,10 @@
 """duop-vfs-docker: docker:// (the containers) and docker://<container>/path in a pane of Duop, through docker or podman ($DUOP_DOCKER names another).
 
 A folder is listed by find and stat of the container. Where there are none (an image without tools, a container that does not run) `docker cp` sends it
-as a tar stream, with all that lies below. Files always come through `docker cp`. Nothing in the container is changed.
+as a tar stream, with all that lies below. Files always come through `docker cp`.
+
+Changes are made by a small sh script inside a container that runs, as the user it runs as: a file is written under a name of its own, checked by its
+size and only then renamed. A container that is stopped or has no sh is for reading only.
 """
 
 from __future__ import annotations
@@ -11,6 +14,7 @@ import os
 import re
 import shutil
 import stat
+import subprocess
 import sys
 import tarfile
 
@@ -52,7 +56,7 @@ def records(out: bytes, folder: bytes) -> list[tuple[int, kit.Entry]]:
             found.append([int(m[1], 16), int(m[2]), int(m[3]), line[m.end():]])
         elif found:
             found[-1][3] += b"\n" + line
-    return [(mode, kit.Entry(name, size, mtime, stat.S_ISDIR(mode))) for mode, size, mtime, name in found]
+    return [(mode, kit.Entry(name, size, mtime, stat.S_ISDIR(mode), stat.S_IMODE(mode), stat.S_ISLNK(mode))) for mode, size, mtime, name in found]
 
 
 def by_tools(tool: str, name: str, path: bytes) -> tuple[bool, list[kit.Entry]]:
@@ -64,7 +68,7 @@ def by_tools(tool: str, name: str, path: bytes) -> tuple[bool, list[kit.Entry]]:
     found = records(out, folder)
     if any(stat.S_ISLNK(mode) for mode, _ in found):                    # a link shows as what it leads to; one that leads nowhere stays
         _, out = kit.output([*call, "-type", "l", "-exec", "stat", "-L", *show])
-        led = {e.name: e for _, e in records(out, folder)}
+        led = {e.name: e._replace(link=True) for _, e in records(out, folder)}
         found = [(mode, led.get(e.name, e)) for mode, e in found]
     return rc == 0, [e for _, e in found]
 
@@ -77,7 +81,7 @@ def by_copy(tool: str, name: str, path: bytes) -> list[kit.Entry]:
             for m in tar:
                 parts = [x for x in os.fsencode(m.name).split(b"/") if x not in (b"", b".")]
                 if len(parts) == 1:
-                    found[parts[0]] = kit.Entry(parts[0], m.size, int(m.mtime), m.isdir())
+                    found[parts[0]] = kit.Entry(parts[0], m.size, int(m.mtime), m.isdir(), m.mode & 0o7777, m.issym())
                 tar.members = []                                        # a stream needs no memory of them
         while p.stdout.read(1 << 16):
             pass
@@ -127,5 +131,87 @@ def read(rest: bytes, target: str) -> None:
         p.kill()
 
 
+# $1 is the file or folder. 17: the name is taken; 21: a folder is in the way. Every test is made again by the command that follows it
+TAKEN = """taken() { [ -e "$1" ] || [ -L "$1" ]; }
+name() { mv -n -- "$1" "$2" && ! taken "$1" || { taken "$2" && exit 17; exit 1; }; }
+"""
+WRITE = TAKEN + """if [ -d "$1" ]; then exit 21; fi
+if [ "$2" = new ]; then ! taken "$1" || exit 17
+elif [ -L "$1" ]; then to=$(readlink -f -- "$1") && [ -n "$to" ] || exit 1; how=$2 part=$3 size=$4 mode=$5 time=$6; set -- "$to" "$how" "${to%/*}/${part##*/}" "$size" "$mode" "$time"; fi
+trap 'rm -f -- "$3"' EXIT
+trap 'exit 1' HUP INT TERM
+umask 077
+set -C
+cat > "$3" || exit 1
+set +C
+[ "$(wc -c < "$3")" -eq "$4" ] || exit 1
+if [ "$2" = replace ] && o=$(stat -c %u:%g -- "$1" 2>/dev/null); then chown "$o" "$3" 2>/dev/null; fi
+chmod "$5" "$3" || exit 1
+touch -d "@$6" "$3" 2>/dev/null
+sync "$3" 2>/dev/null
+if [ "$2" = new ]; then name "$3" "$1"; else mv -f -- "$3" "$1"; fi
+"""
+MKDIR = TAKEN + """if taken "$1"; then exit 17; fi
+mkdir -- "$1"
+"""
+REMOVE = TAKEN + """taken "$1" || exit 2
+if [ -d "$1" ] && [ ! -L "$1" ]; then
+  if [ "$2" = all ]; then rm -rf -- "$1"; else rmdir -- "$1"; fi
+else rm -f -- "$1"; fi
+! taken "$1"
+"""
+RENAME = TAKEN + """taken "$1" || exit 2
+if taken "$2"; then exit 17; fi
+name "$1" "$2"
+"""
+WHY = {2: "no such file or folder", 21: "a folder is in the way", 126: "the container does not run, or has no sh", 127: "the container has no sh"}
+
+
+def change(rest: bytes) -> tuple[str, bytes]:
+    """container and path of what is to be changed: never a container itself, never its /"""
+    name, path = split(rest)
+    path = b"/" + path.strip(b"/")
+    if path == b"/" or any(p in (b".", b"..") for p in path.split(b"/")):
+        raise kit.Fail("containers themselves are not changed here")
+    return name, path
+
+
+def run(name: str, script: str, *args: bytes, stdin: int | None = None) -> None:
+    call = [engine(), "exec", *(["-i"] if stdin is not None else []), name, "sh", "-c", script, "sh", *args]
+    p = kit.spawn(call, stderr=subprocess.PIPE, **({} if stdin is None else {"stdin": stdin}))
+    _, err = p.communicate()
+    if p.returncode == 17:
+        raise kit.Exists("there is something with this name")
+    if p.returncode:
+        words = err.decode(errors="replace").strip().splitlines()
+        raise kit.Fail(WHY.get(p.returncode) or (words[-1] if words else "the container refused it"))
+
+
+def write(rest: bytes, file: str, replace: bool) -> None:
+    name, path = change(rest)
+    fd = os.open(file, os.O_RDONLY | os.O_CLOEXEC | os.O_NOFOLLOW)
+    st = os.fstat(fd)
+    kit.start_clock(0 if kit.JOB else kit.READ_SECONDS, lambda: os.lseek(fd, 0, os.SEEK_CUR))       # docker reads from the same open file
+    part = path[:path.rindex(b"/") + 1] + b".duop-part." + os.urandom(8).hex().encode()
+    run(name, WRITE, path, b"replace" if replace else b"new", part, b"%d" % st.st_size, b"%o" % (st.st_mode & 0o777), b"%d" % st.st_mtime, stdin=fd)
+
+
+def mkdir(rest: bytes) -> None:
+    name, path = change(rest)
+    run(name, MKDIR, path)
+
+
+def remove(rest: bytes, everything: bool) -> None:
+    name, path = change(rest)
+    run(name, REMOVE, path, b"all" if everything else b"empty")
+
+
+def rename(rest: bytes, new: bytes) -> None:
+    (name, path), (other, to) = change(rest), change(new)
+    if name != other:
+        raise kit.Fail("a new name is in the same container")
+    run(name, RENAME, path, to)
+
+
 if __name__ == "__main__":
-    kit.main("docker", listing, read)
+    kit.main("docker", listing, read, write=write, mkdir=mkdir, remove=remove, rename=rename)
