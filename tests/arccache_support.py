@@ -44,6 +44,11 @@ def members() -> list[Expect]:
     return out
 
 
+def zstd_frames(data: bytes, size: int) -> bytes:
+    """independent frames of size bytes each, as pzstd and seekable writers make them"""
+    return b"".join(subprocess.run(["zstd", "-q", "-c", "-3"], input=data[i:i + size], capture_output=True, check=True).stdout for i in range(0, len(data), size))
+
+
 def corpus(d: Path) -> dict[str, Path]:
     d.mkdir(parents=True, exist_ok=True)
     tar = tar_bytes(members())
@@ -53,6 +58,7 @@ def corpus(d: Path) -> dict[str, Path]:
              "one.bin.xz": lzma.compress(single, preset=0), "one.bin.bz2": bz2.compress(single, 1), "small.tar.gz": gzip.compress(tar_bytes(members()[:4]), 6)}
     if shutil.which("zstd"):
         kinds["a.tar.zst"] = subprocess.run(["zstd", "-q", "-c", "-3"], input=tar, capture_output=True, check=True).stdout
+        kinds["b.tar.zst"] = zstd_frames(tar, 262144)                    # a frame per 256 KiB: access points
     if shutil.which("xz"):                                               # blocks of 256 KiB: access points (a single-block .xz has none)
         kinds["b.tar.xz"] = subprocess.run(["xz", "-q", "-c", "-1", "-T1", "--block-size=262144"], input=tar, capture_output=True, check=True).stdout
     out = {}

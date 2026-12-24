@@ -264,7 +264,7 @@ int arc_cache_load(const char *path, int type, ArcSource *s, ArcIndex *x, ArcPar
     s->len = h.ulen;
     s->type = type;
     s->lazy_max = arc_lazy_budget(type);
-    arc_points_load(&k, type, s);                                         /* gzip: the access points the first open left, if they still match */
+    arc_points_load(&k, type, s);                                         /* the access points the first open left, if they still match */
     mem_zero(info, sizeof *info);
     info->damaged = h.damaged;
     info->skipped = h.skipped;
@@ -279,7 +279,8 @@ int arc_cache_load(const char *path, int type, ArcSource *s, ArcIndex *x, ArcPar
 
 int arc_points_codec(int type)
 {
-    return type == ARC_TGZ || type == ARC_GZ ? ARC_PTS_GZIP : type == ARC_TXZ || type == ARC_XZ ? ARC_PTS_XZ : type == ARC_TBZ || type == ARC_BZ ? ARC_PTS_BZIP2 : 0;
+    return type == ARC_TGZ || type == ARC_GZ ? ARC_PTS_GZIP : type == ARC_TXZ || type == ARC_XZ ? ARC_PTS_XZ : type == ARC_TBZ || type == ARC_BZ ? ARC_PTS_BZIP2
+         : type == ARC_TZST || type == ARC_ZST ? ARC_PTS_ZSTD : 0;
 }
 
 /* the header matches the archive and the table is sound for a file of fsize bytes */

@@ -7,7 +7,7 @@
 - **Structs (`.struct`)**: 16
 - **OOP Classes (`CLASS_BEGIN`)**: 25
 - **Vtable Contracts (`VTBL_*`)**: 3
-- **Exported `.global` Symbols**: 923
+- **Exported `.global` Symbols**: 925
 
 ## Structs (`include/*.inc`)
 
@@ -923,7 +923,9 @@
   - `zip_end` — `int zip_end(ZipWriter *z)`
   - `zip_finish` — `int zip_finish(ZipWriter *z)`
 - **`src/fs/zstd_dec.c`**
+  - `zstd_decode_points` — `intptr_t zstd_decode_points(const void *src, uint64_t src_len, uint64_t max_out, const CodecSink *sink, CodecResult *res, const CodecPoints *pts)`
   - `zstd_decode` — `intptr_t zstd_decode(const void *src, uint64_t src_len, uint64_t max_out, const CodecSink *sink, CodecResult *res)`
+  - `zstd_resume` — `intptr_t zstd_resume(const void *src, uint64_t src_len, const CodecAt *at, uint64_t max_out, const CodecSink *sink, CodecResult *res)`
 - **`src/fs/zstd_enc.c`**
   - `zstd_enc_free` — `void zstd_enc_free(ZstdEnc *z)`
   - `zstd_enc_new` — `ZstdEnc *zstd_enc_new(int level, const CodecSink *sink)`

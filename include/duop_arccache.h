@@ -44,14 +44,14 @@ int arc_cache_key(const char *path, ArcCacheKey *k, void **map, uint64_t *len);
 /* the cache file of key k with extension ext (".idx", ".cpt") into out (PATH_MAX); make: create the folders on the way (0700). false without a usable home */
 bool arc_cache_path(const ArcCacheKey *k, const char *ext, char *out, bool make);
 
-/* ---- access points (src/fs/arc_points.c): the background open of a .tar.gz / .gz, .tar.xz / .xz and .tar.bz2 / .bz2 decodes through arc_points_decode,
+/* ---- access points (src/fs/arc_points.c): the background open of a .tar.gz / .gz, .tar.xz / .xz, .tar.bz2 / .bz2 and .tar.zst / .zst decodes through arc_points_decode,
  * which keeps an access point every g_arc_point_step unpacked bytes (gzip: the bit position, the output position and its 32 KiB history; xz: a block
- * header and the check id; bzip2: a block magic and the level) and stores them beside the index (".cpt", same key, CRC-32 per history and over the
- * table). A lazy source of that archive then decodes a member from the last point before it (gzip_resume / xz_resume / bzip2_resume) instead of from
- * the start of the stream, so the budget bounds only the member's own size plus one step. A single-block .xz has no points. ---- */
-enum { ARC_PTS_GZIP = 1, ARC_PTS_XZ = 2, ARC_PTS_BZIP2 = 3 };
+ * header and the check id; bzip2: a block magic and the level; zstd: the start of a frame) and stores them beside the index (".cpt", same key, CRC-32 per history and over the
+ * table). A lazy source of that archive then decodes a member from the last point before it (gzip_resume / xz_resume / bzip2_resume / zstd_resume) instead of from
+ * the start of the stream, so the budget bounds only the member's own size plus one step. A single-block .xz and a .zst of one frame have no points. ---- */
+enum { ARC_PTS_GZIP = 1, ARC_PTS_XZ = 2, ARC_PTS_BZIP2 = 3, ARC_PTS_ZSTD = 4 };
 int arc_points_codec(int type);                       /* the ARC_PTS_* of an archive type, 0 for one without access points (arc_cache.c) */
-/* as the decoder of the stream at src (gzip, xz or bzip2: by its magic) with the same arguments and result, for the archive at path; on success the points
+/* as the decoder of the stream at src (gzip, xz, bzip2 or zstd: by its magic) with the same arguments and result, for the archive at path; on success the points
  * are stored (best effort). -EINVAL for another kind of stream */
 intptr_t arc_points_decode(const char *path, const void *src, uint64_t len, uint64_t max_out, const CodecSink *sink, CodecResult *res);
 /* the stored points of the archive with key k (of ARC_* type) into the lazy source s (points, npoints, points_fd), when they match and the table is sound

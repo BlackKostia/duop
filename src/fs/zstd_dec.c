@@ -4,6 +4,8 @@
  * window that holds the last Window_Size bytes (a frame with a known content size that fits needs no more than that size). When the
  * buffer is full the last window is moved to its front - one copy per window of output, amortised - so the RAM in use depends on
  * the window of the frame (at most 2^27), never on the size of the data. Frame content sizes and checksums are verified.
+ * A frame depends on nothing before it, so its start is an access point (zstd_decode_points) and zstd_resume decodes from one; a file of a single
+ * frame has none.
  * Entropy coding lives in zstd_fse.c (tables), zstd_huf.c (literals) and zstd_seq.c (sequences). */
 #include "duop_oop.h"
 #include "duop_pal.h"
@@ -21,6 +23,7 @@ typedef struct Dec {
     const CodecSink *sink;
     uint64_t max_out, produced;        /* the cap over all frames, and what the sink has received */
     Xxh64 xxh;
+    const CodecPoints *pts;            /* zstd_decode_points: told about every frame after the first output byte */
 } Dec;
 
 /* the frame header after the magic: its length, or -EINVAL / -EOPNOTSUPP (a dictionary, a window beyond the limit) */
@@ -209,7 +212,33 @@ static int decode_frame(Dec *d, const uint8_t *p, size_t n, size_t *used)
     return r;
 }
 
-intptr_t zstd_decode(const void *src, uint64_t src_len, uint64_t max_out, const CodecSink *sink, CodecResult *res)
+/* the frames from pos to the end of the input */
+static intptr_t frames(Dec *d, const uint8_t *p, uint64_t src_len, uint64_t pos, CodecResult *res)
+{
+    intptr_t rc = pos < src_len ? 0 : -EINVAL;
+    while (!rc && pos < src_len) {
+        uint64_t n = src_len - pos;
+        uint32_t magic = n >= 4 ? load_le32(p + pos) : 0;
+        if ((magic & 0xFFFFFFF0u) == ZSTD_SKIP_MAGIC) {            /* a skippable frame: its size, then that many bytes to ignore */
+            if (n < 8 || load_le32(p + pos + 4) > n - 8) rc = -EINVAL;
+            else pos += 8 + (uint64_t)load_le32(p + pos + 4);
+        } else if (magic != ZSTD_MAGIC) {
+            rc = -EINVAL;
+        } else {
+            if (d->pts && d->produced) {
+                CodecPoint pt = {pos * 8, d->produced, nullptr, 0, 0, 0};
+                d->pts->fn(d->pts->ctx, &pt);
+            }
+            size_t used = 0;
+            rc = decode_frame(d, p + pos + 4, (size_t)(n - 4), &used);
+            if (!rc) pos += 4 + used;
+        }
+        res->consumed = rc ? res->consumed : pos;
+    }
+    return rc;
+}
+
+static intptr_t run_from(const void *src, uint64_t src_len, uint64_t pos, const Dec *init, CodecResult *res)
 {
     res->consumed = res->produced = 0;
     Dec *d = mem_alloc(sizeof *d);
@@ -221,33 +250,33 @@ intptr_t zstd_decode(const void *src, uint64_t src_len, uint64_t max_out, const 
         mem_free(lit);
         return -ENOMEM;
     }
+    *d = *init;
     d->c = c;
-    d->sink = sink;
-    d->max_out = max_out;
-    d->produced = 0;
     c->lit = lit;
-    const uint8_t *p = src;
-    uint64_t pos = 0;
-    intptr_t rc = src_len ? 0 : -EINVAL;
-    while (!rc && pos < src_len) {
-        uint64_t n = src_len - pos;
-        uint32_t magic = n >= 4 ? load_le32(p + pos) : 0;
-        if ((magic & 0xFFFFFFF0u) == 0x184D2A50u) {                /* a skippable frame: its size, then that many bytes to ignore */
-            if (n < 8 || load_le32(p + pos + 4) > n - 8) rc = -EINVAL;
-            else pos += 8 + (uint64_t)load_le32(p + pos + 4);
-        } else if (magic != ZSTD_MAGIC) {
-            rc = -EINVAL;
-        } else {
-            size_t used = 0;
-            rc = decode_frame(d, p + pos + 4, (size_t)(n - 4), &used);
-            if (!rc) pos += 4 + used;
-        }
-        res->consumed = rc ? res->consumed : pos;
-    }
+    intptr_t rc = frames(d, src, src_len, pos, res);
     res->produced = d->produced;
     mem_free(c->win);
     mem_free(lit);
     mem_free(c);
     mem_free(d);
     return rc;
+}
+
+intptr_t zstd_decode_points(const void *src, uint64_t src_len, uint64_t max_out, const CodecSink *sink, CodecResult *res, const CodecPoints *pts)
+{
+    Dec init = {.sink = sink, .max_out = max_out, .pts = pts};
+    return run_from(src, src_len, 0, &init, res);
+}
+
+intptr_t zstd_decode(const void *src, uint64_t src_len, uint64_t max_out, const CodecSink *sink, CodecResult *res)
+{
+    return zstd_decode_points(src, src_len, max_out, sink, res, nullptr);
+}
+
+intptr_t zstd_resume(const void *src, uint64_t src_len, const CodecAt *at, uint64_t max_out, const CodecSink *sink, CodecResult *res)
+{
+    res->consumed = res->produced = 0;
+    if (at->in_bit & 7) return -EINVAL;
+    Dec init = {.sink = sink, .max_out = max_out};
+    return run_from(src, src_len, at->in_bit / 8, &init, res);
 }

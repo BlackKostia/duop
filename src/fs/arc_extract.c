@@ -139,10 +139,12 @@ static intptr_t lazy_copy(const ArcSource *s, FdTee *t, uint64_t off, uint64_t s
         CodecAt at = {p->in_bit, p->out, win, p->wlen, 0};
         if (!r) r = gzip_resume(s->map, s->map_len, &at, off + size - from, &sink, &res);
         mem_free(win);
-    } else if (p) {                                                            /* xz / bzip2 blocks start afresh: no history */
+    } else if (p) {                                                            /* xz / bzip2 blocks and zstd frames start afresh: no history */
         CodecAt at = {p->in_bit, p->out, nullptr, 0, p->aux};
-        bool xz = s->type == ARC_TXZ || s->type == ARC_XZ;
-        r = xz ? xz_resume(s->map, s->map_len, &at, off + size - from, &sink, &res) : bzip2_resume(s->map, s->map_len, &at, off + size - from, &sink, &res);
+        bool xz = s->type == ARC_TXZ || s->type == ARC_XZ, zst = s->type == ARC_TZST || s->type == ARC_ZST;
+        uint64_t cap = off + size - from;
+        r = xz ? xz_resume(s->map, s->map_len, &at, cap, &sink, &res)
+          : zst ? zstd_resume(s->map, s->map_len, &at, cap, &sink, &res) : bzip2_resume(s->map, s->map_len, &at, cap, &sink, &res);
     } else {
         r = decode(s->map, s->map_len, off + size, &sink, &res);
     }

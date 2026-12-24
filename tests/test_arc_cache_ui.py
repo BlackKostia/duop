@@ -7,7 +7,7 @@ CU2 a .tar.xz with arc_open_max_mb = 8 (a 2 MiB lazy budget): F3 on a member pas
     its folder; F3 again opens the member; the cache survives a restart of the program
 CU3 the archive changed on disk: the next Enter unpacks it again (the stale cache is not used) and stores the new index
 CU4 a .tar.gz with the same budget: the first open left access points, so F3 on that far member decodes from the nearest one and opens at once;
-    the same for a .tar.bz2 (its blocks are the points)
+    the same for a .tar.bz2 (its blocks are the points) and a .tar.zst of several frames
 CU5 the streaming open: with arc_open_max_mb = 16 a .tar.gz unpacking to 68 MiB (too large for the temporary file before) opens, indexed while it
     decodes; its small member reads at once
 """
@@ -16,13 +16,14 @@ import bz2
 import gzip
 import lzma
 import os
+import shutil
 import stat
 import sys
 import tempfile
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from arccache_support import members  # noqa: E402
+from arccache_support import members, zstd_frames  # noqa: E402
 from archive_fixtures import Expect, tar_bytes  # noqa: E402
 from test_arc_open_ui import kill, wait_for  # noqa: E402
 from test_pty import PtySession  # noqa: E402
@@ -68,7 +69,7 @@ def setup(config: str = "", kind: str = "gz") -> str:
     for d in ("left", "right"):
         os.makedirs(os.path.join(tmp, d))
     tar = tar_bytes(members())
-    packed = gzip.compress(tar, 6, mtime=0) if kind == "gz" else bz2.compress(tar, 9) if kind == "bz2" else lzma.compress(tar, preset=1)
+    packed = gzip.compress(tar, 6, mtime=0) if kind == "gz" else bz2.compress(tar, 9) if kind == "bz2" else zstd_frames(tar, 1 << 20) if kind == "zst" else lzma.compress(tar, preset=1)
     Path(tmp, "left", f"a.tar.{kind}").write_bytes(packed)
     if config:
         cfg = Path(tmp, ".config", "duop")
@@ -156,7 +157,7 @@ def test_changed() -> None:
 
 
 def test_points() -> None:
-    for kind in ("gz", "bz2"):
+    for kind in ("gz", "bz2", *(["zst"] if shutil.which("zstd") else [])):
         tmp = setup("arc_open_max_mb = 8\n", kind)
         s = Session(tmp)
         try:
@@ -172,7 +173,7 @@ def test_points() -> None:
             s.keys(ESC, wait=0.3)
         finally:
             s.close()
-    print("[PASS] CU4. a .tar.gz and a .tar.bz2: the first open stored access points; F3 on a member past the lazy budget opens at once from the nearest one")
+    print("[PASS] CU4. a .tar.gz, a .tar.bz2 and a .tar.zst of several frames: the first open stored access points; F3 on a member past the lazy budget opens at once from the nearest one")
 
 
 def test_streaming() -> None:

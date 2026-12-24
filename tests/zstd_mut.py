@@ -64,7 +64,7 @@ MUTANTS: list[tuple[str, str | tuple[str, ...], str | tuple[str, ...]]] = [
     ("dec rle literals", "else __builtin_memset(c->lit, src[hdr], reg);", "else __builtin_memset(c->lit, 0, reg);"),
     ("dec literal size", "reg = hdr == 1 ? src[0] >> 3 :", "reg = hdr == 1 ? src[0] >> 2 :"),
     ("dec max_out", "bool over = k > room;", "bool over = false;"),
-    ("dec skippable", "== 0x184D2A50u", "== 0x184D2A51u"),
+    ("dec skippable", "== ZSTD_SKIP_MAGIC", "== ZSTD_SKIP_MAGIC + 1"),
     ("dec consumed", "res->consumed = rc ? res->consumed : pos;", "res->consumed = 0;"),
     ("dec repeat offsets", "c->rep[1] = 4;", "c->rep[1] = 5;"),
     ("rev small stream", "b->used = (8 - (uint32_t)n) * 8 + 8 - hb;", "b->used = (8 - (uint32_t)n) * 8 + 7 - hb;"),

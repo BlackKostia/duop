@@ -18,13 +18,13 @@ typedef struct CodecSink {
 } CodecSink;
 
 /* Access points (the random access of the archive index cache, src/fs/arc_points.c): a place inside a compressed stream where decoding can start
- * again - DEFLATE block boundaries (with the history before them), xz block headers, bzip2 block magics (no history). The decoders' *_points variants
+ * again - DEFLATE block boundaries (with the history before them), xz block headers, bzip2 block magics, zstd frames (no history). The decoders' *_points variants
  * tell the hook about each one after the first output byte; their *_resume variants start at one. */
 typedef struct CodecPoint {
     uint64_t in_bit, out;                   /* the bit of the input it starts at, the position of the output there */
     const uint8_t *ring;                    /* DEFLATE: a 64 KiB ring whose `valid` bytes before ring[end] are the history (never kept by the hook); NULL otherwise */
     uint32_t end, valid;
-    uint32_t aux;                           /* xz: the check id of the stream; bzip2: the block size level (1 .. 9); DEFLATE: 0 */
+    uint32_t aux;                           /* xz: the check id of the stream; bzip2: the block size level (1 .. 9); DEFLATE, zstd: 0 */
 } CodecPoint;
 typedef void (*CodecPointFn)(void *ctx, const CodecPoint *p);
 typedef struct CodecPoints { CodecPointFn fn; void *ctx; } CodecPoints;

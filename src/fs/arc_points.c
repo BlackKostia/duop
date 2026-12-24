@@ -1,7 +1,7 @@
-/* src/fs/arc_points.c - access points of gzip streams beside the archive index cache (freestanding C23; include/duop_arccache.h has the contract).
+/* src/fs/arc_points.c - access points of compressed streams beside the archive index cache (freestanding C23; include/duop_arccache.h has the contract).
  *
- * The background open (arc_open_task.c) decodes a .tar.gz / .gz, .tar.xz / .xz or .tar.bz2 / .bz2 through arc_points_decode: the decoder's *_points
- * variant reports every place where decoding can start again (DEFLATE block boundaries with their 32 KiB history, xz block headers, bzip2 block magics)
+ * The background open (arc_open_task.c) decodes a .tar.gz / .gz, .tar.xz / .xz, .tar.bz2 / .bz2 or .tar.zst / .zst through arc_points_decode: the decoder's *_points
+ * variant reports every place where decoding can start again (DEFLATE block boundaries with their 32 KiB history, xz block headers, bzip2 block magics, zstd frames)
  * and a point is kept every step unpacked bytes.
  * When ARC_POINTS_MAX are kept every other one goes and the step doubles, so a huge archive keeps 16 MiB of history at most. After a complete decode
  * they are written as "<slot>.cpt" (an 80-byte PtsHdr with the archive's key, the ArcPoint table, the histories), atomically like the index.
@@ -15,6 +15,7 @@
 #include "duop_string.h"
 #include "duop_sys.h"
 #include "duop_xz.h"
+#include "duop_zstd.h"
 
 uint64_t g_arc_point_step;
 
@@ -127,6 +128,7 @@ static int codec_of(const uint8_t *p, uint64_t len)
     static const uint8_t xz[6] = {0xFD, '7', 'z', 'X', 'Z', 0};
     if (len >= 2 && p[0] == 0x1F && p[1] == 0x8B) return ARC_PTS_GZIP;
     if (len >= 6 && !os_mem_cmp_fast(p, xz, 6)) return ARC_PTS_XZ;
+    if (len >= 4 && (load_le32(p) == ZSTD_MAGIC || (load_le32(p) & 0xFFFFFFF0u) == ZSTD_SKIP_MAGIC)) return ARC_PTS_ZSTD;   /* pzstd starts with a skippable one */
     return len >= 3 && p[0] == 'B' && p[1] == 'Z' && p[2] == 'h' ? ARC_PTS_BZIP2 : 0;
 }
 
@@ -138,7 +140,8 @@ intptr_t arc_points_decode(const char *path, const void *src, uint64_t len, uint
     c.next = c.step;
     CodecPoints pts = {on_point, &c};
     intptr_t r = codec == ARC_PTS_GZIP ? gzip_decode_points(src, len, max_out, sink, res, &pts)
-               : codec == ARC_PTS_XZ ? xz_decode_points(src, len, max_out, sink, res, &pts) : bzip2_decode_points(src, len, max_out, sink, res, &pts);
+               : codec == ARC_PTS_XZ ? xz_decode_points(src, len, max_out, sink, res, &pts) 
+               : codec == ARC_PTS_ZSTD ? zstd_decode_points(src, len, max_out, sink, res, &pts) : bzip2_decode_points(src, len, max_out, sink, res, &pts);
     if (r == 0 && c.n && !c.off) {
         ArcCacheKey k;
         void *m;

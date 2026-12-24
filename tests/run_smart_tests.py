@@ -141,7 +141,7 @@ PATH_TEST_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("src/fs/xz_filter*", ("tests/test_c_xz_filters.py", "tests/test_c_xz_dec.py")),
     ("src/fs/lzma_alone*", ("tests/test_c_lzma_alone.py", "tests/test_c_arc_lzma.py")),
     ("src/fs/lzma*", ("tests/test_c_xz_dec.py", "tests/test_c_lzma_alone.py")),
-    ("src/fs/zstd_dec*", ("tests/test_c_zstd_dec.py", "tests/test_c_arc_zstd.py", "tests/test_c_arc_open_bg.py")),
+    ("src/fs/zstd_dec*", ("tests/test_c_zstd_dec.py", "tests/test_c_arc_zstd.py", "tests/test_c_arc_open_bg.py", "tests/test_c_codec_points.py")),
     ("src/fs/zstd_enc*", ("tests/test_c_zstd_enc.py", "tests/test_c_arc_pack.py")),
     ("include/duop_zstd_enc*", ("tests/test_c_zstd_enc.py", "tests/test_c_arc_pack.py")),
     ("src/fs/zstd_fse*", ("tests/test_c_zstd_dec.py", "tests/test_c_zstd_enc.py")),

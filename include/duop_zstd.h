@@ -10,8 +10,14 @@
 #include "duop_codec.h"
 
 #define ZSTD_MAGIC 0xFD2FB528u
+#define ZSTD_SKIP_MAGIC 0x184D2A50u             /* a skippable frame, its low 4 bits free */
 #define ZSTD_WINDOW_LOG_LIMIT 27                /* the default of g_zstd_window_max (log2) */
 
 extern uint64_t g_zstd_window_max;              /* the largest window decoded, in bytes: 2^27 unless arc_mem_limit_mb says otherwise (arc_limits.c) */
 
 intptr_t zstd_decode(const void *src, uint64_t src_len, uint64_t max_out, const CodecSink *sink, CodecResult *res);
+/* Access points (duop_codec.h): the start of every frame after the first output byte, without history (aux 0). A stream of one frame - what `zstd` and
+ * Duop write - has none; `pzstd`, seekable files and joined files have them. */
+intptr_t zstd_decode_points(const void *src, uint64_t src_len, uint64_t max_out, const CodecSink *sink, CodecResult *res, const CodecPoints *pts);
+/* the frames from a point to the end, each checked in full; max_out and res->produced count from the point. -EINVAL where no frame starts */
+intptr_t zstd_resume(const void *src, uint64_t src_len, const CodecAt *at, uint64_t max_out, const CodecSink *sink, CodecResult *res);
