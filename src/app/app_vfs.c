@@ -9,6 +9,7 @@
 #include "duop_fs.h"
 #include "duop_pal.h"
 #include "duop_pkg.h"
+#include "duop_sftp.h"
 #include "duop_string.h"
 #include "duop_tui.h"
 #include "duop_ui.h"
@@ -104,10 +105,9 @@ void App_vfs_view(App *app, const char *uri) { App_vfs_read(app, uri, view); }
 
 bool App_vfs_goto(App *app, FilePane *pane, const char *text)
 {
-    char exe[PATH_MAX];
     const char *p = text;
     while (*p && *p != ':' && *p != '/') p++;
-    if (p == text || !str_starts_with(p, "://") || pkg_vfs_find_by_uri((char **)(uintptr_t)app->envp, text, exe) != 0) return false;
+    if (p == text || !str_starts_with(p, "://") || !vfs_job_known((char **)(uintptr_t)app->envp, text)) return false;
     App_vfs_list(app, pane, text, nullptr);
     return true;
 }
@@ -149,13 +149,18 @@ static void show_folder(App *app)
 static void finish(App *app)
 {
     if (g.job.state == VFS_FAILED) {
+        char why[512];                                             /* the provider's own reason, if it gave one */
+        if (!sftp_say(g.job.why, why, sizeof why)) (void)str_copy(why, g.job.why[0] ? g.job.why : i18n_get()->s[LS_vfs_err], sizeof why);
         give_up(app, -EIO);
-        App_set_status(app, i18n_get()->s[LS_vfs_err], MSG_ERR);
+        App_set_status(app, why, MSG_ERR);
         return;
     }
     if (!g.done) {
+        char note[512];
+        bool less = sftp_say(g.job.why, note, sizeof note) == SFTP_HIDDEN;
         show_folder(app);
         give_up(app, 0);
+        if (less) App_set_status(app, note, MSG_WARN);
         return;
     }
     void (*done)(App *, const char *, int) = g.done;

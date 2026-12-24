@@ -4,6 +4,8 @@
 #include "duop_cli.h"
 #include "duop_oop.h"
 #include "duop_pkg.h"
+#include "duop_sftp.h"
+#include "duop_string.h"
 #include "duop_sys.h"
 #include "duop_tui.h"
 
@@ -25,6 +27,7 @@ int duop_main(int argc, char **argv, char **envp, const uintptr_t *auxv)
 {
     (void)auxv;
     g_envp = envp;
+    if (argc && !str_cmp(path_basename(argv[0]), SFTP_PROGRAM)) return sftp_main(argc, argv, envp);     /* started by pkg_vfs_job.c */
 #ifdef MEMCHECK
     mc_init(envp);
 #endif

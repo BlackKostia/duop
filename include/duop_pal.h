@@ -47,6 +47,7 @@
 #define O_APPEND 0x400
 #define O_NONBLOCK 0x800
 #define O_CLOEXEC 0x80000
+#define F_SETPIPE_SZ 1031                    /* os_fcntl */
 #define O_PATH 0x200000
 #if defined(__x86_64__)
 #define O_DIRECTORY 0x10000

@@ -362,5 +362,13 @@ LangStrings.ssh_e_exec:         .space 8
 LangStrings.ssh_e_owner:        .space 8
 LangStrings.vfs_wait:           .space 8
 LangStrings.vfs_wait_end:       .space 8
+LangStrings.sftp_e_addr:        .space 8
+LangStrings.sftp_e_ended:       .space 8
+LangStrings.sftp_e_proto:       .space 8
+LangStrings.sftp_e_refused:     .space 8
+LangStrings.sftp_e_notfile:     .space 8
+LangStrings.sftp_e_big:         .space 8
+LangStrings.sftp_e_changed:     .space 8
+LangStrings.sftp_hidden:        .space 8
 LangStrings._size:
 .section .text

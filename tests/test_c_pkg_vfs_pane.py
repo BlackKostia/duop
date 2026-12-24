@@ -31,7 +31,7 @@ JOB = "src/fs/pkg_vfs_job.c"
 REF = "tests/harness/pkg_vfs_pane_reference.s"
 MODS = ["src/fs/dir_model.c", "src/fs/dir_model_filter.c", "src/fs/dir_model_load.c", "src/fs/dir_model_stream.c", "src/fs/dir_model_stat.c",
         "src/fs/dir_model_select.c", "src/fs/dir_sort.c", "src/fs/dir_sort_radix.c", "src/fs/dir_cache.c", "src/fs/dir_search.c",
-        "src/fs/dir_search_match.c", "src/fs/archive_vfs.c", "src/fs/arc_cache.c", "src/core/oop_rt.c", "src/fs/proc_stray.c"]
+        "src/fs/dir_search_match.c", "src/fs/archive_vfs.c", "src/fs/arc_cache.c", "src/core/oop_rt.c", "src/fs/proc_stray.c", "src/fs/sftp_text.c"]
 CORE = ["src/fs/pkg_manager.c", "src/fs/pkg_archive.c", "src/fs/pkg_verify.c", *PKG_ENGINE, "src/core/string.c",
         "src/core/string_path.c", "src/core/utf8.c", "src/core/memory.c", "src/core/syscall.c", "src/core/try_rt.c", "src/core/mem_prims.c",
         "src/core/hash.c", "src/core/hash_file.c", "src/core/config.c", "src/core/tmpfile.c", "src/fs/file_ops_read.c", "src/fs/file_ops.c",
@@ -198,7 +198,7 @@ MUTANTS = [
 JOB_MUTANTS = [
     ("silence", "#define VFS_LIST_FIRST 65536", "#define VFS_LIST_FIRST 65536\n#undef VFS_SILENCE_MS\n#define VFS_SILENCE_MS 100"),
     ("exit status", "if (w > 0 && status == 0) ", "if (w > 0) "),
-    ("stderr", " && !os_is_err(os_dup2((int)null, 2))", ""),
+    ("stderr", " && !os_is_err(os_dup2(err, 2))", ""),
     ("stdin", " && !os_is_err(os_dup2((int)null, 0))", ""),
     ("grow", "size_t nc = j->cap * 2 > VFS_LIST_MAX ? VFS_LIST_MAX : j->cap * 2;", "size_t nc = j->cap;"),
     ("read arg", "read ? j->tmp : nullptr, envp", "nullptr, envp"),

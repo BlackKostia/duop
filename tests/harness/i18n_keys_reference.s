@@ -438,6 +438,14 @@ i18n_keys:
     LK ssh_e_owner, LangStrings.ssh_e_owner
     LK vfs_wait, LangStrings.vfs_wait
     LK vfs_wait_end, LangStrings.vfs_wait_end
+    LK sftp_e_addr, LangStrings.sftp_e_addr
+    LK sftp_e_ended, LangStrings.sftp_e_ended
+    LK sftp_e_proto, LangStrings.sftp_e_proto
+    LK sftp_e_refused, LangStrings.sftp_e_refused
+    LK sftp_e_notfile, LangStrings.sftp_e_notfile
+    LK sftp_e_big, LangStrings.sftp_e_big
+    LK sftp_e_changed, LangStrings.sftp_e_changed
+    LK sftp_hidden, LangStrings.sftp_hidden
     .short 0xFFFF
 .if lk_slots * 8 != LangStrings._size
     .error "i18n_keys: every LangStrings slot needs exactly one key"

@@ -46,6 +46,7 @@ jobs:
           sudo mkdir -p /run/sshd
           python3 tests/test_cli_ssh.py
           python3 tests/ssh_real.py
+          python3 tests/sftp_real.py
 
   headless-arm64-native:
     # Native AArch64: no emulation, real kernel ABI

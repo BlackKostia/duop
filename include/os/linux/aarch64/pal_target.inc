@@ -128,6 +128,7 @@
 .equ ECANCELED,               125
 .equ F_GETFL,                 3
 .equ F_SETFL,                 4
+.equ F_SETPIPE_SZ,              1031
 .equ FICLONE,                 0x40049409
 .equ SIGCONT,                 18
 .equ SIGSTOP,                 19

@@ -2,29 +2,32 @@
  *
  * `<exec> LIST <uri>` prints the entries, `<exec> READ <uri> <tmp file>` writes the file; success is exit status 0. The UI reads the provider's
  * output when there is some and never waits for it. A provider that is silent for VFS_SILENCE_MS is stopped; one that goes on (an empty line is
- * no entry) may take as long as the user lets it. It gets neither the terminal's input nor its screen: stdin and stderr are /dev/null, and in a
- * session of its own neither it nor its ssh can open the terminal. Stopping ends the whole process group. */
+ * no entry) may take as long as the user lets it. It gets neither the terminal's input nor its screen: stdin is /dev/null, the last line it
+ * writes to stderr is kept as the reason of a failure, and in a session of its own neither it nor its ssh can open the terminal. Stopping ends
+ * the whole process group. sftp:// is built in: there the provider is Duop itself under another name (src/fs/sftp_main.c). */
 #include "duop_pal.h"
 #include "duop_pkg.h"
+#include "duop_sftp.h"
 #include "duop_string.h"
 #include "duop_sys.h"
 
 #ifndef VFS_SILENCE_MS
 #define VFS_SILENCE_MS 20000
 #endif
+#define SELF "/proc/self/exe"
 #define VFS_LIST_FIRST 65536
 #define VFS_LIST_MAX (8u << 20)    /* a listing beyond 8 MiB is refused, never cut */
 #define VFS_EXIT_MS 10             /* its output has ended: how soon to look for the exit status again */
 
-/* in the child: stdout is the pipe, stdin and stderr are nothing - what a provider or its ssh says must not land on the screen */
-static bool child_fds(int out)
+/* in the child: stdout and stderr are pipes - what a provider or its ssh says must not land on the screen */
+static bool child_fds(int out, int err)
 {
     intptr_t null = os_openat(AT_FDCWD, "/dev/null", O_RDWR | O_CLOEXEC, 0);
-    return !os_is_err(null) && !os_is_err(os_dup2((int)null, 0)) && !os_is_err(os_dup2(out, 1)) && !os_is_err(os_dup2((int)null, 2));
+    return !os_is_err(null) && !os_is_err(os_dup2((int)null, 0)) && !os_is_err(os_dup2(out, 1)) && !os_is_err(os_dup2(err, 2));
 }
 
-/* the provider with its stdout in fds[1]: its pid or -errno */
-[[gnu::noinline]] static int launch(const char *exe, const char *cmd, const char *uri, const char *file, char **envp, int out)
+/* the provider with its stdout and stderr in fds: its pid or -errno. exe is argv[0] too, but the built-in one goes by its own name */
+[[gnu::noinline]] static int launch(const char *exe, const char *cmd, const char *uri, const char *file, char **envp, const int fds[2])
 {
     int ui = (int)os_getpid(), pid = (int)os_fork();
     if (pid) return pid;
@@ -32,8 +35,8 @@ static bool child_fds(int out)
     os_sig_reset_pipe();
     (void)os_setsid();
     (void)os_set_pdeathsig(ui, SIGKILL);
-    if (child_fds(out)) {
-        const char *argv[] = {exe, cmd, uri, file, nullptr};
+    if (child_fds(fds[0], fds[1])) {
+        const char *argv[] = {str_cmp(exe, SELF) ? exe : SFTP_PROGRAM, cmd, uri, file, nullptr};
         (void)os_execve(exe, (char *const *)argv, envp);
     }
     os_exit(127);
@@ -47,15 +50,37 @@ static void drop_results(VfsJob *j)
     j->tmp[0] = 0;
 }
 
-static void close_fd(VfsJob *j)
+static void close_fd(int32_t *fd)
 {
-    if (j->fd >= 0) (void)os_close(j->fd);
-    j->fd = -1;
+    if (*fd >= 0) (void)os_close(*fd);
+    *fd = -1;
+}
+
+/* the last line of stderr so far goes to why: a program that floods it waits for the next look */
+static void take_words(VfsJob *j)
+{
+    char part[512];
+    for (int turns = 0; j->err_fd >= 0 && turns < 128; turns++) {
+        intptr_t n = os_read(j->err_fd, part, sizeof part);
+        if (n == -EINTR) continue;
+        if (n <= 0) return;
+        for (intptr_t i = 0; i < n; i++) {
+            uint8_t b = (uint8_t)part[i];
+            if (b == '\n') j->why_all = true;
+            if (b == '\n' || b == '\r') continue;
+            if (j->why_all) j->why_n = 0;
+            j->why_all = false;
+            if (j->why_n < sizeof j->why - 1) j->why[j->why_n++] = b < 32 || b == 127 ? '?' : (char)b;
+        }
+        j->why[j->why_n] = 0;
+    }
 }
 
 static void fail(VfsJob *j)
 {
-    close_fd(j);
+    take_words(j);
+    close_fd(&j->fd);
+    close_fd(&j->err_fd);
     if (j->pid > 0) {                                               /* not reaped yet, so the number is still its own */
         (void)os_kill(-j->pid, SIGKILL);                            /* its ssh, its find ... */
         (void)os_kill(j->pid, SIGKILL);                             /* when it had no time for a group of its own */
@@ -70,41 +95,65 @@ void vfs_job_stop(VfsJob *j)
 {
     if (j->state == VFS_RUNNING) fail(j);
     else drop_results(j);
+    j->why[0] = 0;
     j->state = VFS_IDLE;
     proc_reap_later(0);
+}
+
+/* what runs for uri: 0 or -errno */
+static int find_exe(char **envp, const char *uri, char *exe)
+{
+    if (sftp_builtin(envp, uri)) {
+        (void)str_copy(exe, SELF, PATH_MAX);
+        return 0;
+    }
+    return pkg_vfs_find_by_uri(envp, uri, exe) == 0 && pkg_ensure_exec(exe) >= 0 ? 0 : -ENOENT;
+}
+
+bool vfs_job_known(char **envp, const char *uri)
+{
+    char exe[PATH_MAX];
+    return sftp_builtin(envp, uri) || pkg_vfs_find_by_uri(envp, uri, exe) == 0;
 }
 
 int vfs_job_start(VfsJob *j, char **envp, const char *uri, bool read)
 {
     vfs_job_stop(j);
-    j->fd = -1;
+    j->fd = j->err_fd = -1;
     j->len = j->cap = 0;
+    j->why_n = 0;
+    j->why_all = false;
     char *exe = mem_alloc(PATH_MAX);
-    int fds[2] = {-1, -1}, r = -ENOMEM;
+    int out[2] = {-1, -1}, err[2] = {-1, -1}, r = -ENOMEM;
     if (!exe) return r;
     if (!read) {
         j->buf = mem_alloc(VFS_LIST_FIRST);
         j->cap = VFS_LIST_FIRST;
         if (!j->buf) goto out;
     }
-    r = -ENOENT;
-    if (pkg_vfs_find_by_uri(envp, uri, exe) != 0 || pkg_ensure_exec(exe) < 0) goto out;
+    r = find_exe(envp, uri, exe);
+    if (r < 0) goto out;
     r = -EIO;
     if (read && tmp_make_path("vfs_view", "", j->tmp, PATH_MAX) != 0) {
         j->tmp[0] = 0;
         goto out;
     }
-    r = os_pipe_cloexec(fds);
+    r = os_pipe_cloexec(out);
     if (r < 0) goto out;
-    r = launch(exe, read ? "READ" : "LIST", uri, read ? j->tmp : nullptr, envp, fds[1]);
-    (void)os_close(fds[1]);
-    j->fd = fds[0];
+    j->fd = out[0];
+    r = os_pipe_cloexec(err);
+    if (r < 0) goto out;
+    j->err_fd = err[0];
+    r = launch(exe, read ? "READ" : "LIST", uri, read ? j->tmp : nullptr, envp, (const int[]){out[1], err[1]});
     if (r < 0) goto out;
     j->pid = r;
     j->state = VFS_RUNNING;
     j->heard = os_clock_ms();
-    r = os_set_nonblock(fds[0]);
+    r = os_set_nonblock(j->fd);
+    if (r >= 0) r = os_set_nonblock(j->err_fd);
 out:
+    close_fd(&out[1]);
+    close_fd(&err[1]);
     mem_free(exe);
     if (r < 0) {
         fail(j);
@@ -144,21 +193,27 @@ static int take_output(VfsJob *j)
 bool vfs_job_poll(VfsJob *j)
 {
     if (j->state != VFS_RUNNING) return false;
+    take_words(j);
     if (j->fd >= 0) {
         int r = take_output(j);
         if (r < 0) {
             fail(j);
             return true;
         }
-        if (r == 0) close_fd(j);
+        if (r == 0) close_fd(&j->fd);
     }
     if (j->fd < 0) {
         int status = 0;
         intptr_t w = os_wait4(j->pid, &status, WNOHANG, nullptr);
         if (w != 0 && w != -EINTR) {
             j->pid = 0;
-            if (w > 0 && status == 0) j->state = VFS_DONE;
-            else fail(j);
+            if (w > 0 && status == 0) {
+                take_words(j);
+                close_fd(&j->err_fd);
+                j->state = VFS_DONE;
+            } else {
+                fail(j);
+            }
             return true;
         }
     }

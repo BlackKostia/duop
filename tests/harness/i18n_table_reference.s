@@ -464,15 +464,23 @@ en_ssh_ask: .asciz "%1 is an %2 machine, and this Duop is for another one. Downl
 en_ssh_download_bad: .asciz "The download from %1 failed, or its SHA-256 is wrong"
 en_ssh_need_binary: .asciz "%1 needs a Duop for %2: give one with --binary FILE, or let it be downloaded with --yes"
 en_ssh_binary_bad: .asciz "%1 is not a program for %2"
-en_ssh_e_system: .asciz "%1 runs %2 on %3; Duop needs Linux on x86_64 or aarch64. Its files can be looked at in a pane: sftp://%1/ (package duop-vfs-sftp)"
+en_ssh_e_system: .asciz "%1 runs %2 on %3; Duop needs Linux on x86_64 or aarch64. Its files can be looked at in a pane: sftp://%1/"
 en_ssh_no_answer: .asciz "%2 did not answer as a shell does: Duop could not be copied"
 en_ssh_e_write: .asciz "Cannot write into %1 on %2: no permission or no room. Another folder: --dir FOLDER"
 en_ssh_e_differs: .asciz "The copy on %2 has another SHA-256 than the original; it was removed"
 en_ssh_e_tool: .asciz "%2 has neither sha256sum nor shasum nor openssl: the copy cannot be checked, so it was removed"
-en_ssh_e_exec: .asciz "Programs in %1 on %2 are not allowed to start (noexec?). Another folder: --dir FOLDER; or look at the files in a pane: sftp://%2/ (package duop-vfs-sftp)"
+en_ssh_e_exec: .asciz "Programs in %1 on %2 are not allowed to start (noexec?). Another folder: --dir FOLDER; or look at the files in a pane: sftp://%2/"
 en_ssh_e_owner: .asciz "%1 on %2 belongs to another user, Duop is not started from there. Another folder: --dir FOLDER"
 en_vfs_wait: .asciz "Waiting for the provider, "
 en_vfs_wait_end: .asciz " s (Esc gives up): "
+en_sftp_e_addr: .asciz "Not an address: sftp://[user@]host[:port]/path"
+en_sftp_e_ended: .asciz "The connection to the server has ended"
+en_sftp_e_proto: .asciz "The server gave no SFTP answer: does the login of this account print something?"
+en_sftp_e_refused: .asciz "The server refused: %1"
+en_sftp_e_notfile: .asciz "This is not a regular file"
+en_sftp_e_big: .asciz "The file is larger than %1 MiB (DUOP_VFS_MAX_MB)"
+en_sftp_e_changed: .asciz "The file changed while it was read: try again"
+en_sftp_hidden: .asciz "Not shown: %1 (a name Duop cannot use, or too many entries)"
 
 .align 8
 .global lang_en_table
@@ -553,6 +561,7 @@ lang_en_table:
     .quad en_ssh_download_bad, en_ssh_need_binary, en_ssh_binary_bad, en_ssh_e_system, en_ssh_no_answer
     .quad en_ssh_e_write, en_ssh_e_differs, en_ssh_e_tool, en_ssh_e_exec, en_ssh_e_owner
     .quad en_vfs_wait, en_vfs_wait_end
+    .quad en_sftp_e_addr, en_sftp_e_ended, en_sftp_e_proto, en_sftp_e_refused, en_sftp_e_notfile, en_sftp_e_big, en_sftp_e_changed, en_sftp_hidden
 .if (. - lang_en_table) != LangStrings._size
     .error "lang_en_table size does not match LangStrings._size"
 .endif

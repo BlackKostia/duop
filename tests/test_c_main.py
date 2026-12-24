@@ -11,6 +11,7 @@ MN1 differential (x86_64):
 MN2 qemu-aarch64 matches x86_64 byte for byte
 MN3 MEMCHECK=1 build invokes mc_init + mc_report on every exit path
 MN4 mutation check (main.c + app_start.c)
+MN6 started as duop-vfs-sftp it is the provider of sftp:// and nothing else
 MN5 app_start.c, which the asm did not have: a refused terminal mode, a missing memory, a listing that failed once or twice
 """
 
@@ -25,7 +26,7 @@ ROOT = H.ROOT
 SRC = "src/app/main.c"
 START = "src/app/app_start.c"
 REF = "tests/harness/main_reference.s"
-CORE = ["src/core/string.c", "src/core/string_format.c", "src/core/mem_prims.c"]
+CORE = ["src/core/string.c", "src/core/string_format.c", "src/core/string_path.c", "src/core/mem_prims.c"]
 
 CASES = [
     (["-h"], {}),
@@ -154,6 +155,13 @@ def test_memcheck(t: Path) -> None:
     print("[PASS] MN3. MEMCHECK=1 calls mc_init and mc_report on every exit path")
 
 
+def as_provider(exe: Path) -> bool:
+    link = exe.parent / "duop-vfs-sftp"
+    link.unlink(missing_ok=True)
+    link.symlink_to(exe)
+    return run_case("x86_64", link, ["LIST", "sftp://h"], {}) == (9, b"sftp_main argc=3 LIST env=1\n")
+
+
 def test_mutations(t: Path, baseline: list[tuple[int, bytes]]) -> None:
     src = (ROOT / SRC).read_text()
     muts = [
@@ -165,6 +173,7 @@ def test_mutations(t: Path, baseline: list[tuple[int, bytes]]) -> None:
         ("sig", "signals_install();", ""),
         ("oom-rc", "return 1;", "return 0;"),
         ("run", "App_run(app);", ""),
+        ("provider", "SFTP_PROGRAM", "\"other\""),
         ("cdir", "App_write_choosedir(app, choosedir);", "(void)choosedir;"),
         ("free", "Object_free((Object *)app);", ""),
         ("raw-out", "Object_free((Object *)app);\n    term_exit_raw();", "Object_free((Object *)app);"),
@@ -181,7 +190,7 @@ def test_mutations(t: Path, baseline: list[tuple[int, bytes]]) -> None:
             assert not out.decode().endswith("mc_report\n"), "mutant mc survived!"
         else:
             me = build_c("x86_64", t / f"m_{name}", src_ovr=mp)
-            assert run_all("x86_64", me) != baseline, f"mutant {name} survived!"
+            assert run_all("x86_64", me) != baseline or not as_provider(me), f"mutant {name} survived!"
         killed += 1
     text = (ROOT / START).read_text()
     smuts = [("term_exit_raw();   ", "   "), ("r < 0 && r != -ENOTTY_", "r != -ENOTTY_ && 0"), (" && r != -ENOTTY_", ""), ("lang >= 0 ?", "lang < 0 ?"), ("LS_start_term, envp", "LS_start_nomem, envp"),
@@ -206,6 +215,8 @@ def main() -> None:
         assert test_start("x86_64", exe) and test_start("aarch64", a64)
         print("[PASS] MN5. a refused start says why; a listing is tried twice")
         print("[PASS] MN2. qemu-aarch64 matches x86_64 byte for byte")
+        assert as_provider(exe)
+        print("[PASS] MN6. under the name duop-vfs-sftp it is the provider")
         test_memcheck(t)
         test_mutations(t, base)
     print("ALL MAIN C23 TESTS PASSED.")

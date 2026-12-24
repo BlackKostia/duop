@@ -122,7 +122,6 @@
 .equ ENOTEMPTY,             39
 .equ EOPNOTSUPP,            95
 .equ ECANCELED,             125
-
 # --- Portable directory-watch event bits (Linux inotify values) ---
 .equ PAL_IN_MODIFY,         0x00000002
 .equ PAL_IN_ATTRIB,         0x00000004
@@ -136,6 +135,7 @@
 .equ KINOTIFY_HDR,          16       # struct inotify_event: wd, mask, cookie, len, name[]
 .equ F_GETFL,               3
 .equ F_SETFL,               4
+.equ F_SETPIPE_SZ,            1031
 
 # --- Portable Process Control (signals & wait flags) ---
 .equ SIGKILL,               9

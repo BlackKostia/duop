@@ -13,23 +13,7 @@ static char g_cmd[CMD_CAP];
 static size_t g_cmd_n;
 static bool g_cmd_full;
 
-bool ssh_find(void)
-{
-    const char *p = env_getenv(g_envp, "PATH");
-    if (!p || !*p) p = "/usr/bin:/bin";
-    while (*p) {
-        char dir[PATH_MAX];
-        size_t n = 0;
-        for (; *p && *p != ':'; p++)
-            if (n < sizeof dir - 1) dir[n++] = *p;
-        if (*p) p++;
-        dir[n] = 0;
-        FileStat st;
-        if (dir[0] != '/' || path_join(g_ssh_exe, dir, "ssh", PATH_MAX) < 0) continue;    /* never from the current folder */
-        if (os_statat(AT_FDCWD, g_ssh_exe, &st, 1) == 0 && (st.mode & S_IFMT) == S_IFREG && (st.mode & 0111)) return true;
-    }
-    return false;
-}
+bool ssh_find(void) { return proc_find(g_envp, "ssh", g_ssh_exe); }
 
 static void cmd_put(const char *s)
 {

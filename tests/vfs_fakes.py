@@ -3,6 +3,8 @@ $FAKE_ROOT: the host name picks how it behaves. `fake_docker` answers ps, exec a
 
 import io
 import os
+import random
+import select
 import struct
 import subprocess
 import sys
@@ -18,12 +20,32 @@ def attrs(st: os.stat_result) -> bytes:
     return struct.pack(">IQIII", 0xD, st.st_size, st.st_mode, int(st.st_atime), int(st.st_mtime))
 
 
+def spoil(rng: random.Random, data: bytes) -> bytes:
+    """a damaged answer: bytes changed, cut, or a length that promises too much"""
+    b = bytearray(data)
+    kind = rng.randrange(8)
+    if kind == 0:
+        for _ in range(rng.randrange(1, 6)):
+            b[rng.randrange(len(b))] = rng.choice([0, 1, 0x7F, 0x80, 0xFF, rng.randrange(256)])
+    elif kind == 1:
+        del b[rng.randrange(len(b)):]
+    elif kind == 2:
+        at = rng.randrange(max(1, len(b) - 4))
+        b[at:at + 4] = rng.choice([b"\xff" * 4, b"\x7f\xff\xff\xff", b"\0\0\0\0", b"\0\x10\0\0"])
+    return bytes(b)
+
+
 class Server:
     def __init__(self, mode: str) -> None:
         self.mode, self.handles, self.root = mode, {}, os.fsencode(os.environ["FAKE_ROOT"])
+        self.rng, self.held = random.Random(int(os.environ.get("FAKE_SEED", "0"))), []
 
     def reply(self, kind: int, number: int, body: bytes) -> None:
-        sys.stdout.buffer.write(s(struct.pack(">BI", kind, number) + body))
+        data = s(struct.pack(">BI", kind, number) + body)
+        if self.mode == "shuffle" and kind == 103:
+            self.held.append(data)
+            return
+        sys.stdout.buffer.write(spoil(self.rng, data) if self.mode == "noise" else data)
         sys.stdout.buffer.flush()
 
     def status(self, number: int, code: int) -> None:
@@ -66,8 +88,25 @@ class Server:
         else:
             self.status(number, 8)
 
+    def read(self, n: int) -> bytes:
+        """n bytes of the client; the answers held back go out in another order once it waits for them"""
+        if self.mode != "shuffle":
+            return sys.stdin.buffer.read(n)
+        data = b""
+        while len(data) < n:
+            if self.held and (len(self.held) > 9 or not select.select([0], [], [], 0.01)[0]):
+                self.rng.shuffle(self.held)
+                sys.stdout.buffer.write(b"".join(self.held))
+                sys.stdout.buffer.flush()
+                self.held.clear()
+            part = os.read(0, n - len(data))
+            if not part:
+                return b""
+            data += part
+        return data
+
     def run(self) -> None:
-        read = sys.stdin.buffer.read
+        read = self.read
         while head := read(4):
             data = read(int.from_bytes(head, "big"))
             number = int.from_bytes(data[1:5], "big")

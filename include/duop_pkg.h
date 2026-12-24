@@ -67,12 +67,16 @@ int pkg_vfs_parent_uri(const char *uri, char *out, int cap);              /* 1: 
 /* one call of a provider (src/fs/pkg_vfs_job.c): nothing here waits. Zeroed at first; one job may be started again and again */
 enum { VFS_IDLE = 0, VFS_RUNNING = 1, VFS_DONE = 2, VFS_FAILED = 3 };
 typedef struct VfsJob {
-    int32_t state, fd, pid, pad;       /* fd: readable when there is something for vfs_job_poll; -1 when the output has ended */
+    int32_t state, fd, pid, err_fd;       /* fd: readable when there is something for vfs_job_poll; -1 when the output has ended */
     int64_t heard;                     /* when the provider last said something */
     char *buf;                         /* LIST: the output, len bytes */
     size_t len, cap;
     char tmp[PATH_MAX];                /* READ: the file; whoever takes it empties this, or vfs_job_stop deletes it */
+    char why[256];                     /* the last line of its stderr, without control characters; "" when it said nothing */
+    uint32_t why_n;
+    bool why_all;                      /* that line is complete */
 } VfsJob;
+bool vfs_job_known(char **envp, const char *uri);                        /* something answers for its scheme */
 int vfs_job_start(VfsJob *j, char **envp, const char *uri, bool read);   /* LIST or READ, instead of what ran before: 0 or -errno (-ENOENT: no such package) */
 bool vfs_job_poll(VfsJob *j);          /* true: it has just ended (VFS_DONE, VFS_FAILED) */
 int vfs_job_timeout(const VfsJob *j);  /* the longest time until the next vfs_job_poll, -1 when none is due */

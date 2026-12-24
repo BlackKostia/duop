@@ -32,7 +32,7 @@ def own_server(top: Path) -> tuple[subprocess.Popen, str, str]:
         s.bind(("127.0.0.1", 0))
         port = str(s.getsockname()[1])
     (top / "conf").write_text(f"Port {port}\nListenAddress 127.0.0.1\nHostKey {top}/host\nAuthorizedKeysFile {top}/me.pub\nStrictModes no\n"
-                              f"UsePAM no\nPidFile none\nPasswordAuthentication no\n")
+                              f"UsePAM no\nPidFile none\nPasswordAuthentication no\nSubsystem sftp internal-sftp\n")
     p = subprocess.Popen(["/usr/sbin/sshd", "-D", "-e", "-f", str(top / "conf")], stderr=open(top / "log", "w"))
     for _ in range(100):
         with socket.socket() as s:

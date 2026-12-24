@@ -1,13 +1,12 @@
 #!/usr/bin/env python3
-"""The sftp:// package in a real pane, against the stand-in server of tests/vfs_fakes.py.
+"""sftp:// in a real pane, against the stand-in server of tests/vfs_fakes.py.
 
 VU1 Ctrl+G opens sftp://ok/home/me;  Enter goes into a folder, ".." back;  F3 shows the content of a file (it used to hand the provider a wrong address)
-VU2 a file that cannot be read and a folder that does not answer say so; the pane stays where it was, and what ssh prints never reaches the screen
+VU2 a file that cannot be read and a folder that does not answer say so; the pane stays where it was, and what ssh prints reaches no other place than the status line
 VU3 above the root ".." leads back to the folder the pane came from
 """
 
 import os
-import subprocess
 import sys
 import tempfile
 import time
@@ -15,7 +14,7 @@ from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from test_pty import PtySession  # noqa: E402
-from test_vfs_packages import DUOP, Box, build_vfs_pkgs, put  # noqa: E402
+from test_vfs_packages import DUOP, Box, put  # noqa: E402
 
 DOWN, HOME, ENTER, ESC, F3, GOTO = b"\x1b[B", b"\x1b[H", b"\r", b"\x1b", b"\x1bOR", b"\x07"
 
@@ -51,7 +50,6 @@ class Ui:
 def main() -> None:
     with tempfile.TemporaryDirectory(prefix="duop_vu_") as d:
         b = Box(Path(d).resolve())
-        subprocess.run([DUOP, "pkg", "install", str(build_vfs_pkgs.build("duop-vfs-sftp", b.t / "dist"))], env=b.env, check=True, capture_output=True)
         put(b.root / "home/me/deep/inner.txt", b"INNER CONTENT\n")
         put(b.root / "home/me/hello.txt", b"HELLO FROM THE SERVER\n")
         put(b.root / "home/me/locked.txt", b"secret")
@@ -70,13 +68,13 @@ def main() -> None:
         print("[PASS] VU1. a folder of the server, a folder in it and back, a file in the viewer")
         if os.geteuid():
             ui.keys(DOWN, F3)
-            ui.wait("The provider gave no answer")
+            ui.wait("Permission denied")
         (b.bin / "ssh").rename(b.bin / "ssh_")
         (b.bin / "ssh").write_text("#!/bin/sh\necho NOISE FROM SSH >&2\nexit 255\n")
         (b.bin / "ssh").chmod(0o755)
         ui.keys(HOME, ENTER)
-        ui.wait("The provider gave no answer")
-        assert "hello.txt" in ui.s.vt.full_text() and "NOISE" not in ui.s.vt.full_text(), ui.s.vt.full_text()
+        ui.wait("✗ NOISE FROM SSH")
+        assert "hello.txt" in ui.s.vt.full_text() and ui.s.vt.full_text().count("NOISE") == 1, ui.s.vt.full_text()
         (b.bin / "ssh_").rename(b.bin / "ssh")
         print("[PASS] VU2. a failure is said and the pane stays")
         for gone in ("hello.txt", ""):                                 # /home/me -> /home -> /
