@@ -87,7 +87,7 @@ SCRIPT = "\n".join([
     "S 0 1 0 -1 0 0 1 0 /dst",        # NULL cursor entry -> no-op
     "S 0 1 0 0 0 0 1 0 /dst",         # '..' parent entry -> MSG_WARN
     "S 0 1 0 1 1 0 1 0 /dst",         # mem_alloc OOM -> -ENOMEM
-    "S 0 1 0 1 0 -13 0 0 /dst",       # stat EACCES -> error, no start
+    "S 0 1 0 1 0 -40 0 0 /dst",       # stat ELOOP -> error, no start (EACCES: the worker, then root looks, tests/test_root_job.py)
     "S 0 1 0 1 0 -2 0 0 /dst/new",    # stat ENOENT -> join_dst=0
     "S 0 1 0 1 0 0 0 0 /dst/file",    # stat S_IFREG -> join_dst=0
     "S 0 1 0 1 0 0 1 0 /dst/dir",     # stat S_IFDIR -> join_dst=1
@@ -157,7 +157,7 @@ def test_queue(exe: Path) -> str:
 
 def test_differential(exe: Path) -> str:
     out = H.diff_impls(exe, stdin=SCRIPT.encode()).decode()
-    for needle in ("E_NOMEM", "E_ACCES", "E_CANCELED",
+    for needle in ("E_NOMEM", "E_CANCELED",
                    "join=0 src=|/src/dir| dst=|/dst/new|",
                    "join=1 src=|/src/dir| dst=|/dst/dir|",
                    "names=|one.txt;three.txt;|",
@@ -179,7 +179,7 @@ def test_mutations(t: Path, baseline: str) -> None:
          "int kind = MSG_ERR; (void)neg_errno;"),
         ("busy-queue", "if (fs_task_is_active() && job->op != TASK_OP_ARCOPEN) {", "if (0) {"),
         ("arcopen-queued", "if (fs_task_is_active() && job->op != TASK_OP_ARCOPEN) {", "if (fs_task_is_active()) {"),
-        ("next-after-done", "        if (!App_remote_asking()) App_task_queue_next(app);\n", "\n"),
+        ("next-after-done", "        if (!App_remote_asking() && !App_root_asking()) App_task_queue_next(app);\n", "\n"),
         ("shutdown-keeps-queue", "    task_queue_clear();\n", "\n"),
         ("trash-done", "        App_trash_done(app, result);\n", "\n"),
         ("verify-not-passed", "    g_copy_verify = g_cfg_verify_copy ? fs_verify_same : nullptr;", "    (void)0;"),

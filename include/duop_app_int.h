@@ -79,6 +79,14 @@ bool App_remote_edit(App *app, const char *address);         /* false: the activ
 bool App_remote_edit_done(App *app, const struct TaskJob *job, int64_t result, uint32_t why, const char *text);      /* the end of a SAVE; true: ask whether to replace the file */
 void App_remote_edit_kept(App *app, const struct TaskJob *job, const char *why);          /* the edited copy stays: says why and where */
 
+/* app_root.c: an operation without permission, done again as root */
+intptr_t App_root_step(App *app, uint32_t op, intptr_t err, const char *src, const void *dst, const char *focus);    /* one step (duop_root.h) that ended with err: 0 when that is said and asked about, else err */
+void App_root_keep(const struct TaskJob *job);               /* the job that has started, for the case that it has no permission */
+bool App_root_done(App *app, int64_t result);                /* the end of a job: true when it was one of root and is reported */
+bool App_root_asking(void);                                  /* nothing else starts */
+void App_root_start(App *app);                               /* yes to the question */
+void App_root_tick(App *app);
+
 /* app_sync.c */
 struct SftpReport;
 void App_cmd_sync(App *app);                                  /* Alt+Y */
@@ -110,6 +118,7 @@ typedef struct ConflictDialog ConflictDialog;
 void task_status_errno(App *app, int64_t neg_errno);
 App *app_start(const char *left, const char *right, char **envp, int lang);   /* raw mode and the App; NULL: said why, terminal restored */
 void App_task_start(App *app, int op, const char *dst_input);
+void App_task_begun(App *app, uint32_t op);                   /* the worker runs: the UI state of a running task */
 void App_task_tick(App *app);
 void App_task_show(App *app);
 void App_task_shutdown(App *app);

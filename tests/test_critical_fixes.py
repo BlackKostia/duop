@@ -16,6 +16,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from test_pty import PtySession, VirtualTerminal  # noqa: E402
+from fs_reliability_support import NO_SUDO  # noqa: E402
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BINARY = os.path.join(REPO_ROOT, "duop")
@@ -143,7 +144,7 @@ def test_c3_stat_error_does_not_alter_copy_dest() -> None:
         os.chmod(locked, 0o000)
 
         try:
-            sess = PtySession(BINARY, ["--lang", "en", src, tmp])
+            sess = PtySession(BINARY, ["--lang", "en", src, tmp], extra_env=NO_SUDO)
             try:
                 wait_for_text(sess, "tree")
                 sess.send(KEY_DOWN)  # select tree

@@ -11,6 +11,7 @@
 #define TASK_KILL_GRACE_MS 3000
 
 TaskShared *g_task_shm;            /* the page of the running worker */
+uint32_t g_task_item;              /* its `item` */
 uint64_t g_task_skipped;           /* its `skipped` counter once reaped */
 int64_t g_task_pause_ms;           /* accumulated paused time */
 static int64_t g_task_pause_at;    /* start of the current pause */
@@ -40,6 +41,7 @@ int fs_task_poll(int64_t *out_result)
     if (r > 0 || r == -ECHILD) {
         int64_t res = __atomic_load_n(&g_task_shm->phase, __ATOMIC_ACQUIRE) == TASK_PHASE_DONE ? g_task_shm->result : -EIO;
         g_task_skipped = g_task_shm->skipped;
+        g_task_item = g_task_shm->item;
         task_release();
         *out_result = res;
         return 1;
@@ -121,6 +123,7 @@ static void task_resume(int64_t now)                               /* SIGCONT a 
     if (!g_task_paused) return;
     g_task_pause_ms += now - g_task_pause_at;
     g_task_paused = 0;
+    g_task_shm->paused = 0;
     (void)os_kill(g_task_pid, SIGCONT);
 }
 
@@ -133,6 +136,7 @@ int fs_task_toggle_pause(void)
         else if (os_kill(g_task_pid, SIGSTOP) >= 0) {
             g_task_pause_at = now;
             g_task_paused = 1;
+            g_task_shm->paused = 1;
         }
     }
     return g_task_paused;

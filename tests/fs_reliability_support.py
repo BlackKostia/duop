@@ -83,6 +83,9 @@ def clear_filter(sess: PtySession) -> None:
     sess.send(KEY_ESC, wait=0.06)
 
 
+NO_SUDO = {"PATH": "/nonexistent"}        # without a sudo a refusal stays a line of status: no question whether to go on as root (test_root_job.py)
+
+
 def reset_status(sess: PtySession) -> None:
     sess.send(KEY_CTRL_R, wait=0.05)
     wait_for_any(sess, ["Refreshed", "Оновлено"])

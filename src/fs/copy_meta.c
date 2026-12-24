@@ -19,6 +19,8 @@
 int g_copy_meta_err;                   /* errno of the first attribute lost since the caller cleared it, 0 = none */
 int g_copy_keep_owner;                 /* 1: a move, the owner is kept where permitted (root always keeps it) */
 
+int g_copy_new_owner;                  /* 1: a copy made as root at the wish of a user: it belongs to root, or to the owner of the file it replaces */
+
 static char *g_meta_buf;               /* names, then one value; allocated on first use, reused */
 
 static void lost(intptr_t r)
@@ -26,7 +28,7 @@ static void lost(intptr_t r)
     if (r < 0 && !g_copy_meta_err) g_copy_meta_err = (int)-r;
 }
 
-static bool keep_owner(void) { return g_copy_keep_owner || os_getuid() == 0; }
+static bool keep_owner(void) { return g_copy_keep_owner || (os_getuid() == 0 && !g_copy_new_owner); }
 
 /* the attributes of sfd whose turn it is: ACLs (after the mode) or the others (before it) */
 static void copy_xattrs(int sfd, int dfd, bool acl)
@@ -45,6 +47,7 @@ static void copy_xattrs(int sfd, int dfd, bool acl)
         bool is_acl = str_starts_with(name, "system.posix_acl_");
         bool user = str_starts_with(name, "user.");
         if (is_acl != acl) continue;
+        if (!is_acl && !user && g_copy_new_owner) continue;            /* the powers of a program do not go with it, as with cp */
         if (!is_acl && !user && !str_starts_with(name, "trusted.") && str_cmp(name, "security.capability")) continue;
         intptr_t len = os_fgetxattr(sfd, name, val, META_CAP);
         intptr_t r = len < 0 ? len : os_fsetxattr(dfd, name, val, (size_t)len, 0);
@@ -68,11 +71,20 @@ void copy_meta_fd(int sfd, int dfd, const FileStat *st)
     uint32_t mode = st->mode & 07777;
     if (d.uid != st->uid) mode &= ~(uint32_t)S_ISUID;
     if (d.gid != st->gid) mode &= ~(uint32_t)S_ISGID;
+    if (g_copy_new_owner) mode &= ~(uint32_t)(S_ISUID | S_ISGID);
     if (dir) mode |= d.mode & S_ISGID;                                 /* inherited from a shared folder */
     if (mode != (d.mode & 07777)) lost(os_fchmod(dfd, mode));
     copy_xattrs(sfd, dfd, true);
     const int64_t ts[4] = {0, UTIME_OMIT, st->mtime, st->mtime_nsec};
     lost(os_utimensat(dfd, nullptr, ts, 0));
+}
+
+/* the finished copy tmp gets the owner of the file name that it replaces, where g_copy_new_owner asks for it */
+void copy_meta_owner(int dir, const char *tmp, const char *name)
+{
+    FileStat st;
+    if (!g_copy_new_owner || os_statat(dir, name, &st, 0) < 0) return;
+    lost(os_fchownat(dir, tmp, st.uid, st.gid, AT_SYMLINK_NOFOLLOW));
 }
 
 /* the owner and the time of a copied symbolic link (it has no permissions of its own) */

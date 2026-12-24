@@ -4,6 +4,7 @@
 #include "duop_app.h"
 #include "duop_classes.h"
 #include "duop_keys.h"
+#include "duop_root.h"
 #include "duop_sftp.h"
 #include "duop_string.h"
 #include "duop_task.h"
@@ -79,6 +80,8 @@ const char *ProgressDialog_title_for(int op)
     case TASK_OP_SFTP + SFTP_OP_RENAME: return ls->s[LS_app_title_rename];
     case TASK_OP_SFTP + SFTP_OP_CHMOD: return ls->s[LS_dlg_title_chmod];
     case TASK_OP_SFTP + SFTP_OP_SAVE: return ls->s[LS_edit_title];
+    case ROOT_OP_HARDLINK: return ls->s[LS_dlg_title_hardlink];
+    case ROOT_OP_SYMLINK: return ls->s[LS_dlg_title_symlink];
     case TASK_OP_SFTP + SFTP_OP_COMPARE: return ls->s[LS_sync_compare];
     case TASK_OP_SFTP + SFTP_OP_SYNC: return ls->s[LS_sync_title];
     default: break;

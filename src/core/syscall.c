@@ -7,7 +7,7 @@ enum { EINTR_ = 4, EIO_ = 5, TTY_TRIES = 3, EAGAIN_ = 11, AT_FDCWD_ = -100, O_RD
 
 volatile int32_t g_sigwinch;
 volatile int32_t g_sigterm;
-static volatile int32_t g_in_child;
+static volatile int32_t g_in_child, g_child_int;                     /* a program has the terminal; Ctrl+C was pressed meanwhile */
 
 intptr_t sys_write_all(int fd, const void *buf, size_t len)
 {
@@ -71,7 +71,11 @@ void term_exit_raw(void)
 }
 
 static void on_sigwinch(void) { g_sigwinch = 1; }
-static void on_sigint(void) { if (!g_in_child) g_sigterm = 1; }
+static void on_sigint(void)
+{
+    if (g_in_child) g_child_int = 1;
+    else g_sigterm = 1;
+}
 static void on_sigterm(void) { g_sigterm = 1; }
 
 void signals_install(void)
@@ -100,18 +104,24 @@ static int wait_status(intptr_t pid)
 }
 
 /* Runs a prepared command in a child and restores the terminal: shared by the foreground exec helpers. */
-static int run_foreground(const char *exe, char *const *argv, char **envp)
+static int run_foreground(const char *exe, char *const *argv, char **envp, const SysIo *io)
 {
     term_exit_raw();
+    g_child_int = 0;
     g_in_child = 1;
     intptr_t pid = os_fork();
     int rc;
     if (pid == 0) {
         os_sig_reset_pipe();
-        (void)os_execve(exe, argv, envp);
+        if (!io || (os_dup2(io->in, STDIN_FD) >= 0 && os_dup2(io->out, STDOUT_FD) >= 0)) (void)os_execve(exe, argv, envp);
         os_exit(127);
     }
     rc = pid < 0 ? (int)pid : wait_status(pid);
+    if (io && rc && !g_child_int) {                                       /* what the program said about it stays until Enter */
+        (void)sys_write_all(STDERR_FD, io->bye, str_len(io->bye));
+        for (char c = 0; c != '\n';)
+            if (os_read(STDIN_FD, &c, 1) <= 0) break;                     /* Ctrl+C is as good */
+    }
     g_in_child = 0;
     (void)term_enter_raw();
     return rc;
@@ -120,12 +130,17 @@ static int run_foreground(const char *exe, char *const *argv, char **envp)
 int sys_exec_sh_arg(const char *script, const char *arg1, char **envp)
 {
     char *argv[6] = {(char *)"/bin/sh", (char *)"-c", (char *)script, (char *)"sh", (char *)arg1, nullptr};
-    return run_foreground("/bin/sh", argv, envp);
+    return run_foreground("/bin/sh", argv, envp, nullptr);
 }
 
 int sys_exec_argv(const char *exe, char **argv, char **envp)
 {
-    return run_foreground(exe, argv, envp);
+    return run_foreground(exe, argv, envp, nullptr);
+}
+
+int sys_exec_argv_io(const char *exe, char **argv, char **envp, const SysIo *io)
+{
+    return run_foreground(exe, argv, envp, io);
 }
 
 /* Background run with /dev/null stdio and without leaving raw mode (the caller still waits for the child). */

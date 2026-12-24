@@ -44,6 +44,8 @@ LAYOUTS = [  # (C header, C expression, assembler symbol)
     ("duop_task.h", "offsetof(TaskShared, conflict_dst_sz)", "TaskShared.conflict_dst_sz"),
     ("duop_task.h", "offsetof(TaskShared, cur_name)", "TaskShared.cur_name"),
     ("duop_task.h", "offsetof(TaskShared, conflict_name)", "TaskShared.conflict_name"),
+    ("duop_task.h", "offsetof(TaskShared, item)", "TaskShared.item"),
+    ("duop_task.h", "offsetof(TaskShared, paused)", "TaskShared.paused"),
     ("duop_task.h", "sizeof(TaskShared)", "TaskShared._size"),
     ("duop_task.h", "offsetof(TaskJob, names_len)", "TaskJob.names_len"),
     ("duop_task.h", "offsetof(TaskJob, op)", "TaskJob.op"),

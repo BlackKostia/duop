@@ -170,6 +170,8 @@ intptr_t fs_read_file_head(const char *path, void *buf, size_t max_bytes, size_t
 /* ---- what a copy keeps besides the bytes (copy_meta.c, copy_links.c) ---- */
 extern int g_copy_meta_err;                                   /* errno of the first attribute lost since it was cleared, 0 = none */
 extern int g_copy_keep_owner;                                 /* 1 while moving: the owner is kept where permitted */
+extern int g_copy_new_owner;                                  /* 1: a copy made as root for a user: not the owner of the source (task_root_main.c) */
+void copy_meta_owner(int dir, const char *tmp, const char *name);
 void copy_meta_fd(int sfd, int dfd, const FileStat *st);      /* mode, mtime, attributes, ACLs of a file or directory (best effort) */
 void copy_meta_link(int ddir, const char *dname, const FileStat *st);        /* mtime of a copied symlink */
 void copy_links_reset(void);

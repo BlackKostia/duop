@@ -111,6 +111,7 @@ int pkg_cli_dispatch(int argc, char **argv, char **envp)
     return env_int("DUOP_TEST_PKG_RC=");
 }
 
+int root_main(void) { out_str("root_main\n"); return 8; }
 int sftp_main(int argc, char **argv, char **envp)
 {
     out_str("sftp_main argc="); out_num(argc); out_str(" "); out_str(argv[1]); out_str(" env="); out_num(envp == g_envp && envp != nullptr); out_str("\n");

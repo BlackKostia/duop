@@ -74,3 +74,8 @@ LangStrings.sync_failed:        .space 8
 LangStrings.pal_sync:           .space 8
 LangStrings.sftp_e_part:        .space 8
 LangStrings.remote_mixed:       .space 8
+LangStrings.root_title:         .space 8
+LangStrings.root_ask:           .space 8
+LangStrings.root_bye:           .space 8
+LangStrings.root_failed:        .space 8
+LangStrings.root_done:          .space 8

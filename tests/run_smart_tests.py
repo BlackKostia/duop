@@ -94,6 +94,8 @@ PATH_TEST_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("tests/rclone_fake.py", ("tests/test_vfs_rclone.py",)),
     ("tests/vfs_box.py", ("tests/test_vfs_write.py", "tests/test_vfs_write_ui.py")),
     ("scripts/build_vfs_pkgs*", ("tests/test_vfs_packages.py",)),
+    ("src/app/app_root*", ("tests/test_root_job.py",)),
+    ("src/fs/task_root*", ("tests/test_root_job.py",)),
     ("src/app/app_remote*", ("tests/test_vfs_write_ui.py", "tests/test_sftp_write_ui.py", "tests/test_sftp_edit.py", "tests/test_sftp_login.py")),
     ("src/fs/sync_*", ("tests/test_sync.py", "tests/test_sync_ui.py")),
     ("src/ui/sync_dialog*", ("tests/test_sync_ui.py",)),

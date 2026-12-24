@@ -136,6 +136,7 @@ static bool cra_linked(const FileStat *st, const char *sname, int ddir, const ch
     }
     r = cra_fill((int)sfd, (int)dfd, sname, &st);
     if (r >= 0 && g_copy_verify && type == S_IFREG) r = g_copy_verify(sdir, sname, ddir, made ? created : dname);
+    if (r >= 0 && made == 2) copy_meta_owner(ddir, created, dname);
     if (r >= 0 && made == 2) r = fo_overwrite_commit(ddir, created, dname);   /* swap the finished copy in atomically */
     if (r >= 0 && made == 3) r = cra_commit_new(ddir, created, dname);
     if (r < 0) {

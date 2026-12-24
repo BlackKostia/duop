@@ -480,3 +480,7 @@ bool App_remote_adopt(App *app, TaskJob *job) { (void)app; (void)job; return tru
 bool App_remote_ready(App *app, const TaskJob *job) { (void)app; (void)job; return true; }
 bool App_remote_done(App *app, uint32_t op, int64_t result) { (void)app; (void)op; (void)result; return false; }
 bool App_remote_asking(void) { return false; }
+void App_root_keep(const TaskJob *job) { (void)job; }
+bool App_root_done(App *app, int64_t result) { (void)app; (void)result; return false; }
+bool App_root_asking(void) { return false; }
+void App_root_tick(App *app) { (void)app; }

@@ -134,12 +134,12 @@ MUTANTS = [
     ("src/fs/task_worker.c", "busy", "if (g_task_pid) return -EBUSY;", ""),
     ("src/fs/task_worker.c", "rename scanned", "&& st.dev == dev) shm->total_files++;", "&& false) shm->total_files++;"),
     ("src/fs/task_worker.c", "no resync", "        shm->done_bytes = cum[i].bytes;                               /* exact resync after each item */\n", ""),
-    ("src/fs/task_worker.c", "run goes on", "        if (r < 0) task_worker_exit(shm, r);\n", "\n"),
-    ("src/fs/task_worker.c", "dst verbatim joined", "    if (job->join_dst) {", "    if (true) {"),
+    ("src/fs/task_worker.c", "run goes on", "        if (r < 0) return r;\n        shm->done_bytes", "        shm->done_bytes"),
+    ("src/fs/task_worker.c", "dst verbatim joined", "    if (g_tw_join) {", "    if (true) {"),
     ("src/fs/task_worker.c", "cancel at exit", "if (res != -ECANCELED && fs_progress_cancelled()) res = -ECANCELED;", ""),
     ("src/fs/task_worker.c", "write end kept", "    (void)os_close(g_task_pipe[1]);                                   /* only the worker", "    (void)0;                                   /* only the worker"),
     ("src/fs/task_worker.c", "wake fd", "return g_task_pid ? g_task_wake_fd : -1;", "return g_task_wake_fd;"),
-    ("src/fs/task_worker.c", "move dev of dst", "if (!job->join_dst) {\n        path_dirname", "if (false) {\n        path_dirname"),
+    ("src/fs/task_worker.c", "move dev of dst", "if (!g_tw_join) {\n        path_dirname", "if (false) {\n        path_dirname"),
 ]
 
 

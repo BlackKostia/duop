@@ -496,6 +496,11 @@ i18n_keys:
     LK pal_sync, LangStrings.pal_sync
     LK sftp_e_part, LangStrings.sftp_e_part
     LK remote_mixed, LangStrings.remote_mixed
+    LK root_title, LangStrings.root_title
+    LK root_ask, LangStrings.root_ask
+    LK root_bye, LangStrings.root_bye
+    LK root_failed, LangStrings.root_failed
+    LK root_done, LangStrings.root_done
     .short 0xFFFF
 .if lk_slots * 8 != LangStrings._size
     .error "i18n_keys: every LangStrings slot needs exactly one key"

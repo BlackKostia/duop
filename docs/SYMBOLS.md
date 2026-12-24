@@ -7,7 +7,7 @@
 - **Structs (`.struct`)**: 16
 - **OOP Classes (`CLASS_BEGIN`)**: 25
 - **Vtable Contracts (`VTBL_*`)**: 3
-- **Exported `.global` Symbols**: 1073
+- **Exported `.global` Symbols**: 1086
 
 ## Structs (`include/*.inc`)
 
@@ -22,7 +22,7 @@
 | `Event` | `include/types_core.inc` | `type`, `mods`, `key`, `mouse_x`, `mouse_y`, `mouse_btn`, `mouse_kind`, `lat` |
 | `HitZone` | `include/types_core.inc` | `x1`, `x2`, `y`, `id` |
 | `FileEntry` | `include/types_core.inc` | `size`, `mtime`, `mode`, `flags`, `name_off`, `name_len`, `disp_width`, `ext_offset` |
-| `TaskShared` | `include/types_core.inc` | `total_bytes`, `total_files`, `done_bytes`, `done_files`, `result`, `seq`, `phase`, `cancel`, `conflict_state`, `conflict_action`, `conflict_all`, `conflict_src_sz`, `conflict_dst_sz`, `skipped`, `cur_name`, `conflict_name` |
+| `TaskShared` | `include/types_core.inc` | `total_bytes`, `total_files`, `done_bytes`, `done_files`, `result`, `seq`, `phase`, `cancel`, `conflict_state`, `conflict_action`, `conflict_all`, `conflict_src_sz`, `conflict_dst_sz`, `skipped`, `cur_name`, `conflict_name`, `item`, `paused` |
 | `TaskSnap` | `include/types_core.inc` | `total_bytes`, `total_files`, `done_bytes`, `done_files`, `elapsed_ms`, `speed_bps`, `eta_sec`, `op`, `phase`, `paused`, `percent`, `canceling`, `pad`, `cur_name` |
 | `TaskJob` | `include/types_core.inc` | `names_len`, `op`, `count`, `join_dst`, `pad`, `src_dir`, `dst`, `names` |
 | `DCSlot` | `include/types_core.inc` | `entries`, `order`, `name_pool`, `raw_count`, `raw_cap`, `name_used`, `name_cap`, `count`, `dev`, `ino`, `mtime`, `lru`, `bytes`, `mtime_ns`, `used`, `dir_count`, `file_count`, `has_dotdot`, `sort_mode`, `sort_desc`, `show_hidden`, `is_unsorted`, `huge_mode`, `filter`, `path` |
@@ -356,6 +356,7 @@
   - `env_getenv` — `const char *env_getenv(char **envp, const char *name)`
   - `sys_exec_sh_arg` — `int sys_exec_sh_arg(const char *script, const char *arg1, char **envp)`
   - `sys_exec_argv` — `int sys_exec_argv(const char *exe, char **argv, char **envp)`
+  - `sys_exec_argv_io` — `int sys_exec_argv_io(const char *exe, char **argv, char **envp, const SysIo *io)`
   - `sys_exec_argv_bg` — `int sys_exec_argv_bg(const char *exe, char **argv, char **envp)`
   - `sys_open_external` — `int sys_open_external(const char *path, char **envp)`
 - **`src/core/tmpfile.c`**
@@ -596,6 +597,7 @@
   - `copy_links_try` — `intptr_t copy_links_try(const FileStat *st, int ddir, const char *dname)`
 - **`src/fs/copy_meta.c`**
   - `copy_meta_fd` — `void copy_meta_fd(int sfd, int dfd, const FileStat *st)`
+  - `copy_meta_owner` — `void copy_meta_owner(int dir, const char *tmp, const char *name)`
   - `copy_meta_link` — `void copy_meta_link(int ddir, const char *dname, const FileStat *st)`
 - **`src/fs/deflate.c`**
   - `deflate_new` — `Deflate *deflate_new(int level, const CodecSink *sink)`
@@ -1004,7 +1006,14 @@
   - `task_queue_push` — `intptr_t task_queue_push(const TaskJob *job)`
   - `task_queue_pop` — `TaskJob *task_queue_pop(void)`
   - `task_queue_clear` — `void task_queue_clear(void)`
+- **`src/fs/task_root.c`**
+  - `root_possible` — `bool root_possible(char **envp)`
+  - `root_start` — `intptr_t root_start(const TaskJob *job, char **envp, const char *bye)`
+- **`src/fs/task_root_main.c`**
+  - `root_main` — `int root_main(void)`
 - **`src/fs/task_worker.c`**
+  - `task_run_items` — `intptr_t task_run_items(const TaskJob *job, TaskShared *shm)`
+  - `fs_task_adopt` — `intptr_t fs_task_adopt(uint32_t op, TaskShared *shm, int line, void (*watch)(int line))`
   - `fs_task_start` — `intptr_t fs_task_start(const TaskJob *job)`
 - **`src/fs/text_diff.c`**
   - `text_diff_run` — `int text_diff_run(TextDiff *d)`
@@ -1394,6 +1403,12 @@
   - `App_remote_edit_kept` — `void App_remote_edit_kept(App *app, const TaskJob *job, const char *why)`
   - `App_remote_edit_done` — `bool App_remote_edit_done(App *app, const TaskJob *job, int64_t result, uint32_t why, const char *text)`
   - `App_remote_edit` — `bool App_remote_edit(App *app, const char *address)`
+- **`src/app/app_root.c`**
+  - `App_root_keep` — `void App_root_keep(const TaskJob *job)`
+  - `App_root_step` — `intptr_t App_root_step(App *app, uint32_t op, intptr_t err, const char *src, const void *dst, const char *focus)`
+  - `App_root_done` — `bool App_root_done(App *app, int64_t result)`
+  - `App_root_tick` — `void App_root_tick(App *app)`
+  - `App_root_start` — `void App_root_start(App *app)`
 - **`src/app/app_secret.c`**
   - `App_secret_task_started` — `void App_secret_task_started(const TaskJob *job)`
   - `App_secret_task_done` — `bool App_secret_task_done(App *app, int64_t rc)`
@@ -1421,6 +1436,7 @@
   - `task_status_errno` — `void task_status_errno(App *app, int64_t neg_errno)`
   - `App_task_start` — `void App_task_start(App *app, int op, const char *dst_input)`
   - `App_task_launch` — `void App_task_launch(App *app, const TaskJob *job)`
+  - `App_task_begun` — `void App_task_begun(App *app, uint32_t op)`
   - `App_task_tick` — `void App_task_tick(App *app)`
   - `App_task_show` — `void App_task_show(App *app)`
   - `App_task_hide` — `void App_task_hide(App *app)`

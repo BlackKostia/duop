@@ -7,6 +7,8 @@
 #include "duop_oop.h"
 #include "duop_pal.h"
 #include "duop_stack.h"
+#include "duop_root.h"
+#include "duop_sftp.h"
 #include "duop_string.h"
 #include "duop_tui.h"
 #include "duop_ui.h"
@@ -161,19 +163,16 @@ void App_apply_chmod(App *app, ChmodDialog *dlg)
         aa_err_status(app, -EINVAL);
         return;
     }
-    if (!is_lnk) {
-        intptr_t rc = os_fchmodat(AT_FDCWD, target, dlg->mode);
-        if (rc < 0) {
-            aa_err_status(app, (int)rc);
-            return;
-        }
+    bool owner = uid != dlg->uid || gid != dlg->gid;
+    intptr_t rc = is_lnk ? 0 : os_fchmodat(AT_FDCWD, target, dlg->mode);
+    if (rc >= 0 && owner) rc = os_fchownat(AT_FDCWD, target, uid, gid, AT_SYMLINK_NOFOLLOW);
+    if (rc < 0) {
+        const SftpRights want = {.mode = dlg->mode, .uid = uid, .gid = gid, .own = owner};
+        rc = App_root_step(app, TASK_OP_SFTP + SFTP_OP_CHMOD, rc, target, &want, "");
+        if (rc < 0) aa_err_status(app, (int)rc);
+        return;
     }
-    if (uid != dlg->uid || gid != dlg->gid) {
-        intptr_t rc = os_fchownat(AT_FDCWD, target, uid, gid, AT_SYMLINK_NOFOLLOW);
-        if (rc < 0) {
-            aa_err_status(app, (int)rc);
-            return;
-        }
+    if (owner) {
         App_reload_panes(app, nullptr);
         return;
     }
@@ -188,6 +187,7 @@ void App_apply_link(App *app, InputDialog *dlg, int is_hard)
     const char *dst = (const char *)dlg->buf;
     intptr_t rc;
     rc = is_hard ? os_linkat(AT_FDCWD, src, AT_FDCWD, dst, 0) : os_symlinkat(src, AT_FDCWD, dst);
+    if (rc < 0) rc = App_root_step(app, is_hard ? ROOT_OP_HARDLINK : ROOT_OP_SYMLINK, rc, src, dst, path_basename(dst));
     if (rc < 0) {
         aa_err_status(app, (int)rc);
         return;

@@ -23,6 +23,8 @@ void        signals_install(void);
 const char *env_getenv(char **envp, const char *name);                /* value after '=' or NULL */
 int         sys_exec_sh_arg(const char *script, const char *arg1, char **envp);   /* wait status, or -errno */
 int         sys_exec_argv(const char *exe, char **argv, char **envp);
+typedef struct SysIo { int in, out; const char *bye; } SysIo;          /* stdin and stdout of the program; bye: said when it fails, then Enter is waited for */
+int         sys_exec_argv_io(const char *exe, char **argv, char **envp, const SysIo *io);
 int         sys_exec_argv_bg(const char *exe, char **argv, char **envp);
 int         sys_open_external(const char *path, char **envp);         /* 0 launched, -1 without a GUI display */
 void        os_fault_guard_install(void);

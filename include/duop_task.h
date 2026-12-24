@@ -30,14 +30,18 @@ typedef struct TaskShared {
     uint64_t skipped;                    /* unpack / test: members left out or failed, the worker went on */
     char cur_name[TASK_NAME_MAX];
     char conflict_name[TASK_NAME_MAX];
+    uint32_t item;                       /* the entry of the job in work, from 0: where a failed job stopped */
+    uint32_t paused;                     /* for the worker of root, which the UI cannot signal (task_root_main.c) */
 } TaskShared;
 _Static_assert(sizeof(TaskShared) <= TASK_SHM_SIZE, "TaskShared must fit in one shared page");
+
+#define TASK_JOIN_LOOK 2               /* copy / move of one entry: dst could not be looked at (-EACCES) */
 
 /* heap job handed to fs_task_start: count NUL-separated names after the fixed part */
 typedef struct TaskJob {
     uint64_t names_len;                  /* bytes used in names[] */
     uint32_t op, count;
-    uint32_t join_dst;                   /* 1: dst/<name>, 0: dst verbatim (single item); unpack: bit 1 = smart unpack (see arc_task.c) */
+    uint32_t join_dst;                   /* 1: dst/<name>, 0: dst verbatim (single item), TASK_JOIN_LOOK: the worker looks what dst is; unpack: bit 1 = smart unpack (see arc_task.c) */
     uint32_t pad;
     char src_dir[PATH_MAX];
     char dst[PATH_MAX];
@@ -64,6 +68,7 @@ extern int g_task_wake_fd, g_task_op;
 extern int g_task_pid, g_task_paused;    /* task_control.s */
 extern int64_t g_task_pause_ms, g_task_cancel_at;
 extern TaskShared *g_task_shm;
+extern uint32_t g_task_item;             /* UI: TaskShared.item of it */
 extern uint64_t g_task_skipped;          /* UI: TaskShared.skipped of the worker reaped last (valid after fs_task_poll returned 1) */
 
 /* worker-side progress hooks (task.c): no-ops in the UI process */
@@ -95,6 +100,10 @@ intptr_t fo_move_check_conflict(const char *src, const char *dst, char *out_ren)
 /* the worker (task_worker.c) */
 extern intptr_t (*g_task_run_hook)(const TaskJob *job, TaskShared *shm);   /* runs the ops above TASK_OP_DELETE (archive unpack / test, set by the app) in the worker */
 extern intptr_t (*g_task_remote_hook)(const TaskJob *job, TaskShared *shm);        /* the same from TASK_OP_SFTP on (sftp_task_prepare) */
+intptr_t task_run_items(const TaskJob *job, TaskShared *shm);  /* worker: a copy / move / delete, item by item: 0 or -errno */
+[[noreturn]] void task_worker_exit(TaskShared *shm, intptr_t res);     /* publishes the result and ends the process */
+extern intptr_t (*g_task_log)(uint32_t op, intptr_t result, uint64_t bytes, const char *src, const char *dst);      /* ops_log_item; the worker of root sends the lines instead */
+intptr_t fs_task_adopt(uint32_t op, TaskShared *shm, int line, void (*watch)(int line));       /* a job that runs elsewhere: the child runs watch, which returns when the job has ended */
 intptr_t fs_task_start(const TaskJob *job);                    /* forks the worker: 0 (the caller may free job), -EBUSY, -errno */
 /* file_verify.c / file_ops_copy.c: SHA-256 read-back of every copied regular file before it gets its name (verify_copy in duoprc) */
 intptr_t fs_verify_same(int sdir, const char *sname, int ddir, const char *dname);   /* 0 equal, -EBADMSG differ, -errno */

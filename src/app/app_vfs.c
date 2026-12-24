@@ -245,6 +245,7 @@ static void next_again(App *app)
 void App_vfs_tick(App *app)
 {
     App_remote_tick(app);
+    App_root_tick(app);
     if (g.job.state == VFS_IDLE) next_again(app);
     if (g.job.state == VFS_IDLE) return;
     if (g.asking) {

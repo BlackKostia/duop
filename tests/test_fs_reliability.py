@@ -8,7 +8,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from fs_reliability_support import (BINARY, KEY_ALT_L, KEY_CTRL_N, KEY_CTRL_R, KEY_CTRL_U, KEY_DOWN, KEY_ESC, KEY_F2, KEY_F5, KEY_F6, KEY_F7,  # noqa: E402
-                                    KEY_F8, PtySession, clear_filter, copy_focused, delete_focused, find_exdev_base, focus_by_filter,
+                                    KEY_F8, NO_SUDO, PtySession, clear_filter, copy_focused, delete_focused, find_exdev_base, focus_by_filter,
                                     make_adversarial_tree, make_happy_tree, make_writable_recursive, move_focused, reset_status, sha256_file,
                                     wait_for_text)
 
@@ -128,7 +128,7 @@ def happy_trees(sess: PtySession, f) -> None:
 def run_happy_scale_and_edge_tests() -> None:
     with tempfile.TemporaryDirectory(prefix="duop_rel_a_") as tmp:
         f = make_happy_tree(tmp)
-        sess = PtySession(BINARY, ["--lang", "en", f.left, f.right])
+        sess = PtySession(BINARY, ["--lang", "en", f.left, f.right], extra_env=NO_SUDO)
         try:
             sess.drain(0.25)
             happy_files(sess, f)
@@ -334,7 +334,7 @@ def run_adversarial_failure_tests() -> None:
 
     with tempfile.TemporaryDirectory(prefix="duop_rel_f_") as tmp:
         f = make_adversarial_tree(tmp)
-        sess = PtySession(BINARY, ["--lang", "en", f.left, f.right])
+        sess = PtySession(BINARY, ["--lang", "en", f.left, f.right], extra_env=NO_SUDO)
         try:
             sess.drain(0.25)
             adversarial_cancel_self(sess, f)
@@ -390,7 +390,7 @@ def run_cross_device_exdev_tests() -> None:
             if os.geteuid() != 0:
                 os.chmod(locked_mount_dst, 0o555)
 
-            sess = PtySession(BINARY, ["--lang", "en", left, right])
+            sess = PtySession(BINARY, ["--lang", "en", left, right], extra_env=NO_SUDO)
             try:
                 sess.drain(0.25)
 

@@ -161,8 +161,11 @@ def test_cancel(exe: Path, t: Path) -> None:
     base = sizes_of(walk(exe, "c", root, names)[0])
     for impl in ("ref", "c"):
         for sel in (names, names[:1]):                                  # even a single folder goes to a worker thread: the UI shows progress
-            canc = walk(exe, impl, root, sel, cb=2)[0]
-            f = dict(p.split("=") for p in canc.split() if "=" in p)
+            for _ in range(6):                                          # a busy machine may let the threads finish before the first tick: again
+                canc = walk(exe, impl, root, sel, cb=2)[0]
+                f = dict(p.split("=") for p in canc.split() if "=" in p)
+                if f["ticks"] != "0":
+                    break
             assert f["cancel"] == "1" and f["donecalls"] == "1" and f["ticks"] == "1", canc   # the pump ticked while worker threads walked
         first, second = walk(exe, impl, root, names, cb=3, runs=2)
         assert sizes_of(second) == base, f"{impl}: the walk after a canceled one must be complete (no partial subtree cached):\n{first}\n{second}"

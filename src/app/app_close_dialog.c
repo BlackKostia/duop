@@ -8,6 +8,7 @@
 #include "duop_oop.h"
 #include "duop_pal.h"
 #include "duop_pkg.h"
+#include "duop_sftp.h"
 #include "duop_stack.h"
 #include "duop_string.h"
 #include "duop_task.h"
@@ -27,7 +28,7 @@ static intptr_t cd_mkdir(App *app, DirModel *m, const char *buf)
     intptr_t rc = path_join(full, m->path, buf, PATH_MAX);
     if (rc < 0) return rc;
     rc = fs_mkdir(full);
-    if (rc < 0) return rc;
+    if (rc < 0) return App_root_step(app, TASK_OP_SFTP + SFTP_OP_MKDIR, rc, full, nullptr, buf);
     reload_both_panes(app, buf);
     App_set_status(app, i18n_get()->s[LS_app_ok_mkdir], MSG_OK);
     return 0;
@@ -40,7 +41,7 @@ static intptr_t cd_newfile(App *app, DirModel *m, const char *buf)
     intptr_t rc = path_join(full, m->path, buf, PATH_MAX);
     if (rc < 0) return rc;
     rc = fs_touch(full);
-    if (rc < 0) return rc;
+    if (rc < 0) return App_root_step(app, TASK_OP_SFTP + SFTP_OP_NEWFILE, rc, full, nullptr, buf);
     reload_both_panes(app, buf);
     App_set_status(app, i18n_get()->s[LS_app_ok_newfile], MSG_OK);
     return 0;
@@ -63,8 +64,11 @@ static intptr_t cd_rename(App *app, FilePane *pane, const char *buf)
             rc = path_join(rb->new_p, m->virtual_mode == DM_STACK ? dir : m->path, buf, PATH_MAX);
         }
     }
-    if (rc >= 0) rc = fs_rename_noreplace(rb->old_p, rb->new_p);
-    if (rc >= 0) {
+    bool named = rc >= 0;
+    if (named) rc = fs_rename_noreplace(rb->old_p, rb->new_p);
+    if (named && rc < 0) {
+        rc = App_root_step(app, TASK_OP_SFTP + SFTP_OP_RENAME, rc, rb->old_p, rb->new_p, path_basename(buf));
+    } else if (rc >= 0) {
         drop_stack_rename(rb->old_p, rb->new_p);
         undo_push(UNDO_RENAME, rb->old_p, rb->new_p, nullptr);
         reload_both_panes(app, path_basename(buf));

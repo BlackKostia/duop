@@ -159,6 +159,8 @@ def as_provider(exe: Path) -> bool:
     link = exe.parent / "duop-vfs-sftp"
     link.unlink(missing_ok=True)
     link.symlink_to(exe)
+    if run_case("x86_64", exe, ["--root-job"], {}) != (8, b"root_main\n") or b"root_main" in run_case("x86_64", exe, ["--root-job", "--version"], {})[1]:
+        return False                                                   # alone, and only then, it is the process of root
     return run_case("x86_64", link, ["LIST", "sftp://h"], {}) == (9, b"sftp_main argc=3 LIST env=1\n")
 
 

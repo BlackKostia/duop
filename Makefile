@@ -245,6 +245,8 @@ C_SRCS := \
 	src/fs/vfs_call.c \
 	src/fs/vfs_file.c \
 	src/fs/vfs_task.c \
+	src/fs/task_root.c \
+	src/fs/task_root_main.c \
 	src/fs/sync_plan.c \
 	src/fs/sync_compare.c \
 	src/fs/sync_run.c \
@@ -337,6 +339,7 @@ C_SRCS := \
 	src/app/app_open.c \
 	src/app/app_vfs.c \
 	src/app/app_remote.c \
+	src/app/app_root.c \
 	src/app/app_sync.c \
 	src/app/app_remote_edit.c \
 	src/app/app_cmds.c \
@@ -621,6 +624,7 @@ test-serial: $(TARGET)
 	python3 tests/test_vfs_write.py
 	python3 tests/test_vfs_write_ui.py
 	python3 tests/test_vfs_rclone.py
+	python3 tests/test_root_job.py
 	python3 tests/test_sync.py
 	python3 tests/test_sync_ui.py
 	python3 tests/test_c_sftp_proto.py

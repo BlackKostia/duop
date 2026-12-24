@@ -2,6 +2,13 @@
 
 All notable changes of Duop, newest first. Versions follow [SemVer](https://semver.org); every version is a Git tag. The published releases are `v2.7.0`, `v2.11.0`, `v3.0.0` and `v3.1.0`: the versions between them were steps of development.
 
+## 3.5.0 - unreleased
+
+### Files
+- What ends with "Permission denied" can be done again as root: Duop asks, `sudo` (or `doas`) asks for the password on the terminal, and a process of its own does exactly this one operation: a copy, a move, a deletion, a new folder or file, a rename, new rights or a link. Duop itself never becomes root and sees no password.
+- A batch goes on from the entry where it stopped. Progress, questions about conflicts, pause, cancel, the queue and the journal are those of every other job; when Duop ends, the process of root ends too.
+- A file copied this way belongs to root, or to the owner of the file it replaces, and never gets setuid or capabilities; a move keeps everything. The trash, archives and `Ctrl+Z` do not use root.
+
 ## 3.4.0 - unreleased
 
 ### Servers

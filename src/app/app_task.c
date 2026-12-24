@@ -66,7 +66,9 @@ static int setup_job_dst(App *app, TaskJob *job, int op, const char *dst_input, 
     if (count == 1 && sel_count == 0) {
         FileStat st;
         intptr_t sr = os_statat(AT_FDCWD, dst_input, &st, 1);
-        if (sr < 0) {
+        if (sr == -EACCES) {
+            job->join_dst = TASK_JOIN_LOOK;                        /* the worker ends with it, and root can look */
+        } else if (sr < 0) {
             if (sr != -ENOENT) {
                 task_status_errno(app, sr);
                 return -1;
@@ -141,11 +143,15 @@ void App_task_launch(App *app, const TaskJob *job)
         return;
     }
     App_secret_task_started(job);
-    int op = (int)job->op;
+    App_root_keep(job);
+    App_task_begun(app, job->op);
+}
 
+void App_task_begun(App *app, uint32_t op)
+{
     TaskSnap *snap = app_snap(app);
     mem_zero(snap, sizeof *snap);
-    snap->op = (uint32_t)op;
+    snap->op = op;
     snap->phase = TASK_PHASE_SCAN;
     snap->eta_sec = UINT64_MAX;
     app->task_active = 1;
@@ -213,6 +219,10 @@ static void task_finalize(App *app, int64_t result)
         return;
     }
     App_reload_panes(app, nullptr);
+    if (App_root_done(app, result)) {
+        app->need_redraw = 1;
+        return;
+    }
     if (App_remote_done(app, op, result)) {                        /* app_remote.c: the panes of the server are asked for again */
         app->need_redraw = 1;
         return;
@@ -237,7 +247,8 @@ void App_task_tick(App *app)
     int64_t res = 0;
     if (fs_task_poll(&res)) {
         task_finalize(app, res);
-        if (!App_remote_asking()) App_task_queue_next(app);
+        App_root_tick(app);
+        if (!App_remote_asking() && !App_root_asking()) App_task_queue_next(app);
         return;
     }
     uint64_t now = (uint64_t)os_clock_ms();
