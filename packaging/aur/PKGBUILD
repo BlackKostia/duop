@@ -1,6 +1,6 @@
 # Maintainer: Kostiantyn Nedbailo <ChessPlayerSedoy@gmail.com>
 pkgname=duop
-pkgver=3.0.0
+pkgver=3.1.0
 pkgrel=1
 pkgdesc="Ultra-fast zero-libc dual-pane TUI file manager (static ~380 KB ELF, C23 + assembly PAL)"
 arch=('x86_64' 'aarch64')
@@ -13,7 +13,7 @@ _nowarn='-Wno-unterminated-string-initialization'   # v3.0.0 with gcc >= 15; new
 options=('!buildflags' '!lto' '!debug')
 source=("$pkgname-$pkgver.tar.gz::$url/archive/v$pkgver.tar.gz")
 # version and sum are written by scripts/release_checksums.sh once the tag is published
-sha256sums=('9d2aac3a24ba7947f5ce44a8694877dbd0e3c1a7a1275b967a75c6fad5e3eac4')
+sha256sums=('df32ef795fd1b5a5f3d70202a3ae6a278f3ce6fad3469d9d11c34806d5e7ec61')
 
 build() {
   cd "$srcdir/$pkgname-$pkgver"

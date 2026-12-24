@@ -1,9 +1,9 @@
 class Duop < Formula
   desc "Ultra-fast zero-libc dual-pane TUI file manager (static ~380 KB ELF)"
   homepage "https://github.com/BlackKostia/duop"
-  url "https://github.com/BlackKostia/duop/archive/refs/tags/v3.0.0.tar.gz"
+  url "https://github.com/BlackKostia/duop/archive/refs/tags/v3.1.0.tar.gz"
   # url and sha256 are written by scripts/release_checksums.sh once the tag is published
-  sha256 "9d2aac3a24ba7947f5ce44a8694877dbd0e3c1a7a1275b967a75c6fad5e3eac4"
+  sha256 "df32ef795fd1b5a5f3d70202a3ae6a278f3ce6fad3469d9d11c34806d5e7ec61"
   license "MIT"
   head "https://github.com/BlackKostia/duop.git", branch: "main"
 
