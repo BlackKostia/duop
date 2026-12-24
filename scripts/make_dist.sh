@@ -2,6 +2,7 @@
 # Build the release assets of both architectures into dist/release/:
 #   duop-linux-<arch>            stripped static binary
 #   duop-linux-<arch>.tar.gz     duop-<ver>-linux-<arch>/{duop,lang/,layouts/,duop-cd.sh,LICENSE,README.md}
+#   duop-vfs-<name>-<ver>.tar.gz sftp / docker / search packages for the panes (duop pkg install FILE)
 #   SHA256SUMS
 # ARCHES="x86_64 aarch64" (default) selects the targets; AARCH64_NATIVE=1 uses as/ld instead of the aarch64-linux-gnu- cross tools.
 set -euo pipefail
@@ -31,7 +32,10 @@ for arch in $ARCHES; do
     echo "$arch: $(stat -c %s "$OUT/duop-linux-$arch") bytes"
 done
 
+python3 scripts/build_vfs_pkgs.py >/dev/null
+cp dist/duop-vfs-*.tar.gz "$OUT/"
+
 # Leave the host binary in ./duop, as `make release` would
 make --no-print-directory release >/dev/null
-(cd "$OUT" && sha256sum duop-linux-* > SHA256SUMS)
+(cd "$OUT" && sha256sum duop-* > SHA256SUMS)
 cat "$OUT/SHA256SUMS"

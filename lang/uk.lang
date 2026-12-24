@@ -212,7 +212,7 @@ pal_refresh         = Оновити панелі (Ctrl+R)
 pal_usermenu        = Меню користувача (Alt+U)
 pal_shell           = Оболонка: Вийти в Shell (Ctrl+O)
 pal_quit            = Вихід: Завершити Duop (F10)
-cli_version         = Duop v{version} (x86-64 Linux ELF64, без libc)\nРозробник: Недбайло Костянтин Геннадійович (Kostiantyn Nedbailo) <ChessPlayerSedoy@gmail.com>\nЛіцензія: MIT License (відкритий вихідний код — див. --license)\n
+cli_version         = Duop v{version} (Linux, static ELF64, без libc)\nРозробник: Недбайло Костянтин Геннадійович (Kostiantyn Nedbailo) <ChessPlayerSedoy@gmail.com>\nЛіцензія: MIT License (відкритий вихідний код — див. --license)\n
 cli_usage           = Duop v{version} — Сучасний двопанельний термінальний файловий менеджер (чистий x86-64 Assembler)\nВикористання: duop [--lang ID] [--choosedir=FILE] [-V|--version] [-L|--license] [ЛІВА_ТЕКА [ПРАВА_ТЕКА]]\n       duop x|t|l|a АРХІВ ...     розпакувати, перевірити, переглянути чи запакувати без інтерфейсу (duop a --help)\n\nМожливості:\n  • 24-бітний TrueColor інтерфейс з 3 темами оформлення (Alt+T)\n  • Мови інтерфейсу: вбудована англійська + пакети lang/*.lang (Alt+L, --lang ID, LANG=xx_*)\n  • Повна підтримка миші SGR 1006 (клік, подвійний клік, правий клік, колесо, скролбар)\n  • Двопанельна навігація та режим швидкого перегляду (F9 / Ctrl+P)\n  • Вбудований переглядач Текст/Hex (F3), копіювання/переміщення/фільтр (/)\n\nРозробник: Недбайло Костянтин Геннадійович <ChessPlayerSedoy@gmail.com>\nЛіцензія: MIT License (відкритий вихідний код)\nНатисніть F1 усередині Duop для повної довідки гарячих клавіш.\n
 help_tab_overview   = " Огляд "
 help_tab_instr      = " Інструкція "

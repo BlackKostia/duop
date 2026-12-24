@@ -1,0 +1,53 @@
+# Changelog
+
+All notable changes of Duop, newest first. Versions follow [SemVer](https://semver.org); every version is a Git tag. The published releases are `v2.7.0`, `v2.11.0` and `v3.0.0`: the versions between them were steps of development.
+
+## 3.0.0 - 2026-12-24
+
+Everything since `v2.11.0`. Settings, packages, languages and command lines of `2.x` keep working.
+
+### Archives
+- New formats to read: `.7z`, `.iso` (Rock Ridge, Joliet), `.rpm`, `.cpio`, `.deb` / `.ar` / `.a`, `.lzma`, BCJ and Delta filters of xz, container image layers with their deleted files (2.13 - 2.23).
+- Encrypted zip (ZipCrypto, WinZip AES) and 7z (AES-256, encrypted names too) can be read. The password is never in arguments, logs or caches (2.39 - 2.41).
+- Archives are changed in place: delete, rename, add; the old or the new archive survives a crash, never a mixture (2.28, 2.34).
+- `.tar.zst` with our own Zstandard compressor is the default of `Alt+F5`; exclude patterns, compression levels, hard links (2.25, 2.26).
+- Archives inside archives open as folders, two levels deep (2.24).
+- `duop l | t | x | a`: list, test, unpack and pack without the interface (2.27).
+- Large compressed archives open while they are decoded and again at once: index cache, access points for gzip, xz, bzip2 and multi-frame zstd (2.30 - 2.33, 2.43).
+- Inflate is at least twice as fast, CRC-32 uses SIMD (2.29, 2.42).
+
+### Copying and moving
+- Tasks started while another runs wait in a queue (2.19).
+- `verify_copy`: every copied file is read back and compared by SHA-256 before it gets its name (2.20).
+- `ops.log`: a journal of file operations (2.21).
+- A copy keeps modes, times, extended attributes, ACLs, hard links and holes (2.41.1).
+- A new file gets its name only when it is complete; moving to the trash on another filesystem runs in the background (2.18, 2.22).
+
+### Every day
+- Drop Stack (`Alt+X`, `Alt+Z`): files of any folders in one list, for copy, move, delete and pack (2.35).
+- The `F3` viewer follows a growing file, also after rotation (`F`, 2.36).
+- Two files side by side (2.37).
+- Which programs hold a file (`Alt+O`, 2.38).
+
+### Packages
+- The package registry is checked by its Ed25519 signature and cannot be rolled back to an older one. An unsigned registry needs `--allow-unsigned-registry` (2.44).
+- Read-only panes for `sftp://`, `docker://` and `search://`, as packages (2.45).
+
+### Installing and starting
+- A container image `FROM scratch` for amd64 and arm64: `packaging/oci/Dockerfile` (2.46).
+- A start that fails says why and restores the terminal; a folder that cannot be read is an error, not an empty pane (2.47).
+- `duop --version` no longer says x86-64 on aarch64 (3.0).
+- Duop starts about twice as fast: the lookup of the language pack no longer begins from the first key each time (3.0).
+
+### Changed behaviour to know about
+- `duop pkg update` refuses a registry without a valid signature. The project's own key is not built in yet, so for now it needs `--allow-unsigned-registry` or a key in `DUOP_PKG_REGISTRY_KEY`.
+- `Alt+F5` proposes `.tar.zst` instead of `.tar.gz`.
+- The binary grew from 249 to 381 KiB (x86_64) and from 285 to 437 KiB (aarch64).
+
+## 2.11.0 - 2026-11-24
+
+Archives in freestanding C23: browsing, unpacking, testing and creating `.tar`, `.zip`, `.gz`, `.xz`, `.bz2`, `.zst`; streamed and checked, with protection against path escapes and decompression bombs.
+
+## 2.7.0 - 2026-11-20
+
+The first published release: the whole program above the assembly platform layer is freestanding C23, for x86_64 and aarch64.

@@ -6,7 +6,7 @@
 
 ---
 
-## Поточна база (`v1.0` — `v2.11.0` — реалізовано)
+## Поточна база (`v1.0` — `v3.0.0` — реалізовано; зміни за версіями: [CHANGELOG.md](CHANGELOG.md))
 
 - **Кодова база**: `v1.0` починалася з `13 356` рядків і ~50 КБ (`text=45445, data=0, bss=680`); актуальний `v2.11.0` (201 C23-модуль + 28 асемблерних PAL-модулів, **0 не-PAL `.s` файлів**) із декодерами зображень (JPEG/PNG/GIF/BMP/PNM/TGA/QOI), Kitty/Sixel, Package Manager, `io_uring` та повним архівним шаром (перегляд/розпакування/перевірка/створення: tar, zip/ZIP64, gzip, xz, bzip2, zstd) — stripped static ELF **255 032 Б (~249 КіБ) на `x86_64`** (`text=248080, data=0`) та **292 312 Б (~285 КіБ) на `aarch64`** (повний static ELF64 без `libc`).
 - **ООП-рантайм** ([duop_oop.h](include/duop_oop.h), [duop_ui.h](include/duop_ui.h), [oop_rt.c](src/core/oop_rt.c), [classes.inc](include/classes.inc)): `Object`, `ScreenBuffer`, `DirModel`, `App`, `Widget` → `HeaderBar`, `FunctionBar`, `StatusBar`, `FilePane`, `PreviewPane`, `Dialog` → `ConfirmDialog`, `InputDialog`, `ViewerDialog`, `HelpDialog`, `ProgressDialog`, `ConflictDialog`, `ChmodDialog`, `InfoDialog`, `ViewAsDialog`, `BookmarkDialog`, `SearchDialog`, `FuzzyDialog`, `UserMenuDialog`, `BulkRenameDialog`, `PkgDialog`.

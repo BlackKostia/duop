@@ -45,8 +45,10 @@ try:
         r, _, _ = select.select([master], [], [], 0.05)
         if r:
             buf += os.read(master, 65536)
-            if b"f_000" in buf or b"100000" in buf:
+            if b".dat" in buf:                         # the first file names are drawn; later frames only redraw what changed
                 break
+    else:
+        sys.exit("no file name on the screen after 10 s")
     dt = (time.perf_counter() - t0) * 1000
     os.write(master, b"\x1b[21~")
     p.wait(timeout=3)

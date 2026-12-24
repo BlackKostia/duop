@@ -76,6 +76,10 @@ def test_keys(exe: Path) -> None:
     out = both(exe, "keys", *KEYS)
     got = dict(ln.rsplit("=", 1) for ln in out.splitlines())
     assert all(int(got[k]) == i * 8 for i, k in enumerate(KEYS)), "key #n names the slot at byte offset n*8"
+    for seed in range(6):                                                  # the search goes on from the last hit: any order, repeats, misses in between
+        mixed = random.Random(seed).choices([*KEYS, KEYS[0], KEYS[-1], "no_such_key"], k=600) if seed else [*KEYS[::-1], KEYS[-1], KEYS[-1], KEYS[0], KEYS[0]]
+        for ln, k in zip(both(exe, "keys", *mixed).splitlines(), mixed, strict=True):
+            assert ln == f"{k}={KEYS.index(k) * 8 if k in KEYS else -1}", (seed, ln)
     junk = ["", "code ", " code", "Code", "CODE", "cod", "codee", "f_labels", "f_labels.0", "f_labels.11", "f_labels.01", "help_lines.23",
             "help_lines.0", "help_instr_lines.37", "err_special.", "name\x01", "é", "x" * 300, "hdr_brand\t"]
     assert not set(junk) & set(KEYS)

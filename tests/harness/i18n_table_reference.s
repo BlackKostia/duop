@@ -231,7 +231,7 @@ en_pal_quit:     .asciz "Quit: Exit Duop (F10)"
 en_cli_version:
     .ascii "Duop v"
     DUOP_VER_ASCII
-    .ascii " (x86-64 Linux ELF64, zero-libc)\n"
+    .ascii " (Linux, static ELF64, zero-libc)\n"
     .ascii "Copyright (C) 2026 Kostiantyn Nedbailo (Недбайло Костянтин Геннадійович) <ChessPlayerSedoy@gmail.com>\n"
     .ascii "License: MIT License (Open Source — run with --license for full text)\n"
     .byte 0

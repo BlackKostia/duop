@@ -209,7 +209,7 @@ pal_refresh         = Refresh: Reload Panes (Ctrl+R)
 pal_usermenu        = User Menu: Custom Commands (Alt+U)
 pal_shell           = Shell: Suspend to Shell (Ctrl+O)
 pal_quit            = Quit: Exit Duop (F10)
-cli_version         = Duop v{version} (x86-64 Linux ELF64, zero-libc)\nCopyright (C) 2026 Kostiantyn Nedbailo (Недбайло Костянтин Геннадійович) <ChessPlayerSedoy@gmail.com>\nLicense: MIT License (Open Source — run with --license for full text)\n
+cli_version         = Duop v{version} (Linux, static ELF64, zero-libc)\nCopyright (C) 2026 Kostiantyn Nedbailo (Недбайло Костянтин Геннадійович) <ChessPlayerSedoy@gmail.com>\nLicense: MIT License (Open Source — run with --license for full text)\n
 cli_usage           = Duop v{version} — Modern Dual-Pane Terminal File Manager (Pure x86-64 Assembly)\nUsage: duop [--lang ID] [--choosedir=FILE] [-V|--version] [-L|--license] [LEFT_DIR [RIGHT_DIR]]\n       duop x|t|l|a ARCHIVE ...   unpack, test, list or pack without the UI (duop a --help)\n\nFeatures:\n  • 24-bit TrueColor UI with 3 switchable themes (Alt+T)\n  • Interface languages: built-in English + lang/*.lang packs (Alt+L, --lang ID, LANG=xx_*)\n  • Full SGR 1006 Mouse support (click, double-click, right-click, wheel, drag, hover)\n  • Dual-pane navigation & Live Preview mode (F9 / Ctrl+P)\n  • Built-in Text & Hex Viewer (F3), Copy/Move/Rename/Mkdir/Delete, Live Filter (/)\n\nAuthor: Kostiantyn Nedbailo (Недбайло Костянтин Геннадійович) <ChessPlayerSedoy@gmail.com>\nLicense: MIT License (Open Source)\nPress F1 inside Duop for full keyboard and mouse shortcuts.\n
 help_tab_overview   = " Overview "
 help_tab_instr      = " Instruction "

@@ -3,11 +3,11 @@
 [![CI](https://github.com/BlackKostia/duop/actions/workflows/ci.yml/badge.svg)](https://github.com/BlackKostia/duop/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/BlackKostia/duop?label=release)](https://github.com/BlackKostia/duop/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Static ELF](https://img.shields.io/badge/static_ELF-249_KiB_(x86__64)_%7C_285_KiB_(aarch64)-success)](#benchmarks)
+[![Static ELF](https://img.shields.io/badge/static_ELF-381_KiB_(x86__64)_%7C_437_KiB_(aarch64)-success)](#benchmarks)
 
 **English** | [Українська](README.uk.md)
 
-**A ~250 KiB zero-`libc` dual-pane terminal file manager for Linux (`x86_64` & `aarch64`).**
+**A ~380 KiB zero-`libc` dual-pane terminal file manager for Linux (`x86_64` & `aarch64`).**
 One static binary — no `libc`, no `ncurses`, no runtime dependencies. Opens a 4.8-million-file directory in **26 ms** (15.4 MiB RSS) and packs fuzzy search, pixel-exact image preview, git badges, hex/ELF inspection, an archive VFS that unpacks and packs, and an embedded PTY terminal out of the box.
 
 ![Duop dual-pane view (Tokyo Night theme)](docs/media/main.svg)
@@ -33,7 +33,7 @@ One static binary — no `libc`, no `ncurses`, no runtime dependencies. Opens a 
 
 ## Why Duop?
 
-- **Drop-in anywhere (Containers, Servers, Rescue environments)**: single static ELF64 (`255,032` B / `249 KiB` on `x86_64`, `292,312` B / `285 KiB` on `aarch64`, `.data = 0`, NX-safe). Copy it with `scp` or `docker cp` into a minimal container or embedded board and it runs immediately.
+- **Drop-in anywhere (Containers, Servers, Rescue environments)**: single static ELF64 (`390,008` B / `381 KiB` on `x86_64`, `447,496` B / `437 KiB` on `aarch64`, NX-safe). Copy it with `scp` or `docker cp` into a minimal container or embedded board and it runs immediately.
 - **Built for extreme directories**:
   - Compact 32-byte `FileEntry` + contiguous `name_pool` + 4-byte `order[]` index sorting (Introsort + LSD Radix Sort).
   - Lazy `d_type` open + rolling `io_uring` (`IORING_OP_STATX`) batch statting + `copy_file_range` / `FICLONE` fast-path copy.
@@ -42,9 +42,9 @@ One static binary — no `libc`, no `ncurses`, no runtime dependencies. Opens a 
 - **Rich TUI & Developer Tooling**:
   - TrueColor RGB diff-renderer, 3 built-in themes (`Tokyo Night`, `Catppuccin`, `Emerald`), live EN/UA localization (`--lang en|ua`, `Alt+L`), SGR-1006 mouse & drag-and-drop.
   - Command Palette (`Ctrl+K`), Recursive Fuzzy Finder (`Alt+P`), Recursive Name/Grep Virtual Panel (`Ctrl+F`), Bookmarks (`Ctrl+D`), Frecency (`z`), Tabs (`Ctrl+T`/`Ctrl+W`), History (`Alt+Left`/`Alt+Right`), Package Manager (`Alt+K`) & User Menu (`Alt+U`).
-  - Archive VFS and packer (browse, unpack `Alt+F9`, test `Alt+Shift+F9`, pack `Alt+F5`: `.tar`, `.zip`, `.gz`, `.xz`, `.bz2`, `.zst` and the `.tar.*` forms), Git branch/status badges, Disk Usage analyzer (`Alt+D`), Bulk Rename (`Alt+B`), Dir Diff (`Alt+=`), Right-click Context Menu + `OSC 52` clipboard.
+  - Archive VFS and packer (browse, unpack `Alt+F9`, test `Alt+Shift+F9`, pack `Alt+F5`, change in place: `.tar`, `.zip`, `.7z`, `.iso`, `.rpm`, `.deb`, `.gz`, `.xz`, `.bz2`, `.zst` and the `.tar.*` forms; encrypted zip and 7z are read), Git branch/status badges, Disk Usage analyzer (`Alt+D`), Bulk Rename (`Alt+B`), Dir Diff (`Alt+=`), Right-click Context Menu + `OSC 52` clipboard.
   - Syntax highlighting (C, x86-64 asm, Python, shell, JSON, Makefile/Markdown), ELF64 inspector, following a growing file (`F` in the `F3` viewer, like `tail -F`), In-place Hex editor (`e`, `Ctrl+Z`, `Ctrl+S`), Pixel-exact image preview — Kitty graphics (`f=32`) or Sixel (auto-detected via DA1, cell size from `TIOCGWINSZ` / `CSI 16 t`), 2×2 quadrant blocks elsewhere, `DUOP_IMG_MODE=kitty|sixel|blocks|halfblock` to force (PNG incl. palette/16-bit/Adam7, baseline JPEG, GIF, BMP, TGA, PNM, QOI; `Alt+V` and the `F3` "Open as" dialog switch Image / Hex / Text), and Embedded PTY Terminal (`Ctrl+\``).
-- **Hybrid Zero-`libc` Architecture**: 100% portable freestanding C23 (`src/core/`, `src/tui/`, `src/fs/`, `src/ui/`, `src/app/`, 201 `.c` files) over a compile-time assembly PAL + SIMD layer (`src/os/`, 30 `.s` files across `linux/x86_64` and `linux/aarch64`), verified by **204 automated test suites**, fault-injection (`tools/faultlab/`), SEU bit-flip tests, and real PTY sessions ([HYBRID_PORTABILITY_PLAN.md](docs/HYBRID_PORTABILITY_PLAN.md)).
+- **Hybrid Zero-`libc` Architecture**: 100% portable freestanding C23 (`src/core/`, `src/tui/`, `src/fs/`, `src/ui/`, `src/app/`, 269 `.c` files) over a compile-time assembly PAL + SIMD layer (`src/os/`, 30 `.s` files across `linux/x86_64` and `linux/aarch64`), verified by **261 automated test suites**, fault-injection (`tools/faultlab/`), SEU bit-flip tests, and real PTY sessions ([HYBRID_PORTABILITY_PLAN.md](docs/HYBRID_PORTABILITY_PLAN.md)).
 
 ---
 
@@ -78,7 +78,7 @@ Requires Linux (`x86_64` or `aarch64`), `binutils`, `make`, `python3`, and `gcc 
 make release                        # Stripped static Linux x86-64 ELF64 (./duop)
 make ARCH=aarch64 release           # Cross-compile static Linux AArch64 ELF64 (clang + aarch64-linux-gnu-binutils)
 make ARCH=aarch64 AS=as LD=ld release  # Native build on an AArch64 host
-make verify                         # Run modularity, lean-gate, ELF hardening, and 204 test suites
+make verify                         # Run modularity, lean-gate, ELF hardening, and 261 test suites
 ```
 
 Optional shell integration (`cd` into the last directory on exit):
@@ -93,22 +93,22 @@ source /usr/local/share/duop/duop-cd.sh
 
 ### Duop vs. Popular Terminal File Managers
 
-| Feature / Metric | **Duop (`v2.11.0`)** | `mc` | `yazi` | `lf` | `nnn` |
+| Feature / Metric | **Duop (`v3.0.0`)** | `mc` | `yazi` | `lf` | `nnn` |
 | --- | --- | --- | --- | --- | --- |
-| **Stripped binary size (`x86_64`)** | **249 KiB** (static) | ~1.4 MiB + libs | ~12–20 MiB | ~4.5 MiB | ~120 KiB + libc/ncurses |
+| **Stripped binary size (`x86_64`)** | **381 KiB** (static) | ~1.4 MiB + libs | ~12–20 MiB | ~4.5 MiB | ~120 KiB + libc/ncurses |
 | **Runtime dependencies** | **0 (zero-`libc` static ELF)** | `libc`, `glib2`, `ncurses`/`slang` | `libc` (+ optional CLI tools) | `libc` | `libc`, `ncurses`/`readline` |
 | **Layout** | **Dual-pane + Tabs + Preview** | Dual-pane | Miller columns | Miller columns | Single-pane |
 | **4,798,976-file dir (first frame)** | **26.4 ms** (15.4 MiB RSS) | > 60 s (timeout) | > 60 s (timeout) | > 60 s (timeout) | > 60 s (timeout) |
-| **100,000-file dir (first frame)** | **112.7 ms** | ~1.5–3 s | ~0.4–0.9 s | ~0.5–1.2 s | ~0.25–0.5 s |
-| **Cold start (`--version`, `hyperfine -N`)** | **1.3 ms** (`/bin/true`: 1.0 ms) | 9.9 ms | ~6–12 ms | ~4–7 ms | ~2.8 ms |
+| **100,000-file dir (first frame)** | **~20–50 ms** | ~1.5–3 s | ~0.4–0.9 s | ~0.5–1.2 s | ~0.25–0.5 s |
+| **Cold start (`--version`, `hyperfine -N`)** | **0.5 ms** (`/bin/true`: 0.7 ms) | 9.9 ms | ~6–12 ms | ~4–7 ms | ~2.8 ms |
 | **Built-in image preview (no helpers)** | **Kitty / Sixel / Unicode blocks** | External | Built-in + plugins | External | Plugins |
 | **Built-in Hex editor & ELF64 inspector** | **Yes (with Undo)** | Viewer hex mode | External | External | External |
-| **Archive browsing / creation** | Browse, unpack, test **and create** (`.tar`, `.zip`, `.gz`/`.xz`/`.bz2`/`.zst` + `.tar.*`; own DEFLATE packer) | Full R/W VFS | Via `unar`/`7z` | Via shell scripts | Via shell plugins |
-| **Network VFS (`sftp://`)** | Planned out-of-process VFS | Built-in | Plugin | External mount | `sshfs` plugin |
+| **Archive browsing / creation** | Browse, unpack, test, **create and edit** (`.tar`, `.zip`, `.7z`, `.iso`, `.rpm`, `.gz`/`.xz`/`.bz2`/`.zst` + `.tar.*`; own DEFLATE and Zstandard packers) | Full R/W VFS | Via `unar`/`7z` | Via shell scripts | Via shell plugins |
+| **Network VFS (`sftp://`)** | Read-only, by package | Built-in | Plugin | External mount | `sshfs` plugin |
 
 ### Reproducible Benchmark Numbers
 
-Measured on Linux Mint 22.3 (`Linux 7.0.0-43-generic x86_64`, Intel Core 5 120U, 31 GiB RAM). Reproduce locally with [`scripts/bench.sh`](scripts/bench.sh) and [`scripts/bench_compare.py`](scripts/bench_compare.py) (the 4.8M-file and 100,000-file rows were measured on `v2.7.0`: [`docs/BENCHMARK_20M_2026-11-17.md`](docs/BENCHMARK_20M_2026-11-17.md); size and cold start on `v2.11.0`):
+Measured on Linux Mint 22.3 (`Linux 7.0.0-43-generic x86_64`, Intel Core 5 120U, 31 GiB RAM). Reproduce locally with [`scripts/bench.sh`](scripts/bench.sh) and [`scripts/bench_compare.py`](scripts/bench_compare.py) (the 4.8M-file row and the other managers were measured on `v2.7.0`: [`docs/BENCHMARK_20M_2026-11-17.md`](docs/BENCHMARK_20M_2026-11-17.md); size, cold start and 100,000 files on `v3.0.0`, on a machine under load; [`scripts/bench_ab.py`](scripts/bench_ab.py) compares two versions):
 
 ```bash
 ./scripts/bench.sh ./duop
@@ -116,9 +116,9 @@ Measured on Linux Mint 22.3 (`Linux 7.0.0-43-generic x86_64`, Intel Core 5 120U,
 
 | Benchmark | Result (`x86_64`) | Notes |
 | --- | ---: | --- |
-| Stripped static ELF size | **255,032 B (249 KiB)** | `aarch64`: **292,312 B (285 KiB)**; `.data = 0` |
-| Cold process spawn (`hyperfine -N './duop --version'`) | **1.3 ms** | Baseline `/bin/true`: `1.0 ms`; Peak RSS: `264 KiB` |
-| 100,000-file directory first frame (PTY) | **112.7 ms** | [`scripts/bench.sh`](scripts/bench.sh) |
+| Stripped static ELF size | **390,008 B (381 KiB)** | `aarch64`: **447,496 B (437 KiB)** |
+| Cold process spawn (`hyperfine -N './duop --version'`) | **0.5 ms** | Baseline `/bin/true`: `0.7 ms`; Peak RSS: `264 KiB` |
+| 100,000-file directory first frame (PTY) | **~20–50 ms** | [`scripts/bench.sh`](scripts/bench.sh) |
 | 4,798,976-file directory first frame (PTY) | **26.4 ms median** | Peak RSS `15.43 MiB` ([`docs/BENCHMARK_20M_2026-11-17.md`](docs/BENCHMARK_20M_2026-11-17.md)) |
 | Idle CPU wake-ups | **0 / sec** | Infinite `ppoll` timeout + `inotify` kernel events |
 
@@ -171,11 +171,11 @@ chars = ;ςερτυθιοπασδφγηξκλζχψωβνμ
 
 ## Known Limitations & Roadmap
 
-- **Linux-only for now** (`x86_64` and `aarch64` directly invoke Linux kernel syscalls via the PAL; a FreeBSD PAL backend is planned for `v3.0`).
+- **Linux-only for now** (`x86_64` and `aarch64` directly invoke Linux kernel syscalls via the PAL; a FreeBSD PAL backend is an idea for later).
 - **Archives**: browse, view, **unpack** (`F5` in the archive pane, `Alt+F9`), **test** (`Alt+Shift+F9`) and **create** (`Alt+F5`) archives. Reading: `.tar`, `.zip` / ZIP64 (also zip-based files), `.ar` / `.a` / `.deb`, `.cpio` (also compressed) / `.rpm`, `.iso` (Rock Ridge / Joliet), `.7z` (LZMA / LZMA2 / Deflate / BZip2 + BCJ / Delta), `.gz`, `.xz`, `.bz2`, `.zst` and the `.tar.*` forms, by contents rather than by name, of any size (streamed, checksum-verified, symlink-proof, crash-safe). Writing: `.tar.zst` (the default; our own Zstandard compressor), `.tar`, `.tar.gz`, `.zip` (atomic, never overwrites), with a compression level, `tar --exclude`-style patterns to leave out and hard links kept in a tar. The same from a shell or a `FROM scratch` image, without the UI: `duop l|t|x|a ARCHIVE ...` (list, test, unpack - never replacing a file - and pack; Ctrl+C leaves nothing half-done; exit status 0 / 1 / 2 / 64 / 130), also in the `make headless` build. An archive inside an archive (a `.tar.gz` in a `.zip`, `data.tar.xz` of a `.deb`) opens the same way, two levels deep. Changing an archive in place: `F8` deletes, `F6` renames, `F5` from a real folder adds (.tar / .tar.gz / .tar.zst / .zip, rewritten and swapped in atomically). Not yet: `.rar`, zip append in place, writing encrypted archives (encrypted zip and 7z are read, encrypted names too); see [docs/ARCHIVE_ROADMAP_2026-11-24.md](docs/ARCHIVE_ROADMAP_2026-11-24.md). `TaskQueue` with SHA-256 post-copy verification and `Drop Stack` are planned, see [`ROADMAP.md`](ROADMAP.md).
-- **Network filesystems (`sftp://`, `docker://`)** are designed as out-of-process VFS packages (`v2.9.x`) so the core binary remains dependency-free.
+- **Network filesystems (`sftp://`, `docker://`)** and `search://` are read-only panes from separate packages (`duop-vfs-*.tar.gz` of a release, `duop pkg install FILE`), so the core binary stays free of dependencies. Copying out of them with `F5` is not there yet.
 
-See [`ROADMAP.md`](ROADMAP.md), [`docs/PRODUCT_STRATEGY_2026-11-20.md`](docs/PRODUCT_STRATEGY_2026-11-20.md), and [`docs/DEVELOPMENT_PLAN_2026-11-17.md`](docs/DEVELOPMENT_PLAN_2026-11-17.md). Contributions are welcome — read [`CONTRIBUTING.md`](CONTRIBUTING.md).
+See [`CHANGELOG.md`](CHANGELOG.md), [`ROADMAP.md`](ROADMAP.md), [`docs/PRODUCT_STRATEGY_2026-11-20.md`](docs/PRODUCT_STRATEGY_2026-11-20.md), and [`docs/DEVELOPMENT_PLAN_2026-11-17.md`](docs/DEVELOPMENT_PLAN_2026-11-17.md). Contributions are welcome — read [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 ## Developer & License
 
