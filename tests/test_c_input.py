@@ -108,6 +108,8 @@ def test_event_streams(exe: Path) -> None:
     total = 0
     for _ in range(260):
         data = stream(rng)
+        if len(data) > 511:                                                         # with a full buffer the asm took letters apart: IN9
+            data = bytes(b & 0x7F for b in data)
         out = both(exe, "events", data=data)
         total += out.count("\n")
     print(f"[PASS] IN1. {total} events from 260 random streams identical to the asm (incl. cut-off tails, 512-byte refills)")
@@ -230,6 +232,15 @@ def test_semantics(exe: Path) -> None:
     print("[PASS] IN7. keys, modifiers, SGR press/release/motion/wheel, SS3 and tilde keys decode as documented")
 
 
+def test_full_buffer(exe: Path) -> None:
+    """what is pasted fills the buffer: no letter is taken apart, wherever its bytes are"""
+    for lead in range(4):
+        text = "x" * lead + "жы漢🙂" * 400
+        got = [int(l.split()[3][2:], 16) for l in run(exe, "c", "events", data=text.encode()).splitlines() if l.startswith("r=1")]
+        assert got == [ord(c) for c in text], lead
+    print("[PASS] IN9. letters of 2-4 bytes over refills of a full buffer")
+
+
 def test_aarch64(x86: Path) -> None:
     if not H.available("aarch64"):
         print("[SKIP] IN8: aarch64 toolchain/qemu unavailable")
@@ -256,6 +267,7 @@ def main() -> None:
         test_misc(exe)
         test_timing(exe)
         test_semantics(exe)
+        test_full_buffer(exe)
         test_aarch64(exe)
     print("ALL C INPUT TESTS PASSED.")
 

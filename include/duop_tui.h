@@ -90,7 +90,7 @@ void ScreenBuffer_draw_text_pad(ScreenBuffer *s, int x, int y, const char *utf8,
  * src/tui/i18n_en.lang; i18n_keys.c: key lookup; i18n_env.c: registry; i18n_pack.c: *.lang packs) ----
  * One table = one pointer per slot; slot 0 is the language code, 1 its name. The order and count are the assembler's
  * `LangStrings` (include/types.inc), proven equal by tests/test_abi_layouts.py. */
-#define LANG_SLOTS 500
+#define LANG_SLOTS 519
 #define I18N_MAX 16                /* interface languages: built-in English + *.lang packs */
 #define I18N_FILE_MAX 65536        /* bytes read from one *.lang file */
 #define I18N_ARENA 524288          /* static storage for loaded packs (tables + text) */
@@ -138,6 +138,7 @@ static inline uint32_t parse_uint_adv(const uint8_t **p)   /* the same, advancin
     while ((d = (uint32_t)**p - '0') <= 9) { v = v * 10 + d; (*p)++; }
     return v;
 }
+void input_paste_keys(bool on);                /* ESC [ 200 ~ and 201 ~ become KEY_PASTE and KEY_PASTE_END */
 int input_parse_csi(Event *evt);              /* ESC [ ... at in_buf[in_pos] */
 int input_parse_ss3(Event *evt);              /* ESC O x */
 

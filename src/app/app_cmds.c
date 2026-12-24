@@ -3,6 +3,7 @@
 #include "duop_app.h"
 #include "duop_app_int.h"
 #include "duop_classes.h"
+#include "duop_edit.h"
 #include "duop_fs.h"
 #include "duop_pal.h"
 #include "duop_pkg.h"
@@ -90,6 +91,8 @@ void App_cmd_view(App *app)
     App_open_viewer(app, full);
 }
 
+static void edited(App *app) { reload_both_panes(app, nullptr); }
+
 void App_cmd_edit(App *app)
 {
     FilePane *pane = (FilePane *)(uintptr_t)app->active_pane;
@@ -106,6 +109,10 @@ void App_cmd_edit(App *app)
         return;
     }
     if (App_remote_edit(app, full)) return;
+    if (App_edit_internal(app)) {
+        (void)App_edit_open(app, full, full, edited);
+        return;
+    }
     (void)sys_exec_sh_arg("exec \"${EDITOR:-vi}\" \"$1\"", full, (char **)(uintptr_t)app->envp);
     ScreenBuffer *scr = (ScreenBuffer *)(uintptr_t)app->screen;
     scr->force_full = 1;

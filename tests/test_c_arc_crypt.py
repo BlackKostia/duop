@@ -148,7 +148,7 @@ def test_tamper(exe: Path, t: Path, files: dict[str, bytes], zips: dict[str, Pat
         no_residue(dst, "tamper")
     base = zips["AES256-Copy"].read_bytes()                            # AE-1 / AE-2: whether the stored CRC-32 counts
     lho = next(m[1] for m in members(base) if m[0] == "a.txt")
-    x = base.index(b"\x01\x99", lho)
+    x = base.index(b"\x01\x99", lho + 30)                            # behind the date: that of 25 December has the same bytes
     cd = base.index(b"PK\1\2")
     while base[cd + 46:cd + 51] != b"a.txt":
         cd = base.index(b"PK\1\2", cd + 4)

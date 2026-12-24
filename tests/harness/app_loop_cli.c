@@ -125,6 +125,7 @@ void locks_tick(void) {}
 int App_vfs_timeout(App *app, int timeout_ms) { (void)app; return timeout_ms; }
 void App_vfs_tick(App *app) { (void)app; }
 void App_vfs_shutdown(void) {}
+void App_edit_end(App *app) { (void)app; }
 
 void handle_key(App *a, Event *e)
 {

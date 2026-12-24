@@ -1,10 +1,11 @@
-/* src/app/app_remote_edit.c - F4 on a file of a server: fetched, given to $EDITOR, and what changed goes back (freestanding C23).
+/* src/app/app_remote_edit.c - F4 on a file of a server: fetched, given to the editor, and what changed goes back (freestanding C23).
  *
  * Two copies lie in Duop's private folder: the file as it came, to see what changed here and there, and the one for the editor, in a folder of its own
  * under its own name (editors look at the end of it). The second one is removed only when the server has it: work is never thrown away. */
 #include "duop_app.h"
 #include "duop_app_int.h"
 #include "duop_classes.h"
+#include "duop_edit.h"
 #include "duop_fs.h"
 #include "duop_oop.h"
 #include "duop_pal.h"
@@ -18,6 +19,7 @@
 #include "i18n_slots.h"
 
 static char g_address[PATH_MAX];           /* what is fetched for the editor */
+static struct { char edited[PATH_MAX], address[PATH_MAX], original[PATH_MAX]; } g_open;      /* what the editor has */
 
 /* the edited file and the folder that was made for it */
 static void remove_edited(const char *path)
@@ -98,25 +100,17 @@ static intptr_t for_editor(const char *original, const char *address, char *out)
     return r;
 }
 
-static void fetched(App *app, const char *original, int err)
+/* the editor has ended, rc 0 when all went well */
+static void finish(App *app, int rc)
 {
-    static char edited[PATH_MAX], address[PATH_MAX];
     const LangStrings *ls = i18n_get();
-    if (err) return;                                                   /* said */
-    (void)str_copy(address, g_address, PATH_MAX);
-    intptr_t r = for_editor(original, address, edited);
-    if (r < 0) {
-        (void)os_unlinkat(AT_FDCWD, original, 0);
-        task_status_errno(app, r);
-        return;
-    }
-    int rc = sys_exec_sh_arg("exec \"${EDITOR:-vi}\" \"$1\"", edited, (char **)(uintptr_t)app->envp);
+    const char *original = g_open.original, *edited = g_open.edited;
     ((ScreenBuffer *)(uintptr_t)app->screen)->force_full = 1;
     app->need_redraw = 1;
     bool same = fs_verify_same(AT_FDCWD, original, AT_FDCWD, edited) == 0;
     bool full = fs_task_is_active() && task_queue_count() >= TASK_QUEUE_MAX;
     if (!same && !rc && !full) {
-        App_remote_single(app, SFTP_OP_SAVE, address, edited, original, path_basename(address));
+        App_remote_single(app, SFTP_OP_SAVE, g_open.address, edited, original, path_basename(g_open.address));
         return;
     }
     (void)os_unlinkat(AT_FDCWD, original, 0);
@@ -126,6 +120,27 @@ static void fetched(App *app, const char *original, int err)
         return;
     }
     kept(app, edited, ls->s[rc ? LS_edit_failed : LS_err_busy]);                     /* `:cq` and the like: do not save */
+}
+
+static void closed(App *app) { finish(app, 0); }
+
+static void fetched(App *app, const char *original, int err)
+{
+    if (err) return;                                                   /* said */
+    (void)str_copy(g_open.address, g_address, PATH_MAX);
+    (void)str_copy(g_open.original, original, PATH_MAX);
+    intptr_t r = for_editor(original, g_open.address, g_open.edited);
+    if (r < 0) {
+        (void)os_unlinkat(AT_FDCWD, original, 0);
+        task_status_errno(app, r);
+        return;
+    }
+    if (!App_edit_internal(app)) {
+        finish(app, sys_exec_sh_arg("exec \"${EDITOR:-vi}\" \"$1\"", g_open.edited, (char **)(uintptr_t)app->envp));
+    } else if (!App_edit_open(app, g_open.edited, g_open.address, closed)) {
+        (void)os_unlinkat(AT_FDCWD, original, 0);
+        remove_edited(g_open.edited);
+    }
 }
 
 bool App_remote_edit(App *app, const char *address)

@@ -24,10 +24,15 @@ static int resize_event(Event *evt)
     return 1;
 }
 
-/* decode the UTF-8 character at in_buf[at]: {code point, bytes}; a NUL-less tail or malformed byte falls back to the raw byte */
+/* decode the UTF-8 character at in_buf[at]: {code point, bytes}; a malformed byte falls back to the raw byte */
 [[gnu::always_inline]] static inline Utf8Dec decode_at(uint32_t at)
 {
-    if (in_len > IN_BUF_SIZE - 1) return (Utf8Dec){in_buf[at], 1};
+    if (in_len > IN_BUF_SIZE - 1) {                        /* full (something was pasted): no byte is free behind it */
+        char few[5] = {0};
+        for (uint32_t i = 0; i < 4 && at + i < in_len; i++) few[i] = (char)in_buf[at + i];
+        Utf8Dec f = utf8_decode(few);
+        return f.len ? f : (Utf8Dec){in_buf[at], 1};
+    }
     in_buf[in_len] = 0;                                    /* temporary terminator in the slack byte */
     Utf8Dec d = utf8_decode((const char *)in_buf + at);
     return d.len ? d : (Utf8Dec){in_buf[at], 1};

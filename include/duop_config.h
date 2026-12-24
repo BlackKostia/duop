@@ -34,6 +34,9 @@ _Static_assert(sizeof(Config) == 15024, "Config is shared with assembly");
 
 extern Config g_config;
 extern int32_t g_cfg_warn;                     /* 1 when duoprc exceeded CFG_FILE_HARD */
+#define CFG_EDITOR_INTERNAL 1
+#define CFG_EDITOR_EXTERNAL 2
+extern int32_t g_cfg_editor;                   /* editor = internal | external; 0: not said, $EDITOR when there is one (src/app/app_edit.c) */
 extern int32_t g_cfg_verify_copy;              /* verify_copy = on: copied files are read back and compared (src/fs/file_verify.c) */
 
 typedef struct { char *tok; char *next; } CfgToken;

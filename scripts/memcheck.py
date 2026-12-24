@@ -106,7 +106,7 @@ def run_smoke(log_path):
             f.write("INFO one\nERROR two\n  three\nWARN four\n" * 500)
         sess = PtySession(
             MC_BIN, ["--lang", "en", l, r], cols=100, rows=30,
-            extra_env={"DUOP_MEMCHECK_LOG": log_path, "XDG_DATA_HOME": os.path.join(tmp, "data")},   # the trash of nobody
+            extra_env={"DUOP_MEMCHECK_LOG": log_path, "EDITOR": "", "XDG_DATA_HOME": os.path.join(tmp, "data")},   # the trash of nobody
         )
         try:
             sess.drain(0.30)
@@ -118,6 +118,8 @@ def run_smoke(log_path):
             assert "UNPACKED" in sess.vt.full_text(), sess.vt.full_text()
             for keys in (b"/", b"t(", b"\x15", b"e$", b"\r", b"l", b"l", b"h", b"h", b"z", b"z", b"/", b"5", b"\r", b"q"):
                 sess.send(keys, wait=0.05)
+            for keys in (b"\x1b[A", b"\x1b[14~", b"one\ntwo\n", b"\x1a", b"\x19", b"\x13", b"\x06one\r", b"\x12\x15o\rab\ra", b"\x1b[1;2B\x18\x16\x16", b"\x1b[21~", b"n", b"\x1b[B"):
+                sess.send(keys, wait=0.08)     # the editor on sample.txt
             sess.send(b"\x1b[15~", wait=0.15)  # a copy, and Ctrl+Z
             sess.send(b"\r", wait=0.30)
             sess.send(b"\x1a", wait=0.30)

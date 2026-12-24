@@ -515,6 +515,25 @@ i18n_keys:
     LK undo_title, LangStrings.undo_title
     LK undo_part, LangStrings.undo_part
     LK undo_stale, LangStrings.undo_stale
+    LK ed_find, LangStrings.ed_find
+    LK ed_with, LangStrings.ed_with
+    LK ed_each, LangStrings.ed_each
+    LK ed_line, LangStrings.ed_line
+    LK ed_close, LangStrings.ed_close
+    LK ed_stale, LangStrings.ed_stale
+    LK ed_hint, LangStrings.ed_hint
+    LK ed_saved, LangStrings.ed_saved
+    LK ed_failed, LangStrings.ed_failed
+    LK ed_kept, LangStrings.ed_kept
+    LK ed_none, LangStrings.ed_none
+    LK ed_wrapped, LangStrings.ed_wrapped
+    LK ed_replaced, LangStrings.ed_replaced
+    LK ed_copied, LangStrings.ed_copied
+    LK ed_no_undo, LangStrings.ed_no_undo
+    LK ed_no_redo, LangStrings.ed_no_redo
+    LK ed_readonly, LangStrings.ed_readonly
+    LK ed_binary, LangStrings.ed_binary
+    LK ed_big, LangStrings.ed_big
     .short 0xFFFF
 .if lk_slots * 8 != LangStrings._size
     .error "i18n_keys: every LangStrings slot needs exactly one key"

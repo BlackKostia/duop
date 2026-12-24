@@ -2,6 +2,16 @@
 
 All notable changes of Duop, newest first. Versions follow [SemVer](https://semver.org); every version is a Git tag. The published releases are `v2.7.0`, `v2.11.0`, `v3.0.0` and `v3.1.0`: the versions between them were steps of development.
 
+## 3.8.0 - unreleased
+
+### Editor
+- `F4` opens an editor of Duop's own when `$EDITOR` is not set, or with `editor = internal` in `duoprc`; `editor = external` keeps to `$EDITOR`, else `vi`. It has undo without a limit, finding and replacing, going to a line, syntax highlighting, automatic indentation, a selection by keys or mouse and the clipboard of the terminal. Files up to 256 MiB, also those of a server and of provider packages.
+- A file is saved whole or not at all: a new file beside the old one takes its place with its rights, owner and attributes. Symbolic and hard links stay links. CR LF, a missing newline at the end and bytes that are no UTF-8 stay as they were.
+- A file that another program changed meanwhile is never replaced without a question. When Duop is ended or loses its terminal, the unsaved text is left in `<name>.save`.
+
+### Fixes
+- A long pasted text no longer loses letters other than Latin.
+
 ## 3.7.0 - unreleased
 
 ### Files

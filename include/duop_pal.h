@@ -23,6 +23,7 @@
 #define ENOSPC 28
 #define EROFS 30
 #define ESTALE 116
+#define ELOOP 40
 #define EDQUOT 122
 #define EISDIR 21
 #define EINVAL 22

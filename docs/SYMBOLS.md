@@ -7,7 +7,7 @@
 - **Structs (`.struct`)**: 16
 - **OOP Classes (`CLASS_BEGIN`)**: 25
 - **Vtable Contracts (`VTBL_*`)**: 3
-- **Exported `.global` Symbols**: 1128
+- **Exported `.global` Symbols**: 1174
 
 ## Structs (`include/*.inc`)
 
@@ -273,6 +273,23 @@
   - `pbkdf2_sha1` — `void pbkdf2_sha1(const void *pw, size_t pw_n, const void *salt, size_t salt_n, uint32_t rounds, uint8_t *out, size_t out_n)`
 - **`src/core/ed25519.c`**
   - `ed25519_verify` — `bool ed25519_verify(const uint8_t sig[ED25519_SIG], const uint8_t key[ED25519_KEY], const void *msg, size_t len)`
+- **`src/core/edit_find.c`**
+  - `edit_find_new` — `EditFind *edit_find_new(EditText *t, const char *what)`
+  - `edit_find_next` — `uint64_t edit_find_next(EditFind *f, uint64_t from)`
+  - `edit_find_prev` — `uint64_t edit_find_prev(EditFind *f, uint64_t before)`
+  - `edit_replace_all` — `int edit_replace_all(EditText *t, uint64_t from, const char *what, const char *with, uint64_t *count, uint64_t *end)`
+- **`src/core/edit_text.c`**
+  - `edit_text_new` — `EditText *edit_text_new(char *data, size_t len)`
+  - `edit_text_free` — `void edit_text_free(EditText *t)`
+  - `edit_saved` — `void edit_saved(EditText *t)`
+  - `edit_replace` — `int edit_replace(EditText *t, uint64_t at, uint64_t del, const char *s, size_t n, bool joined)`
+  - `edit_undo` — `bool edit_undo(EditText *t, uint64_t *at)`
+  - `edit_redo` — `bool edit_redo(EditText *t, uint64_t *at)`
+  - `edit_chunk` — `const uint8_t *edit_chunk(EditText *t, uint64_t at, size_t *n)`
+  - `edit_read` — `size_t edit_read(EditText *t, uint64_t at, void *buf, size_t n)`
+  - `edit_line_start` — `uint64_t edit_line_start(EditText *t, uint64_t line)`
+  - `edit_line_at` — `uint64_t edit_line_at(EditText *t, uint64_t at)`
+  - `edit_line_end` — `uint64_t edit_line_end(EditText *t, uint64_t at)`
 - **`src/core/hash.c`**
   - `crc32_update` — `uint32_t crc32_update(uint32_t crc, const uint8_t *buf, size_t len)`
   - `sha256_init` — `void sha256_init(ShaCtx *c)`
@@ -611,6 +628,7 @@
   - `copy_links_add` — `void copy_links_add(const FileStat *st, int ddir, const char *dname)`
   - `copy_links_try` — `intptr_t copy_links_try(const FileStat *st, int ddir, const char *dname)`
 - **`src/fs/copy_meta.c`**
+  - `copy_meta_end` — `void copy_meta_end(void)`
   - `copy_meta_fd` — `void copy_meta_fd(int sfd, int dfd, const FileStat *st)`
   - `copy_meta_owner` — `void copy_meta_owner(int dir, const char *tmp, const char *name)`
   - `copy_meta_link` — `void copy_meta_link(int ddir, const char *dname, const FileStat *st)`
@@ -714,6 +732,10 @@
   - `du_links_cleanup` — `void du_links_cleanup(void)`
 - **`src/fs/du_parallel.c`**
   - `du_parallel_walk` — `void du_parallel_walk(int dfd, DuWorkItem *items, int count)`
+- **`src/fs/edit_file.c`**
+  - `edit_file_load` — `int edit_file_load(const char *path, EditFile *f, char **data, size_t *len)`
+  - `edit_file_save` — `int edit_file_save(EditFile *f, EditText *t, bool force)`
+  - `edit_file_rescue` — `int edit_file_rescue(const EditFile *f, EditText *t, char out[PATH_MAX])`
 - **`src/fs/file_ops.c`**
   - `fs_errno_message` — `const char *fs_errno_message(int neg_errno)`
   - `fs_touch` — `intptr_t fs_touch(const char *path)`
@@ -1161,6 +1183,35 @@
 - **`src/ui/du_render.c`**
   - `fp_draw_du_badge` — `void fp_draw_du_badge(FilePane *fp, ScreenBuffer *sb)`
   - `fp_draw_du_pane` — `void fp_draw_du_pane(FilePane *fp, ScreenBuffer *sb, const Theme *th)`
+- **`src/ui/edit_dialog.c`**
+  - `EditDialog_new` — `int EditDialog_new(App *app, const char *path, const char *title, void (*done)(App *app), Dialog **out)`
+  - `edit_close` — `void edit_close(EditDialog *v)`
+  - `edit_save` — `void edit_save(EditDialog *v, bool force)`
+  - `edit_dialog_rescue` — `void edit_dialog_rescue(Dialog *d)`
+- **`src/ui/edit_draw.c`**
+  - `edit_gutter` — `int edit_gutter(const EditDialog *v)`
+  - `EditDialog_render` — `void EditDialog_render(Widget *self, void *screen, void *theme)`
+- **`src/ui/edit_move.c`**
+  - `edit_char` — `EditChar edit_char(EditText *t, uint64_t at)`
+  - `edit_next` — `uint64_t edit_next(EditText *t, uint64_t at)`
+  - `edit_prev` — `uint64_t edit_prev(EditText *t, uint64_t at)`
+  - `edit_col` — `int64_t edit_col(EditText *t, uint64_t begin, uint64_t at)`
+  - `edit_at_col` — `uint64_t edit_at_col(EditText *t, uint64_t begin, int64_t col)`
+  - `edit_selection` — `bool edit_selection(const EditDialog *v, uint64_t *from, uint64_t *to)`
+  - `edit_rows` — `int edit_rows(const EditDialog *v)`
+  - `edit_go` — `void edit_go(EditDialog *v, uint64_t at, bool select)`
+  - `edit_move_key` — `bool edit_move_key(EditDialog *v, const Event *e)`
+- **`src/ui/edit_prompt.c`**
+  - `edit_ask` — `void edit_ask(EditDialog *v, int what)`
+  - `edit_find_go` — `void edit_find_go(EditDialog *v, bool back)`
+  - `edit_ask_key` — `bool edit_ask_key(EditDialog *v, const Event *e)`
+  - `edit_ask_draw` — `void edit_ask_draw(const EditDialog *v, ScreenBuffer *scr, const Theme *th, int y)`
+- **`src/ui/edit_type.c`**
+  - `edit_clip_free` — `void edit_clip_free(void)`
+  - `edit_say` — `void edit_say(EditDialog *v, int kind, const char *text)`
+  - `edit_say_number` — `void edit_say_number(EditDialog *v, uint16_t slot, uint64_t n)`
+  - `edit_put` — `void edit_put(EditDialog *v, const char *s, size_t n, bool joined)`
+  - `edit_type_key` — `bool edit_type_key(EditDialog *v, const Event *e)`
 - **`src/ui/elf_inspect.c`**
   - `elf_preview_try_render` — `int elf_preview_try_render(PreviewPane *pv, ScreenBuffer *scr, const Theme *theme)`
 - **`src/ui/file_pane.c`**
@@ -1398,6 +1449,10 @@
 - **`src/app/app_du.c`**
   - `App_du_init` — `void App_du_init(App *app)`
   - `du_toggle` — `void du_toggle(App *app)`
+- **`src/app/app_edit.c`**
+  - `App_edit_internal` — `bool App_edit_internal(const App *app)`
+  - `App_edit_open` — `bool App_edit_open(App *app, const char *path, const char *title, void (*done)(App *app))`
+  - `App_edit_end` — `void App_edit_end(App *app)`
 - **`src/app/app_events.c`**
   - `App_events_init` — `void App_events_init(App *app)`
   - `App_events_shutdown` — `void App_events_shutdown(App *app)`

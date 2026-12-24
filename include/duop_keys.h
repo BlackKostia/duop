@@ -40,6 +40,8 @@
 #define KEY_F10 0x10001A
 #define KEY_F11 0x10001B
 #define KEY_F12 0x10001C
+#define KEY_PASTE 0x100020                     /* C only: what follows was pasted, up to KEY_PASTE_END (input_paste_keys) */
+#define KEY_PASTE_END 0x100021
 
 #define MOUSE_LEFT 0
 #define MOUSE_MID 1

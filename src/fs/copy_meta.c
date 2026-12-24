@@ -23,6 +23,12 @@ int g_copy_new_owner;                  /* 1: a copy made as root at the wish of 
 
 static char *g_meta_buf;               /* names, then one value; allocated on first use, reused */
 
+void copy_meta_end(void)
+{
+    mem_free(g_meta_buf);
+    g_meta_buf = nullptr;
+}
+
 static void lost(intptr_t r)
 {
     if (r < 0 && !g_copy_meta_err) g_copy_meta_err = (int)-r;

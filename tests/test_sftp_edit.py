@@ -7,6 +7,7 @@ SE3 mutants
 SE4 the pane: the editor gets the file under its own name, the change goes back, no copy is left; nothing changed, an editor that fails
 SE5 the file changed meanwhile: a question; "No" keeps the edited copy and says where, "Yes" replaces
 SE6 a server that refuses: the copy stays; a login in the middle
+SE7 the same with the editor of Duop
 """
 
 import os
@@ -213,8 +214,38 @@ def test_trouble(top: Path) -> None:
     print("[PASS] SE6. a server that refuses, a login in the middle: the work is kept")
 
 
+def test_own(top: Path) -> None:
+    os.environ["EDITOR"] = ""
+    ui = Edit(top, "own2")
+    ui.wait("hello.txt")
+
+    def change(*keys: bytes) -> None:
+        ui.on("hello.txt")
+        ui.keys(F4)
+        ui.wait("^S ")
+        assert "sftp://" in ui.s.vt.row_text(0)
+        ui.keys(*keys)
+
+    change(b"MY ", b"\x13", b"\x1b[21~")
+    ui.wait("Saved on the server", "^S ")
+    assert ui.f.read_bytes() == b"MY HELLO FROM THE SERVER\n"
+    change(b"\x1b[21~")
+    ui.wait("Not changed", "^S ")
+    change(b"x", b"\x1b[21~", b"n")
+    ui.wait("Not changed", "^S ")
+    change(b"x", b"\x1b[21~")
+    ui.f.write_text("THEIRS\n")
+    ui.keys(ENTER)
+    ui.wait("Replace it with your version?")
+    ui.keys(ENTER)
+    ui.wait("Saved on the server", "Replace it")
+    assert ui.f.read_bytes() == b"xMY HELLO FROM THE SERVER\n"
+    ui.end()
+    print("[PASS] SE7. the editor of Duop on a file of a server")
+
+
 def main() -> None:
-    for test in (test_worker, test_pane, test_changed, test_trouble):
+    for test in (test_worker, test_pane, test_changed, test_trouble, test_own):
         if len(sys.argv) < 2 or test.__name__ in sys.argv[1:]:
             with tempfile.TemporaryDirectory(prefix="se_") as d:
                 test(Path(d).resolve())

@@ -189,6 +189,7 @@ extern int g_copy_keep_owner;                                 /* 1 while moving:
 extern int g_copy_new_owner;                                  /* 1: a copy made as root for a user: not the owner of the source (task_root_main.c) */
 void copy_meta_owner(int dir, const char *tmp, const char *name);
 void copy_meta_fd(int sfd, int dfd, const FileStat *st);      /* mode, mtime, attributes, ACLs of a file or directory (best effort) */
+void copy_meta_end(void);                      /* gives its buffer back */
 void copy_meta_link(int ddir, const char *dname, const FileStat *st);        /* mtime of a copied symlink */
 void copy_links_reset(void);
 void copy_links_add(const FileStat *st, int ddir, const char *dname);        /* the copy of a file with several names */

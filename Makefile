@@ -55,6 +55,8 @@ SRCS :=
 # Freestanding C23 modules (docs/HYBRID_PORTABILITY_PLAN.md); migrated leaf-first from the .s list above
 C_SRCS := \
 	src/core/utf8.c \
+	src/core/edit_text.c \
+	src/core/edit_find.c \
 	src/core/regex.c \
 	src/core/regex_parse.c \
 	src/core/regex_class.c \
@@ -187,6 +189,7 @@ C_SRCS := \
 	src/fs/trash_dirs.c \
 	src/fs/trash_undo.c \
 	src/fs/undo_log.c \
+	src/fs/edit_file.c \
 	src/fs/undo_run.c \
 	src/fs/nav_state.c \
 	src/fs/nav_persist.c \
@@ -303,6 +306,11 @@ C_SRCS := \
 	src/ui/viewer_filter.c \
 	src/ui/viewer_unpack.c \
 	src/ui/log_level.c \
+	src/ui/edit_dialog.c \
+	src/ui/edit_move.c \
+	src/ui/edit_type.c \
+	src/ui/edit_prompt.c \
+	src/ui/edit_draw.c \
 	src/ui/diff_dialog.c \
 	src/fs/text_diff.c \
 	src/fs/text_diff_file.c \
@@ -345,6 +353,7 @@ C_SRCS := \
 	src/app/app_task_queue.c \
 	src/app/app_trash.c \
 	src/app/app_undo.c \
+	src/app/app_edit.c \
 	src/app/app_menu.c \
 	src/app/app_open.c \
 	src/app/app_vfs.c \
@@ -598,6 +607,7 @@ test-serial: $(TARGET)
 	python3 tests/test_c_du_populate.py
 	python3 tests/test_c_trash.py
 	python3 tests/test_undo_ui.py
+	python3 tests/test_edit_ui.py
 	python3 tests/test_c_nav_state.py
 	python3 tests/test_c_git_trust.py
 	python3 tests/test_c_dir_watch.py
@@ -747,6 +757,7 @@ test-serial: $(TARGET)
 	python3 tests/test_viewer_pro.py
 	python3 tests/test_c_viewer_follow.py
 	python3 tests/test_c_regex.py
+	python3 tests/test_c_edit_text.py
 	python3 tests/test_c_log_level.py
 	python3 tests/test_viewer_filter_ui.py
 	python3 tests/test_viewer_unpack_ui.py

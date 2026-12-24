@@ -325,3 +325,5 @@ int duop_main(int argc, char **argv, char **envp, const uintptr_t *auxv)
 /* app_remote_edit.c: no pane of these tests shows a server */
 bool App_remote_keeps(App *app) { (void)app; return false; }
 bool App_remote_edit(App *app, const char *address) { (void)app; (void)address; return false; }
+bool App_edit_internal(const App *app) { (void)app; return false; }          /* the editor of Duop: tests/test_edit_ui.py */
+bool App_edit_open(App *app, const char *path, const char *title, void (*done)(App *app)) { (void)app; (void)path; (void)title; (void)done; return false; }

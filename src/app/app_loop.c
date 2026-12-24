@@ -3,6 +3,7 @@
 #include "duop_app.h"
 #include "duop_app_int.h"
 #include "duop_classes.h"
+#include "duop_edit.h"
 #include "duop_fs.h"
 #include "duop_keys.h"
 #include "duop_locks.h"
@@ -151,6 +152,7 @@ void App_run(App *app)
         if (app->need_redraw) App_render(app);
     }
 
+    App_edit_end(app);
     App_vfs_shutdown();
     App_task_shutdown(app);
     App_events_shutdown(app);
