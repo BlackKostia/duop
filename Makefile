@@ -224,6 +224,8 @@ C_SRCS := \
 	src/fs/drop_stack_pane.c \
 	src/fs/ops_log.c \
 	src/fs/task_control.c \
+	src/fs/task_lane.c \
+	src/fs/task_claim.c \
 	src/fs/task_conflict.c \
 	src/fs/pkg_verify.c \
 	src/fs/pkg_registry.c \
@@ -351,6 +353,7 @@ C_SRCS := \
 	src/app/app_cmdline.c \
 	src/app/app_task.c \
 	src/app/app_task_queue.c \
+	src/app/app_task_lane.c \
 	src/app/app_trash.c \
 	src/app/app_undo.c \
 	src/app/app_edit.c \
@@ -629,6 +632,8 @@ test-serial: $(TARGET)
 	python3 tests/test_c_file_ops_delete.py
 	python3 tests/test_c_task.py
 	python3 tests/test_c_task_control.py
+	python3 tests/test_c_task_lane.py
+	python3 tests/test_parallel_ui.py
 	python3 tests/test_c_task_conflict.py
 	python3 tests/test_c_pkg_verify.py
 	python3 tests/test_c_pkg_registry.py

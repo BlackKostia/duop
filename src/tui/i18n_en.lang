@@ -524,3 +524,5 @@ ed_no_redo          = Nothing to redo
 ed_readonly         = " READ-ONLY "
 ed_binary           = This is not a text file: F3 shows it, H and E edit its bytes
 ed_big              = Too large for the built-in editor (more than 256 MiB)
+task_switch         = "↑↓ other tasks: "
+task_count          = "Tasks: "

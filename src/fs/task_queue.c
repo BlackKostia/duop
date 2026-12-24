@@ -1,7 +1,7 @@
 /* src/fs/task_queue.c - the jobs that wait while the background worker runs (freestanding C23).
  *
- * The worker runs one job at a time (one fork, one shared page). A job started meanwhile is no longer refused with -EBUSY: a copy of it waits
- * here, first in first out, and the app starts the oldest one when the running job ends. The queue is bounded (TASK_QUEUE_MAX jobs, each a
+ * A job that cannot run beside those that run (task_claim.c) is not refused with -EBUSY: a copy of it waits here, and when a job ends the app
+ * starts the oldest one that may run then. The queue is bounded (TASK_QUEUE_MAX jobs, each a
  * single heap block of its fixed part plus the names it uses), so a key held down cannot exhaust memory. */
 #include "duop_oop.h"
 #include "duop_pal.h"
@@ -24,15 +24,22 @@ intptr_t task_queue_push(const TaskJob *job)
     return (intptr_t)g_count;
 }
 
-TaskJob *task_queue_pop(void)
+static TaskJob **slot(uint32_t i) { return &g_queue[(g_head + i) % TASK_QUEUE_MAX]; }
+
+const TaskJob *task_queue_at(uint32_t i) { return i < g_count ? *slot(i) : nullptr; }
+
+TaskJob *task_queue_take(uint32_t i)
 {
-    if (!g_count) return nullptr;
-    TaskJob *j = g_queue[g_head];
-    g_queue[g_head] = nullptr;
+    if (i >= g_count) return nullptr;
+    TaskJob *j = *slot(i);
+    for (; i; i--) *slot(i) = *slot(i - 1);                            /* those before it move up, the order stays */
+    *slot(0) = nullptr;
     g_head = (g_head + 1) % TASK_QUEUE_MAX;
     g_count--;
     return j;
 }
+
+TaskJob *task_queue_pop(void) { return task_queue_take(0); }
 
 uint32_t task_queue_count(void) { return g_count; }
 

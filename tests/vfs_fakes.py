@@ -158,6 +158,12 @@ class Changes(Line):
             raise OSError
 
 
+def hold(it: bool) -> None:
+    """no byte of a file while the test keeps the file `hold`"""
+    while it and os.path.exists(os.path.join(os.environ["FAKE_ROOT"], "..", "hold")):
+        time.sleep(0.02)
+
+
 class Server(Changes):
     def __init__(self, mode: str) -> None:
         self.mode, self.handles, self.held, self.root = mode, {}, [], os.fsencode(os.environ["FAKE_ROOT"])
@@ -245,6 +251,7 @@ class Server(Changes):
                 return
             if self.mode == "slowly":
                 time.sleep(1.8)
+            hold(self.mode == "held" and data[0] == 5)
             if self.mode == "wrong":
                 number += 1000
             try:

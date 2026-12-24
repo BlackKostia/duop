@@ -3,6 +3,7 @@
 #include "duop_app_int.h"
 #include "duop_classes.h"
 #include "duop_fs.h"
+#include "duop_lane.h"
 #include "duop_oop.h"
 #include "duop_pal.h"
 #include "duop_string.h"
@@ -102,6 +103,7 @@ int fake_fs_task_wake_fd(void) { return g_fake_wake_fd; }
 int fake_fs_task_poll(int64_t *out_res)
 {
     if (!g_fake_poll_done) return 0;
+    g_app.task_active = 0;                       /* nothing runs any more: the asm says so itself, the C asks the lanes below */
     *out_res = g_fake_poll_res;
     return 1;
 }
@@ -241,6 +243,15 @@ ConfirmDialog *ConfirmDialog_new(App *app, const char *title, const char *msg, c
 /* the queue of tasks started while one runs (app_task_queue.c, task_queue.c: not part of the frozen assembly): an enqueue is reported, the
  * other two only counted (the asm never calls them, so the differential output must not change); "Q" prints the counts */
 static int g_queue_next, g_queue_clear;
+/* one lane only (task_lane.c, app_task_lane.c: tests/test_c_task_lane.py, tests/test_parallel_ui.py) */
+int task_lane(void) { return 0; }
+int task_lanes_active(void) { return g_app.task_active || g_fake_active; }
+bool task_lane_active(int lane) { return !lane && task_lanes_active(); }
+void App_lane_go(App *app, int lane) { (void)app; (void)lane; }
+void App_lane_front(App *app, int lane) { (void)app; (void)lane; }
+void App_lane_claim(const TaskJob *job) { (void)job; }
+void App_lane_begun(App *app, int was) { (void)app; (void)was; }
+int App_lane_for(const TaskJob *job) { return g_fake_active && job->op != TASK_OP_ARCOPEN ? -1 : 0; }
 void App_task_enqueue(App *app, const TaskJob *job)
 {
     sc_put("call App_task_enqueue "); sc_num(app != nullptr); sc_put(" op="); sc_num(job->op); sc_put(" cnt="); sc_num(job->count);

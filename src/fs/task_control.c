@@ -14,7 +14,7 @@ TaskShared *g_task_shm;            /* the page of the running worker */
 uint32_t g_task_item;              /* its `item` */
 uint64_t g_task_skipped;           /* its `skipped` counter once reaped */
 int64_t g_task_pause_ms;           /* accumulated paused time */
-static int64_t g_task_pause_at;    /* start of the current pause */
+int64_t g_task_pause_at;           /* start of the current pause */
 int64_t g_task_cancel_at;          /* when the cancel was requested (0: none) */
 int g_task_pid, g_task_paused;
 

@@ -56,8 +56,8 @@ bool App_secret_wanted(App *app, int64_t rc, void (*again)(App *app)) { return a
 
 void App_secret_task_started(const TaskJob *job)
 {
-    drop(&g_ran);
     if (job->op != TASK_OP_UNPACK && job->op != TASK_OP_ARCTEST) return;
+    drop(&g_ran);
     size_t size = sizeof *job + (size_t)job->names_len;
     g_ran = mem_alloc(size + 16);              /* without it the password can still be given by a second try */
     if (g_ran) mem_copy(g_ran, job, size);

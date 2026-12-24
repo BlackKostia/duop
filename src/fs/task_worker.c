@@ -7,7 +7,7 @@
  * executes them in order and stops at the first failure; after each item the counters are resynchronised to the scan's exact
  * cumulative totals. A move within one file system is a rename: its tree is not scanned. Every item, and every archive job but an
  * open for browsing, leaves a line in the journal of operations (ops_log.c), whatever its result. */
-#include "duop_task.h"
+#include "duop_lane.h"
 #include "duop_pal.h"
 #include "duop_string.h"
 #include "duop_undo.h"
@@ -181,6 +181,6 @@ intptr_t fs_task_start(const TaskJob *job)
     return r;
 }
 
-int fs_task_is_active(void) { return g_task_pid != 0; }
+int fs_task_is_active(void) { return task_lanes_active() != 0; }
 
 int fs_task_wake_fd(void) { return g_task_pid ? g_task_wake_fd : -1; }

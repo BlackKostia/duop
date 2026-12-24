@@ -80,6 +80,13 @@ static void parse_snap(TaskSnap *s, const char *p)
     (void)str_copy(s->cur_name, p, sizeof s->cur_name);
 }
 
+/* one job runs (task_lane.c: tests/test_c_task_lane.py; several: tests/test_parallel_ui.py) */
+int task_lanes_active(void);
+int task_lanes_active(void) { return 1; }
+int task_lane_place(void);
+int task_lane_place(void) { return 1; }
+void App_task_switch(App *app, int step) { (void)app; (void)step; }
+
 int duop_main(int argc, char **argv, char **envp, const uintptr_t *auxv)
 {
     (void)envp; (void)auxv;

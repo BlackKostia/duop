@@ -63,6 +63,10 @@ static int64_t num(const char **p)
     return sign * v;
 }
 
+/* one job runs (task_lane.c: tests/test_c_task_lane.py; several: tests/test_parallel_ui.py) */
+int task_lanes_active(void);
+int task_lanes_active(void) { return 1; }
+
 int duop_main(int argc, char **argv, char **envp, const uintptr_t *auxv)
 {
     (void)envp; (void)auxv;

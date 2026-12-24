@@ -4,6 +4,7 @@
 TQ1 first in, first out; every field and every name of a job comes back; a queued job is a copy (the caller reuses its buffer at once)
 TQ2 at most TASK_QUEUE_MAX (64) jobs wait (-EBUSY beyond); an allocation failure is -ENOMEM and leaves the queue as it was;
     clear frees every copy; a job with a 4000-byte name survives intact; nothing leaks
+    one from the middle can be taken too (it may run beside what runs), the others keep their order
 TQ3 qemu-aarch64 gives the x86_64 output;  TQ4 mutation check
 """
 
@@ -26,6 +27,7 @@ SCRIPT = "\n".join([
     "C", "N", "L", "O",
     "F 1", "P 1 1 /oom /d x", "N", "L", "P 1 1 /after /d y", "N", "O", "L",
     "B 4000", "B 0", "L",
+    *[f"P 1 1 /t{i} /d n" for i in range(5)], "T 2", "A", "T 3", "T 0", "A", "T 9", "P 1 1 /t5 /d n", "A", "C", "L",
 ]) + "\n"
 
 WANT_HEAD = ["N 0", "O none", "P r=1", "P r=2", "P r=3", "N 3",
@@ -53,8 +55,11 @@ def check(out: list[str]) -> None:
     assert rest[:64] == [f"P r={i + 1}" for i in range(64)], rest[:3]
     assert rest[64:69] == [f"P r={EBUSY}", "N 64", "O op=1 count=1 join=1 src=/s0 dst=/d0 names=n0;", "P r=64", "N 64"], rest[64:69]
     assert rest[69:73] == ["N 0", "L live=0", "O none", f"P r={ENOMEM}"], rest[69:73]
-    assert rest[73:] == ["N 0", "L live=0", "P r=1", "N 1", "O op=1 count=1 join=1 src=/after dst=/d names=y;", "L live=0",
-                         "B ok", "B ok", "L live=0"], rest[73:]
+    assert rest[73:-14] == ["N 0", "L live=0", "P r=1", "N 1", "O op=1 count=1 join=1 src=/after dst=/d names=y;", "L live=0",
+                         "B ok", "B ok", "L live=0"], rest[73:-14]
+    took = [ln.split("src=")[1].split()[0] if ln.startswith("O op") else ln for ln in rest[-14:]]
+    assert took == ["P r=1", "P r=2", "P r=3", "P r=4", "P r=5", "/t2", "A /t0 /t1 /t3 /t4", "/t4", "/t0", "A /t1 /t3", "O none", "P r=3",
+                    "A /t1 /t3 /t5", "L live=0"], took
 
 
 MUTANTS = [
@@ -64,6 +69,7 @@ MUTANTS = [
     ("oom counted", "if (!copy) return -ENOMEM;", "if (!copy) return (intptr_t)++g_count;"),
     ("pop keeps head", "g_head = (g_head + 1) % TASK_QUEUE_MAX;", ""),
     ("pop keeps count", "    g_count--;\n", "\n"),
+    ("take keeps the order", "    for (; i; i--) *slot(i) = *slot(i - 1); ", "    *slot(i) = *slot(0); "),
     ("clear leaks", "        mem_free(j);\n", "        (void)j;\n"),
     ("clear keeps count", "    g_head = g_count = 0;", "    g_head = 0;"),
 ]

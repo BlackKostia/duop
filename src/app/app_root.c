@@ -7,6 +7,7 @@
 #include "duop_app_int.h"
 #include "duop_classes.h"
 #include "duop_config.h"
+#include "duop_lane.h"
 #include "duop_oop.h"
 #include "duop_pal.h"
 #include "duop_root.h"
@@ -18,11 +19,12 @@
 #include "i18n_slots.h"
 
 static struct {
-    TaskJob *last;                     /* the job that runs, or ran last */
+    TaskJob *lasts[TASK_LANES];        /* the job that runs in a lane, or ran last */
     TaskJob *job;                      /* the one that is asked about, or that root does */
     char focus[256];
     enum { CALM, WANTS, ASKED, RUNS } state;
 } g;
+#define last lasts[task_lane()]
 
 static void forget(void)
 {
@@ -157,6 +159,7 @@ void App_root_start(App *app)
     }
     if (r >= 0) {
         g.state = RUNS;
+        App_lane_claim(nullptr);
         App_task_begun(app, g.job->op);
         return;
     }

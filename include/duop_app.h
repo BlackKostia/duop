@@ -39,3 +39,4 @@ void App_cmd_toggle_lang(App *app);
 void App_task_hide(App *app);                                     /* the task keeps running in the background */
 void App_task_toggle_pause(App *app);
 void App_task_cancel(App *app);
+void App_task_switch(App *app, int step);                        /* the next (1) or the previous (-1) of the running jobs in front */

@@ -36,12 +36,12 @@ def check(tmp: str, text: str, **env: str) -> tuple[int, list[str]]:
 
 def test_check() -> None:
     bad = ["# fine", "theme = purple", "colour accent #ffffff", "bind Ctrl+Y fly", "bind Hyper+Y copy", "bind Ctrl+I copy", "bind F5",
-           "bind Alt+Y back", "bind alt+y forward", "sort = size", "keymap", "color accent red", "color nothing #ffffff", "verify_copy = maybe",
+           "bind Alt+Y back", "bind alt+y forward", "sort = size", "keymap", "color accent red", "color nothing #ffffff", "verify_copy = maybe", "parallel_jobs = 5",
            "bind \x1b[31m copy"]
     want = ["2: wrong value: purple", "3: unknown setting: colour", "4: no such command: fly", "5: no such key, or terminals do not send it: Hyper+Y",
             "6: no such key, or terminals do not send it: Ctrl+I", "7: something is missing at the end", "9: this key already has a command: alt+y",
-            "11: something is missing at the end: keymap", "12: wrong value: red", "13: wrong value: nothing", "14: wrong value: maybe",
-            "15: no such key, or terminals do not send it: ?[31m"]
+            "11: something is missing at the end: keymap", "12: wrong value: red", "13: wrong value: nothing", "14: wrong value: maybe", "15: wrong value: 5",
+            "16: no such key, or terminals do not send it: ?[31m"]
     with tempfile.TemporaryDirectory(prefix="duop_km_") as tmp:
         rc, out = check(tmp, "\n".join(bad) + "\n")
         assert (rc, out) == (1, ["duoprc:" + w for w in want]), (rc, out)

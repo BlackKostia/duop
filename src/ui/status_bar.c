@@ -3,6 +3,7 @@
  * replaces status_bar.s + status_bar_render.s, kept as tests/harness/status_bar_reference.s and status_bar_render_reference.s). */
 #include "duop_classes.h"
 #include "duop_fs.h"
+#include "duop_lane.h"
 #include "duop_pal.h"
 #include "duop_stack.h"
 #include "duop_string.h"
@@ -54,7 +55,15 @@ static void sb_message(StatusBar *self, ScreenBuffer *scr, const Theme *t, char 
 /* " ⟳ Copying 45%  ·  ..." on the left, the "details" hint on the right */
 static void sb_task(StatusBar *self, ScreenBuffer *scr, const Theme *t, App *app, char *line)
 {
-    ProgressDialog_format_summary(app->task_snap, line);
+    size_t n = 0;
+    int jobs = task_lanes_active();
+    if (jobs > 1) {                                                    /* " Tasks: 2  · ⟳ Copying 45% ..." of the one in front */
+        n = str_copy(line, " ", SB_LINE);
+        n += str_copy(line + n, i18n_get()->s[LS_task_count], 64);
+        n += u64_to_dec((uint64_t)jobs, line + n);
+        n += str_copy(line + n, "  · ", 8);
+    }
+    ProgressDialog_format_summary(app->task_snap, line + n);
     const char *hint = i18n_get()->s[LS_task_sb_hint];
     int hw = utf8_display_width(hint);
     const Widget *w = &self->base;

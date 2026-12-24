@@ -6,6 +6,7 @@
 #include "duop_app_int.h"
 #include "duop_classes.h"
 #include "duop_fs.h"
+#include "duop_lane.h"
 #include "duop_oop.h"
 #include "duop_pal.h"
 #include "duop_pkg.h"
@@ -18,14 +19,16 @@
 
 enum { CALM, WANTS, ASKED };               /* no question; there is one, but another window is open; its window is open */
 
-static struct {
+static struct Waits {
     TaskJob *job;                          /* what runs now, for a second start after a login */
     const SftpReport *report;
     uint32_t state;
     bool other;                            /* the question is about a file that changed on the server, not about a login */
     char why[512];
-    char focus[256];                       /* the new name in the pane */
-} g;
+} g_of[TASK_LANES];
+#define g g_of[task_lane()]
+
+static char g_focus[256];                  /* the new name in the pane */
 
 static DirModel *model_of(uint64_t pane) { return (DirModel *)(uintptr_t)((FilePane *)(uintptr_t)pane)->model; }
 
@@ -76,7 +79,6 @@ bool App_remote_adopt(App *app, TaskJob *job)
     }
     if ((from && !able(app, job->src_dir, job->op == TASK_OP_COPY ? VFS_CAN_READ : VFS_CAN_REMOVE)) || (to && !able(app, job->dst, VFS_CAN_WRITE))) return !read_only(app);
     job->op += TASK_OP_SFTP;
-    g.focus[0] = 0;
     return true;
 }
 
@@ -121,7 +123,7 @@ void App_remote_single(App *app, uint32_t op, const char *src, const void *dst, 
     (void)str_copy(job->src_dir, src, PATH_MAX);
     if (op == SFTP_OP_CHMOD) mem_copy(job->dst, dst, sizeof(SftpRights));
     else if (dst) (void)str_copy(job->dst, dst, PATH_MAX);
-    (void)str_copy(g.focus, focus, sizeof g.focus);
+    (void)str_copy(g_focus, focus, sizeof g_focus);
     App_task_launch(app, job);
     mem_free(job);
 }
@@ -176,11 +178,20 @@ static void set_rights(App *app, const ChmodDialog *d)
     App_remote_single(app, SFTP_OP_CHMOD, (const char *)d->target_path, &r, "", path_basename((const char *)d->target_path));
 }
 
+/* the lane whose window is open, or was a moment ago */
+static int asked(void)
+{
+    for (int i = 0; i < TASK_LANES; i++)
+        if (g_of[i].state == ASKED) return i;
+    return task_lane();
+}
+
 bool App_remote_dialog(App *app, Dialog *dlg)
 {
     static char path[PATH_MAX];
     const DirModel *m = model_of(app->active_pane);
     const char *text = (const char *)((InputDialog *)dlg)->buf;
+    if (dlg->op_tag == OP_SFTP_JOB || dlg->op_tag == OP_SFTP_SAVE) App_lane_go(app, asked());
     if (dlg->op_tag == OP_SFTP_JOB) {
         App_remote_login(app);
         return true;
@@ -198,6 +209,7 @@ bool App_remote_dialog(App *app, Dialog *dlg)
         job->names[0] = 0;
         App_task_launch(app, job);
         mem_free(job);
+        if (!App_remote_asking()) App_task_queue_next(app);
         return true;
     }
     if (m->virtual_mode != 3) return false;
@@ -281,6 +293,7 @@ bool App_remote_done(App *app, uint32_t op, int64_t result)
     if (op < TASK_OP_SFTP) return false;
     char num[24];
     const LangStrings *ls = i18n_get();
+    const char *focus = op > TASK_OP_SFTP + TASK_OP_DELETE ? g_focus : "";
     SftpWhy why = result == 0 || result == -EREMOTEIO ? sftp_say(g.report->line, g.why, sizeof g.why) : SFTP_OK;
     if (result == -EREMOTEIO && !why && str_starts_with(g.report->line, "vfs:")) {      /* the words of a package */
         (void)str_copy(g.why, g.report->line + 4, sizeof g.why);
@@ -289,14 +302,14 @@ bool App_remote_done(App *app, uint32_t op, int64_t result)
     bool save = op == TASK_OP_SFTP + SFTP_OP_SAVE;
     g.other = false;
     if (result && why != SFTP_LOGIN && save && !App_remote_edit_done(app, g.job, result, why, g.why)) {
-        App_vfs_again(app, g.focus);
+        App_vfs_again(app, focus);
         forget();
         return true;
     }
     if (result && (why == SFTP_LOGIN || save)) {
         g.other = why != SFTP_LOGIN;
         g.state = WANTS;
-        if (!app->active_dialog) ask(app);
+        if (!app->active_dialog && asked() == task_lane()) ask(app);
         return true;
     }
     if (op >= TASK_OP_SFTP + SFTP_OP_COMPARE) {
@@ -305,7 +318,7 @@ bool App_remote_done(App *app, uint32_t op, int64_t result)
         forget();
         return true;
     }
-    App_vfs_again(app, g.focus);
+    App_vfs_again(app, focus);
     if (save) {
         (void)App_remote_edit_done(app, g.job, result, why, g.why);
         forget();
@@ -327,7 +340,14 @@ bool App_remote_done(App *app, uint32_t op, int64_t result)
     return true;
 }
 
-bool App_remote_asking(void) { return g.state != CALM; }
+bool App_remote_holds(int lane) { return g_of[lane].state != CALM; }
+
+bool App_remote_asking(void)
+{
+    for (int i = 0; i < TASK_LANES; i++)
+        if (App_remote_holds(i)) return true;
+    return false;
+}
 
 /* no login, or no to the question */
 static void dropped(App *app)
@@ -354,12 +374,19 @@ void App_remote_login(App *app)
     g.job = nullptr;
     App_task_launch(app, job);
     mem_free(job);
+    if (!App_remote_asking()) App_task_queue_next(app);
 }
 
 void App_remote_tick(App *app)
 {
     App_sync_tick(app);
-    if (g.state == CALM || app->active_dialog) return;
-    if (g.state == WANTS) ask(app);
-    else dropped(app);                                            /* the window was closed without a yes */
+    for (uint32_t state = ASKED; state != CALM; state--)              /* first the window that was closed without a yes, then the next question */
+        for (int i = 0; i < TASK_LANES && !app->active_dialog; i++) {
+            int was = task_lane();
+            if (g_of[i].state != state) continue;
+            App_lane_go(app, i);
+            if (state == WANTS) ask(app);
+            else dropped(app);
+            if (task_lane() == i) App_lane_front(app, was);
+        }
 }

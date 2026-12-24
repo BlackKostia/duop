@@ -1,6 +1,7 @@
 /* Freestanding harness for src/fs/task_queue.c (included below with mem_alloc / mem_free routed through counting fakes). Script on stdin:
  *   P <op> <join> <src> <dst> [name ...]   push a job built in ONE reused buffer (a queued copy must not change with it): "P r=<rc>"
  *   O                                      pop: "O op= count= join= src= dst= names=a;b;" or "O none" (the popped copy is freed)
+ *   T <i>  take the one at i, printed as a pop      A   every waiting job from the oldest: "A src src ..."
  *   N   "N <count>"        C   clear        F <k>   the k-th allocation from now fails        L   "L live=<allocations not freed>"
  *   B <bytes>              push a job whose names hold one name of that many bytes, then pop it and compare: "B ok" / "B bad" */
 #include "script_cli.h"
@@ -60,15 +61,22 @@ static void push(char **f, int n)
     sc_put("P r="); sc_num(r); sc_put("\n");
 }
 
-static void pop(void)
+static void show(TaskJob *j)
 {
-    TaskJob *j = task_queue_pop();
     if (!j) { sc_put("O none\n"); return; }
     sc_put("O op="); sc_num(j->op); sc_put(" count="); sc_num(j->count); sc_put(" join="); sc_num(j->join_dst);
     sc_put(" src="); sc_put(j->src_dir); sc_put(" dst="); sc_put(j->dst); sc_put(" names=");
     for (size_t at = 0; at < j->names_len; at += str_len(j->names + at) + 1) { sc_put(j->names + at); sc_put(";"); }
     sc_put("\n");
     fake_free(j);
+}
+
+static void all(void)
+{
+    sc_put("A");
+    const TaskJob *j;
+    for (uint32_t i = 0; (j = task_queue_at(i)); i++) { sc_put(" "); sc_put(j->src_dir); }
+    sc_put("\n");
 }
 
 static void big(size_t bytes)
@@ -97,7 +105,9 @@ int duop_main(int argc, char **argv, char **envp, const uintptr_t *auxv)
         if (!n) continue;
         switch (f[0][0]) {
         case 'P': if (n >= 5) push(f, n); break;
-        case 'O': pop(); break;
+        case 'O': show(task_queue_pop()); break;
+        case 'T': show(task_queue_take((uint32_t)num(f[1]))); break;
+        case 'A': all(); break;
         case 'N': sc_put("N "); sc_num(task_queue_count()); sc_put("\n"); break;
         case 'C': task_queue_clear(); break;
         case 'F': g_fail_in = num(f[1]); break;

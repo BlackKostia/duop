@@ -567,6 +567,8 @@ en_ed_no_redo: .asciz "Nothing to redo"
 en_ed_readonly: .asciz " READ-ONLY "
 en_ed_binary: .asciz "This is not a text file: F3 shows it, H and E edit its bytes"
 en_ed_big: .asciz "Too large for the built-in editor (more than 256 MiB)"
+en_task_switch: .asciz "↑↓ other tasks: "
+en_task_count: .asciz "Tasks: "
 en_sftp_e_part: .asciz "The connection ended, what has arrived is kept: repeat to go on from there. %1"
 en_pal_sync: .asciz "Synchronise the folders of both panes"
 
@@ -656,6 +658,7 @@ lang_en_table:
     .quad en_sync_title, en_sync_compare, en_sync_need, en_sync_alike, en_sync_m0, en_sync_m1, en_sync_m2, en_sync_m3, en_sync_m4, en_sync_by_time, en_sync_by_bytes, en_sync_files, en_sync_link, en_sync_kind, en_sync_unread, en_sync_copy, en_sync_replace, en_sync_delete, en_sync_none, en_sync_same, en_sync_odd, en_sync_ask_del, en_sync_ask, en_sync_hint, en_sync_start, en_sync_cannot, en_sync_done, en_sync_stopped, en_sync_deleted, en_sync_changed, en_sync_failed, en_pal_sync, en_sftp_e_part, en_remote_mixed, en_root_title, en_root_ask, en_root_bye, en_root_failed, en_root_done
     .quad en_vw_filter, en_vw_filter_none, en_vw_filter_plain, en_vw_level_warn, en_vw_level_err, en_vw_unpacking, en_vw_unpacked, en_vw_packed, en_vw_unpack_ro, en_vw_damaged, en_vw_cut, en_undo_title, en_undo_part, en_undo_stale
     .quad en_ed_find, en_ed_with, en_ed_each, en_ed_line, en_ed_close, en_ed_stale, en_ed_hint, en_ed_saved, en_ed_failed, en_ed_kept, en_ed_none, en_ed_wrapped, en_ed_replaced, en_ed_copied, en_ed_no_undo, en_ed_no_redo, en_ed_readonly, en_ed_binary, en_ed_big
+    .quad en_task_switch, en_task_count
 .if (. - lang_en_table) != LangStrings._size
     .error "lang_en_table size does not match LangStrings._size"
 .endif

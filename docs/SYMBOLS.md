@@ -7,7 +7,7 @@
 - **Structs (`.struct`)**: 16
 - **OOP Classes (`CLASS_BEGIN`)**: 25
 - **Vtable Contracts (`VTBL_*`)**: 3
-- **Exported `.global` Symbols**: 1174
+- **Exported `.global` Symbols**: 1187
 
 ## Structs (`include/*.inc`)
 
@@ -1024,6 +1024,9 @@
   - `fs_progress_item` — `void fs_progress_item(void)`
   - `fs_progress_cancelled` — `int fs_progress_cancelled(void)`
   - `task_measure` — `int task_measure(const char *path)`
+- **`src/fs/task_claim.c`**
+  - `task_claim` — `void task_claim(const TaskJob *job, TaskClaim *c)`
+  - `task_claims_clash` — `bool task_claims_clash(const TaskClaim *a, const TaskClaim *b)`
 - **`src/fs/task_conflict.c`**
   - `task_name_number` — `void task_name_number(const char *orig, uint32_t n, char *out)`
   - `task_make_unique_name` — `void task_make_unique_name(int dfd, const char *orig, char *out)`
@@ -1039,9 +1042,13 @@
   - `fs_task_toggle_pause` — `int fs_task_toggle_pause(void)`
   - `fs_task_cancel` — `void fs_task_cancel(void)`
   - `fs_task_shutdown` — `void fs_task_shutdown(void)`
+- **`src/fs/task_lane.c`**
+  - `task_lane_select` — `void task_lane_select(int lane)`
+  - `task_lanes_active` — `int task_lanes_active(void)`
+  - `task_lane_place` — `int task_lane_place(void)`
 - **`src/fs/task_queue.c`**
   - `task_queue_push` — `intptr_t task_queue_push(const TaskJob *job)`
-  - `task_queue_pop` — `TaskJob *task_queue_pop(void)`
+  - `task_queue_take` — `TaskJob *task_queue_take(uint32_t i)`
   - `task_queue_clear` — `void task_queue_clear(void)`
 - **`src/fs/task_root.c`**
   - `root_possible` — `bool root_possible(char **envp)`
@@ -1498,6 +1505,7 @@
   - `App_remote_keeps` — `bool App_remote_keeps(App *app)`
   - `App_remote_chmod` — `bool App_remote_chmod(App *app)`
   - `App_remote_done` — `bool App_remote_done(App *app, uint32_t op, int64_t result)`
+  - `App_remote_asking` — `bool App_remote_asking(void)`
   - `App_remote_login` — `void App_remote_login(App *app)`
   - `App_remote_tick` — `void App_remote_tick(App *app)`
 - **`src/app/app_remote_edit.c`**
@@ -1537,6 +1545,7 @@
   - `task_status_errno` — `void task_status_errno(App *app, int64_t neg_errno)`
   - `App_task_start` — `void App_task_start(App *app, int op, const char *dst_input)`
   - `App_task_launch` — `void App_task_launch(App *app, const TaskJob *job)`
+  - `App_task_run` — `bool App_task_run(App *app, const TaskJob *job, int lane)`
   - `App_task_begun` — `void App_task_begun(App *app, uint32_t op)`
   - `App_task_tick` — `void App_task_tick(App *app)`
   - `App_task_show` — `void App_task_show(App *app)`
@@ -1546,9 +1555,16 @@
   - `App_task_confirm_quit` — `void App_task_confirm_quit(App *app)`
   - `App_task_shutdown` — `void App_task_shutdown(App *app)`
   - `App_task_conflict_done` — `void App_task_conflict_done(App *app, int result, ConflictDialog *dlg)`
+- **`src/app/app_task_lane.c`**
+  - `App_lane_go` — `void App_lane_go(App *app, int lane)`
+  - `App_lane_claim` — `void App_lane_claim(const TaskJob *job)`
+  - `App_lane_front` — `void App_lane_front(App *app, int lane)`
+  - `App_lane_begun` — `void App_lane_begun(App *app, int was)`
+  - `App_task_switch` — `void App_task_switch(App *app, int step)`
+  - `App_lane_for` — `int App_lane_for(const TaskJob *job)`
+  - `App_task_queue_next` — `void App_task_queue_next(App *app)`
 - **`src/app/app_task_queue.c`**
   - `App_task_enqueue` — `void App_task_enqueue(App *app, const TaskJob *job)`
-  - `App_task_queue_next` — `void App_task_queue_next(App *app)`
 - **`src/app/app_toggles.c`**
   - `App_cmd_toggle_preview` — `void App_cmd_toggle_preview(App *app)`
   - `App_cmd_toggle_hidden` — `void App_cmd_toggle_hidden(App *app)`

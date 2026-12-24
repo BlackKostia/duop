@@ -95,9 +95,11 @@ static intptr_t open_log(const char *path, char *old)
     (void)os_close((int)fd);                                            /* fault-checked: write descriptor with nothing written */
     (void)str_copy(old, path, PATH_MAX);
     if (str_cat(old, ".1", PATH_MAX) >= PATH_MAX - 1) return -ENAMETOOLONG;
-    intptr_t r = os_renameat2(AT_FDCWD, path, AT_FDCWD, old, 0);       /* safe-overwrite: ops.log.1 is the previous rotation, by design */
+    FileStat now;                                                      /* another worker may have rotated it a moment ago */
+    intptr_t r = 0;
+    if (os_statat(AT_FDCWD, path, &now, 0) >= 0 && now.ino == st.ino) r = os_renameat2(AT_FDCWD, path, AT_FDCWD, old, 0);       /* safe-overwrite: ops.log.1 is the previous rotation, by design */
     if (r < 0) return r;
-    return os_openat(AT_FDCWD, path, O_WRONLY | O_APPEND | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
+    return os_openat(AT_FDCWD, path, O_WRONLY | O_APPEND | O_CREAT | O_NOFOLLOW | O_CLOEXEC, 0600);
 }
 
 /* appends one line for an item of a task: 0, or -errno (ignored by the worker) */

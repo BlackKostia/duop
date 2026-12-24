@@ -142,6 +142,10 @@ static void wait_done(void)
     sc_put(" after="); sc_num(CALL(fs_task_is_active)); sc_put(","); sc_num(CALL(fs_task_wake_fd));
 }
 
+/* one lane only (task_lane.c: tests/test_c_task_lane.py) */
+int task_lanes_active(void);
+int task_lanes_active(void) { return g_task_pid != 0; }
+
 int duop_main(int argc, char **argv, char **envp, const uintptr_t *auxv)
 {
     (void)envp; (void)auxv;

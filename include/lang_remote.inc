@@ -112,3 +112,5 @@ LangStrings.ed_no_redo:         .space 8
 LangStrings.ed_readonly:        .space 8
 LangStrings.ed_binary:          .space 8
 LangStrings.ed_big:             .space 8
+LangStrings.task_switch:        .space 8
+LangStrings.task_count:         .space 8

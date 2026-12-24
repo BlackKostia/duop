@@ -3,6 +3,7 @@
  * The worker is a process of its own that only this job runs in. It says more than a number when it fails: a line for sftp_say on a page that it shares
  * with the interface. What it needs from there (the page, the environment of ssh) is made before, by sftp_task_prepare. */
 #include "duop_fs.h"
+#include "duop_lane.h"
 #include "duop_oop.h"
 #include "duop_pal.h"
 #include "duop_string.h"
@@ -10,7 +11,8 @@
 #include "sftp_tree.h"
 #include "vfs_tree.h"
 
-static SftpReport *g_report;
+static SftpReport *g_reports[TASK_LANES];  /* a page for each worker that may run at once */
+#define g_report g_reports[task_lane()]
 static char **g_env;
 static SftpConn g_conns[2];
 static SftpUri g_from, g_to;

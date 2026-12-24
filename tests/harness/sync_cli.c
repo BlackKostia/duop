@@ -61,6 +61,10 @@ static void show(const SyncPlan *p)
     flush();
 }
 
+/* one lane only (task_lane.c: tests/test_c_task_lane.py) */
+int task_lane(void);
+int task_lane(void) { return 0; }
+
 int duop_main(int argc, char **argv, char **envp, const uintptr_t *auxv)
 {
     (void)auxv;

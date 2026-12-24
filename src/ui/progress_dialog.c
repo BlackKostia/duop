@@ -4,6 +4,7 @@
 #include "duop_app.h"
 #include "duop_classes.h"
 #include "duop_keys.h"
+#include "duop_lane.h"
 #include "duop_root.h"
 #include "duop_sftp.h"
 #include "duop_string.h"
@@ -310,6 +311,14 @@ static void ProgressDialog_render(Widget *self, void *screen, void *theme)
     ScreenBuffer_set_pen(scr, sfg, th->dialog_bg, sattr);
     (void)ScreenBuffer_draw_text(scr, x + 3, y + 5, line, w - 6);
 
+    if (task_lanes_active() > 1) {
+        (void)str_copy(line, i18n_get()->s[LS_task_switch], PD_BUF);
+        pd_cat_u64(line, (uint64_t)task_lane_place());
+        pd_cat(line, "/");
+        pd_cat_u64(line, (uint64_t)task_lanes_active());
+        ScreenBuffer_set_pen(scr, th->accent, th->dialog_bg, ATTR_NONE);
+        (void)ScreenBuffer_draw_text(scr, x + 3, y + 6, line, w - 6);
+    }
     pd_draw_buttons(d, scr, th);
 }
 
@@ -341,6 +350,8 @@ static int ProgressDialog_on_key(Widget *self, void *event)
     case ' ': case 'p': case 'P': pd_activate(d, 0); break;
     case 'c': case 'C': pd_activate(d, 2); break;
     case KEY_ENTER: pd_activate(d, (int)d->base.focus_btn); break;
+    case KEY_DOWN: App_task_switch((App *)(uintptr_t)d->base.app, 1); break;
+    case KEY_UP: App_task_switch((App *)(uintptr_t)d->base.app, -1); break;
     case KEY_TAB: case KEY_RIGHT:
         d->base.focus_btn = (d->base.focus_btn + 1u) % PD_BTNS;
         ((App *)(uintptr_t)d->base.app)->need_redraw = 1;

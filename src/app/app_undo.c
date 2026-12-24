@@ -4,6 +4,7 @@
  * worker as well, with progress and cancel. While another job runs it is refused, not queued: the user would not see what it is about to change. */
 #include "duop_app.h"
 #include "duop_app_int.h"
+#include "duop_lane.h"
 #include "duop_oop.h"
 #include "duop_pal.h"
 #include "duop_sftp.h"
@@ -15,8 +16,10 @@
 
 #define SEEK_END 2
 
-static UndoGroup g_rec, g_back;        /* the job that is recorded, the one that is taken back */
-static bool g_recording;
+static UndoGroup g_recs[TASK_LANES], g_back;       /* the jobs that are recorded, the one that is taken back */
+static bool g_records[TASK_LANES];
+#define g_rec g_recs[task_lane()]
+#define g_recording g_records[task_lane()]
 
 void App_undo_record(const TaskJob *job)
 {

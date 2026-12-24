@@ -134,7 +134,8 @@ def test_login(top: Path) -> None:
     assert len(logins) == 1, logins
     ui.wait("at_home.txt", ASK)
     ui.end()
-    ui = Case(top, "queue")
+    put(top / "conf/duop/duoprc", b"parallel_jobs = 1\n")                # one after the other; several at once: tests/test_parallel_ui.py
+    ui = Case(top, "queue", XDG_CONFIG_HOME=str(top / "conf"))
     (ui.dir / "at_home.txt").write_bytes(b"b" * 900_000)
     ui.keys(DOWN)
     for host, name in (("crawls", "first"), ("pass", "second"), ("ok", "third")):

@@ -181,6 +181,13 @@ void App_arc_add_confirm(App *app);
 void App_arc_edit_done(App *app, int64_t result);
 void App_task_launch(App *app, const struct TaskJob *job);           /* fs_task_start + the UI state of a running task (app_task.c) */
 void App_task_enqueue(App *app, const struct TaskJob *job);          /* a job started while one runs waits its turn (app_task_queue.c) */
+bool App_task_run(App *app, const struct TaskJob *job, int lane);     /* starts it in this lane, which is free; false: the status line says why not */
+void App_lane_go(App *app, int lane);                                /* app_task_lane.c: choose a lane, for a moment */
+void App_lane_front(App *app, int lane);                             /* choose the lane that is shown; another one when nothing runs in it */
+int App_lane_for(const struct TaskJob *job);                         /* the lane where it can start now, or -1: it has to wait */
+void App_lane_claim(const struct TaskJob *job);                      /* what the job of the chosen lane needs; NULL: everything */
+void App_lane_begun(App *app, int was);                              /* a job has started in the chosen lane, `was` was in front */
+bool App_remote_holds(int lane);                                     /* its job waits for an answer of the user */
 void App_task_queue_next(App *app);                                  /* a task ended: start the oldest waiting job */
 void App_trash_launch(App *app, const char *src, const char *trash, const char *info);   /* the copy of a move to the trash, in the worker (app_trash.c) */
 void App_trash_done(App *app, int64_t result);                       /* a TASK_OP_TRASH job was reaped: the undo entry, or the cleanup */

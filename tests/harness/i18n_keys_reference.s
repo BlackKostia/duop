@@ -534,6 +534,8 @@ i18n_keys:
     LK ed_readonly, LangStrings.ed_readonly
     LK ed_binary, LangStrings.ed_binary
     LK ed_big, LangStrings.ed_big
+    LK task_switch, LangStrings.task_switch
+    LK task_count, LangStrings.task_count
     .short 0xFFFF
 .if lk_slots * 8 != LangStrings._size
     .error "i18n_keys: every LangStrings slot needs exactly one key"

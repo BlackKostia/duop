@@ -2,6 +2,16 @@
 
 All notable changes of Duop, newest first. Versions follow [SemVer](https://semver.org); every version is a Git tag. The published releases are `v2.7.0`, `v2.11.0`, `v3.0.0` and `v3.1.0`: the versions between them were steps of development.
 
+## 3.9.0 - unreleased
+
+### Background jobs
+- Up to three jobs run at the same time when they need different disks or servers: a copy to a USB stick goes on while another one comes from a server. `parallel_jobs = 1..4` in `duoprc` sets how many; `1` is one after the other, as before.
+- Jobs of one disk or one server still wait for each other, and so does a job that would read or change what another one changes. The oldest one that may run starts first.
+- The status line says how many run. In the window of `Alt+J` the keys `↑` and `↓` go from one to the other; pause and cancel are for the one that is shown. Quitting stops all of them.
+
+### Fixes
+- The question about an existing file closes when its job has ended meanwhile, so that its answer cannot reach the next job.
+
 ## 3.8.0 - unreleased
 
 ### Editor

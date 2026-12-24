@@ -7,6 +7,7 @@
 #include "duop_classes.h"
 #include "duop_config.h"
 #include "duop_fs.h"
+#include "duop_lane.h"
 #include "duop_oop.h"
 #include "duop_pal.h"
 #include "duop_stack.h"
@@ -127,15 +128,19 @@ void App_task_start(App *app, int op, const char *dst_input)
     mem_free(job);
 }
 
-/* starts the worker for job (the caller frees it) and sets up the UI state of a running task; while a task runs, a copy of the job waits
- * its turn (app_task_queue.c) - except an archive open, which the pane does in the UI instead */
+/* starts the worker for job (the caller frees it) and sets up the UI state of a running task. When the job cannot run beside those that run
+ * (app_task_lane.c), a copy of it waits its turn (app_task_queue.c) - except an archive open, which the pane does in the UI instead */
 void App_task_launch(App *app, const TaskJob *job)
 {
-    if (fs_task_is_active() && job->op != TASK_OP_ARCOPEN) {
-        App_task_enqueue(app, job);
-        return;
-    }
-    if (!App_remote_ready(app, job)) return;
+    int lane = App_lane_for(job);
+    if (lane < 0) App_task_enqueue(app, job);
+    else (void)App_task_run(app, job, lane);
+}
+
+/* the job in the chosen lane */
+static bool task_run(App *app, const TaskJob *job)
+{
+    if (!App_remote_ready(app, job)) return false;
     g_copy_verify = g_cfg_verify_copy ? fs_verify_same : nullptr;    /* verify_copy: the worker forked below inherits it */
     App_undo_record(job);
     intptr_t rc = fs_task_start(job);
@@ -143,11 +148,26 @@ void App_task_launch(App *app, const TaskJob *job)
     if (rc < 0) {
         if (rc == -EBUSY) App_set_status(app, i18n_get()->s[LS_err_busy], MSG_ERR);   /* another task, not the file */
         else task_status_errno(app, rc);
-        return;
+        return false;
     }
     App_secret_task_started(job);
     App_root_keep(job);
     App_task_begun(app, job->op);
+    return true;
+}
+
+bool App_task_run(App *app, const TaskJob *job, int lane)
+{
+    int was = task_lane();
+    App_lane_go(app, lane);
+    bool runs = task_run(app, job);
+    if (runs) {
+        App_lane_claim(job);
+        App_lane_begun(app, was);
+    } else {
+        App_lane_front(app, was);
+    }
+    return runs;
 }
 
 void App_task_begun(App *app, uint32_t op)
@@ -195,12 +215,13 @@ static void task_finish_archive(App *app, uint32_t op, int64_t result)
     }
 }
 
-static void task_finalize(App *app, int64_t result)
+/* the job of the chosen lane has ended; `front`: the windows were about it */
+static void task_finalize(App *app, int64_t result, bool front)
 {
-    app->task_active = 0;
+    app->task_active = task_lanes_active() != 0;
     input_set_wake_fd(-1);
     Dialog *ad = (Dialog *)(uintptr_t)app->active_dialog;
-    if (ad && ad->op_tag == OP_PROGRESS) {
+    if (ad && front && (ad->op_tag == OP_PROGRESS || ad->op_tag == OP_CONFLICT)) {      /* a question nobody waits for any more must not answer another job */
         app->active_dialog = 0;
         Object_free((Object *)ad);
     }
@@ -251,15 +272,55 @@ static void task_finalize(App *app, int64_t result)
     app->need_redraw = 1;
 }
 
+/* what has ended, in any lane: true when something has */
+static bool reap(App *app)
+{
+    int front = task_lane();
+    bool ended = false;
+    for (int i = 0; i < TASK_LANES; i++) {
+        if (!task_lane_active(i)) continue;
+        App_lane_go(app, i);
+        int64_t res = 0;
+        if (!fs_task_poll(&res)) continue;
+        task_finalize(app, res, i == front);
+        ended = true;
+    }
+    App_lane_front(app, front);
+    return ended;
+}
+
+/* the window for a worker that found something in its way; its lane comes to the front. True when it opened */
+static bool ask_conflict(App *app)
+{
+    const Dialog *d = (const Dialog *)(uintptr_t)app->active_dialog;
+    if (d && d->op_tag != OP_PROGRESS) return false;
+    int front = task_lane();
+    for (int i = 0; i < TASK_LANES; i++) {
+        int lane = (front + i) % TASK_LANES;
+        char cname[TASK_NAME_MAX + 1];
+        uint64_t src_sz = 0, dst_sz = 0;
+        if (!task_lane_active(lane)) continue;
+        App_lane_front(app, lane);
+        if (!fs_task_check_conflict(cname, &src_sz, &dst_sz)) continue;
+        if (d) {
+            app->active_dialog = 0;
+            Object_free((Object *)(uintptr_t)d);
+        }
+        app->active_dialog = (uint64_t)(uintptr_t)ConflictDialog_new(app, cname, src_sz, dst_sz);
+        app->need_redraw = 1;
+        return true;
+    }
+    App_lane_front(app, front);
+    return false;
+}
+
 void App_task_tick(App *app)
 {
     if (!app->task_active) return;
-    int64_t res = 0;
-    if (fs_task_poll(&res)) {
-        task_finalize(app, res);
+    if (reap(app)) {
         App_root_tick(app);
         if (!App_remote_asking() && !App_root_asking()) App_task_queue_next(app);
-        return;
+        if (!app->task_active) return;
     }
     uint64_t now = (uint64_t)os_clock_ms();
     if (now - app->task_last_ms >= (uint64_t)(TASK_TICK_MS - 20)) {
@@ -267,20 +328,7 @@ void App_task_tick(App *app)
         fs_task_snapshot(app_snap(app));
         app->need_redraw = 1;
     }
-    char cname[TASK_NAME_MAX + 1];
-    uint64_t src_sz = 0, dst_sz = 0;
-    if (fs_task_check_conflict(cname, &src_sz, &dst_sz)) {
-        Dialog *ad = (Dialog *)(uintptr_t)app->active_dialog;
-        if (!ad || ad->op_tag == OP_PROGRESS) {
-            if (ad) {
-                app->active_dialog = 0;
-                Object_free((Object *)ad);
-            }
-            app->active_dialog = (uint64_t)(uintptr_t)ConflictDialog_new(app, cname, src_sz, dst_sz);
-            app->need_redraw = 1;
-            return;
-        }
-    }
+    if (ask_conflict(app)) return;
     if (app->active_dialog == 0 && app->task_hidden == 0 && now >= app->task_dlg_at)
         App_task_show(app);
 }
@@ -320,6 +368,12 @@ void App_task_confirm_quit(App *app)
     if (app->active_dialog != 0) return;
     char detail[256];
     ProgressDialog_format_summary(app_snap(app), detail);
+    int more = task_lanes_active() - 1;
+    if (more > 0) {                                                /* one digit */
+        char num[] = "  (+0)";
+        num[4] = (char)('0' + more);
+        (void)str_cat(detail, num, sizeof detail);
+    }
     const LangStrings *lang = i18n_get();
     app->active_dialog = (uint64_t)(uintptr_t)ConfirmDialog_new(
         app, lang->s[LS_app_title_quit_task], lang->s[LS_app_msg_quit_task], detail, OP_QUIT);
@@ -330,6 +384,17 @@ void App_task_shutdown(App *app)
 {
     task_queue_clear();
     arc_nest_cleanup_all();                                         /* the temp files of nested archives still open (archive_vfs.c) */
+    int front = task_lane();
+    for (int i = 0; task_lanes_active() > 1 && i < TASK_LANES; i++) {      /* all are told to stop before the first one is waited for */
+        App_lane_go(app, i);
+        fs_task_cancel();
+    }
+    for (int i = 0; i < TASK_LANES; i++) {
+        if (i == front) continue;
+        App_lane_go(app, i);
+        if (task_lane_active(i)) fs_task_shutdown();
+    }
+    App_lane_go(app, front);
     fs_task_shutdown();
     app->task_active = 0;
     input_set_wake_fd(-1);

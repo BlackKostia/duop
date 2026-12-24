@@ -66,7 +66,7 @@ extern int g_task_parent_pid;            /* worker: the UI process (a dead paren
 extern int64_t g_task_start_ms;
 extern int g_task_wake_fd, g_task_op;
 extern int g_task_pid, g_task_paused;    /* task_control.s */
-extern int64_t g_task_pause_ms, g_task_cancel_at;
+extern int64_t g_task_pause_ms, g_task_pause_at, g_task_cancel_at;
 extern TaskShared *g_task_shm;
 extern uint32_t g_task_item;             /* UI: TaskShared.item of it */
 extern uint64_t g_task_skipped;          /* UI: TaskShared.skipped of the worker reaped last (valid after fs_task_poll returned 1) */
@@ -119,9 +119,11 @@ extern uint32_t g_ops_log_max;
 /* task_queue.c: the jobs that wait while the worker runs - copies, first in first out, at most TASK_QUEUE_MAX */
 #define TASK_QUEUE_MAX 64
 intptr_t task_queue_push(const TaskJob *job);                  /* the jobs waiting now (>= 1), -EBUSY when full, -ENOMEM */
+TaskJob *task_queue_take(uint32_t i);                          /* the copy at i, 0 the oldest (mem_free it), NULL when none is there */
+const TaskJob *task_queue_at(uint32_t i);                      /* the same, left where it is */
 TaskJob *task_queue_pop(void);                                 /* the oldest copy (mem_free it), NULL when none waits */
 uint32_t task_queue_count(void);
 void task_queue_clear(void);                                   /* drops and frees every waiting job */
-int fs_task_is_active(void);
+int fs_task_is_active(void);                                   /* any worker, whichever lane is chosen (duop_lane.h) */
 int fs_task_wake_fd(void);                                     /* read end that hangs up when the worker exits, or -1 */
 
