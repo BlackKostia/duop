@@ -227,6 +227,7 @@ C_SRCS := \
 	src/fs/pkg_actions.c \
 	src/fs/pkg_vfs.c \
 	src/fs/pkg_vfs_pane.c \
+	src/fs/pkg_vfs_job.c \
 	src/fs/pkg_popup.c \
 	src/fs/pkg_preview.c \
 	src/ui/status_bar.c \
@@ -277,6 +278,7 @@ C_SRCS := \
 	src/app/app_diff.c \
 	src/fs/proc_locks.c \
 	src/fs/proc_locks_job.c \
+	src/fs/proc_stray.c \
 	src/ui/locks_dialog.c \
 	src/app/app_locks.c \
 	src/ui/viewer_dialog_render.c \
@@ -311,6 +313,7 @@ C_SRCS := \
 	src/app/app_trash.c \
 	src/app/app_menu.c \
 	src/app/app_open.c \
+	src/app/app_vfs.c \
 	src/app/app_cmds.c \
 	src/app/app_attr.c \
 	src/app/app_ext.c \
@@ -583,6 +586,7 @@ test-serial: $(TARGET)
 	python3 tests/test_c_pkg_regsync.py
 	python3 tests/test_vfs_packages.py
 	python3 tests/test_vfs_ui.py
+	python3 tests/test_vfs_async.py
 	python3 tests/test_oci_image.py
 	python3 tests/test_start_faults.py
 	python3 tests/test_c_pkg_archive.py

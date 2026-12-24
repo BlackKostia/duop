@@ -71,7 +71,7 @@ class Holders:
 
 def build(arch: str, t: Path, ovr: dict[str, str] | None = None) -> Path:
     t.mkdir(parents=True, exist_ok=True)
-    return H.build(arch, t, ["tests/harness/proc_locks_cli.c", *[(ovr or {}).get(k, v) for k, v in SRCS.items()], *CORE],
+    return H.build(arch, t, ["tests/harness/proc_locks_cli.c", *[(ovr or {}).get(k, v) for k, v in SRCS.items()], "src/fs/proc_stray.c", *CORE],
                    cflags=["-I", str(ROOT / "tests/harness")])
 
 

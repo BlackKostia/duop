@@ -1,5 +1,6 @@
 /* tests/harness/app_menu_open_cli.c - A2.1 differential harness for app_menu.c and app_open.c. */
 #include "duop_app.h"
+#include "i18n_slots.h"
 #include "duop_app_int.h"
 #include "duop_classes.h"
 #include "duop_config.h"
@@ -241,6 +242,21 @@ const char *fake_config_lookup_open(const char *name)
     return g_open_rule;
 }
 
+/* app_vfs.c asks in the background (tests/test_vfs_async.py); here the answer comes at once, with the effects the asm had */
+void App_vfs_refresh(App *app) { (void)app; }
+void App_vfs_list(App *app, FilePane *pane, const char *uri, const char *focus)
+{
+    (void)focus;
+    if (fake_pkg_vfs_load_dir((char **)(uintptr_t)app->envp, (DirModel *)(uintptr_t)pane->model, uri) < 0) {
+        App_set_status(app, i18n_get()->s[LS_vfs_err], MSG_ERR);
+        return;
+    }
+    pane->cursor = 0; pane->scroll = 0;
+    fake_FilePane_ensure_visible(pane);
+    App_sync_preview(app);
+    app->need_redraw = 1;
+}
+
 /* ---- include C modules under test ---- */
 #define FilePane_get_selected_entry fake_FilePane_get_selected_entry
 #define DirModel_entry_name fake_DirModel_entry_name
@@ -255,7 +271,6 @@ const char *fake_config_lookup_open(const char *name)
 #define sys_exec_argv fake_sys_exec_argv
 #define sys_exec_argv_bg fake_sys_exec_argv_bg
 #define pkg_vfs_parent_uri fake_pkg_vfs_parent_uri
-#define pkg_vfs_load_dir fake_pkg_vfs_load_dir
 #define app_jump_virtual_entry fake_app_jump_virtual_entry
 #define config_lookup_open fake_config_lookup_open
 /* the Drop Stack (C side only; tests/test_drop_stack_ui.py covers it) */
@@ -275,7 +290,6 @@ void drop_stack_settle(void) {}
 #undef sys_exec_argv
 #undef sys_exec_argv_bg
 #undef pkg_vfs_parent_uri
-#undef pkg_vfs_load_dir
 #undef app_jump_virtual_entry
 #undef config_lookup_open
 

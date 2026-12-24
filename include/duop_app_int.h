@@ -46,6 +46,17 @@ void App_secret_tick(App *app);                               /* forgets a passw
 /* app_locks.c */
 void App_cmd_locks(App *app);                                 /* Alt+O: the programs that hold the entry under the cursor */
 
+/* app_vfs.c: panes of provider packages; the provider works in the background, Esc gives up */
+void App_vfs_list(App *app, FilePane *pane, const char *uri, const char *focus);      /* uri into pane when the answer is there, the cursor on `focus` */
+bool App_vfs_goto(App *app, FilePane *pane, const char *text);                        /* false: text is no URI of an installed package */
+void App_vfs_read(App *app, const char *uri, void (*done)(App *app, const char *tmp, int err));   /* the file as tmp (the receiver's), or err: -EIO, -ECANCELED (said) */
+void App_vfs_view(App *app, const char *uri);
+void App_vfs_refresh(App *app);                               /* the active pane, when it is one of these */
+bool App_vfs_cancel(App *app);                                /* true when there was something to give up */
+void App_vfs_tick(App *app);
+int App_vfs_timeout(App *app, int timeout_ms);
+void App_vfs_shutdown(void);
+
 /* app_diff.c */
 void App_cmd_diff_files(App *app);                            /* the files under the cursors of the two panes, side by side */
 

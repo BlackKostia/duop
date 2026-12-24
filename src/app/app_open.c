@@ -19,9 +19,8 @@ static void open_parent_entry(App *app, FilePane *pane, char *full)
     DirModel *m = (DirModel *)(uintptr_t)pane->model;
     if (m->virtual_mode == 3) {
         if (pkg_vfs_parent_uri(m->path, full, PATH_MAX)) {
-            if (pkg_vfs_load_dir((char **)(uintptr_t)app->envp, m, full) < 0) { App_set_status(app, i18n_get()->s[LS_vfs_err], MSG_ERR); return; }
-            pane->cursor = 0; pane->scroll = 0;
-            FilePane_ensure_visible(pane);
+            App_vfs_list(app, pane, full, path_basename((const char *)m->path));
+            return;
         } else {
             void *saved = m->arc_ctx;
             m->virtual_mode = 0;
@@ -42,10 +41,8 @@ static void open_dir_entry(App *app, FilePane *pane, const char *full)
 {
     DirModel *m = (DirModel *)(uintptr_t)pane->model;
     if (m->virtual_mode == 3) {
-        int rc = pkg_vfs_load_dir((char **)(uintptr_t)app->envp, m, full);
-        if (rc < 0) { App_set_status(app, i18n_get()->s[LS_vfs_err], MSG_ERR); return; }
-        pane->cursor = 0; pane->scroll = 0;
-        FilePane_ensure_visible(pane);
+        App_vfs_list(app, pane, full, nullptr);
+        return;
     } else {
         m->virtual_mode = 0;
         intptr_t rc = FilePane_nav_to(pane, full);

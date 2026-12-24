@@ -5,20 +5,7 @@
 #include "duop_locks.h"
 #include "duop_oop.h"
 #include "duop_pal.h"
-
-static int32_t g_stray[8];                                             /* killed, not reaped yet */
-
-static void reap(int pid)
-{
-    int status;
-    for (int i = 0; i < 8; i++) {
-        if (!g_stray[i] && pid) {
-            g_stray[i] = pid;
-            pid = 0;
-        }
-        if (g_stray[i] && os_wait4(g_stray[i], &status, WNOHANG, nullptr) != 0) g_stray[i] = 0;
-    }
-}
+#include "duop_sys.h"
 
 static bool send_one(void *ctx, const ProcHold *p)
 {
@@ -65,7 +52,7 @@ int hold_job_start(HoldJob *j, const char *path)
         (void)os_close(fds[0]);
         if (pid < 0) return (int)pid;
         (void)os_kill((int)pid, SIGKILL);
-        reap((int)pid);
+        proc_reap_later((int)pid);
         return r;
     }
     j->fd = fds[0];
@@ -79,14 +66,14 @@ static void finish(HoldJob *j, int state)
 {
     (void)os_close(j->fd);
     (void)os_kill(j->pid, SIGKILL);                                    /* not reaped yet, so the PID is still its own */
-    reap(j->pid);
+    proc_reap_later(j->pid);
     j->state = state;
 }
 
 void hold_job_stop(HoldJob *j)
 {
     if (j->state == HOLD_RUNNING) finish(j, HOLD_CUT);
-    else reap(0);
+    else proc_reap_later(0);
 }
 
 bool hold_job_poll(HoldJob *j)

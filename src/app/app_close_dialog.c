@@ -90,10 +90,9 @@ static intptr_t cd_goto(App *app, FilePane *pane, DirModel *m, const char *buf)
     if (buf[0] == '\0') return 0;
     StatusBar *sb = (StatusBar *)(uintptr_t)app->status_bar;
     sb->msg_expire_ms = 0;
-    if (pkg_vfs_load_dir((char **)(uintptr_t)app->envp, m, buf) != 0) {
-        intptr_t rc = DirModel_chdir((DirModel *)(uintptr_t)pane->model, buf);
-        if (rc < 0) return rc;
-    }
+    if (App_vfs_goto(app, pane, buf)) return 0;
+    intptr_t rc = DirModel_chdir(m, buf);
+    if (rc < 0) return rc;
     pane->cursor = 0; pane->scroll = 0;
     FilePane_ensure_visible(pane);
     App_sync_preview(app);

@@ -118,6 +118,10 @@ void viewer_follow_tick(void) {}
 int locks_timeout(int timeout_ms) { return timeout_ms; }
 void App_secret_tick(App *app) { (void)app; }
 void locks_tick(void) {}
+/* the provider panes (C side only; tests/test_vfs_async.py covers them) */
+int App_vfs_timeout(App *app, int timeout_ms) { (void)app; return timeout_ms; }
+void App_vfs_tick(App *app) { (void)app; }
+void App_vfs_shutdown(void) {}
 
 void handle_key(App *a, Event *e)
 {

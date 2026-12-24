@@ -27,10 +27,11 @@ from pkg_srcs import PKG_ENGINE
 
 ROOT = H.ROOT
 SRC = "src/fs/pkg_vfs_pane.c"
+JOB = "src/fs/pkg_vfs_job.c"
 REF = "tests/harness/pkg_vfs_pane_reference.s"
 MODS = ["src/fs/dir_model.c", "src/fs/dir_model_filter.c", "src/fs/dir_model_load.c", "src/fs/dir_model_stream.c", "src/fs/dir_model_stat.c",
         "src/fs/dir_model_select.c", "src/fs/dir_sort.c", "src/fs/dir_sort_radix.c", "src/fs/dir_cache.c", "src/fs/dir_search.c",
-        "src/fs/dir_search_match.c", "src/fs/archive_vfs.c", "src/fs/arc_cache.c", "src/core/oop_rt.c"]
+        "src/fs/dir_search_match.c", "src/fs/archive_vfs.c", "src/fs/arc_cache.c", "src/core/oop_rt.c", "src/fs/proc_stray.c"]
 CORE = ["src/fs/pkg_manager.c", "src/fs/pkg_archive.c", "src/fs/pkg_verify.c", *PKG_ENGINE, "src/core/string.c",
         "src/core/string_path.c", "src/core/utf8.c", "src/core/memory.c", "src/core/syscall.c", "src/core/try_rt.c", "src/core/mem_prims.c",
         "src/core/hash.c", "src/core/hash_file.c", "src/core/config.c", "src/core/tmpfile.c", "src/fs/file_ops_read.c", "src/fs/file_ops.c",
@@ -38,9 +39,9 @@ CORE = ["src/fs/pkg_manager.c", "src/fs/pkg_archive.c", "src/fs/pkg_verify.c", *
         "build/i18n_en.c"]
 
 
-def build(arch: str, t: Path, src: str = SRC) -> Path:
+def build(arch: str, t: Path, src: str = SRC, job: str = JOB) -> Path:
     t.mkdir(parents=True, exist_ok=True)
-    path = src if Path(src).is_absolute() else str(ROOT / src)
+    path, jpath = str(ROOT / src), str(ROOT / job)                     # an absolute path stays what it is
     inc = ["-I", str(ROOT / f"include/os/linux/{arch}"), "-I", str(ROOT / "include")]
     uring = t / "pal_uring.o"
     subprocess.run([*H.ARCHS[arch]["as_"], *inc, str(ROOT / f"src/os/linux/{arch}/pal_uring.s"), "-o", str(uring)], check=True, capture_output=True)
@@ -55,7 +56,7 @@ def build(arch: str, t: Path, src: str = SRC) -> Path:
                     'int g_task_parent_pid; TaskShared *g_task_shm;\nint pkg_fetch_url(char **e, const char *u, const char *d) '
                     '{ (void)e; (void)u; (void)d; return -1; }\n')
     return H.build(arch, t, ["tests/harness/pkg_vfs_pane_cli.c", str(stub), *MODS, *CORE], extra,
-                   cflags=["-I", str(ROOT / "tests/harness"), "-I", str(ROOT / "build"), f'-DPKP_SRC="{path}"', "-DPKVP_TOTAL_MS=3000"])
+                   cflags=["-I", str(ROOT / "tests/harness"), "-I", str(ROOT / "build"), f'-DPKP_SRC="{path}"', f'-DPKJ_SRC="{jpath}"', "-DVFS_SILENCE_MS=1500"])
 
 
 def run(exe: Path, impl: str, script: str, tree: Path, env: dict[str, str | None] | None = None, arch: str = "x86_64",
@@ -90,7 +91,7 @@ PACKAGES = {
     "fails": ("kind=vfs\nvfs_scheme=fails\nexec=f.sh\n", {"f.sh": (SH + "printf 'x\\t1\\t1\\n'; [ \"$1\" = READ ] && echo half > \"$3\"; exit 4\n", 0o755)}),
     "crlf": ("kind=vfs\r\nvfs_scheme=crlf\r\nexec=p.sh\r\n", {"p.sh": (PROVIDER, 0o755)}),
     "burst": ("kind=vfs\nvfs_scheme=burst\nexec=b.sh\n", {"b.sh": (SH + "printf 'one\\t1\\t1\\n'; sleep 0.5; printf 'two\\t2\\t2\\n'\n", 0o755)}),
-    "drip": ("kind=vfs\nvfs_scheme=drip\nexec=d.sh\n", {"d.sh": (SH + "i=0; while [ $i -lt 30 ]; do echo; sleep 0.2; i=$((i+1)); done\n", 0o755)}),
+    "drip": ("kind=vfs\nvfs_scheme=drip\nexec=d.sh\n", {"d.sh": (SH + "sleep 25 & echo $$ $! >> \"$TREE/group\"; [ $1 = READ ] || kill $!; i=0; while [ $i -lt 12 ]; do echo; sleep 0.2; i=$((i+1)); done\n", 0o755)}),
     "tty": ("kind=vfs\nvfs_scheme=tty\nexec=t.sh\n",
             {"t.sh": (SH + "echo NOISE >&2; printf 'in-%s\\t1\\t1\\n' \"$(readlink /proc/self/fd/0)\" | tr / _\n", 0o755)}),
     "dirx": ("kind=vfs\nvfs_scheme=dirx\nexec=sub\n", {"sub/x": ("x", 0o644)}),
@@ -139,6 +140,13 @@ def test_differential(exe: Path, t: Path) -> str:
     return rb
 
 
+def alive(pid: str) -> bool:
+    try:
+        return Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[0] != "Z"
+    except OSError:
+        return False
+
+
 def test_fixed(exe: Path, t: Path) -> None:
     res = {}
     for impl in ("ref", "c"):
@@ -158,8 +166,10 @@ def test_fixed(exe: Path, t: Path) -> None:
     assert rl[6] != cl[6] and cl[6].startswith("R r=0 file len=9 "), (rl[6], cl[6])
     assert rl[7] == "R r=-1 left" and cl[7] == "R r=-1 none" and cl[8] == "T files=0" and rl[8] == "T files=1", (rl[7:], cl[7:])
     d = tree(t / "pp2" / "x")
-    t0 = time.monotonic()
-    assert run(exe, "c", f"N {d}/real\nL drip://\n", d).splitlines()[1].startswith("L r=-1") and 2.5 < time.monotonic() - t0 < 5.8, "a deadline for one that never ends"
+    assert " n=1 " in run(exe, "c", f"N {d}/real\nL drip://\n", d).splitlines()[1], "a provider that goes on is waited for"
+    out = run(exe, "c", "K drip://x\nK nothing://\nT\n", d)
+    assert out.splitlines() == ["K r=0 state=1 then=0 dropped", "K r=-2 state=0 then=0 dropped", "T files=0"], out
+    assert not any(alive(pid) for pid in (d / "group").read_text().split()), "a program of a stopped provider lives on"
     assert run(exe, "c", "A mock://dir/file.txt\n", d) == run(exe, "c", "R mock://dir/file.txt\n", d), "the URI and the result in one buffer"
     quiet = run(exe, "c", f"N {d}/real\nL tty://\n", d)
     assert "NOISE" not in quiet and "in-_dev_null" in quiet, quiet
@@ -168,59 +178,65 @@ def test_fixed(exe: Path, t: Path) -> None:
 
 
 MUTANTS = [
+    ("orig kept", "if (model->virtual_mode != 3) {", "if (1) {"),
+    ("parent entry", "    if (ds_append_parent(model) < 0) return -1;\n", ""),
     ("trim cr", "e[-1] == '\\t' || e[-1] == '\\r'))", "e[-1] == '\\t'))"),
     ("kind", 'if (str_cmp(in.kind, "vfs") || ', "if ("),
     ("scheme set", "!in.scheme[0] || ", ""),
     ("slashes", "uri[sl] == ':' && uri[sl + 1] == '/' && uri[sl + 2] == '/'", "uri[sl] == ':'"),
     ("safe exec", "? pkm_safe_relpath(in.exec) : nullptr", "? in.exec : nullptr"),
     ("dot entries", 'found = str_cmp(nm, ".") && str_cmp(nm, "..") && ', "found = "),
-    ("silence", "#define PKVP_SILENCE_MS 1500", "#define PKVP_SILENCE_MS 100"),
-    ("exit status", "status == 0 ? 0 : -1;", "1 ? 0 : -1;"),
-    ("deadline", "os_clock_ms() + PKVP_TOTAL_MS;", "os_clock_ms() + 99 * PKVP_TOTAL_MS;"),
-    ("uri kept", '"READ", own, out_tmp_path', '"READ", uri, out_tmp_path'),
-    ("stderr", " && !os_is_err(os_dup2((int)null, 2))", ""),
-    ("stdin", " && !os_is_err(os_dup2((int)null, 0))", ""),
-    ("grow", "size_t nc = o->cap * 2 > o->max ? o->max : o->cap * 2;", "size_t nc = o->cap;"),
     ("name cr", "if (*p != '\\r' && n < 255) name[n++] = *p;", "if (n < 255) name[n++] = *p;"),
     ("name cap", "n < 255) name[n++]", "n < 254) name[n++]"),
     ("nameless", "    if (!n) return 0;\n", ""),
     ("dir flag", "st.mode = S_IFDIR | 0755;", "st.mode = S_IFREG | 0755;"),
     ("mtime", "st.mtime = pkvp_dec(&p, eol);", "(void)pkvp_dec(&p, eol);"),
-    ("orig kept", "if (model->virtual_mode != 3) {", "if (1) {"),
-    ("parent entry", "if (ds_append_parent(model) < 0) goto out;", ""),
     ("sorted", "    DirModel_sort(model);\n", ""),
     ("parent root", "    out[s] = 0;\n    return 1;", "    return 0;"),
     ("parent slash", "if (out[e] == '/') { out[e] = 0; return 1; }", "if (out[e] == '/') { out[e + 1] = 0; return 1; }"),
-    ("read arg", '"READ", own, out_tmp_path, envp', '"READ", own, nullptr, envp'),
-    ("read unlink", "        if (r != 0) (void)os_unlinkat(AT_FDCWD, out_tmp_path, 0);", ""),
+]
+JOB_MUTANTS = [
+    ("silence", "#define VFS_LIST_FIRST 65536", "#define VFS_LIST_FIRST 65536\n#undef VFS_SILENCE_MS\n#define VFS_SILENCE_MS 100"),
+    ("exit status", "if (w > 0 && status == 0) ", "if (w > 0) "),
+    ("stderr", " && !os_is_err(os_dup2((int)null, 2))", ""),
+    ("stdin", " && !os_is_err(os_dup2((int)null, 0))", ""),
+    ("grow", "size_t nc = j->cap * 2 > VFS_LIST_MAX ? VFS_LIST_MAX : j->cap * 2;", "size_t nc = j->cap;"),
+    ("read arg", "read ? j->tmp : nullptr, envp", "nullptr, envp"),
+    ("unlink", "    if (j->tmp[0]) (void)os_unlinkat(AT_FDCWD, j->tmp, 0);", ""),
+    ("group", "        (void)os_kill(-j->pid, SIGKILL);", ""),
 ]
 
 
 def c_expect(exe: Path, d: Path, arch: str = "x86_64") -> str:
-    return run(exe, "c", script(d), d, arch=arch) + run(exe, "c", f"N {d}/real\nL fails://\nR fails://f\nL big://\nR chatty://f\nR dirx://f\nA mock://b/c\nL tty://\nL drip://\nT\n", d, arch=arch)
+    return run(exe, "c", script(d), d, arch=arch) + run(exe, "c", f"N {d}/real\nL fails://\nR fails://f\nL big://\nR chatty://f\nR dirx://f\nA mock://b/c\nL tty://\nL drip://\nK drip://x\nT\n", d, arch=arch)
 
 
 def test_mutants(t: Path, expect: str) -> None:
-    src = (ROOT / SRC).read_text()
-    for name, old, _ in MUTANTS:
-        assert old in src, f"mutation anchor vanished: {name}"
+    every = [(SRC, *m) for m in MUTANTS] + [(JOB, *m) for m in JOB_MUTANTS]
+    text = {p: (ROOT / p).read_text() for p in (SRC, JOB)}
+    for path, name, old, _ in every:
+        assert old in text[path], f"mutation anchor vanished: {name}"
     noticed: dict[str, bool] = {}
 
-    def job(i: int, name: str, old: str, new: str):
+    def job(i: int, path: str, name: str, old: str, new: str):
         def go() -> None:
             mt = t / f"m{i}"
             mt.mkdir()
-            (mt / "pkg_vfs_pane.c").write_text(src.replace(old, new, 1))
+            (mt / Path(path).name).write_text(text[path].replace(old, new, 1))
+            files = {p: str(mt / Path(p).name) if p == path else p for p in (SRC, JOB)}
             try:
-                noticed[name] = c_expect(build("x86_64", mt, str(mt / "pkg_vfs_pane.c")), tree(mt / "c")) != expect
+                exe, d = build("x86_64", mt, files[SRC], files[JOB]), tree(mt / "c")
+                noticed[name] = c_expect(exe, d) != expect
+                if name == "group":
+                    noticed[name] = any(alive(pid) for pid in (d / "group").read_text().split())
             except (subprocess.CalledProcessError, subprocess.TimeoutExpired, AssertionError):
                 noticed[name] = True
         return go
 
-    H.parallel([job(i, *m) for i, m in enumerate(MUTANTS)])
+    H.parallel([job(i, *m) for i, m in enumerate(every)])
     survivors = sorted(n for n, ok in noticed.items() if not ok)
     assert not survivors, f"mutants not noticed: {survivors}"
-    print(f"[PASS] PP4. {len(MUTANTS)}/{len(MUTANTS)} mutants of the C module are noticed")
+    print(f"[PASS] PP4. {len(every)}/{len(every)} mutants of the C modules are noticed")
 
 
 def main() -> None:

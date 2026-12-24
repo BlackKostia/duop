@@ -436,6 +436,8 @@ i18n_keys:
     LK ssh_e_tool, LangStrings.ssh_e_tool
     LK ssh_e_exec, LangStrings.ssh_e_exec
     LK ssh_e_owner, LangStrings.ssh_e_owner
+    LK vfs_wait, LangStrings.vfs_wait
+    LK vfs_wait_end, LangStrings.vfs_wait_end
     .short 0xFFFF
 .if lk_slots * 8 != LangStrings._size
     .error "i18n_keys: every LangStrings slot needs exactly one key"

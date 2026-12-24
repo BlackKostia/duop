@@ -94,7 +94,13 @@ intptr_t DirModel_chdir(DirModel *m, const char *target)
     (void)os_close((int)fd);
     if (r < 0) return r;
     close_stream_resources(m);
-    (void)dircache_store(m);
+    if (m->virtual_mode == 3) {                                          /* out of a provider's pane by another way than ".." */
+        mem_free(m->arc_ctx);
+        m->arc_ctx = nullptr;
+        m->virtual_mode = 0;
+    } else {
+        (void)dircache_store(m);
+    }
     (void)str_copy(m->path, resolved, PATH_MAX);
     m->filter[0] = 0;
     int hit = dircache_fetch(m, &st);

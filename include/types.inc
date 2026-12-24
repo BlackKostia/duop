@@ -360,5 +360,7 @@ LangStrings.ssh_e_differs:      .space 8
 LangStrings.ssh_e_tool:         .space 8
 LangStrings.ssh_e_exec:         .space 8
 LangStrings.ssh_e_owner:        .space 8
+LangStrings.vfs_wait:           .space 8
+LangStrings.vfs_wait_end:       .space 8
 LangStrings._size:
 .section .text

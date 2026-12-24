@@ -9,6 +9,12 @@ All notable changes of Duop, newest first. Versions follow [SemVer](https://semv
 - Login, keys and jump hosts are those of the system's `ssh`; one connection serves all steps, no password passes through Duop.
 - For another type of machine the file of the release is downloaded after a question and checked against `SHA256SUMS`, or given with `--binary FILE`. A server that forbids to start programs in the folder (`noexec`), another system and a missing SHA-256 tool are named in plain words.
 - A folder named `ssh` opens as `duop ./ssh`.
+- Panes of provider packages (`sftp://`, `docker://`, `search://`) no longer stop the interface: folders and files are asked for in the background, the status line says what is waited for, `Esc` gives up and ends the provider with everything it started. A slow server is no longer cut off after 1.5 s of silence (now 20 s) or 30 s in all.
+- `Ctrl+R` asks the provider again and keeps the cursor; `..` puts it on the folder it came from.
+
+### Corrected
+- A file operation in the other pane emptied the pane of a provider.
+- After `Ctrl+G` from a provider's pane to a folder of this computer, the pane still took its files for those of the provider and did not show changes.
 
 ## 3.1.0 - 2026-12-24
 

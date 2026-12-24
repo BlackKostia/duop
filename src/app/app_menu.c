@@ -48,7 +48,7 @@ void App_dispatch_action(App *app, int act_id)
     case ACT_GOTO: App_cmd_goto(app); break;
     case ACT_NEWFILE: App_cmd_newfile(app); break;
     case ACT_SHELL: App_cmd_shell(app); break;
-    case ACT_REFRESH: App_reload_panes(app, nullptr); break;
+    case ACT_REFRESH: App_reload_panes(app, nullptr); App_vfs_refresh(app); break;
     case ACT_USERMENU: App_cmd_usermenu(app); break;
     case ACT_LOCKS: App_cmd_locks(app); break;
     case ACT_DIFF_FILES: App_cmd_diff_files(app); break;

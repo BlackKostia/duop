@@ -471,6 +471,8 @@ en_ssh_e_differs: .asciz "The copy on %2 has another SHA-256 than the original; 
 en_ssh_e_tool: .asciz "%2 has neither sha256sum nor shasum nor openssl: the copy cannot be checked, so it was removed"
 en_ssh_e_exec: .asciz "Programs in %1 on %2 are not allowed to start (noexec?). Another folder: --dir FOLDER; or look at the files in a pane: sftp://%2/ (package duop-vfs-sftp)"
 en_ssh_e_owner: .asciz "%1 on %2 belongs to another user, Duop is not started from there. Another folder: --dir FOLDER"
+en_vfs_wait: .asciz "Waiting for the provider, "
+en_vfs_wait_end: .asciz " s (Esc gives up): "
 
 .align 8
 .global lang_en_table
@@ -550,6 +552,7 @@ lang_en_table:
     .quad en_ssh_usage, en_ssh_bad_use, en_ssh_no_program, en_ssh_copying, en_ssh_ask
     .quad en_ssh_download_bad, en_ssh_need_binary, en_ssh_binary_bad, en_ssh_e_system, en_ssh_no_answer
     .quad en_ssh_e_write, en_ssh_e_differs, en_ssh_e_tool, en_ssh_e_exec, en_ssh_e_owner
+    .quad en_vfs_wait, en_vfs_wait_end
 .if (. - lang_en_table) != LangStrings._size
     .error "lang_en_table size does not match LangStrings._size"
 .endif

@@ -150,7 +150,15 @@ static const ObjectVtbl g_fake_vtbl = { .super = nullptr, .class_name = "FakeInp
 #define FilePane_ensure_visible fake_FilePane_ensure_visible
 #define DirModel_apply_filter fake_DirModel_apply_filter
 #define DirModel_chdir fake_DirModel_chdir
-#define pkg_vfs_load_dir fake_pkg_vfs_load_dir
+/* app_vfs.c asks in the background (tests/test_vfs_async.py); here the answer comes at once, with the effects the asm had */
+bool App_vfs_goto(App *app, FilePane *pane, const char *text)
+{
+    if (fake_pkg_vfs_load_dir((char **)(uintptr_t)app->envp, (DirModel *)(uintptr_t)pane->model, text) != 0) return false;
+    pane->cursor = 0; pane->scroll = 0;
+    fake_FilePane_ensure_visible(pane);
+    App_sync_preview(app);
+    return true;
+}
 #define fs_mkdir fake_fs_mkdir
 #define fs_touch fake_fs_touch
 #define fs_rename_noreplace fake_fs_rename_noreplace
@@ -163,7 +171,6 @@ void drop_stack_rename(const char *from, const char *to) { (void)from; (void)to;
 #undef FilePane_ensure_visible
 #undef DirModel_apply_filter
 #undef DirModel_chdir
-#undef pkg_vfs_load_dir
 #undef fs_mkdir
 #undef fs_touch
 #undef fs_rename_noreplace

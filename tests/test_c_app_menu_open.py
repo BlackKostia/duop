@@ -147,7 +147,7 @@ def test_vfs_errors(exe: Path) -> None:
 def test_mutations(t: Path, baseline: str) -> None:
     s = build_script(t / "w").encode()
     muts = [
-        ("menu", "disp-refresh", "case ACT_REFRESH: App_reload_panes(app, nullptr); break;",
+        ("menu", "disp-refresh", "case ACT_REFRESH: App_reload_panes(app, nullptr); App_vfs_refresh(app); break;",
          "case ACT_REFRESH: break;"),
         ("menu", "disp-shell", "case ACT_SHELL: App_cmd_shell(app); break;",
          "case ACT_SHELL: App_cmd_quit(app); break;"),
@@ -164,8 +164,9 @@ def test_mutations(t: Path, baseline: str) -> None:
          ""),
         ("open", "vfs-dotdot", "if (m->virtual_mode == 3 && name[0] == '.' && name[1] == '.' && name[2] == '\\0')",
          "if (0 && m->virtual_mode == 3 && name[0] == '.' && name[1] == '.' && name[2] == '\\0')"),
-        ("open", "vfs-par-cur", "pane->cursor = 0; pane->scroll = 0;",
-         "pane->cursor = 1; pane->scroll = 0;"),
+        ("open", "vfs-parent", "if (pkg_vfs_parent_uri(m->path, full, PATH_MAX)) {",
+         "if (!pkg_vfs_parent_uri(m->path, full, PATH_MAX)) {"),
+        ("open", "vfs-dir", "        App_vfs_list(app, pane, full, nullptr);\n", ""),
         ("open", "vfs-exit-vm", "m->virtual_mode = 0;", "m->virtual_mode = 3;"),
         ("open", "dir-flag", "if (fe->flags & (FE_IS_DIR | FE_LINK_DIR)) {",
          "if (fe->flags & FE_IS_DIR) {"),

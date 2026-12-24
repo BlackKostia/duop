@@ -61,9 +61,22 @@ int pkg_menu_count(void);
 PkgAction *pkg_menu_get(int idx);                              /* NULL outside 0 .. count - 1 */
 /* a VFS provider package as a pane (virtual_mode 3) - src/fs/pkg_vfs_pane.c */
 int pkg_vfs_find_by_uri(char **envp, const char *uri, char *exe_out);   /* exe_out: PATH_MAX bytes; 0 / -1 */
-int pkg_vfs_load_dir(char **envp, DirModel *model, const char *uri);      /* the provider's LIST as the model: 0 / -1 */
+int pkg_vfs_fill(DirModel *model, const char *uri, const char *list, size_t len);   /* a LIST output as the model: 0, -1 without memory */
 int pkg_vfs_parent_uri(const char *uri, char *out, int cap);              /* 1: out is the parent; 0: leave the VFS */
-int pkg_vfs_read_uri(char **envp, const char *uri, char *out_tmp_path, int cap);   /* the provider's READ into a temp file: 0 / -1 */
+
+/* one call of a provider (src/fs/pkg_vfs_job.c): nothing here waits. Zeroed at first; one job may be started again and again */
+enum { VFS_IDLE = 0, VFS_RUNNING = 1, VFS_DONE = 2, VFS_FAILED = 3 };
+typedef struct VfsJob {
+    int32_t state, fd, pid, pad;       /* fd: readable when there is something for vfs_job_poll; -1 when the output has ended */
+    int64_t heard;                     /* when the provider last said something */
+    char *buf;                         /* LIST: the output, len bytes */
+    size_t len, cap;
+    char tmp[PATH_MAX];                /* READ: the file; whoever takes it empties this, or vfs_job_stop deletes it */
+} VfsJob;
+int vfs_job_start(VfsJob *j, char **envp, const char *uri, bool read);   /* LIST or READ, instead of what ran before: 0 or -errno (-ENOENT: no such package) */
+bool vfs_job_poll(VfsJob *j);          /* true: it has just ended (VFS_DONE, VFS_FAILED) */
+int vfs_job_timeout(const VfsJob *j);  /* the longest time until the next vfs_job_poll, -1 when none is due */
+void vfs_job_stop(VfsJob *j);          /* ends the provider and what it started, drops the results */
 /* the package actions of the popup menu (at most 8) and the {marked_file} list - src/fs/pkg_popup.c */
 int pkg_popup_refresh(char **envp, int is_dir, const char *entry_name);   /* the matching menu actions: count */
 int pkg_popup_count(void);

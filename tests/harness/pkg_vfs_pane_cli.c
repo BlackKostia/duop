@@ -2,6 +2,7 @@
  * (compiled into this unit, path in PKP_SRC) over the real DirModel and package manager; providers are real scripts. argv[1] =
  * ref | c; the root comes from the environment, TREE= masks paths. Script on stdin:
  *   N <dir>   a new DirModel on a real directory      F <uri>   pkg_vfs_find_by_uri      L <uri>   pkg_vfs_load_dir, then the model
+ *   K <uri>   a READ stopped after 300 ms
  *   U <cap> <uri>   pkg_vfs_parent_uri               R <uri>   pkg_vfs_read_uri, then the temp file (A: both in one buffer)      T   files in the temp dir */
 #include "script_cli.h"
 #include "duop_pkg.h"
@@ -11,6 +12,38 @@ int git_refresh(DirModel *m) { (void)m; return 0; }
 void git_free_ctx(DirModel *m) { m->git_ctx = nullptr; }
 
 #include PKP_SRC
+#include PKJ_SRC
+
+/* the calls the asm had, made of the job that the UI runs in the background */
+static VfsJob g_job;
+static int wait_job(char **envp, const char *uri, bool read)
+{
+    if (vfs_job_start(&g_job, envp, uri, read) < 0) return -1;
+    while (!vfs_job_poll(&g_job)) {
+        int64_t t0 = os_clock_ms();
+        if (g_job.fd >= 0) (void)os_poll_in(g_job.fd, vfs_job_timeout(&g_job));
+        else (void)os_poll_in(0, vfs_job_timeout(&g_job));
+        while (g_job.fd < 0 && os_clock_ms() - t0 < 2) {}
+    }
+    return g_job.state == VFS_DONE ? 0 : -1;
+}
+static int pkg_vfs_load_dir(char **envp, DirModel *m, const char *uri)
+{
+    int r = wait_job(envp, uri, false);
+    if (r == 0) r = pkg_vfs_fill(m, uri, g_job.buf, g_job.len);
+    vfs_job_stop(&g_job);
+    return r;
+}
+static int pkg_vfs_read_uri(char **envp, const char *uri, char *out, int cap)
+{
+    char own[PATH_MAX];
+    (void)str_copy(own, uri, sizeof own);
+    int r = wait_job(envp, own, true);
+    if (r == 0) (void)str_copy(out, g_job.tmp, (size_t)cap);
+    if (r == 0) g_job.tmp[0] = 0;
+    vfs_job_stop(&g_job);
+    return r;
+}
 
 #ifdef __x86_64__
 extern int ref_pkg_vfs_find_by_uri(char **, const char *, char *), ref_pkg_vfs_load_dir(char **, DirModel *, const char *);
@@ -119,6 +152,15 @@ int duop_main(int argc, char **argv, char **envp, const uintptr_t *auxv)
             break;
         }
         case 'T': cmd_tmp(); break;
+        case 'K': {                                            /* started, left for 300 ms, stopped */
+            int r = vfs_job_start(&g_job, envp, arg, true);
+            int64_t t0 = os_clock_ms();
+            while (os_clock_ms() - t0 < 300) (void)vfs_job_poll(&g_job);
+            sc_put("K r="); sc_num(r); sc_put(" state="); sc_num(g_job.state);
+            vfs_job_stop(&g_job);
+            sc_put(" then="); sc_num(g_job.state); sc_put(g_job.tmp[0] || g_job.buf ? " kept" : " dropped");
+            break;
+        }
         default: continue;
         }
         sc_put("\n");

@@ -36,6 +36,7 @@ static void handle_esc(App *app)
     if (lm->is_loading) { cancel_stream(app, lm); return; }
     DirModel *rm = (DirModel *)(uintptr_t)((FilePane *)(uintptr_t)app->right_pane)->model;
     if (rm->is_loading) { cancel_stream(app, rm); return; }
+    if (App_vfs_cancel(app)) return;
     if (am->filter[0] == '\0') return;
     am->filter[0] = '\0';
     DirModel_apply_filter(am);
@@ -53,7 +54,7 @@ static int handle_ctrl_key(App *app, int key)
     case 'c': case 'q': App_cmd_quit(app); return 1;
     case 'p': App_cmd_toggle_preview(app); return 1;
     case 'h': App_cmd_toggle_hidden(app); return 1;
-    case 'r': reload_both_panes(app, nullptr);
+    case 'r': reload_both_panes(app, nullptr); App_vfs_refresh(app);
         App_set_status(app, i18n_get()->s[LS_app_ok_refresh], MSG_INFO); return 1;
     case 'n': App_cmd_newfile(app); return 1;
     case 'g': App_cmd_goto(app); return 1;

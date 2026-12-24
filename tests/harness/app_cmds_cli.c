@@ -1,5 +1,6 @@
 /* tests/harness/app_cmds_cli.c - A2.2 differential harness for src/app/app_cmds.c. */
 #include "duop_app.h"
+#include "i18n_slots.h"
 #include "duop_app_int.h"
 #include "duop_classes.h"
 #include "duop_fs.h"
@@ -141,7 +142,13 @@ bool App_arc_materialize(App *app, FilePane *pane) { (void)app; (void)pane; retu
 #define DirModel_entry_name fake_DirModel_entry_name
 #define DirModel_count_selected fake_DirModel_count_selected
 #define arc_extract_selected fake_arc_extract_selected
-#define pkg_vfs_read_uri fake_pkg_vfs_read_uri
+/* app_vfs.c asks in the background (tests/test_vfs_async.py); here the answer comes at once, with the effects the asm had */
+void App_vfs_view(App *app, const char *uri)
+{
+    char tmp[PATH_MAX];
+    if (fake_pkg_vfs_read_uri((char **)(uintptr_t)app->envp, uri, tmp, PATH_MAX) != 0) App_set_status(app, i18n_get()->s[LS_vfs_err], MSG_ERR);
+    else App_open_viewer(app, tmp);
+}
 #define sys_exec_sh_arg fake_sys_exec_sh_arg
 /* the Drop Stack (C side only; tests/test_drop_stack_ui.py covers it) */
 bool App_stack_refuse(App *app) { (void)app; sc_put("call App_stack_refuse\n"); return true; }
@@ -150,7 +157,6 @@ bool App_stack_refuse(App *app) { (void)app; sc_put("call App_stack_refuse\n"); 
 #undef DirModel_entry_name
 #undef DirModel_count_selected
 #undef arc_extract_selected
-#undef pkg_vfs_read_uri
 #undef sys_exec_sh_arg
 
 #ifdef __x86_64__

@@ -1,11 +1,8 @@
-/* src/fs/pkg_vfs_pane.c - a VFS provider package as a browsable pane (DirModel virtual_mode 3) and files read through it
- * (freestanding C23; replaces pkg_vfs_pane.s, kept as tests/harness/pkg_vfs_pane_reference.s).
+/* src/fs/pkg_vfs_pane.c - a VFS provider package as a browsable pane (DirModel virtual_mode 3): which package answers for a URI, its listing as
+ * the model, the URI above (freestanding C23; replaces pkg_vfs_pane.s, kept as tests/harness/pkg_vfs_pane_reference.s).
  *
- * The provider of <scheme>://... is the installed package with kind = vfs and vfs_scheme = <scheme>. `<exec> LIST <uri>` prints
- * one "name<TAB>size<TAB>mtime[<TAB>d]" line per entry; `<exec> READ <uri> <tmp file>` writes the file. A call succeeds only when
- * the provider exits with status 0; 1.5 s without output or PKVP_TOTAL_MS in all stops it (killed), so a hung provider can never
- * freeze the UI. An empty line is no entry: a provider that waits for a server sends some. It gets neither the terminal's input nor
- * its screen: stdin and stderr are /dev/null. */
+ * The provider of <scheme>://... is the installed package with kind = vfs and vfs_scheme = <scheme>; pkg_vfs_job.c runs it. A listing has one
+ * "name<TAB>size<TAB>mtime[<TAB>d]" line per entry; an empty line is no entry: a provider that waits for a server sends some. */
 #include "duop_pkg.h"
 #include "duop_pal.h"
 #include "duop_string.h"
@@ -13,15 +10,8 @@
 
 #define PKVP_MANIFEST_MAX 4096
 #define PKVP_DIRBUF 16384
-#define PKVP_SILENCE_MS 1500
-#ifndef PKVP_TOTAL_MS
-#define PKVP_TOTAL_MS 30000
-#endif
-#define PKVP_LIST_FIRST 65536
-#define PKVP_LIST_MAX (8u << 20)   /* a listing beyond 8 MiB is refused, never cut */
 
 typedef struct PkvpInfo { char kind[32], scheme[64], exec[64]; } PkvpInfo;
-typedef struct PkvpOut { char *buf; size_t len, cap, max; } PkvpOut;   /* buf NULL: the output is drained and dropped */
 
 static void pkvp_trim_cp(const char *s, const char *e, char *dst, int cap)
 {
@@ -83,70 +73,6 @@ int pkg_vfs_find_by_uri(char **envp, const char *uri, char *exe_out)
     return found ? 0 : -1;
 }
 
-/* reads the provider's stdout to EOF into o (growing to o->max); false on silence, at the deadline, on overflow, OOM or a read error */
-static bool pkvp_pump(int fd, PkvpOut *o)
-{
-    static char drain[4096];
-    int64_t end = os_clock_ms() + PKVP_TOTAL_MS;
-    for (;;) {
-        int64_t left = end - os_clock_ms();
-        if (left <= 0) return false;
-        int pr = os_poll_in(fd, left < PKVP_SILENCE_MS ? (int)left : PKVP_SILENCE_MS);
-        if (pr == -EINTR) continue;
-        if (pr <= 0) return false;
-        if (o->buf && o->len == o->cap) {
-            size_t nc = o->cap * 2 > o->max ? o->max : o->cap * 2;
-            char *nb = nc > o->cap ? mem_realloc(o->buf, nc) : nullptr;
-            if (!nb) return false;                                     /* beyond the limit or OOM: refused */
-            o->buf = nb;
-            o->cap = nc;
-        }
-        intptr_t n = o->buf ? os_read(fd, o->buf + o->len, o->cap - o->len) : os_read(fd, drain, sizeof drain);
-        if (n == -EINTR) continue;
-        if (n == 0) return true;
-        if (n < 0) return false;
-        if (o->buf) o->len += (size_t)n;
-    }
-}
-
-/* in the child: stdout is the pipe, stdin and stderr are nothing - what a provider or its ssh says must not land on the screen */
-static bool pkvp_child_fds(int out)
-{
-    intptr_t null = os_openat(AT_FDCWD, "/dev/null", O_RDWR | O_CLOEXEC, 0);
-    return !os_is_err(null) && !os_is_err(os_dup2((int)null, 0)) && !os_is_err(os_dup2(out, 1)) && !os_is_err(os_dup2((int)null, 2));
-}
-
-/* `<exe> <cmd> <uri> [arg4]` with stdout captured: 0 when it ran to EOF and exited with status 0, else -1 (a stuck one is killed) */
-static int pkvp_run(const char *exe, const char *cmd, const char *uri, const char *arg4, char **envp, PkvpOut *o)
-{
-    int fds[2];
-    if (pkg_ensure_exec(exe) < 0 || os_is_err(os_pipe2(fds, O_CLOEXEC))) return -1;
-    intptr_t pid = os_fork();
-    if (os_is_err(pid)) {
-        (void)os_close(fds[0]);                                    /* fault-checked */
-        (void)os_close(fds[1]);                                    /* fault-checked */
-        return -1;
-    }
-    if (pid == 0) {
-        (void)os_close(fds[0]);                                    /* fault-checked */
-        if (pkvp_child_fds(fds[1])) {
-            os_sig_reset_pipe();
-            os_mark_child_forked();
-            const char *argv[] = {exe, cmd, uri, arg4, nullptr};
-            (void)os_execve(exe, (char *const *)argv, envp);
-        }
-        os_exit(127);
-    }
-    (void)os_close(fds[1]);                                        /* fault-checked */
-    bool done = pkvp_pump(fds[0], o);
-    (void)os_close(fds[0]);                                        /* fault-checked */
-    if (!done) (void)os_kill((int)pid, SIGKILL);                   /* fault-checked: a stuck provider is stopped */
-    int status = 0;
-    intptr_t w;
-    while ((w = os_wait4((int)pid, &status, 0, nullptr)) == -EINTR) {}
-    return done && !os_is_err(w) && status == 0 ? 0 : -1;
-}
-
 static int64_t pkvp_dec(const char **p, const char *end)            /* decimal digits, wrapping like the asm on overflow */
 {
     uint64_t v = 0;
@@ -176,15 +102,11 @@ static int pkvp_add_line(DirModel *m, const char *p, const char *eol)
     return ds_append_entry(m, name, &st) < 0 ? -1 : 0;
 }
 
-int pkg_vfs_load_dir(char **envp, DirModel *model, const char *uri)
+int pkg_vfs_fill(DirModel *model, const char *uri, const char *list, size_t len)
 {
-    char exe[PATH_MAX];
-    PkvpOut o = {mem_alloc(PKVP_LIST_FIRST), 0, PKVP_LIST_FIRST, PKVP_LIST_MAX};
-    int r = -1;
-    if (!o.buf || pkg_vfs_find_by_uri(envp, uri, exe) != 0 || pkvp_run(exe, "LIST", uri, nullptr, envp, &o) != 0) goto out;
     if (model->virtual_mode != 3) {                                    /* entering: remember the real directory */
         char *orig = mem_alloc(PATH_MAX);
-        if (!orig) goto out;
+        if (!orig) return -1;
         (void)str_copy(orig, model->path, PATH_MAX);
         model->arc_ctx = orig;
     }
@@ -194,18 +116,15 @@ int pkg_vfs_load_dir(char **envp, DirModel *model, const char *uri)
     model->virtual_mode = 3;
     model->stats_complete = 1;
     (void)str_copy(model->path, uri, PATH_MAX);
-    if (ds_append_parent(model) < 0) goto out;
-    for (const char *p = o.buf, *end = o.buf + o.len; p < end;) {
+    if (ds_append_parent(model) < 0) return -1;
+    for (const char *p = list, *end = list + len; p < end;) {
         const char *eol = p;
         while (eol < end && *eol != '\n') eol++;
-        if (pkvp_add_line(model, p, eol) < 0) goto out;
+        if (pkvp_add_line(model, p, eol) < 0) return -1;
         p = eol + 1;
     }
     DirModel_sort(model);
-    r = 0;
-out:
-    mem_free(o.buf);
-    return r;
+    return 0;
 }
 
 int pkg_vfs_parent_uri(const char *uri, char *out, int cap)
@@ -220,21 +139,4 @@ int pkg_vfs_parent_uri(const char *uri, char *out, int cap)
         if (out[e] == '/') { out[e] = 0; return 1; }
     out[s] = 0;
     return 1;
-}
-
-int pkg_vfs_read_uri(char **envp, const char *uri, char *out_tmp_path, int cap)
-{
-    char exe[PATH_MAX];
-    PkvpOut drain = {nullptr, 0, 0, 0};
-    size_t n = str_len(uri) + 1;
-    char *own = mem_alloc(n);                                           /* out_tmp_path may be the buffer uri is in */
-    if (!own) return -1;
-    mem_copy(own, uri, n);
-    int r = -1;
-    if (pkg_vfs_find_by_uri(envp, own, exe) == 0 && tmp_make_path("vfs_view", "", out_tmp_path, cap) == 0) {
-        r = pkvp_run(exe, "READ", own, out_tmp_path, envp, &drain);
-        if (r != 0) (void)os_unlinkat(AT_FDCWD, out_tmp_path, 0);       /* no half-written view file left behind */
-    }
-    mem_free(own);
-    return r;
 }

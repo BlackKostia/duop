@@ -78,6 +78,9 @@ STUB0(App_sync_preview)
 void App_dispatch_action(App *app, int act) { sc_put("call App_dispatch_action "); sc_num(app != nullptr); sc_put(" a="); sc_num(act); sc_nl(); }
 void App_dispatch_f_action(App *app, int idx) { sc_put("call App_dispatch_f_action "); sc_num(app != nullptr); sc_put(" i="); sc_num(idx); sc_nl(); }
 void App_set_active_pane(App *app, FilePane *p) { sc_put("call App_set_active_pane "); sc_num(app != nullptr); sc_put(" p="); sc_num(p == &g_rp.fp ? 2 : 1); sc_nl(); }
+/* the provider panes (C side only; tests/test_vfs_async.py covers them) */
+void App_vfs_refresh(App *app) { (void)app; }
+bool App_vfs_cancel(App *app) { (void)app; return false; }
 void reload_both_panes(App *app, const char *f) { sc_put("call reload_both_panes "); sc_num(app != nullptr); sc_put(" f="); sc_num(f != nullptr); sc_nl(); }
 void App_set_status(App *app, const char *m, int k)
 {

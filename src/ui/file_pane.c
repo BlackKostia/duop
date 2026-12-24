@@ -105,7 +105,7 @@ void FilePane_reload_keep_cursor(FilePane *self, const char *focus_name)
     }
     if (m->virtual_mode == 2) arc_populate(m);                  /* an archive folder is rebuilt from its index, not read from a directory */
     else if (m->virtual_mode == DM_STACK) (void)drop_stack_populate(m);
-    else (void)DirModel_reload(m);
+    else if (m->virtual_mode != 3) (void)DirModel_reload(m);    /* 3: only its provider knows, and only App_vfs_refresh asks it */
     if (target) {
         intptr_t idx = DirModel_find_by_name(m, target);
         if (idx >= 0) self->cursor = (uint32_t)idx;

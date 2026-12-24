@@ -426,3 +426,5 @@ ssh_e_differs       = "The copy on %2 has another SHA-256 than the original; it 
 ssh_e_tool          = "%2 has neither sha256sum nor shasum nor openssl: the copy cannot be checked, so it was removed"
 ssh_e_exec          = "Programs in %1 on %2 are not allowed to start (noexec?). Another folder: --dir FOLDER; or look at the files in a pane: sftp://%2/ (package duop-vfs-sftp)"
 ssh_e_owner         = "%1 on %2 belongs to another user, Duop is not started from there. Another folder: --dir FOLDER"
+vfs_wait            = "Waiting for the provider, "
+vfs_wait_end        = " s (Esc gives up): "

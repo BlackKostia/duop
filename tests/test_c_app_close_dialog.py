@@ -129,8 +129,7 @@ def test_mutations(t: Path, baseline: str) -> None:
         ("pkg-inst", "case 25: App_pkg_install_confirm(app, idlg); break;", "case 25: break;"),
         ("flt-exp", "sb->msg_expire_ms = 0;", "sb->msg_expire_ms = 1;"),
         ("flt-cur", "pane->cursor = 0; pane->scroll = 0;", "pane->cursor = 1; pane->scroll = 0;"),
-        ("goto-vfs", "if (pkg_vfs_load_dir((char **)(uintptr_t)app->envp, m, buf) != 0) {",
-         "if (pkg_vfs_load_dir((char **)(uintptr_t)app->envp, m, buf) == 0) {"),
+        ("goto-vfs", "if (App_vfs_goto(app, pane, buf)) return 0;", "(void)App_vfs_goto(app, pane, buf);"),
         ("err-reload", "if (err < 0) {", "if (err > 0) {"),
         ("free-dlg", "Object_free((Object *)dlg);", ""),
     ]

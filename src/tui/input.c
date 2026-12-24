@@ -7,11 +7,11 @@
 #include "duop_sys.h"
 #include "duop_tui.h"
 
-#define AUX_FDS 5                      /* with stdin at most 8: os_poll_many */
+#define AUX_FDS 6                      /* with stdin at most 8: os_poll_many */
 
 uint8_t in_buf[IN_BUF_SIZE];
 uint32_t in_pos, in_len;
-static int32_t in_aux1[AUX_FDS];       /* auxiliary wake fds + 1 (0 = none): task pipe, dir watch, preview, terminal, followed file */
+static int32_t in_aux1[AUX_FDS];       /* auxiliary wake fds + 1 (0 = none): task pipe, dir watch, preview, terminal, followed file, provider */
 static int32_t g_stdin_eof;
 
 int input_is_eof(void) { return g_stdin_eof; }
@@ -58,7 +58,7 @@ int wait_and_read_fd(int timeout_ms, int use_aux)
     } else {
         in_pos = in_len = 0;
     }
-    int fds[1 + AUX_FDS] = {0, -1, -1, -1, -1, -1};
+    int fds[1 + AUX_FDS] = {0, -1, -1, -1, -1, -1, -1};
     if (use_aux)
         for (int i = 0; i < AUX_FDS; i++) fds[1 + i] = in_aux1[i] - 1;
     int ready = os_poll_many(fds, 1 + AUX_FDS, timeout_ms);
