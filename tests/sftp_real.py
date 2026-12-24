@@ -138,7 +138,7 @@ def test_pane(p: Place, d: str) -> None:
     for m in subprocess.run(["pgrep", "-f", f"^ssh: {p.t}/run/duop-"], capture_output=True, text=True).stdout.split():
         os.kill(int(m), 9)                                             # the shared connection is cut: the next folder makes a new one
     ui.keys(HOME, DOWN, ENTER)
-    ui.wait("sftp://", "big")
+    ui.wait("text.txt", "big")                                         # the folder itself: a long address loses its beginning in the title
     print("[PASS] SR4. a pane: folder, file, a cut connection is made again")
     os.kill(ui.s.pid, 9)
     os.waitpid(ui.s.pid, 0)

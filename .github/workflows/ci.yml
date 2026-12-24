@@ -97,7 +97,7 @@ jobs:
           docker cp "$id:/duop" ./duop
           export DUOP_PKG_DIR="$RUNNER_TEMP/packages"
           ./duop pkg install dist/duop-vfs-docker-*.tar.gz
-          ./duop pkg vfs-list docker://duop-ci/ | tee /dev/stderr | grep -q '^lang.*d$'
+          ./duop pkg vfs-list docker://duop-ci/ | tee /dev/stderr | grep -qP '^lang\t.*\td(\t|$)'
           docker rm duop-ci
 
   packages:
