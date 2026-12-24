@@ -47,7 +47,7 @@ id=$(docker create duop) && docker cp "$id:/duop" ./duop && docker rm "$id" && d
 kubectl debug -it POD --image=ВАШ-РЕЄСТР/duop --target=КОНТЕЙНЕР -- /duop /proc/1/root
 ```
 
-В образі немає оболонки й редактора, тож термінал, `F4` і пакети розширень у ньому не працюють. Щоб відкрити `/proc/1/root`, потрібен той самий користувач, що й у цільового контейнера, або root із `CAP_SYS_PTRACE` (`kubectl debug --profile=sysadmin`).
+В образі немає оболонки й редактора, тож термінал, `F4` і пакети розширень у ньому не працюють. Стиснуті архіви потребують записуваної `/tmp`: до `docker run --read-only` додайте `--tmpfs /tmp`. Щоб відкрити `/proc/1/root`, потрібен той самий користувач, що й у цільового контейнера, або root із `CAP_SYS_PTRACE` (`kubectl debug --profile=sysadmin`).
 
 ---
 

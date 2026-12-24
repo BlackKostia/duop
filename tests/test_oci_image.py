@@ -90,6 +90,9 @@ def test_run(t: Path, root: Path) -> None:
         return
     out = subprocess.run([bwrap, *box, "--version"], capture_output=True, text=True, check=True).stdout
     assert f"v{VERSION}" in out, out
+    ro = ["--ro-bind", *box[1:-1], "--tmpfs", "/tmp", box[-1]]             # docker run --read-only --tmpfs /tmp, as in ci.yml
+    r = subprocess.run([bwrap, *ro, "l", "/work/b_arc.tar.gz"], capture_output=True, text=True)
+    assert r.returncode == 0 and "inside.txt" in r.stdout, r
     s = PtySession(bwrap, [*box, "--lang", "uk", "/work", "/work/to"], cols=120, rows=35)
     wait(s, "a_file.txt")
     wait(s, "Копія")                                                   # the function bar: lang/uk.lang was found

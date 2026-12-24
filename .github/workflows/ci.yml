@@ -83,7 +83,7 @@ jobs:
             docker run --rm --platform "linux/$arch" "duop:$arch" -L | cmp - LICENSE
           done
           tar -C "$RUNNER_TEMP" -czf "$RUNNER_TEMP/t.tar.gz" --files-from /dev/null
-          docker run --rm --read-only -v "$RUNNER_TEMP:/work:ro" duop:amd64 l /work/t.tar.gz
+          docker run --rm --read-only --tmpfs /tmp -v "$RUNNER_TEMP:/work:ro" duop:amd64 l /work/t.tar.gz
       - name: Browse a container of this image with the docker package
         run: |
           python3 scripts/build_vfs_pkgs.py
