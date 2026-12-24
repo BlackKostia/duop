@@ -18,7 +18,7 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-PKGBUILD, FORMULA = "packaging/aur/PKGBUILD", "Formula/duop.rb"
+PKGBUILD, SRCINFO, FORMULA = "packaging/aur/PKGBUILD", "packaging/aur/.SRCINFO", "Formula/duop.rb"
 
 
 def named(root: Path) -> tuple[str, str]:
@@ -26,7 +26,9 @@ def named(root: Path) -> tuple[str, str]:
     aur, brew = (root / PKGBUILD).read_text(), (root / FORMULA).read_text()
     a = (re.search(r"^pkgver=(\S+)$", aur, re.M)[1], re.search(r"^sha256sums=\('([0-9a-f]{64})'\)$", aur, re.M)[1])
     b = (re.search(r'^  url ".*/tags/v([\d.]+)\.tar\.gz"$', brew, re.M)[1], re.search(r'^  sha256 "([0-9a-f]{64})"$', brew, re.M)[1])
-    assert a == b, (a, b)
+    info = dict(line.strip().split(" = ", 1) for line in (root / SRCINFO).read_text().splitlines() if " = " in line)
+    assert a == b == (info["pkgver"], info["sha256sums"]), (a, b, info)
+    assert info["source"].startswith(f"duop-{a[0]}.tar.gz::") and info["source"].endswith(f"/v{a[0]}.tar.gz"), info["source"]
     return a
 
 
@@ -48,11 +50,15 @@ def archive(path: Path, top: str, version: str) -> str:
 def test_script() -> None:
     with tempfile.TemporaryDirectory() as d:
         r = Path(d) / "repo"
-        for f in (PKGBUILD, FORMULA, "scripts/release_checksums.sh"):
+        for f in (PKGBUILD, SRCINFO, FORMULA, "scripts/release_checksums.sh"):
             (r / f).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(ROOT / f, r / f)
         (r / "VERSION").write_text("9.8.7\n")
-        before = (r / PKGBUILD).read_bytes() + (r / FORMULA).read_bytes()
+
+        def state() -> list[bytes]:
+            return [(r / f).read_bytes() for f in (PKGBUILD, SRCINFO, FORMULA)]
+
+        before = state()
 
         def run(name: str) -> int:
             return subprocess.run(["bash", "repo/scripts/release_checksums.sh", name], cwd=d, capture_output=True).returncode
@@ -62,12 +68,12 @@ def test_script() -> None:
         (Path(d) / "page.tgz").write_text("<html>404</html>")
         for bad in ("old.tgz", "lie.tgz", "page.tgz", "missing.tgz"):
             assert run(bad) != 0, bad
-            assert (r / PKGBUILD).read_bytes() + (r / FORMULA).read_bytes() == before, bad
+            assert state() == before, bad
         want = archive(Path(d) / "good.tgz", "duop-9.8.7", "9.8.7")
         assert run("good.tgz") == 0
         assert named(r) == ("9.8.7", want)
         assert subprocess.run(["bash", "-n", str(r / PKGBUILD)]).returncode == 0
-    print("[PASS] PK2. release_checksums.sh writes both files, or neither")
+    print("[PASS] PK2. release_checksums.sh writes all files, or none")
 
 
 def test_same_files() -> None:

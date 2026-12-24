@@ -11,23 +11,21 @@ class Duop < Formula
   depends_on "python@3" => :build
   depends_on :linux
 
-  on_intel do
-    depends_on "binutils" => :build
-    depends_on "gcc" => :build
-  end
-
   on_arm do
     depends_on "binutils" => :build
     depends_on "llvm" => :build
   end
 
+  on_intel do
+    depends_on "binutils" => :build
+    depends_on "gcc" => :build
+  end
+
   def install
-    # v3.0.0 with gcc >= 15; newer versions do not need it
-    nowarn = "-Wno-unterminated-string-initialization"
     if Hardware::CPU.arm?
-      system "make", "release", "ARCH=aarch64", "AS=as", "LD=ld", "WERROR=", "CC=clang #{nowarn}"
+      system "make", "release", "ARCH=aarch64", "AS=as", "LD=ld", "WERROR="
     else
-      system "make", "release", "ARCH=x86_64", "WERROR=", "CC=gcc #{nowarn}"
+      system "make", "release", "ARCH=x86_64", "WERROR="
     end
     bin.install "duop"
     pkgshare.install "scripts/duop-cd.sh"

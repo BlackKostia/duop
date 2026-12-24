@@ -52,7 +52,7 @@ curl -fsSL https://raw.githubusercontent.com/BlackKostia/duop/main/scripts/insta
 | **Arch Linux (AUR)** | `makepkg -si` у каталозі [`packaging/aur/`](packaging/aur/PKGBUILD) |
 | **Debian / Ubuntu (`.deb`)** | `./packaging/deb/build-deb.sh && sudo dpkg -i build/deb/duop_*.deb` |
 | **Nix (Flakes)** | `nix run github:BlackKostia/duop` або `nix profile install github:BlackKostia/duop` |
-| **Homebrew (Linux)** | `brew install --build-from-source ./Formula/duop.rb` |
+| **Homebrew (Linux)** | `brew tap blackkostia/duop https://github.com/BlackKostia/duop`, потім `brew install blackkostia/duop/duop` |
 | **Образ Docker / Podman** (`FROM scratch`) | `docker build -f packaging/oci/Dockerfile -t duop . && docker run --rm -it -v "$PWD:/work" duop /work` |
 
 ### Збірка з вихідного коду та тестування

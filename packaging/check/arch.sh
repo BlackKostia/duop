@@ -17,14 +17,17 @@ mkdir -p ~/work/pkg
 cd ~/work
 if [[ "${PUBLISHED:-0}" == 1 ]]; then
     cp /src/packaging/aur/PKGBUILD pkg/
+    srcinfo=/src/packaging/aur/.SRCINFO
 else
     ver="$(tr -d ' \n' < /src/VERSION)"
     tar -C /src --exclude=./.git --exclude='./build*' --exclude=./dist --transform "s,^\.,duop-$ver," -czf "duop-$ver.tar.gz" .
     tar -xzf "duop-$ver.tar.gz"
     "duop-$ver/scripts/release_checksums.sh" "duop-$ver.tar.gz"
     cp "duop-$ver/packaging/aur/PKGBUILD" "duop-$ver.tar.gz" pkg/
+    srcinfo="$PWD/duop-$ver/packaging/aur/.SRCINFO"
 fi
 cd pkg
+makepkg --printsrcinfo | diff - "$srcinfo"
 makepkg --noconfirm >make.log 2>&1 || { tail -40 make.log; exit 1; }
 want="$(. ./PKGBUILD && echo "$pkgver")"
 mkdir ../root

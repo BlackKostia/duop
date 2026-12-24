@@ -9,7 +9,6 @@ license=('MIT')
 makedepends=('binutils' 'make' 'python')
 makedepends_x86_64=('gcc>=13')
 makedepends_aarch64=('clang')
-_nowarn='-Wno-unterminated-string-initialization'   # v3.0.0 with gcc >= 15; newer versions do not need it
 options=('!buildflags' '!lto' '!debug')
 source=("$pkgname-$pkgver.tar.gz::$url/archive/v$pkgver.tar.gz")
 # version and sum are written by scripts/release_checksums.sh once the tag is published
@@ -19,9 +18,9 @@ build() {
   cd "$srcdir/$pkgname-$pkgver"
   if [[ $CARCH == aarch64 ]]; then
     # native toolchain, not the aarch64-linux-gnu- cross names
-    make release ARCH=aarch64 AS=as LD=ld WERROR= CC="clang $_nowarn"
+    make release ARCH=aarch64 AS=as LD=ld WERROR=
   else
-    make release ARCH=x86_64 WERROR= CC="gcc $_nowarn"
+    make release ARCH=x86_64 WERROR=
   fi
 }
 
