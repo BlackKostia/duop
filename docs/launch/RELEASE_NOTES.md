@@ -1,30 +1,23 @@
-# Duop v3.0.0
+# Duop v3.1.0
 
-**Duop** (`duop`) is a dual-pane terminal file manager for Linux, one static binary without `libc`, `ncurses` or any shared library: `381 KiB` on `x86_64`, `437 KiB` on `aarch64`.
+**Duop** (`duop`) is a dual-pane terminal file manager for Linux, one static binary without `libc`, `ncurses` or any shared library: `393 KiB` on `x86_64`, `450 KiB` on `aarch64`.
 
-## What is new since `v2.11.0`
+## What is new since `v3.0.0`
 
-- **Archives**
-  - Read `.7z`, `.iso`, `.rpm`, `.cpio`, `.deb`, `.ar`, `.lzma`, and encrypted zip and 7z.
-  - Delete, rename and add inside `.tar`, `.tar.gz`, `.tar.zst` and `.zip`. A crash leaves the old or the new archive, never a mixture.
-  - Pack to `.tar.zst` with Duop's own compressor. Archives inside archives open as folders.
-  - Work without the interface: `duop l | t | x | a ARCHIVE`.
-  - Large compressed archives open faster and reopen at once.
-- **Copying**: a queue of tasks, optional SHA-256 verification of every copied file, a journal of operations. Copies keep modes, times, attributes, ACLs, hard links and holes.
-- **Every day**: the Drop Stack collects files of any folders (`Alt+X`, `Alt+Z`), the viewer follows a growing log (`F` in `F3`), two files are compared side by side, and `Alt+O` shows which programs hold a file.
-- **Packages**: the registry is verified by an Ed25519 signature. Read-only panes for `sftp://`, `docker://` and `search://` are separate packages in this release: `duop pkg install duop-vfs-sftp-1.0.0.tar.gz`.
-- **Starting**: about twice as fast as `v2.11.0`; a start that fails says why and restores the terminal.
-- **Containers**: `packaging/oci/Dockerfile` builds an image `FROM scratch`.
+- **Your own keys**: `bind` in `duoprc` reaches all commands, not 19 of them. Keys can be swapped or switched off (`none`). `keymap = mc` and `keymap = vim` are built in, and your own profiles go to `~/.config/duop/keymaps/`.
+- **Mistakes in the settings are shown**: `duop --check-config` lists them with line and reason, and the first one is on the status line after the start.
+- **Highlighting in the viewer** (`F3`) for 22 languages and formats. New are Go, Rust, JavaScript and TypeScript, Java, Kotlin, C++, YAML, TOML, INI, SQL, HTML, CSS, Dockerfile, Lua, diffs and logs.
+- **Building from source**: Duop builds with gcc 15 and 16 again. `v3.0.0` stopped with an error there, on Arch and with Nix for example. The published binaries were not affected.
+- **Corrected comparison**: the numbers for other file managers in the README were partly wrong, in our favour. All but the `far2l` column are measured again; `yazi` and `lf` are close to Duop at 100,000 files.
 
 ## Before you update
 
-- Settings, languages and packages of `2.x` keep working.
-- `duop pkg update` now refuses an unsigned registry. This release has no built-in registry key yet: use `--allow-unsigned-registry`, or give a key in `DUOP_PKG_REGISTRY_KEY`.
-- `Alt+F5` proposes `.tar.zst` instead of `.tar.gz`.
+- Settings, languages and packages of `3.0` keep working.
+- Lines of `duoprc` that were skipped in silence before may take effect or be reported now: run `duop --check-config` once.
 
 ## Known limits
 
-Linux only. `.rar` is not supported, encrypted archives are read but not written, and nothing can be copied out of the `sftp://` and `docker://` panes with `F5` yet. Those two were tested against stand-ins, not against real servers.
+Linux only. The help (`F1`) and the bottom bar show the default keys, not your own. `.rar` is not supported, encrypted archives are read but not written, and nothing can be copied out of the `sftp://` and `docker://` panes with `F5` yet. Those two were tested against stand-ins, not against real servers.
 
 ## Install
 
