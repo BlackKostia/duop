@@ -109,6 +109,10 @@ void App_cmd_trash(App *app)
 void App_cmd_undo(App *app)
 {
     int rc = undo_pop_and_apply();
+    if (rc == UNDO_GROUP) {                                            /* a whole job: the worker does it (app_undo.c) */
+        App_undo_group(app);
+        return;
+    }
     if (rc < 0) {
         aa_err_status(app, rc);
         return;

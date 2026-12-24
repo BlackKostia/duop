@@ -33,7 +33,8 @@ One static binary — no `libc`, no `ncurses`, no runtime dependencies. Opens a 
 
 ## Why Duop?
 
-- **Drop-in anywhere (Containers, Servers, Rescue environments)**: single static ELF64 (`496,096` B / `484 KiB` on `x86_64`, `569,824` B / `556 KiB` on `aarch64`, NX-safe). Copy it with `scp` or `docker cp` into a minimal container or embedded board and it runs immediately.
+- **Undo that is safe**: `Ctrl+Z` takes back a move, a copy, a rename, a new folder or the trash; a copy goes to the trash and only while nobody changed it, and nothing is ever overwritten.
+- **Drop-in anywhere (Containers, Servers, Rescue environments)**: single static ELF64 (`504,288` B / `492 KiB` on `x86_64`, `578,016` B / `564 KiB` on `aarch64`, NX-safe). Copy it with `scp` or `docker cp` into a minimal container or embedded board and it runs immediately.
 - **On a server without installing anything**: `duop ssh user@host /var/log` copies this same binary into `~/.cache/duop/` of the server, checks it by SHA-256 and starts it there through your own `ssh` (keys, agent, `~/.ssh/config`, jump hosts). The next visit copies nothing; `--clean` removes it afterwards ([how it works](docs/USER_GUIDE.md)).
 - **Built for extreme directories**:
   - Compact 32-byte `FileEntry` + contiguous `name_pool` + 4-byte `order[]` index sorting (Introsort + LSD Radix Sort).
@@ -45,8 +46,7 @@ One static binary — no `libc`, no `ncurses`, no runtime dependencies. Opens a 
   - TrueColor RGB diff-renderer, 3 built-in themes (`Tokyo Night`, `Catppuccin`, `Emerald`), live EN/UA localization (`--lang en|ua`, `Alt+L`), SGR-1006 mouse & drag-and-drop.
   - Command Palette (`Ctrl+K`), Recursive Fuzzy Finder (`Alt+P`), Recursive Name/Grep Virtual Panel (`Ctrl+F`), Bookmarks (`Ctrl+D`), Frecency (`z`), Tabs (`Ctrl+T`/`Ctrl+W`), History (`Alt+Left`/`Alt+Right`), Package Manager (`Alt+K`) & User Menu (`Alt+U`).
   - Archive VFS and packer (browse, unpack `Alt+F9`, test `Alt+Shift+F9`, pack `Alt+F5`, change in place: `.tar`, `.zip`, `.7z`, `.iso`, `.rpm`, `.deb`, `.gz`, `.xz`, `.bz2`, `.zst` and the `.tar.*` forms; encrypted zip and 7z are read), Git branch/status badges, Disk Usage analyzer (`Alt+D`), Bulk Rename (`Alt+B`), Dir Diff (`Alt+=`), Right-click Context Menu + `OSC 52` clipboard.
-  - Syntax highlighting (22 languages and formats: C, C++, Rust, Go, Python, JS/TS, Java, SQL, YAML, TOML, HTML, CSS, shell, asm, diff, logs…), ELF64 inspector, following a growing file
-  - Logs: only the lines that match an expression, only warnings and errors, whole lines in the colour of their level; `.gz`, `.zst`, `.xz`, `.bz2` shown unpacked while they are being unpacked (`F` in the `F3` viewer, like `tail -F`), In-place Hex editor (`e`, `Ctrl+Z`, `Ctrl+S`), Pixel-exact image preview — Kitty graphics (`f=32`) or Sixel (auto-detected via DA1, cell size from `TIOCGWINSZ` / `CSI 16 t`), 2×2 quadrant blocks elsewhere, `DUOP_IMG_MODE=kitty|sixel|blocks|halfblock` to force (PNG incl. palette/16-bit/Adam7, baseline JPEG, GIF, BMP, TGA, PNM, QOI; `Alt+V` and the `F3` "Open as" dialog switch Image / Hex / Text), and Embedded PTY Terminal (`Ctrl+\``).
+  - Syntax highlighting (22 languages and formats: C, C++, Rust, Go, Python, JS/TS, Java, SQL, YAML, TOML, HTML, CSS, shell, asm, diff, logs…), ELF64 inspector, logs (only the lines that match an expression, only warnings and errors, whole lines in the colour of their level; `.gz`, `.zst`, `.xz`, `.bz2` shown unpacked while they are being unpacked), following a growing file (`F` in the `F3` viewer, like `tail -F`), In-place Hex editor (`e`, `Ctrl+Z`, `Ctrl+S`), Pixel-exact image preview — Kitty graphics (`f=32`) or Sixel (auto-detected via DA1, cell size from `TIOCGWINSZ` / `CSI 16 t`), 2×2 quadrant blocks elsewhere, `DUOP_IMG_MODE=kitty|sixel|blocks|halfblock` to force (PNG incl. palette/16-bit/Adam7, baseline JPEG, GIF, BMP, TGA, PNM, QOI; `Alt+V` and the `F3` "Open as" dialog switch Image / Hex / Text), and Embedded PTY Terminal (`Ctrl+\``).
 - **Hybrid Zero-`libc` Architecture**: 100% portable freestanding C23 (`src/core/`, `src/tui/`, `src/fs/`, `src/ui/`, `src/app/`, 269 `.c` files) over a compile-time assembly PAL + SIMD layer (`src/os/`, 30 `.s` files across `linux/x86_64` and `linux/aarch64`), verified by **261 automated test suites**, fault-injection (`tools/faultlab/`), SEU bit-flip tests, and real PTY sessions ([HYBRID_PORTABILITY_PLAN.md](docs/HYBRID_PORTABILITY_PLAN.md)).
 
 ---
@@ -98,7 +98,7 @@ source /usr/local/share/duop/duop-cd.sh
 
 | Feature / Metric | **Duop** | `mc` 4.8.30 | `yazi` 26.9.1 | `lf` 31 | `nnn` 4.9 | `far2l` 2.9 |
 | --- | --- | --- | --- | --- | --- | --- |
-| **Binary (`x86_64`)** | **484 KiB**, static | 1.1 MiB + libs | 23 MiB, static | 3.5 MiB | 126 KiB + libs | not measured |
+| **Binary (`x86_64`)** | **492 KiB**, static | 1.1 MiB + libs | 23 MiB, static | 3.5 MiB | 126 KiB + libs | not measured |
 | **Runtime dependencies** | **none** | `glib2`, `slang` / `ncurses` | none; optional helpers for previews and archives | `libc` | `libc`, `ncurses`, `readline` | several, more for the GUI |
 | **Layout** | Two panes, tabs, preview | Two panes | Miller columns, tabs | Miller columns | One pane, contexts | Two panes |
 | **4,798,976 files, first frame** | **30 ms** | > 60 s | > 60 s | > 60 s | > 60 s | not measured |
@@ -127,7 +127,7 @@ Measured on Linux Mint 22.3 (`Linux 7.0.0-43-generic x86_64`, Intel Core 5 120U,
 
 | Benchmark | Result (`x86_64`) | Notes |
 | --- | ---: | --- |
-| Stripped static ELF size | **496,096 B (484 KiB)** | `aarch64`: **569,824 B (556 KiB)** |
+| Stripped static ELF size | **504,288 B (492 KiB)** | `aarch64`: **578,016 B (564 KiB)** |
 | Cold process spawn (`hyperfine -N './duop --version'`) | **0.5 ms** | Baseline `/bin/true`: `0.7 ms`; Peak RSS: `264 KiB` |
 | 100,000-file directory first frame (PTY) | **30 ms median** | [`scripts/bench_compare.py`](scripts/bench_compare.py) |
 | 4,798,976-file directory first frame (PTY) | **30 ms median** | Peak RSS `3.2 MiB`; the earlier report (15.4 MiB was the measuring script, not Duop): ([`docs/BENCHMARK_20M_2026-11-17.md`](docs/BENCHMARK_20M_2026-11-17.md)) |
@@ -146,7 +146,7 @@ Measured on Linux Mint 22.3 (`Linux 7.0.0-43-generic x86_64`, Intel Core 5 120U,
 | `Alt+D` | Disk Usage mode (progress window + `Esc` cancel on long scans) | `Alt+B` | Bulk Rename |
 | `Alt+=` / `Alt+Y` | Dir Diff (mark differing/missing) / synchronise both folders; two files side by side: `Ctrl+K` → Compare; `Alt+O`: which programs hold the file | `Ctrl+\`` | Toggle Embedded PTY Terminal |
 | `Alt+K` / `Alt+U` | Package Manager / User Menu | `Ctrl+P` | Toggle Live Preview (`F9`) |
-| `Alt+T` / `Alt+L` | Cycle Theme / Next interface language | `Ctrl+Z` | Undo last Trash / Hex byte |
+| `Alt+T` / `Alt+L` | Cycle Theme / Next interface language | `Ctrl+Z` | Undo a move, copy, rename, trash… / Hex byte |
 | `Alt+X` / `Alt+Z` | Drop Stack: add or remove files of any folder / show it (`F5` `F6` `F8` act on all of them) | `Alt+Shift+X` | Empty the Drop Stack |
 | `Alt+F5` / `Alt+F9` | Pack marked files / Unpack an archive | `Alt+Shift+F9` | Test an archive (`F5` inside one unpacks) |
 

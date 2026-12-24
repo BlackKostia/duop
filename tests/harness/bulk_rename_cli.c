@@ -7,6 +7,7 @@
 #include "duop_string.h"
 #include "duop_tui.h"
 #include "duop_ui.h"
+#include "duop_undo.h"
 #include "ui_app_stub.h"
 #include "ui_event.h"
 
@@ -56,6 +57,12 @@ void *fake_object_alloc(const ObjectVtbl *vtbl, size_t size)
     if (g_fail_alloc > 0 && --g_fail_alloc == 0) return nullptr;
     return Object_alloc(vtbl, size);
 }
+
+/* the record for Ctrl+Z (undo_log.c): tests/test_undo_ui.py */
+intptr_t undo_log_open(void) { return -EIO; }
+void undo_log_use(int fd, bool move) { (void)fd; (void)move; }
+void undo_log_renamed(const char *orig, const char *cur) { (void)orig; (void)cur; }
+void undo_push_group(const UndoGroup *g) { (void)g; }
 
 #define mem_alloc fake_mem_alloc
 #define Object_alloc fake_object_alloc

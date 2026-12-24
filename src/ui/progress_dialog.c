@@ -8,6 +8,7 @@
 #include "duop_sftp.h"
 #include "duop_string.h"
 #include "duop_task.h"
+#include "duop_undo.h"
 #include "duop_tui.h"
 #include "duop_ui.h"
 #include "i18n_slots.h"
@@ -92,6 +93,7 @@ const char *ProgressDialog_title_for(int op)
     if (op == TASK_OP_ARCTEST) return ls->s[LS_task_title_arctest];
     if (op == TASK_OP_PACK) return ls->s[LS_task_title_pack];
     if (op == TASK_OP_ARCOPEN) return ls->s[LS_task_title_arcopen];
+    if (op == TASK_OP_UNDO) return ls->s[LS_undo_title];
     if (op == TASK_OP_ARCEDIT) return ls->s[LS_task_title_arcedit];
     return ls->s[LS_task_title_copy];
 }

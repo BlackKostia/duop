@@ -7,6 +7,7 @@
  *   M <rename|copy|delete> <0|-errno>   force the result of the file-operation stand-ins below (0: do the real thing)
  *   W <path>  create / overwrite a file     R <path>  remove     V <old> <new>  rename (edits between calls) */
 #include "duop_fs.h"
+#include "duop_task.h"
 #include "duop_pal.h"
 #include "duop_string.h"
 #include "duop_sys.h"
@@ -37,6 +38,7 @@ intptr_t fs_rename_noreplace(const char *o, const char *n)
     return os_renameat2(AT_FDCWD, o, AT_FDCWD, n, RENAME_NOREPLACE);
 }
 
+TaskShared *g_fs_progress;
 int g_copy_keep_owner;                  /* set around the copy of a move */
 int g_copy_no_fifo;                     /* set by trash_copy_move for the copy engine (file_ops_copy.c, not linked here) */
 

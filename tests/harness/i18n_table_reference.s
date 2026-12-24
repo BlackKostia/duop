@@ -279,7 +279,7 @@ en_hi_20: .asciz "  Ctrl+K / Alt+P            Command Palette / Fuzzy Finder"
 en_hi_21: .asciz "◆ TABS, UI & TOOLS"
 en_hi_22: .asciz "  Ctrl+T / Ctrl+W           New tab / Close current tab"
 en_hi_23: .asciz "  Ctrl+G / Ctrl+D           Go to path / Bookmarks"
-en_hi_24: .asciz "  Ctrl+N / Ctrl+R / Ctrl+Z  New file / Refresh panes / Undo trash"
+en_hi_24: .asciz "  Ctrl+N / Ctrl+R / Ctrl+Z  New file / Refresh panes / Undo"
 en_hi_25: .asciz "  Ctrl+O / Ctrl+` / Ctrl+P  External $SHELL / Embedded terminal / Preview"
 en_hi_26: .asciz "  Ctrl+Q / Ctrl+C / q       Quit Duop"
 en_hi_27: .asciz "  Alt+T / Alt+L / Alt+V     Cycle Theme / Language / Preview Mode"
@@ -545,6 +545,9 @@ en_vw_packed: .asciz "PACKED"
 en_vw_unpack_ro: .asciz "Unpacked text cannot be edited, Z shows the file itself"
 en_vw_damaged: .asciz "DAMAGED: only what could be read"
 en_vw_cut: .asciz "NO ROOM: only the beginning"
+en_undo_title: .asciz "Undoing"
+en_undo_part: .asciz "Undone in part, left as they are: "
+en_undo_stale: .asciz "Changed since then: left as it is"
 en_sftp_e_part: .asciz "The connection ended, what has arrived is kept: repeat to go on from there. %1"
 en_pal_sync: .asciz "Synchronise the folders of both panes"
 
@@ -632,7 +635,7 @@ lang_en_table:
     .quad en_sftp_e_replace, en_sftp_noflush, en_sftp_left, en_remote_ro
     .quad en_edit_title, en_edit_other, en_edit_owner, en_edit_ask, en_edit_saved, en_edit_same, en_edit_failed, en_edit_kept
     .quad en_sync_title, en_sync_compare, en_sync_need, en_sync_alike, en_sync_m0, en_sync_m1, en_sync_m2, en_sync_m3, en_sync_m4, en_sync_by_time, en_sync_by_bytes, en_sync_files, en_sync_link, en_sync_kind, en_sync_unread, en_sync_copy, en_sync_replace, en_sync_delete, en_sync_none, en_sync_same, en_sync_odd, en_sync_ask_del, en_sync_ask, en_sync_hint, en_sync_start, en_sync_cannot, en_sync_done, en_sync_stopped, en_sync_deleted, en_sync_changed, en_sync_failed, en_pal_sync, en_sftp_e_part, en_remote_mixed, en_root_title, en_root_ask, en_root_bye, en_root_failed, en_root_done
-    .quad en_vw_filter, en_vw_filter_none, en_vw_filter_plain, en_vw_level_warn, en_vw_level_err, en_vw_unpacking, en_vw_unpacked, en_vw_packed, en_vw_unpack_ro, en_vw_damaged, en_vw_cut
+    .quad en_vw_filter, en_vw_filter_none, en_vw_filter_plain, en_vw_level_warn, en_vw_level_err, en_vw_unpacking, en_vw_unpacked, en_vw_packed, en_vw_unpack_ro, en_vw_damaged, en_vw_cut, en_undo_title, en_undo_part, en_undo_stale
 .if (. - lang_en_table) != LangStrings._size
     .error "lang_en_table size does not match LangStrings._size"
 .endif

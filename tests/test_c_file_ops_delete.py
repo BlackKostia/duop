@@ -121,7 +121,7 @@ MUTANTS = [
     ("skip moves", "        if ((int)act == CONFLICT_ACT_SKIP) {", "        if (false) {"),
     ("rename ignored", "if ((int)act == CONFLICT_ACT_RENAME) dst = renamed;", ""),
     ("no copy fallback", "    if (r != -EXDEV) return r;", "    return r;"),
-    ("skip deletes source", "if (r < 0 || g_copy_had_skip) return r;", "if (r < 0) return r;"),
+    ("skip deletes source", "if (r < 0 || g_copy_had_skip) {", "if (r < 0) {"),
     ("delete cancelable", "    g_fs_progress = nullptr;\n", ""),
     ("head blocks", "O_RDONLY | O_NONBLOCK | O_CLOEXEC, 0);\n    if (fd < 0) return fd;\n    size_t got", "O_RDONLY | O_CLOEXEC, 0);\n    if (fd < 0) return fd;\n    size_t got"),
 ]

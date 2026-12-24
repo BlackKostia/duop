@@ -106,7 +106,7 @@ def run_smoke(log_path):
             f.write("INFO one\nERROR two\n  three\nWARN four\n" * 500)
         sess = PtySession(
             MC_BIN, ["--lang", "en", l, r], cols=100, rows=30,
-            extra_env={"DUOP_MEMCHECK_LOG": log_path},
+            extra_env={"DUOP_MEMCHECK_LOG": log_path, "XDG_DATA_HOME": os.path.join(tmp, "data")},   # the trash of nobody
         )
         try:
             sess.drain(0.30)
@@ -118,6 +118,10 @@ def run_smoke(log_path):
             assert "UNPACKED" in sess.vt.full_text(), sess.vt.full_text()
             for keys in (b"/", b"t(", b"\x15", b"e$", b"\r", b"l", b"l", b"h", b"h", b"z", b"z", b"/", b"5", b"\r", b"q"):
                 sess.send(keys, wait=0.05)
+            sess.send(b"\x1b[15~", wait=0.15)  # a copy, and Ctrl+Z
+            sess.send(b"\r", wait=0.30)
+            sess.send(b"\x1a", wait=0.30)
+            assert "Undone" in sess.vt.full_text(), sess.vt.full_text()
             sess.send(b"\x1b[21~", wait=0.15)  # F10 quit
             rc = sess.wait_exit(timeout=5.0)
             assert rc == 0, f"Unexpected exit: {rc}"

@@ -512,6 +512,9 @@ i18n_keys:
     LK vw_unpack_ro, LangStrings.vw_unpack_ro
     LK vw_damaged, LangStrings.vw_damaged
     LK vw_cut, LangStrings.vw_cut
+    LK undo_title, LangStrings.undo_title
+    LK undo_part, LangStrings.undo_part
+    LK undo_stale, LangStrings.undo_stale
     .short 0xFFFF
 .if lk_slots * 8 != LangStrings._size
     .error "i18n_keys: every LangStrings slot needs exactly one key"

@@ -27,7 +27,7 @@ REFS = [
 ]
 CORE = [
     "src/core/oop_rt.c", "src/core/string.c", "src/core/utf8.c", "src/core/memory.c",
-    "src/core/syscall.c", "src/core/mem_prims.c", "src/core/string_format.c",
+    "src/core/syscall.c", "src/core/mem_prims.c", "src/core/string_format.c", "src/core/string_path.c",
     "src/tui/screen.c", "src/tui/screen_buffer.c", "src/tui/screen_text.c", "src/tui/screen_rect.c",
     "build/i18n_en.c",
     "src/ui/dialog.c",

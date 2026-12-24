@@ -90,3 +90,6 @@ LangStrings.vw_packed:          .space 8
 LangStrings.vw_unpack_ro:       .space 8
 LangStrings.vw_damaged:         .space 8
 LangStrings.vw_cut:             .space 8
+LangStrings.undo_title:         .space 8
+LangStrings.undo_part:          .space 8
+LangStrings.undo_stale:         .space 8

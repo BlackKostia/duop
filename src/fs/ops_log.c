@@ -2,7 +2,7 @@
  * deleted or put in the trash, and per archive unpacked, tested or packed.
  *
  *   $XDG_STATE_HOME/duop/ops.log (else $HOME/.local/state/duop/ops.log), mode 0600, appended with O_APPEND (one write per line):
- *   <unix time> TAB <COPY|MOVE|DELETE|UNPACK|TEST|PACK|TRASH> TAB <OK|ERR|CANCEL> TAB <bytes> TAB <errno> TAB <source> TAB <target or ->
+ *   <unix time> TAB <COPY|MOVE|DELETE|UNPACK|TEST|PACK|TRASH|UNDO> TAB <OK|ERR|CANCEL> TAB <bytes> TAB <errno> TAB <source> TAB <target or ->
  *
  * An errno with OK: the data arrived, an attribute (permission, time, xattr, ACL) was lost for that reason (copy_meta.c).
  *
@@ -62,7 +62,7 @@ static size_t put_escaped(char *o, const char *s)
 
 static const char *op_name(uint32_t op)
 {
-    static const char *const names[] = {"?", "COPY", "MOVE", "DELETE", "UNPACK", "TEST", "PACK", "OPEN", "TRASH"};
+    static const char *const names[] = {"?", "COPY", "MOVE", "DELETE", "UNPACK", "TEST", "PACK", "OPEN", "TRASH", "EDIT", "UNDO"};
     return op < sizeof names / sizeof names[0] ? names[op] : "?";
 }
 

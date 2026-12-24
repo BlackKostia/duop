@@ -9,7 +9,9 @@
 #include "duop_string.h"
 
 typedef struct {
-    int32_t kind, pad;
+    int32_t kind, fd;                                       /* fd: of UNDO_GROUP */
+    uint32_t op, count;
+    uint64_t dev, ino;                                      /* of UNDO_MKDIR, UNDO_NEWFILE */
     char orig[PATH_MAX], cur[PATH_MAX], info[PATH_MAX];
 } UndoSlot;
 
@@ -31,7 +33,11 @@ static CopyMove tmf_copy_move(const char *src, const char *dst)
         (void)fs_delete_recursive(dst);
         return (CopyMove){r, 0};
     }
-    return (CopyMove){fs_delete_recursive(src), 1};
+    TaskShared *progress = g_fs_progress;
+    g_fs_progress = nullptr;                                /* the copy is there: a cancel must not leave half of the original */
+    r = fs_delete_recursive(src);
+    g_fs_progress = progress;
+    return (CopyMove){r, 1};
 }
 
 /* The cheap half of a move to the trash: a free trash name, its .trashinfo, and the rename when the trash is on the same filesystem.
@@ -83,6 +89,7 @@ void undo_push(int kind, const char *orig_path, const char *cur_path, const char
 {
     uint32_t top = (uint32_t)g_undo_top;
     if (top >= UNDO_MAX) {                                  /* full: the oldest entry falls off */
+        if (g_undo_slots[0].kind == UNDO_GROUP) (void)os_close(g_undo_slots[0].fd);
         __builtin_memmove(&g_undo_slots[0], &g_undo_slots[1], (UNDO_MAX - 1) * sizeof(UndoSlot));
         top = UNDO_MAX - 1;
     }
@@ -93,12 +100,50 @@ void undo_push(int kind, const char *orig_path, const char *cur_path, const char
     str_copy(s->cur, cur_path, PATH_MAX);
     s->info[0] = 0;
     if (info_path) str_copy(s->info, info_path, PATH_MAX);
+    FileStat st;
+    bool have = (kind == UNDO_MKDIR || kind == UNDO_NEWFILE) && os_statat(AT_FDCWD, s->cur, &st, 0) >= 0;
+    s->dev = have ? st.dev : 0;
+    s->ino = have ? st.ino : 0;
+}
+
+void undo_push_group(const UndoGroup *g)
+{
+    undo_push(UNDO_GROUP, g->name, "", nullptr);
+    UndoSlot *s = &g_undo_slots[g_undo_top - 1];
+    s->fd = g->fd;
+    s->op = g->op;
+    s->count = g->count;
+}
+
+UndoGroup undo_take_group(void)
+{
+    const UndoSlot *s = &g_undo_slots[--g_undo_top];
+    UndoGroup g = {.fd = s->fd, .op = s->op, .count = s->count};
+    (void)str_copy(g.name, s->orig, sizeof g.name);
+    return g;
+}
+
+/* a new folder or file goes while it is the same one and nothing is in it */
+static int unmake(const UndoSlot *s)
+{
+    FileStat st;
+    int r = os_statat(AT_FDCWD, s->cur, &st, 0);
+    if (r < 0) return r;
+    if (st.dev != s->dev || st.ino != s->ino) return -ENOENT;
+    if (s->kind == UNDO_NEWFILE && ((st.mode & S_IFMT) != S_IFREG || st.size)) return -ENOTEMPTY;
+    r = (int)os_unlinkat(AT_FDCWD, s->cur, s->kind == UNDO_MKDIR ? AT_REMOVEDIR : 0);
+    return r < 0 ? r : 1;
 }
 
 int undo_pop_and_apply(void)
 {
     if (g_undo_top <= 0) return 0;
     UndoSlot *s = &g_undo_slots[g_undo_top - 1];
+    if (s->kind == UNDO_GROUP) return UNDO_GROUP;
+    if (s->kind == UNDO_MKDIR || s->kind == UNDO_NEWFILE) {
+        g_undo_top--;
+        return unmake(s);
+    }
     intptr_t r = fs_rename_noreplace(s->cur, s->orig);      /* never replaces a file that appeared at the original place meanwhile */
     if (r < 0) {
         if ((int)r == -EEXIST) return -EEXIST;              /* something is in the way: keep the entry so Ctrl+Z can be retried */

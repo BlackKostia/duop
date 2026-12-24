@@ -129,6 +129,7 @@ void fake_undo_push(int kind, const char *orig, const char *cur, const char *inf
     sc_put("| i=|"); sc_put(info ? info : "-"); sc_put("|\n");
 }
 
+void App_undo_group(App *app) { (void)app; }
 int fake_undo_pop_and_apply(void)
 {
     sc_put("call undo_pop_and_apply rc="); sc_num(g_undo_rc); sc_nl();

@@ -2,6 +2,16 @@
 
 All notable changes of Duop, newest first. Versions follow [SemVer](https://semver.org); every version is a Git tag. The published releases are `v2.7.0`, `v2.11.0`, `v3.0.0` and `v3.1.0`: the versions between them were steps of development.
 
+## 3.7.0 - unreleased
+
+### Files
+- `Ctrl+Z` takes back a move, a copy, a rename (also many at once), a new folder and a new file, not only the trash: the last sixteen actions of a session, also what a failed or canceled job had done.
+- What was moved comes back with everything done to it since, also from another disk; nothing is overwritten, and an entry whose place is taken can be tried again. A copy goes to the trash, and only while no file in it was changed.
+- Undoing a job runs in the background with progress and cancel; the journal has a line `UNDO` for every entry.
+
+### Fixes
+- Canceling a move to the trash on another disk no longer leaves the original half removed when its copy was already complete.
+
 ## 3.6.0 - unreleased
 
 ### Viewer

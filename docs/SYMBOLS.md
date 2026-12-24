@@ -7,7 +7,7 @@
 - **Structs (`.struct`)**: 16
 - **OOP Classes (`CLASS_BEGIN`)**: 25
 - **Vtable Contracts (`VTBL_*`)**: 3
-- **Exported `.global` Symbols**: 1114
+- **Exported `.global` Symbols**: 1128
 
 ## Structs (`include/*.inc`)
 
@@ -1048,7 +1048,18 @@
   - `trash_copy_move` — `int trash_copy_move(const char *src_path, const char *trash_path)`
   - `trash_move_file` — `int trash_move_file(const char *src_path, const char *const *envp, char *out_trash_path, char *out_info_path)`
   - `undo_push` — `void undo_push(int kind, const char *orig_path, const char *cur_path, const char *info_path)`
+  - `undo_push_group` — `void undo_push_group(const UndoGroup *g)`
+  - `undo_take_group` — `UndoGroup undo_take_group(void)`
   - `undo_pop_and_apply` — `int undo_pop_and_apply(void)`
+- **`src/fs/undo_log.c`**
+  - `undo_mark_of` — `uint64_t undo_mark_of(const FileStat *st, const char *name)`
+  - `undo_log_open` — `intptr_t undo_log_open(void)`
+  - `undo_log_put` — `bool undo_log_put(int fd, const UndoRec *rec, const char *orig, const char *cur)`
+  - `undo_log_last` — `int64_t undo_log_last(int fd, int64_t end, UndoRec *rec, char *orig, char *cur)`
+  - `undo_log_renamed` — `void undo_log_renamed(const char *orig, const char *cur)`
+  - `undo_log_use` — `void undo_log_use(int fd, bool move)`
+- **`src/fs/undo_run.c`**
+  - `undo_task_run` — `intptr_t undo_task_run(const TaskJob *job, TaskShared *shm)`
 - **`src/fs/vfs_call.c`**
   - `vfs_uri` — `bool vfs_uri(const char *text)`
   - `vfs_caps` — `uint32_t vfs_caps(char **envp, const char *uri)`
@@ -1494,6 +1505,12 @@
   - `App_trash_launch` — `void App_trash_launch(App *app, const char *src, const char *trash, const char *info)`
   - `App_trash_not_started` — `void App_trash_not_started(void)`
   - `App_trash_done` — `void App_trash_done(App *app, int64_t result)`
+- **`src/app/app_undo.c`**
+  - `App_undo_record` — `void App_undo_record(const TaskJob *job)`
+  - `App_undo_recording` — `void App_undo_recording(bool started)`
+  - `App_undo_recorded` — `void App_undo_recorded(void)`
+  - `App_undo_group` — `void App_undo_group(App *app)`
+  - `App_undo_done` — `void App_undo_done(App *app, int64_t result)`
 - **`src/app/app_vfs.c`**
   - `App_vfs_list` — `void App_vfs_list(App *app, FilePane *pane, const char *uri, const char *focus)`
   - `App_vfs_read` — `void App_vfs_read(App *app, const char *uri, void (*done)(App *app, const char *tmp, int err))`

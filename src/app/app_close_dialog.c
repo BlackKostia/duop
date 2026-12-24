@@ -29,6 +29,7 @@ static intptr_t cd_mkdir(App *app, DirModel *m, const char *buf)
     if (rc < 0) return rc;
     rc = fs_mkdir(full);
     if (rc < 0) return App_root_step(app, TASK_OP_SFTP + SFTP_OP_MKDIR, rc, full, nullptr, buf);
+    undo_push(UNDO_MKDIR, full, full, nullptr);
     reload_both_panes(app, buf);
     App_set_status(app, i18n_get()->s[LS_app_ok_mkdir], MSG_OK);
     return 0;
@@ -42,6 +43,7 @@ static intptr_t cd_newfile(App *app, DirModel *m, const char *buf)
     if (rc < 0) return rc;
     rc = fs_touch(full);
     if (rc < 0) return App_root_step(app, TASK_OP_SFTP + SFTP_OP_NEWFILE, rc, full, nullptr, buf);
+    undo_push(UNDO_NEWFILE, full, full, nullptr);
     reload_both_panes(app, buf);
     App_set_status(app, i18n_get()->s[LS_app_ok_newfile], MSG_OK);
     return 0;

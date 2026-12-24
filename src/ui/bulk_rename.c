@@ -4,7 +4,9 @@
 #include "duop_classes.h"
 #include "duop_fs.h"
 #include "duop_pal.h"
+#include "duop_sftp.h"
 #include "duop_string.h"
+#include "duop_undo.h"
 #include "duop_tui.h"
 #include "duop_ui.h"
 #include "i18n_slots.h"
@@ -226,6 +228,13 @@ static void BulkRenameDialog_render(Widget *self, void *screen, void *theme)
     }
 }
 
+/* for Ctrl+Z */
+static void br_note(const char *dir, const char *old, const char *new_name)
+{
+    static char from[PATH_MAX], to[PATH_MAX];
+    if (path_join(from, dir, old, PATH_MAX) >= 0 && path_join(to, dir, new_name, PATH_MAX) >= 0) undo_log_renamed(from, to);
+}
+
 static void br_apply(BulkRenameDialog *d)
 {
     FilePane *pane = (FilePane *)(uintptr_t)d->pane;
@@ -235,12 +244,19 @@ static void br_apply(BulkRenameDialog *d)
     if (dir_fd >= 0) {
         const char *names = (const char *)(uintptr_t)d->names;
         char new_name[256];
+        UndoGroup g = {.fd = (int)undo_log_open(), .op = TASK_OP_SFTP + SFTP_OP_RENAME};
+        undo_log_use(g.fd, false);
         for (int i = 0; i < (int)d->count; i++) {
             const char *old = names + (size_t)i * 256;
             br_compute_name(d, i, old, new_name, sizeof new_name);
             if (new_name[0] == '\0' || str_cmp(new_name, old) == 0) continue;
-            (void)os_renameat2((int)dir_fd, old, (int)dir_fd, new_name, RENAME_NOREPLACE);
+            if (os_renameat2((int)dir_fd, old, (int)dir_fd, new_name, RENAME_NOREPLACE) < 0) continue;
+            br_note((const char *)dm->path, old, new_name);
+            if (!g.count++) (void)str_copy(g.name, old, sizeof g.name);
         }
+        undo_log_use(-1, false);
+        if (g.fd >= 0 && g.count) undo_push_group(&g);
+        else if (g.fd >= 0) (void)os_close(g.fd);
         (void)os_close((int)dir_fd);
         (void)DirModel_reload(dm);
     }

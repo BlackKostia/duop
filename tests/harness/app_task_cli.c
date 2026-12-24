@@ -480,6 +480,11 @@ bool App_remote_adopt(App *app, TaskJob *job) { (void)app; (void)job; return tru
 bool App_remote_ready(App *app, const TaskJob *job) { (void)app; (void)job; return true; }
 bool App_remote_done(App *app, uint32_t op, int64_t result) { (void)app; (void)op; (void)result; return false; }
 bool App_remote_asking(void) { return false; }
+/* the record of a job (app_undo.c): tests/test_undo_ui.py */
+void App_undo_record(const TaskJob *job) { (void)job; }
+void App_undo_recording(bool started) { (void)started; }
+void App_undo_recorded(void) {}
+void App_undo_done(App *app, int64_t result) { (void)app; (void)result; }
 void App_root_keep(const TaskJob *job) { (void)job; }
 bool App_root_done(App *app, int64_t result) { (void)app; (void)result; return false; }
 bool App_root_asking(void) { return false; }

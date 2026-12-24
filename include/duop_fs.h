@@ -134,6 +134,12 @@ void radix_sort_u32(uint32_t *arr, size_t len, const FileEntry *entries, const c
 #define UNDO_RENAME 1
 #define UNDO_MOVE 2
 #define UNDO_TRASH 3
+#define UNDO_MKDIR 4                    /* cur is a new folder: removed while it is empty */
+#define UNDO_NEWFILE 5                  /* cur is a new file: removed while it is empty */
+#define UNDO_GROUP 6                    /* a whole job (duop_undo.h): undo_pop_and_apply only says so, the worker does it */
+typedef struct UndoGroup { int fd; uint32_t op, count; char name[256]; } UndoGroup;   /* the file of the job, TASK_OP_* of its title, how many entries, the first */
+void undo_push_group(const UndoGroup *g);                               /* takes over the descriptor */
+UndoGroup undo_take_group(void);                                        /* the group on top, which is no longer there */
 int tu_write_info(const char *info_path, const char *orig_path);        /* atomic <name>.trashinfo with the escaped original path and UTC date; 0 or -errno */
 void tu_get_data_home(const char *const *envp, char *dst, size_t cap);  /* $XDG_DATA_HOME, else $HOME/.local/share, else /tmp */
 void tu_mkdir_p_base(const char *data_home);                            /* creates data_home, Trash, Trash/files and Trash/info (0700), errors ignored */
@@ -142,7 +148,7 @@ int trash_move_file(const char *src_path, const char *const *envp, char *out_tra
 int trash_begin(const char *src_path, const char *const *envp, char *out_trash_path, char *out_info_path);   /* 0 done, -EXDEV: copy needed */
 int trash_copy_move(const char *src_path, const char *trash_path);    /* the copy half of a move to the trash on another filesystem */
 void undo_push(int kind, const char *orig_path, const char *cur_path, const char *info_path);   /* info_path may be NULL */
-int undo_pop_and_apply(void);                                           /* 1 undone, 0 nothing to undo, -errno (-EEXIST keeps the entry) */
+int undo_pop_and_apply(void);                                           /* 1 undone, UNDO_GROUP, 0 nothing to undo, -errno (-EEXIST keeps the entry) */
 
 /* ---- file operations still in assembly (file_ops*.s) ---- */
 /* ---- small file operations and the copy data path (file_ops.c) ---- */
@@ -165,6 +171,16 @@ intptr_t copy_dir_fd(int sfd, int dfd, int depth);             /* every entry of
 intptr_t copy_subdir(int sdir, const char *name, int ddir, int depth);
 intptr_t fs_delete_recursive(const char *path);               /* file / symlink (not followed) / tree: 0, or -errno */
 intptr_t fs_move_recursive(const char *src_path, const char *dst_path);     /* rename, or copy + delete across file systems */
+/* told of what a copy or a move does (undo_log.c); NULL: nobody asks */
+typedef struct CopyNotes {
+    void (*file)(const FileStat *made, int sdir, const char *sname, int ddir, const char *dname);    /* a new file or link; made: as it was finished */
+    void (*over)(void);                                        /* a file that was there got other contents or went */
+    void (*enter)(bool made, int dfd, const char *dname);      /* the entries of a folder follow; made: by this copy */
+    void (*leave)(bool made, const FileStat *sst, int sdir, const char *sname, int ddir, const char *dname);
+    void (*renamed)(const char *orig, const char *cur);
+    void (*moved)(uint32_t how);                               /* the end of a move by copying: UM_* (duop_undo.h) */
+} CopyNotes;
+extern const CopyNotes *g_copy_notes;
 intptr_t fs_read_file_head(const char *path, void *buf, size_t max_bytes, size_t *out_read);   /* 0 or -errno of the open */
 
 /* ---- what a copy keeps besides the bytes (copy_meta.c, copy_links.c) ---- */

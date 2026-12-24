@@ -4,6 +4,7 @@
  * The delete is fd-relative and d_type driven like the copy engine; symlinks are removed, never followed (O_NOFOLLOW on every
  * directory open); depth is bounded by MAX_DIR_DEPTH. */
 #include "duop_task.h"
+#include "duop_undo.h"
 #include "duop_pal.h"
 #include "duop_sys.h"
 
@@ -100,17 +101,25 @@ intptr_t fs_move_recursive(const char *src_path, const char *dst_path)
         }
         if ((int)act == CONFLICT_ACT_RENAME) dst = renamed;
     }
+    FileStat st;
+    bool over = g_copy_notes && os_statat(AT_FDCWD, dst, &st, 0) >= 0;
     intptr_t r = fs_rename(src_path, dst);
+    if (r >= 0 && over) g_copy_notes->over();
+    if (r >= 0 && g_copy_notes) g_copy_notes->renamed(src_path, dst);
     if (r != -EXDEV) return r;
     g_copy_had_skip = 0;
     g_copy_keep_owner = 1;
     r = fs_copy_recursive(src_path, dst);
     g_copy_keep_owner = 0;
-    if (r < 0 || g_copy_had_skip) return r;
+    if (r < 0 || g_copy_had_skip) {
+        if (g_copy_notes) g_copy_notes->moved(UM_KEPT);
+        return r;
+    }
     TaskShared *progress = g_fs_progress;
     g_fs_progress = nullptr;
     r = fs_delete_recursive(src_path);
     g_fs_progress = progress;
+    if (r >= 0 && g_copy_notes) g_copy_notes->moved(UM_MOVED);         /* half gone: no word, so an undo leaves both */
     return r;
 }
 

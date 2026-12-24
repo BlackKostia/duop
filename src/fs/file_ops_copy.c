@@ -23,6 +23,7 @@
 
 static uint64_t g_copy_root_dev, g_copy_root_ino;   /* the destination root of the running copy */
 intptr_t (*g_copy_verify)(int sdir, const char *sname, int ddir, const char *dname);   /* verify_copy: fs_verify_same, else NULL */
+const CopyNotes *g_copy_notes;                                          /* who hears of every new entry, else NULL */
 int g_copy_no_fifo;                                                    /* 1: refuse a FIFO even in the worker (a move to the trash) */
 
 /* a FIFO is streamed only by the background worker, and not while it moves something to the trash */
@@ -80,10 +81,27 @@ static intptr_t cra_commit_new(int ddir, const char *tmp, const char *dname)
     return os_renameat2(ddir, tmp, ddir, dname, 0);                    /* safe-overwrite: the name was just verified free */
 }
 
-/* a further name of a file this batch copied already: true when it is now a hard link to that copy */
-static bool cra_linked(const FileStat *st, const char *sname, int ddir, const char *dname)
+/* the finished copy gets its name; made: see copy_reg_at. The notes hear of it as it was finished, before anybody else can have it open */
+static intptr_t cra_finish(int made, int sdir, const char *sname, int ddir, const char *dname, const char *created)
 {
+    FileStat now;
+    intptr_t r = 0;
+    bool known = g_copy_notes && (made == 1 || made == 3) && os_statat(ddir, created, &now, 0) >= 0;
+    if (made == 2) copy_meta_owner(ddir, created, dname);
+    if (made == 2) r = fo_overwrite_commit(ddir, created, dname);      /* swap the finished copy in atomically */
+    if (made == 3) r = cra_commit_new(ddir, created, dname);
+    if (r < 0) return r;
+    if (known) g_copy_notes->file(&now, sdir, sname, ddir, made == 1 ? created : dname);
+    else if (g_copy_notes) g_copy_notes->over();
+    return r;
+}
+
+/* a further name of a file this batch copied already: true when it is now a hard link to that copy */
+static bool cra_linked(const FileStat *st, int sdir, const char *sname, int ddir, const char *dname)
+{
+    FileStat now;
     if (copy_links_try(st, ddir, dname) < 0) return false;
+    if (g_copy_notes && os_statat(ddir, dname, &now, 0) >= 0) g_copy_notes->file(&now, sdir, sname, ddir, dname);
     fs_progress_begin(sname);
     fs_progress_bytes((uint64_t)st->size);
     fs_progress_item();
@@ -108,7 +126,7 @@ static bool cra_linked(const FileStat *st, const char *sname, int ddir, const ch
         return r;
     }
     bool names = type == S_IFREG && st.nlink > 1;
-    if (names && cra_linked(&st, sname, ddir, dname)) {
+    if (names && cra_linked(&st, sdir, sname, ddir, dname)) {
         (void)os_close((int)sfd);
         return 0;
     }
@@ -136,9 +154,7 @@ static bool cra_linked(const FileStat *st, const char *sname, int ddir, const ch
     }
     r = cra_fill((int)sfd, (int)dfd, sname, &st);
     if (r >= 0 && g_copy_verify && type == S_IFREG) r = g_copy_verify(sdir, sname, ddir, made ? created : dname);
-    if (r >= 0 && made == 2) copy_meta_owner(ddir, created, dname);
-    if (r >= 0 && made == 2) r = fo_overwrite_commit(ddir, created, dname);   /* swap the finished copy in atomically */
-    if (r >= 0 && made == 3) r = cra_commit_new(ddir, created, dname);
+    if (r >= 0) r = cra_finish(made, sdir, sname, ddir, dname, created);
     if (r < 0) {
         if (made) (void)os_unlinkat(ddir, created, 0);                 /* fault-checked: the partial target / temp file */
         return r;
@@ -154,6 +170,7 @@ static intptr_t copy_symlink(int sdir, const char *sname, int ddir, const char *
     FileStat st;
     intptr_t r = copy_link_at(sdir, sname, ddir, dname);
     if (r >= 0 && os_statat(sdir, sname, &st, 0) >= 0) copy_meta_link(ddir, dname, &st);
+    if (r >= 0 && g_copy_notes && os_statat(ddir, dname, &st, 0) >= 0) g_copy_notes->file(&st, sdir, sname, ddir, dname);
     return r;
 }
 
@@ -218,7 +235,9 @@ intptr_t copy_subdir(int sdir, const char *name, int ddir, int depth)
             intptr_t dfd = os_openat(ddir, name, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC, 0);
             r = dfd;
             if (dfd >= 0) {
+                if (g_copy_notes) g_copy_notes->enter(made, (int)dfd, name);
                 r = copy_dir_fd((int)sfd, (int)dfd, depth);
+                if (g_copy_notes) g_copy_notes->leave(made, &st, sdir, name, ddir, name);
                 if (r >= 0 && made) copy_meta_fd((int)sfd, (int)dfd, &st);
                 (void)os_close((int)dfd);
             }
@@ -248,7 +267,9 @@ static intptr_t fcr_dir(const char *src, const char *dst, const FileStat *sst)
         bool ok = os_fstat((int)dfd, &root) >= 0;
         g_copy_root_dev = ok ? root.dev : UINT64_MAX;
         g_copy_root_ino = ok ? root.ino : UINT64_MAX;
+        if (g_copy_notes) g_copy_notes->enter(made, (int)dfd, dst);
         r = copy_dir_fd((int)sfd, (int)dfd, 0);
+        if (g_copy_notes) g_copy_notes->leave(made, sst, AT_FDCWD, src, AT_FDCWD, dst);
         if (r >= 0 && made) copy_meta_fd((int)sfd, (int)dfd, sst);
         (void)os_close((int)dfd);
     } else {

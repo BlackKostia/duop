@@ -186,6 +186,8 @@ C_SRCS := \
 	src/fs/trash_info.c \
 	src/fs/trash_dirs.c \
 	src/fs/trash_undo.c \
+	src/fs/undo_log.c \
+	src/fs/undo_run.c \
 	src/fs/nav_state.c \
 	src/fs/nav_persist.c \
 	src/fs/git_trust.c \
@@ -342,6 +344,7 @@ C_SRCS := \
 	src/app/app_task.c \
 	src/app/app_task_queue.c \
 	src/app/app_trash.c \
+	src/app/app_undo.c \
 	src/app/app_menu.c \
 	src/app/app_open.c \
 	src/app/app_vfs.c \
@@ -594,6 +597,7 @@ test-serial: $(TARGET)
 	python3 tests/test_c_du_walk.py
 	python3 tests/test_c_du_populate.py
 	python3 tests/test_c_trash.py
+	python3 tests/test_undo_ui.py
 	python3 tests/test_c_nav_state.py
 	python3 tests/test_c_git_trust.py
 	python3 tests/test_c_dir_watch.py

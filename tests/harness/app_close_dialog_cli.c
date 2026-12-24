@@ -134,6 +134,7 @@ intptr_t fake_fs_rename_noreplace(const char *o, const char *n)
 
 void fake_undo_push(int kind, const char *o, const char *c, const char *i)
 {
+    if (kind >= UNDO_MKDIR) return;                                    /* not part of the frozen assembly: tests/test_undo_ui.py */
     sc_put("call undo_push k="); sc_num(kind); sc_put(" o=|"); sc_put(o);
     sc_put("| c=|"); sc_put(c); sc_put("| i="); sc_num(i != nullptr); sc_nl();
 }

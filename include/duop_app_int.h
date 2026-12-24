@@ -81,6 +81,11 @@ void App_remote_edit_kept(App *app, const struct TaskJob *job, const char *why);
 
 /* app_root.c: an operation without permission, done again as root */
 intptr_t App_root_step(App *app, uint32_t op, intptr_t err, const char *src, const void *dst, const char *focus);    /* one step (duop_root.h) that ended with err: 0 when that is said and asked about, else err */
+void App_undo_group(App *app);                                                /* app_undo.c: the job on top of the undo stack is taken back by the worker */
+void App_undo_record(const struct TaskJob *job);                                     /* before a job starts: a local copy or move is recorded */
+void App_undo_recording(bool started);
+void App_undo_recorded(void);                                                 /* a job was reaped: its record goes on the undo stack */
+void App_undo_done(App *app, int64_t result);
 void App_root_keep(const struct TaskJob *job);               /* the job that has started, for the case that it has no permission */
 bool App_root_done(App *app, int64_t result);                /* the end of a job: true when it was one of root and is reported */
 bool App_root_asking(void);                                  /* nothing else starts */

@@ -10,6 +10,7 @@
 #include "duop_task.h"
 #include "duop_pal.h"
 #include "duop_string.h"
+#include "duop_undo.h"
 
 int64_t g_task_start_ms;
 intptr_t (*g_task_run_hook)(const TaskJob *job, TaskShared *shm);
@@ -126,7 +127,7 @@ intptr_t task_run_items(const TaskJob *job, TaskShared *shm)
     if (job->op > TASK_OP_DELETE && job->op != TASK_OP_TRASH) {      /* archive unpack / test / pack / open */
         intptr_t (*run)(const TaskJob *, TaskShared *) = job->op < TASK_OP_SFTP ? g_task_run_hook : g_task_remote_hook;
         intptr_t ar = run ? run(job, shm) : -ENOSYS;
-        if (job->op != TASK_OP_ARCOPEN && job->op < TASK_OP_SFTP) (void)ops_log_item(job->op, ar, shm->done_bytes, job->src_dir, job->dst);   /* best effort; those with a server write a line for every item */
+        if (job->op != TASK_OP_ARCOPEN && job->op != TASK_OP_UNDO && job->op < TASK_OP_SFTP) (void)ops_log_item(job->op, ar, shm->done_bytes, job->src_dir, job->dst);   /* best effort; those with a server write a line for every item */
         task_worker_exit(shm, ar);
     }
     task_worker_exit(shm, task_run_items(job, shm));

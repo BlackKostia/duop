@@ -14,6 +14,7 @@
 #include "duop_task.h"
 #include "duop_tui.h"
 #include "duop_ui.h"
+#include "duop_undo.h"
 #include "i18n_slots.h"
 
 #define TASK_DLG_DELAY_MS 300
@@ -136,7 +137,9 @@ void App_task_launch(App *app, const TaskJob *job)
     }
     if (!App_remote_ready(app, job)) return;
     g_copy_verify = g_cfg_verify_copy ? fs_verify_same : nullptr;    /* verify_copy: the worker forked below inherits it */
+    App_undo_record(job);
     intptr_t rc = fs_task_start(job);
+    App_undo_recording(rc >= 0);
     if (rc < 0) {
         if (rc == -EBUSY) App_set_status(app, i18n_get()->s[LS_err_busy], MSG_ERR);   /* another task, not the file */
         else task_status_errno(app, rc);
@@ -202,6 +205,13 @@ static void task_finalize(App *app, int64_t result)
         Object_free((Object *)ad);
     }
     uint32_t op = app_snap(app)->op;
+    App_undo_recorded();
+    if (op == TASK_OP_UNDO) {                                      /* app_undo.c: what could not be undone yet stays on the stack */
+        App_reload_panes(app, nullptr);
+        App_undo_done(app, result);
+        app->need_redraw = 1;
+        return;
+    }
     if (op == TASK_OP_ARCOPEN) {                                   /* the pane shows the folder already: enter the unpacked archive, no reload */
         App_arc_open_done(app, result);
         app->need_redraw = 1;
