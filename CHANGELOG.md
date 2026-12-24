@@ -1,8 +1,8 @@
 # Changelog
 
-All notable changes of Duop, newest first. Versions follow [SemVer](https://semver.org); every version is a Git tag. The published releases are `v2.7.0`, `v2.11.0` and `v3.0.0`: the versions between them were steps of development.
+All notable changes of Duop, newest first. Versions follow [SemVer](https://semver.org); every version is a Git tag. The published releases are `v2.7.0`, `v2.11.0`, `v3.0.0` and `v3.1.0`: the versions between them were steps of development.
 
-## 3.1.0 - not released yet
+## 3.1.0 - 2026-12-24
 
 ### Keys
 - `bind` in `duoprc` reaches every command, not 19 of them: panes, tabs, archives, the Drop Stack. `none` switches a key off, two keys can be swapped, and named keys (`Shift+F6`, `Alt+Left`, `Ctrl+\`) are understood.
