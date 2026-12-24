@@ -9,7 +9,7 @@ if [[ $EUID == 0 ]]; then                       # makepkg does not run as root
     su builder -c "PUBLISHED=${PUBLISHED:-0} bash $0"
     pacman -U --noconfirm /home/builder/work/pkg/duop-[0-9]*.pkg.tar.zst
     duop --version
-    pacman -Qkk duop
+    pacman -Qk duop                             # not -Qkk: the image leaves /usr/share/doc out (NoExtract)
     exit
 fi
 rm -rf ~/work
