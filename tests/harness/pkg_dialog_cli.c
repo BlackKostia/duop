@@ -106,7 +106,8 @@ int pkg_action_find(char **envp, const char *name, PkgAction *out)
 }
 
 int pkg_registry_upgrade(char **envp) { (void)envp; sc_put("call pkg_registry_upgrade\n"); return g_upgrade_rc; }
-int pkg_registry_update(char **envp) { (void)envp; sc_put("call pkg_registry_update\n"); return g_update_rc; }
+const char *pkg_registry_error(int r) { (void)r; return i18n_get()->s[LS_pkg_err]; }
+int pkg_registry_update(char **envp, bool any) { (void)envp; (void)any; sc_put("call pkg_registry_update\n"); return g_update_rc; }
 
 int pkg_remove(char **envp, const char *name)
 {

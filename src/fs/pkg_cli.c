@@ -47,6 +47,17 @@ static int pkc_do_install(char **envp, const char *what, const char *sha)
     return pkg_install_archive(envp, reg.url, reg.sha256);
 }
 
+/* the reason of a refusal goes to stderr: what the answer on stdout means does not change */
+static int pkc_do_update(char **envp, bool allow_unsigned)
+{
+    int r = pkg_registry_update(envp, allow_unsigned);
+    if (!r) return 0;
+    const char *why = pkg_registry_error(r);
+    (void)sys_write_all(2, why, str_len(why));
+    (void)sys_write_all(2, "\n", 1);
+    return r;
+}
+
 /* argv[4] / argv[5]: the pinned hash after "--sha256" (anything else: none) */
 static const char *pkc_sha_arg(int argc, char **argv)
 {
@@ -58,7 +69,7 @@ int pkg_cli_dispatch(int argc, char **argv, char **envp)
     const char *cmd = argc >= 3 ? argv[2] : "";
     int r;
     if (!str_cmp(cmd, "list")) return pkc_do_list(envp);
-    if (!str_cmp(cmd, "update")) r = pkg_registry_update(envp);
+    if (!str_cmp(cmd, "update")) r = pkc_do_update(envp, argc >= 4 && !str_cmp(argv[3], "--allow-unsigned-registry"));
     else if (!str_cmp(cmd, "upgrade")) r = pkg_registry_upgrade(envp);
     else if (!str_cmp(cmd, "search")) return pkc_do_search(envp, argc >= 4 ? argv[3] : nullptr);
     else if (argc < 4) goto usage;
@@ -72,7 +83,7 @@ int pkg_cli_dispatch(int argc, char **argv, char **envp)
     pkc_puts(r ? "Error\n" : "OK\n");
     return r ? 1 : 0;
 usage:
-    pkc_puts("Usage: duop pkg <list|update|search [q]|upgrade|install <path|url|name> [--sha256 <hex>]|remove <name>|verify <name>|"
+    pkc_puts("Usage: duop pkg <list|update [--allow-unsigned-registry]|search [q]|upgrade|install <path|url|name> [--sha256 <hex>]|remove <name>|verify <name>|"
              "vfs-list <uri>>\n");
     return 1;
 }

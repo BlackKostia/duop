@@ -4,7 +4,7 @@ upgrade and pkg_semver_cmp.
 
 PR1 differential (x86_64): registries copied from a local file (tabs, CRLF, comments, empty lines, missing fields, fields beyond
     their caps, nameless lines, 70 entries, a file above 64 KiB) or fetched (http / https; a failing download; no
-    DUOP_PKG_REGISTRY); listing with max 0 / 1 / 64 / 80 (slots after the last entry untouched); finding present, absent,
+    DUOP_PKG_REGISTRY), unsigned ones allowed: the signature is new (tests/test_c_pkg_regsync.py); listing with max 0 / 1 / 64 / 80 (slots after the last entry untouched); finding present, absent,
     nameless and beyond-the-64th names; upgrades of older / equal / newer / unknown packages and a failing install; version
     comparisons ("v" prefixes, missing parts, non-digits, 32-bit wrap-around)
 PR2 qemu-aarch64: the C module gives the x86_64 results; PR3 mutation check
@@ -17,13 +17,14 @@ import c_harness as H
 
 ROOT = H.ROOT
 SRC = "src/fs/pkg_registry.c"
+SYNC = "src/fs/pkg_regsync.c"
 REF = "tests/harness/pkg_registry_reference.s"
 CORE = ["src/core/string.c", "src/core/string_path.c", "src/core/utf8.c", "src/core/memory.c", "src/core/syscall.c", "src/core/try_rt.c",
-        "src/core/mem_prims.c", "src/core/config.c", "src/fs/file_ops_delete.c", "src/fs/file_ops.c", "src/fs/file_ops_copy.c", "src/fs/copy_meta.c", "src/fs/copy_links.c",
+        "src/core/mem_prims.c", "src/core/config.c", "src/core/tmpfile.c", "src/core/ed25519.c", "src/core/hash_sha512.c", "src/fs/file_ops_delete.c", "src/fs/file_ops.c", "src/fs/file_ops_copy.c", "src/fs/copy_meta.c", "src/fs/copy_links.c",
         "src/fs/file_ops_read.c", "src/fs/file_ops_overwrite.c", "src/fs/task.c", "src/fs/task_conflict.c", "build/i18n_en.c"]
 
 
-def build(arch: str, t: Path, src: str = SRC) -> Path:
+def build(arch: str, t: Path, src: str = SRC, sync: str = SYNC) -> Path:
     t.mkdir(parents=True, exist_ok=True)
     path = src if Path(src).is_absolute() else str(ROOT / src)
     extra: list[Path] = []
@@ -37,7 +38,7 @@ def build(arch: str, t: Path, src: str = SRC) -> Path:
     stub.write_text('#include "duop_task.h"\n#include "duop_tui.h"\nconst LangStrings *i18n_get(void) { return &lang_en_table; }\n'
                     'int g_task_parent_pid; TaskShared *g_task_shm;\n')
     return H.build(arch, t, ["tests/harness/pkg_registry_cli.c", str(stub), *CORE], extra,
-                   cflags=["-I", str(ROOT / "tests/harness"), "-I", str(ROOT / "build"), f'-DPKR_SRC="{path}"'])
+                   cflags=["-I", str(ROOT / "tests/harness"), "-I", str(ROOT / "build"), f'-DPKR_SRC="{path}"', f'-DPKS_SRC="{ROOT / sync}"'])
 
 
 def line(*fields: str) -> str:
@@ -63,7 +64,9 @@ def tree(root: Path, n_extra: int, big: bool = False) -> Path:
     root.mkdir(parents=True)
     text = registry_text(n_extra)
     if big:
-        text += "# " + "z" * 70000 + "\n" + line("late", "1.0.0")
+        last = "\nlate\t1.0.0"                                # its version ends with the last byte that is read
+        text += "#" + "z" * (65536 - len(text.encode()) - 1 - len(last)) + last + "9" * 3000 + "\n"
+        (root / "registry.tsv").write_bytes(text.encode())          # already there: an update refuses one above 64 KiB (test_c_pkg_regsync.py)
     (root / "local.tsv").write_text(text)
     (root / "remote.tsv").write_text(registry_text(2))
     (root / "installed.txt").write_text("alpha 1.2.2\nbeta 1.9.0\ngamma 0.10.0\nzeta 9.99.99\nunknown 1.0\npkg001 0.9\nepsilon 1.0.0\n")
@@ -84,7 +87,7 @@ def script() -> str:
 
 SCENARIOS = {  # tag: (DUOP_PKG_REGISTRY or None, extra entries, big file)
     "local": ("{root}/local.tsv", 70, False),
-    "big": ("{root}/local.tsv", 0, True),
+    "big": (None, 0, True),
     "https": ("https://good/registry.tsv", 0, False),
     "http": ("http://good.example/r.tsv", 0, False),
     "fetch_fails": ("https://broken/r.tsv", 0, False),
@@ -131,7 +134,6 @@ MUTANTS = [
     ("upgrade window", "#define PKR_UPGRADE_MAX 32", "#define PKR_UPGRADE_MAX 3"),
     ("upgrade equal", "if (pkg_semver_cmp(inst[i].version, reg.version) >= 0) continue;", "if (pkg_semver_cmp(inst[i].version, reg.version) > 0) continue;"),
     ("install failure ignored", "if (pkg_install_archive(envp, reg.url, reg.sha256) != 0) r = -1;", "(void)pkg_install_archive(envp, reg.url, reg.sha256);"),
-    ("https only", 'if (str_starts_with(src, "http://") || str_starts_with(src, "https://"))', 'if (str_starts_with(src, "https://"))'),
     ("v prefix", "if (*p == 'v' || *p == 'V') p++;", "if (*p == 'v') p++;"),
     ("dot kept", "    if (*p == '.') p++;\n", ""),
     ("parts", "for (int i = 0; i < 3; i++) {", "for (int i = 0; i < 2; i++) {"),

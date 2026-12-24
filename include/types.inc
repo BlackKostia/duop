@@ -326,5 +326,11 @@ LangStrings.pw_prompt:          .space 8
 LangStrings.pw_wrong:           .space 8
 LangStrings.pw_skip:            .space 8
 LangStrings.cli_arc_password:   .space 8
+LangStrings.reg_unsigned:       .space 8
+LangStrings.reg_bad_sig:        .space 8
+LangStrings.reg_no_key:         .space 8
+LangStrings.reg_no_serial:      .space 8
+LangStrings.reg_old:            .space 8
+LangStrings.reg_big:            .space 8
 LangStrings._size:
 .section .text

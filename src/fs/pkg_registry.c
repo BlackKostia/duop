@@ -1,11 +1,9 @@
-/* src/fs/pkg_registry.c - the package registry: fetching it, listing and finding entries, upgrading installed packages and
+/* src/fs/pkg_registry.c - the package registry: listing and finding entries, upgrading installed packages and
  * comparing versions (freestanding C23; replaces pkg_registry.s, kept as tests/harness/pkg_registry_reference.s).
  *
  * <root>/registry.tsv has one package per line: name, version, kind, sha256, url, description, tab-separated ('\r' ignored,
- * empty lines and '#' comments skipped). DUOP_PKG_REGISTRY names its source: an http(s) URL (downloaded) or a local file
- * (copied, at most 64 KiB). */
+ * empty lines and '#' comments skipped); pkg_regsync.c brings it there. */
 #include "duop_pkg.h"
-#include "duop_config.h"
 #include "duop_string.h"
 
 #define PKR_FILE_CAP 65536
@@ -37,24 +35,6 @@ static void pkr_parse_line(const char *line, const char *end, PkgRegEntry *e)
 
 /* a heap block: path buffer + the registry text */
 typedef struct PkrBuf { char root[PATH_MAX], reg[PATH_MAX], text[PKR_FILE_CAP]; } PkrBuf;
-
-int pkg_registry_update(char **envp)
-{
-    const char *src = cfg_getenv(envp, "DUOP_PKG_REGISTRY=");
-    if (!src) return -1;
-    PkrBuf *b = mem_alloc(sizeof *b);
-    if (!b) return -1;
-    pkg_get_root(envp, b->root, PATH_MAX);
-    pkg_mkdir_p(b->root);
-    (void)path_join(b->reg, b->root, pkr_reg_file, PATH_MAX);
-    int r;
-    size_t got;
-    if (str_starts_with(src, "http://") || str_starts_with(src, "https://")) r = pkg_fetch_url(envp, src, b->reg);
-    else if (fs_read_file_head(src, b->text, PKR_FILE_CAP, &got) < 0) r = -1;
-    else r = pkg_write_file(b->reg, b->text, got);
-    mem_free(b);
-    return r;
-}
 
 int pkg_registry_list(char **envp, PkgRegEntry *out, int max)
 {

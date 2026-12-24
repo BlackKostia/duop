@@ -208,7 +208,7 @@ static int pkd_do_upg(PkgDialog *d)
 {
     App *app = (App *)(uintptr_t)d->base.app;
     char **envp = (char **)(uintptr_t)app->envp;
-    return d->tab == 0 ? pkg_registry_upgrade(envp) : pkg_registry_update(envp);
+    return d->tab == 0 ? pkg_registry_upgrade(envp) : pkg_registry_update(envp, false);
 }
 
 static void pkd_open_install_prompt(PkgDialog *d)
@@ -249,11 +249,12 @@ static int pkd_key_action(PkgDialog *d, uint32_t key)
         return 1;
     }
     if (key == 'u') {
-        if (pkd_do_upg(d) == 0) {
+        int r = pkd_do_upg(d);
+        if (r == 0) {
             pkd_refresh(d);
             App_set_status(app, ls->s[LS_pkg_verified], MSG_OK);
         } else {
-            App_set_status(app, ls->s[LS_pkg_err], MSG_ERR);
+            App_set_status(app, d->tab ? pkg_registry_error(r) : ls->s[LS_pkg_err], MSG_ERR);
         }
         app->need_redraw = 1;
         return 1;

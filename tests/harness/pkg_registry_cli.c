@@ -1,8 +1,8 @@
 /* Freestanding harness: the frozen asm package registry (pkg_registry_reference.s, x86_64, ref_ prefix) or src/fs/pkg_registry.c
  * (compiled into this unit, path in PKR_SRC). Stand-ins for the package manager around it: pkg_get_root (PKG_ROOT), pkg_mkdir_p,
- * pkg_write_file, pkg_fetch_url ("...good..." URLs deliver <root>/remote.tsv), pkg_list (<root>/installed.txt: "name version"
+ * pkg_write_file, pkg_fetch_url ("...good..." URLs deliver <root>/remote.tsv, or remote.tsv.sig for a ".sig"), pkg_list (<root>/installed.txt: "name version"
  * lines) and pkg_install_archive (prints its call; fails for "...fail..." URLs). argv[1] = ref | c. Script on stdin:
- *   U   pkg_registry_update, then the registry file     L <max>   pkg_registry_list     F <name>   pkg_registry_find
+ *   U   pkg_registry_update that takes an unsigned registry ("U s": only a signed one), then the registry file     L <max>   pkg_registry_list     F <name>   pkg_registry_find
  *   G   pkg_registry_upgrade                            S <a> <b> pkg_semver_cmp */
 #include "script_cli.h"
 #include "duop_pkg.h"
@@ -32,7 +32,9 @@ int pkg_fetch_url(char **envp, const char *url, const char *dest)
     bool good = false;
     for (const char *p = url; *p; p++) if (str_starts_with(p, "good")) good = true;
     if (!good) return -1;
-    (void)path_join(g_tmp, g_root, "remote.tsv", PATH_MAX);
+    size_t un = str_len(url);
+    bool sig = un > 4 && !str_cmp(url + un - 4, ".sig");
+    (void)path_join(g_tmp, g_root, sig ? "remote.tsv.sig" : "remote.tsv", PATH_MAX);
     size_t got;
     if (fs_read_file_head(g_tmp, g_text, sizeof g_text, &got) < 0) return -1;
     return pkg_write_file(dest, g_text, got);
@@ -70,12 +72,18 @@ int pkg_install_archive(char **envp, const char *url, const char *sha)
 }
 
 #include PKR_SRC
+#ifndef PKS_SRC
+#define PKS_SRC "../../src/fs/pkg_regsync.c"
+#endif
+#include PKS_SRC
 
 #ifdef __x86_64__
 extern int ref_pkg_registry_update(char **), ref_pkg_registry_list(char **, PkgRegEntry *, int);
 extern int ref_pkg_registry_find(char **, const char *, PkgRegEntry *), ref_pkg_registry_upgrade(char **), ref_pkg_semver_cmp(const char *, const char *);
+#define REF_UPDATE(e) ref_pkg_registry_update(e)
 #define CALL(f, ...) (g_ref ? ref_##f(__VA_ARGS__) : f(__VA_ARGS__))
 #else
+#define REF_UPDATE(e) (-99)
 #define CALL(f, ...) f(__VA_ARGS__)
 #endif
 
@@ -116,7 +124,7 @@ int duop_main(int argc, char **argv, char **envp, const uintptr_t *auxv)
         if (!n) continue;
         switch (f[0][0]) {
         case 'U': {
-            int r = CALL(pkg_registry_update, envp);
+            int r = g_ref ? REF_UPDATE(envp) : pkg_registry_update(envp, n < 2);
             sc_put("U r="); sc_num(r);
             (void)path_join(g_tmp, g_root, "registry.tsv", PATH_MAX);
             size_t got = 0;

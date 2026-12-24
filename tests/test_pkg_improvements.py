@@ -53,7 +53,7 @@ def test_p2_semver_upgrade():
         with open(reg, "w", encoding="utf-8") as f:
             f.write(f"svpkg\t1.0.0\ttool\t{sha_10}\t{a_10}\tOlder\n")
         env["DUOP_PKG_REGISTRY"] = reg
-        subprocess.run([BINARY, "pkg", "update"], env=env, check=True)
+        subprocess.run([BINARY, "pkg", "update", "--allow-unsigned-registry"], env=env, check=True)
         subprocess.run([BINARY, "pkg", "upgrade"], env=env, check=True)
         out = subprocess.run([BINARY, "pkg", "list"], env=env, check=True, capture_output=True, text=True).stdout
         assert "1.2.0" in out, f"Unexpected downgrade: {out}"
@@ -61,7 +61,7 @@ def test_p2_semver_upgrade():
         # Registry has NEWER 1.10.0 (> 1.2.0) -> MUST upgrade
         with open(reg, "w", encoding="utf-8") as f:
             f.write(f"svpkg\t1.10.0\ttool\t{sha_110}\t{a_110}\tNewer\n")
-        subprocess.run([BINARY, "pkg", "update"], env=env, check=True)
+        subprocess.run([BINARY, "pkg", "update", "--allow-unsigned-registry"], env=env, check=True)
         subprocess.run([BINARY, "pkg", "upgrade"], env=env, check=True)
         out = subprocess.run([BINARY, "pkg", "list"], env=env, check=True, capture_output=True, text=True).stdout
         assert "1.10.0" in out, f"Expected SemVer upgrade to 1.10.0, got: {out}"

@@ -20,7 +20,7 @@ pkc_ok:     .asciz "OK\n"
 pkc_err:    .asciz "Error\n"
 pkc_sp:     .asciz "  "
 pkc_nl:     .asciz "\n"
-pkc_usage:  .asciz "Usage: duop pkg <list|update|search [q]|upgrade|install <path|url|name> [--sha256 <hex>]|remove <name>|verify <name>|vfs-list <uri>>\n"
+pkc_usage:  .asciz "Usage: duop pkg <list|update [--allow-unsigned-registry]|search [q]|upgrade|install <path|url|name> [--sha256 <hex>]|remove <name>|verify <name>|vfs-list <uri>>\n"
 
 .section .text
 .global pkg_cli_dispatch

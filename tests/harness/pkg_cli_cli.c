@@ -63,7 +63,15 @@ int pkg_install_archive(char **envp, const char *what, const char *sha)
 
 int pkg_remove(char **envp, const char *name) { (void)envp; out("  remove "); arg(name); out("\n"); return has(name, "fail") ? -1 : 0; }
 int pkg_verify(char **envp, const char *name) { (void)envp; out("  verify "); arg(name); out("\n"); return has(name, "fail") ? -1 : 0; }
-int pkg_registry_update(char **envp) { (void)envp; out("  registry_update\n"); return has(g_argv[g_argc - 1], "fail") ? -1 : 0; }
+static bool g_ref;
+const char *pkg_registry_error(int r) { return r ? "why" : ""; }
+int pkg_registry_update(char **envp, bool any)
+{
+    (void)envp;
+    if (!g_ref && g_argc >= 4 && any != !str_cmp(g_argv[3], "--allow-unsigned-registry")) out("  WRONG FLAG");      /* the reference knows no flag */
+    out("  registry_update\n");
+    return has(g_argv[g_argc - 1], "fail") ? -1 : 0;
+}
 int pkg_registry_upgrade(char **envp) { (void)envp; out("  registry_upgrade\n"); return has(g_argv[g_argc - 1], "fail") ? -1 : 0; }
 int pkg_vfs_list_stdout(char **envp, const char *uri) { (void)envp; out("  vfs_list "); arg(uri); out("\n"); return has(uri, "fail") ? -1 : 0; }
 

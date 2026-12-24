@@ -436,6 +436,12 @@ en_pw_prompt: .asciz "Password:"
 en_pw_wrong: .asciz "The password does not fit"
 en_pw_skip: .asciz "Leave it empty to skip the encrypted files"
 en_cli_arc_password: .asciz "Password for "
+en_reg_unsigned: .asciz "The registry has no signature (.sig); the old one stays"
+en_reg_bad_sig: .asciz "The signature of the registry is wrong; the old one stays"
+en_reg_no_key: .asciz "No key to check the registry with: set DUOP_PKG_REGISTRY_KEY"
+en_reg_no_serial: .asciz "The signed registry has no '# serial: N' line"
+en_reg_old: .asciz "This registry is older than the last one; the newer one stays"
+en_reg_big: .asciz "The registry is larger than 64 KiB"
 
 .align 8
 .global lang_en_table
@@ -508,6 +514,8 @@ lang_en_table:
     .quad en_lk_gone, en_lk_hint, en_lk_not_here, en_err_in_use
     .quad en_err_locked, en_err_key, en_pw_title, en_pw_prompt
     .quad en_pw_wrong, en_pw_skip, en_cli_arc_password
+    .quad en_reg_unsigned, en_reg_bad_sig, en_reg_no_key
+    .quad en_reg_no_serial, en_reg_old, en_reg_big
 .if (. - lang_en_table) != LangStrings._size
     .error "lang_en_table size does not match LangStrings._size"
 .endif

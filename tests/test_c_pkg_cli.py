@@ -51,6 +51,9 @@ search zzz
 search pk6
 update
 update fail
+update --allow-unsigned-registry
+update --allow-unsigned
+update --allow-unsigned-registry fail
 upgrade
 upgrade fail
 install

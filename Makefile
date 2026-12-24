@@ -57,6 +57,8 @@ C_SRCS := \
 	src/core/hash_xxh.c \
 	src/core/hash_crc64.c \
 	src/core/crypto_sha1.c \
+	src/core/hash_sha512.c \
+	src/core/ed25519.c \
 	src/core/aes.c \
 	src/core/secret.c \
 	src/fs/arc_crypt.c \
@@ -211,6 +213,7 @@ C_SRCS := \
 	src/fs/task_conflict.c \
 	src/fs/pkg_verify.c \
 	src/fs/pkg_registry.c \
+	src/fs/pkg_regsync.c \
 	src/fs/archive_vfs.c \
 	src/fs/pkg_archive.c \
 	src/fs/pkg_unpack.c \
@@ -458,6 +461,7 @@ test-serial: $(TARGET)
 	python3 tests/test_c_utf8.py
 	python3 tests/test_c_hash.py
 	python3 tests/test_c_crypto.py
+	python3 tests/test_c_ed25519.py
 	python3 tests/test_c_crc_simd.py
 	python3 tests/test_c_inflate_points.py
 	python3 tests/test_c_codec_points.py
@@ -557,6 +561,7 @@ test-serial: $(TARGET)
 	python3 tests/test_c_task_conflict.py
 	python3 tests/test_c_pkg_verify.py
 	python3 tests/test_c_pkg_registry.py
+	python3 tests/test_c_pkg_regsync.py
 	python3 tests/test_c_pkg_archive.py
 	python3 tests/test_c_pkg_unpack.py
 	python3 tests/test_c_pkg_manager.py

@@ -287,7 +287,7 @@ def test_registry_and_vfs():
             f.write(f"regtool\t1.0.0\ttool\t{sha1}\t{arc1}\tReg tool v1\n")
 
         env = dict(os.environ, DUOP_PKG_DIR=pkg_dir, DUOP_PKG_REGISTRY=reg_path)
-        subprocess.run([BINARY, "pkg", "update"], env=env, check=True, capture_output=True)
+        subprocess.run([BINARY, "pkg", "update", "--allow-unsigned-registry"], env=env, check=True, capture_output=True)
         srch = subprocess.run([BINARY, "pkg", "search", "reg"], env=env, check=True, capture_output=True, text=True)
         assert "regtool" in srch.stdout and "1.0.0" in srch.stdout
 
@@ -297,7 +297,7 @@ def test_registry_and_vfs():
 
         with open(reg_path, "w", encoding="utf-8") as f:
             f.write(f"regtool\t1.1.0\ttool\t{sha2}\t{arc2}\tReg tool v2\n")
-        subprocess.run([BINARY, "pkg", "update"], env=env, check=True, capture_output=True)
+        subprocess.run([BINARY, "pkg", "update", "--allow-unsigned-registry"], env=env, check=True, capture_output=True)
         subprocess.run([BINARY, "pkg", "upgrade"], env=env, check=True, capture_output=True)
         lst2 = subprocess.run([BINARY, "pkg", "list"], env=env, check=True, capture_output=True, text=True)
         assert "1.1.0" in lst2.stdout

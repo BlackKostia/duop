@@ -402,6 +402,12 @@ i18n_keys:
     LK pw_wrong, LangStrings.pw_wrong
     LK pw_skip, LangStrings.pw_skip
     LK cli_arc_password, LangStrings.cli_arc_password
+    LK reg_unsigned, LangStrings.reg_unsigned
+    LK reg_bad_sig, LangStrings.reg_bad_sig
+    LK reg_no_key, LangStrings.reg_no_key
+    LK reg_no_serial, LangStrings.reg_no_serial
+    LK reg_old, LangStrings.reg_old
+    LK reg_big, LangStrings.reg_big
     .short 0xFFFF
 .if lk_slots * 8 != LangStrings._size
     .error "i18n_keys: every LangStrings slot needs exactly one key"

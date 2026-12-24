@@ -20,7 +20,11 @@ int pkg_verify(char **envp, const char *name);                 /* every recorded
 /* ---- the registry (pkg_registry.c): <root>/registry.tsv, one tab-separated package per line ---- */
 typedef struct PkgRegEntry { char name[64], version[32], kind[16], sha256[80], url[192], desc[128]; } PkgRegEntry;
 _Static_assert(sizeof(PkgRegEntry) == 512, "PKGR_SIZE of the assembler");
-int pkg_registry_update(char **envp);                          /* DUOP_PKG_REGISTRY (URL or file) -> registry.tsv: 0 / -1 */
+/* DUOP_PKG_REGISTRY (URL or file) -> registry.tsv, its signature and serial checked first (pkg_regsync.c): 0, -1 or PKG_REG_*; on any error the old
+ * registry stays. allow_unsigned: taken without a look at the signature */
+int pkg_registry_update(char **envp, bool allow_unsigned);
+enum { PKG_REG_UNSIGNED = -2, PKG_REG_BAD_SIG = -3, PKG_REG_NO_KEY = -4, PKG_REG_NO_SERIAL = -5, PKG_REG_OLD = -6, PKG_REG_BIG = -7 };
+const char *pkg_registry_error(int r);                         /* what a result of pkg_registry_update means, for the user */
 int pkg_registry_list(char **envp, PkgRegEntry *out, int max); /* entries read */
 int pkg_registry_find(char **envp, const char *name, PkgRegEntry *out);   /* 0 / -1 (among the first 64) */
 int pkg_registry_upgrade(char **envp);                         /* installed packages with a newer version reinstalled: 0 / -1 */
