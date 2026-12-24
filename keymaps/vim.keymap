@@ -1,0 +1,27 @@
+# Letters for those who live in vim. In duoprc: keymap = vim
+# j, k, g, G, / and q already work without it. A `bind` of duoprc wins over a line here.
+bind h           parent
+bind l           enter
+bind Ctrl+D      page_down
+bind Ctrl+U      page_up
+bind Ctrl+F      page_down
+bind Ctrl+B      page_up
+bind H           back
+bind L           forward
+bind v           select
+bind V           select_all
+bind y           copy
+bind m           move
+bind d           delete
+bind r           rename
+bind u           undo
+bind i           view
+bind e           edit
+bind a           newfile
+bind A           mkdir
+bind p           preview
+bind f           finder
+bind ?           search
+bind '           bookmarks
+bind t           tab_new
+bind :           palette

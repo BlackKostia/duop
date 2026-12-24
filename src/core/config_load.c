@@ -1,6 +1,7 @@
 /* src/core/config_load.c - locate, read and apply ~/.config/duop/duoprc; typed lookups (freestanding C23;
  * replaces config_load.s). Lookup order: $DUOP_CONFIG, $XDG_CONFIG_HOME/duop/duoprc, $HOME/.config/duop/duoprc. */
 #include "duop_config.h"
+#include "duop_keymap.h"
 #include "duop_pal.h"
 #include "duop_string.h"
 #include "duop_sys.h"
@@ -22,6 +23,7 @@ static void parse_buf(char *buf)
         bool had_nl = *end == '\n';
         *end = 0;
         if (end > buf && end[-1] == '\r') end[-1] = 0;
+        g_cfg_line++;
         parse_config_line(buf);
         if (!had_nl) return;
         buf = end + 1;
@@ -49,6 +51,7 @@ static void load_file(const char *path)
                     while (total && buf[total - 1] != '\n') total--;   /* a cut file ends at its last complete line */
                 buf[total] = 0;
                 parse_buf(buf);
+                g_cfg_line = 0;                             /* what comes next is not about a line of it */
             }
             mem_free(buf);
         }
@@ -60,6 +63,8 @@ void config_load(char **envp)
 {
     char path[PATH_MAX];
     __builtin_memset(&g_config, 0, sizeof g_config);
+    cfg_diag_reset();
+    keymap_reset();
     g_config.theme = g_config.lang = g_config.hidden = g_config.sort = -1;
 
     const char *v = cfg_getenv(envp, "DUOP_CONFIG=");

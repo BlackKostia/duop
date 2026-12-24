@@ -23,7 +23,7 @@ def test_differential() -> None:
             refs.append(o)
         H.rename_defined_globals(refs, "ref_")
         objs = [str(o) for o in refs]
-        for m in MODULES + ["string", "string_path"]:
+        for m in MODULES + ["config_diag", "keymap", "string", "string_path"]:
             o = t / f"{m}.o"
             subprocess.run(["gcc", *HOST_CFLAGS, "-c", str(ROOT / f"src/core/{m}.c"), "-o", str(o)], check=True)
             objs.append(str(o))

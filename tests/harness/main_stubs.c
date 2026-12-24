@@ -2,7 +2,9 @@
 #include "duop_abi.h"
 #include "duop_app_int.h"
 #include "duop_classes.h"
+#include "duop_cli.h"
 #include "duop_fs.h"
+#include "duop_keymap.h"
 #include "duop_oop.h"
 #include "duop_pkg.h"
 #include "duop_string.h"
@@ -164,3 +166,14 @@ void Object_free(Object *obj)
 }
 
 int cli_arc_main(int argc, char **argv, char **envp) { (void)argc; (void)argv; (void)envp; return 0; }   /* the archive commands: no asm counterpart */
+
+/* app_start.c: the keymap and what is wrong in duoprc (DUOP_TEST_DIAG problems, DUOP_TEST_BIG: the file was over-long) */
+int32_t g_cfg_warn;
+static const CfgDiag g_test_diag = {7, CFG_E_WORD, false, "w"};
+void keymap_load(char **envp) { (void)envp; g_cfg_warn = env_int("DUOP_TEST_BIG="); }
+int cfg_diag_count(void) { return env_int("DUOP_TEST_DIAG="); }
+const CfgDiag *cfg_diag_get(int i) { return i == 0 ? &g_test_diag : nullptr; }
+void cli_config_text(char *out, size_t cap, const CfgDiag *d) { (void)str_copy(out, d == &g_test_diag ? "DIAG" : "?", cap); }
+int cli_config_check(char **envp) { (void)envp; return 0; }
+const LangStrings *i18n_get(void) { g_lang_en.s[LS_cfg_see_check] = "+SEE"; return &g_lang_en; }
+void App_set_status(App *app, const char *msg, int kind) { (void)app; out_str("status "); out_num(kind); out_str(" "); out_str(msg); out_str("\n"); }

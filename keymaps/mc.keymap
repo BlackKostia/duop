@@ -1,0 +1,13 @@
+# Keys of Midnight Commander, where they differ from the keys of Duop. In duoprc: keymap = mc
+# The same lines as in duoprc: bind <key> <action>. A `bind` of duoprc wins over a line here.
+bind F2          usermenu
+bind Shift+F6    rename
+bind Shift+F4    newfile
+bind F9          palette
+bind Ctrl+\      bookmarks
+bind Ctrl+S      filter
+bind Alt+?       search
+bind Alt+.       hidden
+bind Alt+C       goto
+bind Alt+Y       back
+bind Alt+U       forward

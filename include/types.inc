@@ -335,5 +335,15 @@ LangStrings.reg_big:            .space 8
 LangStrings.vfs_err:            .space 8
 LangStrings.start_nomem:        .space 8
 LangStrings.start_term:         .space 8
+LangStrings.cfg_e_word:         .space 8
+LangStrings.cfg_e_value:        .space 8
+LangStrings.cfg_e_key:          .space 8
+LangStrings.cfg_e_action:       .space 8
+LangStrings.cfg_e_full:         .space 8
+LangStrings.cfg_e_twice:        .space 8
+LangStrings.cfg_e_missing:      .space 8
+LangStrings.cfg_e_keymap:       .space 8
+LangStrings.cfg_ok:             .space 8
+LangStrings.cfg_see_check:      .space 8
 LangStrings._size:
 .section .text

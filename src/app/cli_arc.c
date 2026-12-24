@@ -409,6 +409,7 @@ int cli_arc_main(int argc, char **argv, char **envp)
         else if (str_starts_with(argv[i], "--lang=")) lang = i18n_find(argv[i] + 7);
     }
     (void)i18n_set_lang(lang >= 0 ? lang : i18n_detect_env(envp));
+    if (!str_cmp(argv[1], "--check-config")) return cli_config_check(envp);
     size_t room = 0;
     for (int i = 0; i < argc; i++) room += str_len(argv[i]) + 2;
     CliArc c = {argv[1][0], mem_alloc((size_t)argc * sizeof(char *)), 0, 6, nullptr, mem_alloc(room + 2), 0, nullptr, false, nullptr};

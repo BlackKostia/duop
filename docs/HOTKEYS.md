@@ -132,3 +132,42 @@
 - **Подвійний клік** — вхід у теку/архів або відкриття файлу у `F3`-переглядачі.
 - **Правий клік** — виділення та відкриття контекстного меню.
 - **Колесо миші** — прокручування списку файлів, тексту або панорамування/зум зображення.
+
+---
+
+## 7. Свої клавіші (`bind`) та профілі (`keymap`)
+
+У `~/.config/duop/duoprc`:
+
+```text
+keymap = vim              # або mc, default, чи ім'я власного файлу
+bind Ctrl+Y   copy
+bind Shift+F6 rename
+bind Alt+N    parent
+bind Q        none        # вимкнути клавішу
+```
+
+- **Клавіша**: одна літера чи знак (`J`, `?`), `F1`–`F12`, `Up` `Down` `Left` `Right` `Home` `End` `PageUp` `PageDown` `Insert` `Delete` `Backspace` `Tab` `Enter` `Esc` `Space`, з префіксами `Ctrl+`, `Alt+`, `Shift+`. `Ctrl+H`, `Ctrl+I`, `Ctrl+J`, `Ctrl+M` призначити не можна: для термінала це `Backspace`, `Tab` та `Enter`.
+- `bind` дає клавіші команду; її звична клавіша працює далі, доки ви не призначите їй щось інше або `none`. Клавіші можна поміняти місцями.
+- Свої клавіші діють у панелях. У діалогах, переглядачі та у вбудованому терміналі клавіші лишаються звичними; довідка (`F1`) і нижня панель показують клавіші за замовчуванням.
+- **`duop --check-config`** показує рядок і причину кожної помилки у `duoprc` та профілі (код виходу 1, якщо вони є). Першу помилку видно і в рядку стану після запуску.
+
+### Профілі
+
+`mc` і `vim` вбудовано в програму ([keymaps/](../keymaps/)). Власний профіль — файл `~/.config/duop/keymaps/<ім'я>.keymap` з рядками `bind`; він має перевагу над вбудованим з тим самим ім'ям, а `bind` у `duoprc` — над будь-яким профілем.
+
+| Профіль | Клавіші, що відрізняються |
+| :--- | :--- |
+| `mc` | `F2` меню користувача, `F9` палітра команд, `Shift+F6` перейменувати, `Shift+F4` новий файл, `Ctrl+\` закладки, `Ctrl+S` фільтр, `Alt+?` пошук, `Alt+.` приховані, `Alt+C` перейти за шляхом, `Alt+Y` / `Alt+U` історія |
+| `vim` | `h` / `l` вийти / увійти, `Ctrl+D` / `Ctrl+U` та `Ctrl+F` / `Ctrl+B` сторінками, `H` / `L` історія, `v` / `V` позначити / усі, `y` копіювати, `m` перемістити, `d` видалити, `r` перейменувати, `u` скасувати, `i` перегляд, `e` редагувати, `a` / `A` новий файл / тека, `p` прев'ю, `f` нечіткий пошук, `?` пошук, `'` закладки, `t` вкладка, `:` палітра |
+
+### Усі команди
+
+| Група | Команди |
+| :--- | :--- |
+| Файли | `view` `edit` `copy` `move` `rename` `mkdir` `newfile` `delete` `trash` `undo` `chmod` `info` `symlink` `hardlink` `bulk_rename` `locks` |
+| Позначення | `select` `select_all` `stack` `stack_show` `stack_clear` |
+| Рух | `up` `down` `page_up` `page_down` `top` `bottom` `enter` `parent` `home` `back` `forward` `goto` `bookmarks` `frecency` `other_pane` `tab_new` `tab_close` |
+| Пошук і порівняння | `filter` `search` `finder` `compare_dirs` `compare_files` `disk_usage` |
+| Архіви | `pack` `unpack` `archive_test` |
+| Інтерфейс | `help` `palette` `usermenu` `packages` `tasks` `preview` `view_mode` `hidden` `theme` `lang` `refresh` `shell` `terminal` `cancel` `quit` `none` |

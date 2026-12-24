@@ -20,7 +20,7 @@ import c_harness as H
 ROOT = H.ROOT
 REFS = ["input", "input_parse", "input_seq", "term_caps"]
 CLI_C = ["tests/harness/input_cli.c", "src/tui/input.c", "src/tui/input_parse.c", "src/tui/input_seq.c", "src/tui/term_caps.c",
-         "src/tui/kbd_map.c", "src/core/config.c", "src/core/config_parse.c", "src/core/config_load.c", "src/core/string.c",
+         "src/tui/kbd_map.c", "src/core/config.c", "src/core/config_parse.c", "src/core/config_diag.c", "src/core/keymap.c", "src/core/config_load.c", "src/core/string.c",
          "src/core/string_path.c", "src/core/mem_prims.c", "src/core/syscall.c", "src/core/try_rt.c", "src/core/memory.c",
          "src/core/utf8.c"]
 ENV = {"PATH": os.environ.get("PATH", "")}

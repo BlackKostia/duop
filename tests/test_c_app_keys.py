@@ -24,6 +24,7 @@ ROOT = H.ROOT
 SRC = "src/app/app_keys.c"
 REF = "tests/harness/app_keys_reference.s"
 CORE = [
+    "src/core/keymap.c", "src/core/config_diag.c", "src/core/config.c",
     "src/core/oop_rt.c", "src/core/string.c", "src/core/utf8.c",
     "src/core/memory.c", "src/core/mem_prims.c",
     "build/i18n_en.c",

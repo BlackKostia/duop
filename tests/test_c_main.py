@@ -52,6 +52,8 @@ START_CASES = [
     (["/l"], {"DUOP_TEST_LIST": "1"}, 0, ["DirModel_reload 1", "DirModel_reload 1", "App_run 1"]),
     (["/l"], {"DUOP_TEST_LIST": "2", "DUOP_TEST_RELOAD": "24"}, 0, ["DirModel_reload 1", "task_status_errno 1 -24", "DirModel_reload 1", "task_status_errno 1 -24", "App_run 1"]),
     (["/l"], {"DUOP_TEST_LIST": "3"}, 0, ["App_run 1"]),
+    (["/l"], {"DUOP_TEST_LIST": "3", "DUOP_TEST_DIAG": "2"}, 0, ["App_new", "status", "DIAG+SEE", "App_run 1"]),
+    (["/l"], {"DUOP_TEST_LIST": "3", "DUOP_TEST_DIAG": "2", "DUOP_TEST_BIG": "1"}, 0, ["App_new", "App_run 1"]),
 ]
 
 
@@ -64,6 +66,8 @@ def test_start(arch: str, exe: Path) -> bool:
             if at < len(p):
                 return False
         if r.returncode != rc or text.count("DirModel_reload") != sum("DirModel_reload" in p for p in parts) or ("App_new" in text) != (env.get("DUOP_TEST_TTY") != "5"):
+            return False
+        if ("DIAG" in text) != (env.get("DUOP_TEST_DIAG") is not None and "DUOP_TEST_BIG" not in env):
             return False
         if "task_status" in text and "task_status_errno 1 -24" not in parts:
             return False
@@ -182,7 +186,8 @@ def test_mutations(t: Path, baseline: list[tuple[int, bytes]]) -> None:
     text = (ROOT / START).read_text()
     smuts = [("term_exit_raw();   ", "   "), ("r < 0 && r != -ENOTTY_", "r != -ENOTTY_ && 0"), (" && r != -ENOTTY_", ""), ("lang >= 0 ?", "lang < 0 ?"), ("LS_start_term, envp", "LS_start_nomem, envp"),
              ("m->is_loading || ", ""), (" && !m->load_aborted", ""), ("m->raw_count && ", ""), ("if (r < 0) task_status_errno(app, r);", "if (r > 0) task_status_errno(app, r);"), ("start_listing(app, app->right_pane);", ""),
-             ("i < 3; i++) (void)sys_write_all(STDERR_FD", "i < 1; i++) (void)sys_write_all(STDERR_FD")]
+             ("i < 3; i++) (void)sys_write_all(STDERR_FD", "i < 1; i++) (void)sys_write_all(STDERR_FD"),
+             ("!cfg_diag_count() || ", ""), (" || g_cfg_warn", ""), ("    start_config(app, envp);", "    (void)start_config;")]
     for i, (old, new) in enumerate(smuts):
         assert text.count(old) == 1, old
         mp = t / f"smut_{i}.c"

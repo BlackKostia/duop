@@ -113,11 +113,17 @@ def set_pty_size(fd: int, rows: int = 40, cols: int = 120) -> None:
     fcntl.ioctl(fd, termios.TIOCSWINSZ, winsize)
 
 
+def own_terminal() -> None:
+    """In the child: make the PTY its controlling terminal; lf and others open /dev/tty and quit without one."""
+    fcntl.ioctl(0, termios.TIOCSCTTY, 0)
+
+
 def read_proc_rss_kb(pid: int) -> int:
+    """Peak RSS from VmHWM. ru_maxrss is no use here: it survives exec, so it reports the ~16 MiB of the forked Python."""
     try:
         with open(f"/proc/{pid}/status", "r", encoding="utf-8", errors="ignore") as f:
             for line in f:
-                if line.startswith("VmHWM:") or line.startswith("VmRSS:"):
+                if line.startswith("VmHWM:"):
                     parts = line.split()
                     if len(parts) >= 2 and parts[1].isdigit():
                         return int(parts[1])
@@ -133,9 +139,9 @@ def wait_proc_bounded(pid: int, timeout_s: float = 2.0) -> int:
     while time.perf_counter() < end:
         peak_rss_kb = max(peak_rss_kb, read_proc_rss_kb(pid))
         try:
-            wpid, _, rusage = os.wait4(pid, os.WNOHANG)
+            wpid, _ = os.waitpid(pid, os.WNOHANG)
             if wpid == pid:
-                return max(peak_rss_kb, rusage.ru_maxrss)
+                return peak_rss_kb
         except ChildProcessError:
             return peak_rss_kb
         time.sleep(0.02)
@@ -147,16 +153,15 @@ def wait_proc_bounded(pid: int, timeout_s: float = 2.0) -> int:
     while time.perf_counter() < end_term:
         peak_rss_kb = max(peak_rss_kb, read_proc_rss_kb(pid))
         try:
-            wpid, _, rusage = os.wait4(pid, os.WNOHANG)
+            wpid, _ = os.waitpid(pid, os.WNOHANG)
             if wpid == pid:
-                return max(peak_rss_kb, rusage.ru_maxrss)
+                return peak_rss_kb
         except ChildProcessError:
             return peak_rss_kb
         time.sleep(0.02)
     try:
         os.killpg(pid, signal.SIGKILL)
-        _, _, rusage = os.wait4(pid, 0)
-        peak_rss_kb = max(peak_rss_kb, rusage.ru_maxrss)
+        os.waitpid(pid, 0)
     except OSError:
         pass
     return peak_rss_kb
@@ -170,6 +175,7 @@ def run_single(
     marker_re: re.Pattern[bytes] | None,
     timeout_s: float,
 ) -> tuple[float | None, int]:
+    """(ms to the first frame that shows an entry, peak RSS in KB); None on a timeout, RuntimeError when the manager quit before drawing."""
     master, slave = pty.openpty()
     set_pty_size(slave, 40, 120)
     cmd = spec.cmd_builder(bin_path, target_dir)
@@ -184,6 +190,7 @@ def run_single(
         stderr=slave,
         env=env,
         start_new_session=True,
+        preexec_fn=own_terminal,
         close_fds=True,
     )
     os.close(slave)
@@ -191,6 +198,7 @@ def run_single(
     raw_buf = bytearray()
     found_ms: float | None = None
     peak_rss_kb = 0
+    quit_early = False
 
     try:
         deadline = t0 + timeout_s
@@ -210,7 +218,9 @@ def run_single(
                     found_ms = (time.perf_counter() - t0) * 1000.0
                     peak_rss_kb = max(peak_rss_kb, read_proc_rss_kb(proc.pid))
                     break
+            peak_rss_kb = max(peak_rss_kb, read_proc_rss_kb(proc.pid))
             if proc.poll() is not None:
+                quit_early = True
                 break
 
         if found_ms is not None:
@@ -232,6 +242,9 @@ def run_single(
         except OSError:
             pass
 
+    if found_ms is None and quit_early:
+        said = ANSI_RE.sub(b"", bytes(raw_buf)).decode("utf-8", "replace").strip()
+        raise RuntimeError(f"{spec.name} quit with status {proc.returncode} before the first frame: {said[-200:]}")
     return found_ms, peak_rss_kb
 
 

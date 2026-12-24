@@ -5,6 +5,7 @@
 #include "duop_classes.h"
 #include "duop_config.h"
 #include "duop_fs.h"
+#include "duop_keymap.h"
 #include "duop_keys.h"
 #include "duop_oop.h"
 #include "duop_tui.h"
@@ -117,6 +118,16 @@ void handle_key(App *app, Event *evt)
     int tr = term_on_key(app, evt);
     if (tr == 2) { App_layout(app); return; }
     if (tr != 0) return;
+    Event named;                                                       /* a key of the user's: from here on it is the key of its command */
+    CfgKey to;
+    if (keymap_resolve(key, mods, &to)) {
+        if (!to.key) return;
+        if (to.key & KEYMAP_ACT) { App_dispatch_action(app, (int)(to.key & ~(uint32_t)KEYMAP_ACT)); return; }
+        named = *evt;
+        named.key = named.lat = key = (int)to.key;
+        named.mods = mods = (int)to.mods;
+        evt = &named;
+    }
     if (app_handle_ext_key(app, key, mods)) return;
 
     int handled;

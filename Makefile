@@ -75,6 +75,8 @@ C_SRCS := \
 	src/core/hash_file.c \
 	src/core/config.c \
 	src/core/config_parse.c \
+	src/core/config_diag.c \
+	src/core/keymap.c \
 	src/core/tz_local.c \
 	src/core/config_load.c \
 	src/core/config_expand.c \
@@ -143,6 +145,7 @@ C_SRCS := \
 	src/tui/theme.c \
 	src/tui/kbd_map.c \
 	src/tui/kbd_layout.c \
+	src/tui/keymap_load.c \
 	src/tui/data_dirs.c \
 	src/tui/screen_rect.c \
 	src/tui/term_caps.c \
@@ -317,6 +320,7 @@ C_SRCS := \
 	src/app/app.c \
 	src/app/cli_args.c \
 	src/app/cli_arc.c \
+	src/app/cli_config.c \
 	src/app/license.c \
 	src/app/main.c \
 	src/fs/file_ops_read.c
@@ -342,7 +346,7 @@ PAL_START_SRCS := \
 	src/os/$(OS)/$(ARCH)/pal_start.s
 
 # C generated at build time into $(BUILD) (tools/gen_i18n.py: the English table + key names from src/tui/i18n_en.lang)
-GEN_OBJS := $(BUILD)/i18n_en.o
+GEN_OBJS := $(BUILD)/i18n_en.o $(BUILD)/keymaps.o
 
 OBJS := $(patsubst src/%.s,$(BUILD)/%.o,$(SRCS) $(PAL_SRCS) $(PAL_START_SRCS)) $(patsubst src/%.c,$(BUILD)/%.o,$(C_SRCS)) $(GEN_OBJS)
 INCS := $(wildcard include/*.inc) $(wildcard $(PAL_INC)/*.inc)
@@ -394,6 +398,14 @@ $(BUILD)/i18n_en.c: tools/gen_i18n.py src/tui/i18n_en.lang include/types.inc
 	python3 tools/gen_i18n.py --out $@
 
 $(BUILD)/i18n_en.o: $(BUILD)/i18n_en.c $(wildcard include/*.h) | $(BUILD)/version.h $(BUILD)/i18n_slots.h
+	$(CC) $(CFLAGS) -MMD -MP -c $< -o $@
+
+# The *.keymap files as a table of texts, so that one copied binary has its key profiles
+$(BUILD)/keymaps.c: tools/gen_keymaps.py $(wildcard keymaps/*.keymap)
+	@mkdir -p $(BUILD)
+	python3 tools/gen_keymaps.py $@
+
+$(BUILD)/keymaps.o: $(BUILD)/keymaps.c $(wildcard include/*.h)
 	$(CC) $(CFLAGS) -MMD -MP -c $< -o $@
 
 # Headless build (docs/HYBRID_PORTABILITY_PLAN.md, M1): the command line (--help / --version / --license) without the TUI. It links the PAL,
@@ -685,6 +697,7 @@ test-serial: $(TARGET)
 	python3 tests/test_nav_viewer.py
 	python3 tests/test_event_loop.py
 	python3 tests/test_kbd_layout.py
+	python3 tests/test_keymap.py
 	python3 tests/test_help_instruction.py
 	python3 tests/test_lang_packs.py
 	python3 tests/test_ui_visual.py

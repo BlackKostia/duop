@@ -96,7 +96,7 @@ en_hl_12: .asciz "◆ MOUSE SUPPORT (SGR 1006)"
 en_hl_13: .asciz "  Left Click / Double Click        Select row / Open dir or View file"
 en_hl_14: .asciz "  Right Click / Scroll Wheel       Mark file / Scroll panel under mouse"
 en_hl_15: .asciz "  Click Column Header / Scrollbar  Sort Name/Size/Date / Drag scrollbar"
-en_hl_16: .asciz "◆ ARCHITECTURE (Pure x86-64 GAS + Linux Syscalls)"
+en_hl_16: .asciz "◆ ARCHITECTURE (freestanding C23 + assembly, Linux syscalls)"
 en_hl_17: .asciz "  F5/F6/F8 run in a fork worker: Alt+J progress, P pause, Esc hide, C cancel"
 en_hl_18: .asciz "◆ AUTHOR & OPEN-SOURCE LICENSE"
 en_hl_19: .asciz "  Developer: Kostiantyn Nedbailo (Недбайло Костянтин Геннадійович)"
@@ -238,9 +238,10 @@ en_cli_version:
 en_cli_usage:
     .ascii "Duop v"
     DUOP_VER_ASCII
-    .ascii " — Modern Dual-Pane Terminal File Manager (Pure x86-64 Assembly)\n"
+    .ascii " — Modern Dual-Pane Terminal File Manager (no libc, one static file)\n"
     .ascii "Usage: duop [--lang ID] [--choosedir=FILE] [-V|--version] [-L|--license] [LEFT_DIR [RIGHT_DIR]]\n"
     .ascii "       duop x|t|l|a ARCHIVE ...   unpack, test, list or pack without the UI (duop a --help)\n"
+    .ascii "       duop --check-config        say what is wrong in duoprc\n"
     .ascii "\n"
     .ascii "Features:\n"
     .ascii "  • 24-bit TrueColor UI with 3 switchable themes (Alt+T)\n"
@@ -445,6 +446,16 @@ en_reg_big: .asciz "The registry is larger than 64 KiB"
 en_vfs_err: .asciz "The provider gave no answer: is the server or program there?"
 en_start_nomem: .asciz "cannot start: not enough memory"
 en_start_term: .asciz "cannot start: the terminal refuses its settings"
+en_cfg_e_word: .asciz "unknown setting"
+en_cfg_e_value: .asciz "wrong value"
+en_cfg_e_key: .asciz "no such key, or terminals do not send it"
+en_cfg_e_action: .asciz "no such command"
+en_cfg_e_full: .asciz "too many entries, this one is left out"
+en_cfg_e_twice: .asciz "this key already has a command"
+en_cfg_e_missing: .asciz "something is missing at the end"
+en_cfg_e_keymap: .asciz "no such keymap"
+en_cfg_ok: .asciz "The settings are fine"
+en_cfg_see_check: .asciz "  (duop --check-config)"
 
 .align 8
 .global lang_en_table
@@ -519,6 +530,8 @@ lang_en_table:
     .quad en_pw_wrong, en_pw_skip, en_cli_arc_password
     .quad en_reg_unsigned, en_reg_bad_sig, en_reg_no_key
     .quad en_reg_no_serial, en_reg_old, en_reg_big, en_vfs_err, en_start_nomem, en_start_term
+    .quad en_cfg_e_word, en_cfg_e_value, en_cfg_e_key, en_cfg_e_action, en_cfg_e_full
+    .quad en_cfg_e_twice, en_cfg_e_missing, en_cfg_e_keymap, en_cfg_ok, en_cfg_see_check
 .if (. - lang_en_table) != LangStrings._size
     .error "lang_en_table size does not match LangStrings._size"
 .endif

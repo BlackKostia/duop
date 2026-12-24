@@ -8,7 +8,7 @@
 **English** | [Українська](README.uk.md)
 
 **A ~380 KiB zero-`libc` dual-pane terminal file manager for Linux (`x86_64` & `aarch64`).**
-One static binary — no `libc`, no `ncurses`, no runtime dependencies. Opens a 4.8-million-file directory in **26 ms** (15.4 MiB RSS) and packs fuzzy search, pixel-exact image preview, git badges, hex/ELF inspection, an archive VFS that unpacks and packs, and an embedded PTY terminal out of the box.
+One static binary — no `libc`, no `ncurses`, no runtime dependencies. Opens a 4.8-million-file directory in **30 ms** (3.2 MiB of memory) and packs fuzzy search, pixel-exact image preview, git badges, hex/ELF inspection, an archive VFS that unpacks and packs, and an embedded PTY terminal out of the box.
 
 ![Duop dual-pane view (Tokyo Night theme)](docs/media/main.svg)
 
@@ -93,22 +93,29 @@ source /usr/local/share/duop/duop-cd.sh
 
 ### Duop vs. Popular Terminal File Managers
 
-| Feature / Metric | **Duop (`v3.0.0`)** | `mc` | `yazi` | `lf` | `nnn` |
-| --- | --- | --- | --- | --- | --- |
-| **Stripped binary size (`x86_64`)** | **381 KiB** (static) | ~1.4 MiB + libs | ~12–20 MiB | ~4.5 MiB | ~120 KiB + libc/ncurses |
-| **Runtime dependencies** | **0 (zero-`libc` static ELF)** | `libc`, `glib2`, `ncurses`/`slang` | `libc` (+ optional CLI tools) | `libc` | `libc`, `ncurses`/`readline` |
-| **Layout** | **Dual-pane + Tabs + Preview** | Dual-pane | Miller columns | Miller columns | Single-pane |
-| **4,798,976-file dir (first frame)** | **26.4 ms** (15.4 MiB RSS) | > 60 s (timeout) | > 60 s (timeout) | > 60 s (timeout) | > 60 s (timeout) |
-| **100,000-file dir (first frame)** | **~20–50 ms** | ~1.5–3 s | ~0.4–0.9 s | ~0.5–1.2 s | ~0.25–0.5 s |
-| **Cold start (`--version`, `hyperfine -N`)** | **0.5 ms** (`/bin/true`: 0.7 ms) | 9.9 ms | ~6–12 ms | ~4–7 ms | ~2.8 ms |
-| **Built-in image preview (no helpers)** | **Kitty / Sixel / Unicode blocks** | External | Built-in + plugins | External | Plugins |
-| **Built-in Hex editor & ELF64 inspector** | **Yes (with Undo)** | Viewer hex mode | External | External | External |
-| **Archive browsing / creation** | Browse, unpack, test, **create and edit** (`.tar`, `.zip`, `.7z`, `.iso`, `.rpm`, `.gz`/`.xz`/`.bz2`/`.zst` + `.tar.*`; own DEFLATE and Zstandard packers) | Full R/W VFS | Via `unar`/`7z` | Via shell scripts | Via shell plugins |
-| **Network VFS (`sftp://`)** | Read-only, by package | Built-in | Plugin | External mount | `sshfs` plugin |
+| Feature / Metric | **Duop** | `mc` 4.8.30 | `yazi` 26.9.1 | `lf` 31 | `nnn` 4.9 | `far2l` 2.9 |
+| --- | --- | --- | --- | --- | --- | --- |
+| **Binary (`x86_64`)** | **~385 KiB**, static | 1.1 MiB + libs | 23 MiB, static | 3.5 MiB | 126 KiB + libs | not measured |
+| **Runtime dependencies** | **none** | `glib2`, `slang` / `ncurses` | none; optional helpers for previews and archives | `libc` | `libc`, `ncurses`, `readline` | several, more for the GUI |
+| **Layout** | Two panes, tabs, preview | Two panes | Miller columns, tabs | Miller columns | One pane, contexts | Two panes |
+| **4,798,976 files, first frame** | **30 ms** | > 60 s | > 60 s | > 60 s | > 60 s | not measured |
+| **100,000 files, first frame** | **30 ms** | 302 ms | 39 ms | 44 ms | 356 ms | not measured |
+| **10 files, first frame** | **3 ms** | 15 ms | 44 ms | 49 ms | 5 ms | not measured |
+| **Peak memory, 100,000 files** | **3.2 MiB** | 49 MiB | 111 MiB | 11 MiB | 12 MiB | not measured |
+| **Images without helper programs** | Kitty, Sixel, Unicode blocks | no | Kitty, iTerm2, Sixel | no | no | in the GUI, by plugin |
+| **Hex editor, ELF inspector** | both, with undo | hex editor | no | no | no | hex editor |
+| **Text editor of its own** | no (`$EDITOR`) | **yes** | no (`$EDITOR`) | no (`$EDITOR`) | no (`$EDITOR`) | **yes** |
+| **Archives** | browse, unpack, test, create, change in place; no helper programs | browse and change, by helper programs | by `7z` | by scripts | by helper programs | yes |
+| **Copy checked by SHA-256** | **yes**, on request | no | no | no | no | not checked |
+| **Files on a server (SFTP)** | read only, by a package that needs `python3` | **read and write** | **read and write** | mount it yourself | `sshfs` | **read and write**, also FTP, SMB, NFS, WebDAV, S3 |
+| **Plugins** | programs in any language, user menu | user menu, scripts | **Lua, a large catalogue** | shell commands | shell scripts | binary plugins |
+| **Systems** | Linux | **Linux, macOS, BSD** | **Linux, macOS, Windows, BSD** | **Linux, macOS, BSD, Windows** | **Linux, macOS, BSD** | **Linux, macOS, BSD** |
+
+The times and the memory were measured on 2026-12-24 with [`scripts/bench_compare.py`](scripts/bench_compare.py): the median of five starts in a 120x40 terminal until the first file name is on the screen (one attempt of 60 s for the others at 4.8 million files, cached). `mc`, `lf` and `nnn` are the packages of Linux Mint 22.3, `yazi` is its official build. Up to v3.0.0 this table gave `mc`, `yazi` and `lf` worse numbers for 100,000 files than they have, and called SFTP in `yazi` a plugin: both are corrected.
 
 ### Reproducible Benchmark Numbers
 
-Measured on Linux Mint 22.3 (`Linux 7.0.0-43-generic x86_64`, Intel Core 5 120U, 31 GiB RAM). Reproduce locally with [`scripts/bench.sh`](scripts/bench.sh) and [`scripts/bench_compare.py`](scripts/bench_compare.py) (the 4.8M-file row and the other managers were measured on `v2.7.0`: [`docs/BENCHMARK_20M_2026-11-17.md`](docs/BENCHMARK_20M_2026-11-17.md); size, cold start and 100,000 files on `v3.0.0`, on a machine under load; [`scripts/bench_ab.py`](scripts/bench_ab.py) compares two versions):
+Measured on Linux Mint 22.3 (`Linux 7.0.0-43-generic x86_64`, Intel Core 5 120U, 31 GiB RAM). Reproduce locally with [`scripts/bench.sh`](scripts/bench.sh) and [`scripts/bench_compare.py`](scripts/bench_compare.py) (size and cold start: `v3.0.0`, on a machine under load; [`scripts/bench_ab.py`](scripts/bench_ab.py) compares two versions):
 
 ```bash
 ./scripts/bench.sh ./duop
@@ -118,8 +125,8 @@ Measured on Linux Mint 22.3 (`Linux 7.0.0-43-generic x86_64`, Intel Core 5 120U,
 | --- | ---: | --- |
 | Stripped static ELF size | **390,008 B (381 KiB)** | `aarch64`: **447,496 B (437 KiB)** |
 | Cold process spawn (`hyperfine -N './duop --version'`) | **0.5 ms** | Baseline `/bin/true`: `0.7 ms`; Peak RSS: `264 KiB` |
-| 100,000-file directory first frame (PTY) | **~20–50 ms** | [`scripts/bench.sh`](scripts/bench.sh) |
-| 4,798,976-file directory first frame (PTY) | **26.4 ms median** | Peak RSS `15.43 MiB` ([`docs/BENCHMARK_20M_2026-11-17.md`](docs/BENCHMARK_20M_2026-11-17.md)) |
+| 100,000-file directory first frame (PTY) | **30 ms median** | [`scripts/bench_compare.py`](scripts/bench_compare.py) |
+| 4,798,976-file directory first frame (PTY) | **30 ms median** | Peak RSS `3.2 MiB`; the earlier report (15.4 MiB was the measuring script, not Duop): ([`docs/BENCHMARK_20M_2026-11-17.md`](docs/BENCHMARK_20M_2026-11-17.md)) |
 | Idle CPU wake-ups | **0 / sec** | Infinite `ppoll` timeout + `inotify` kernel events |
 
 ---
@@ -138,6 +145,8 @@ Measured on Linux Mint 22.3 (`Linux 7.0.0-43-generic x86_64`, Intel Core 5 120U,
 | `Alt+T` / `Alt+L` | Cycle Theme / Next interface language | `Ctrl+Z` | Undo last Trash / Hex byte |
 | `Alt+X` / `Alt+Z` | Drop Stack: add or remove files of any folder / show it (`F5` `F6` `F8` act on all of them) | `Alt+Shift+X` | Empty the Drop Stack |
 | `Alt+F5` / `Alt+F9` | Pack marked files / Unpack an archive | `Alt+Shift+F9` | Test an archive (`F5` inside one unpacks) |
+
+**Your own keys**: `keymap = mc` or `keymap = vim` and `bind <key> <command>` in `~/.config/duop/duoprc` reach every command ([names](docs/HOTKEYS.md)); `duop --check-config` says what is wrong there.
 
 Full reference: [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md) and [`docs/HOTKEYS.md`](docs/HOTKEYS.md).
 
@@ -172,7 +181,7 @@ chars = ;ςερτυθιοπασδφγηξκλζχψωβνμ
 ## Known Limitations & Roadmap
 
 - **Linux-only for now** (`x86_64` and `aarch64` directly invoke Linux kernel syscalls via the PAL; a FreeBSD PAL backend is an idea for later).
-- **Archives**: browse, view, **unpack** (`F5` in the archive pane, `Alt+F9`), **test** (`Alt+Shift+F9`) and **create** (`Alt+F5`) archives. Reading: `.tar`, `.zip` / ZIP64 (also zip-based files), `.ar` / `.a` / `.deb`, `.cpio` (also compressed) / `.rpm`, `.iso` (Rock Ridge / Joliet), `.7z` (LZMA / LZMA2 / Deflate / BZip2 + BCJ / Delta), `.gz`, `.xz`, `.bz2`, `.zst` and the `.tar.*` forms, by contents rather than by name, of any size (streamed, checksum-verified, symlink-proof, crash-safe). Writing: `.tar.zst` (the default; our own Zstandard compressor), `.tar`, `.tar.gz`, `.zip` (atomic, never overwrites), with a compression level, `tar --exclude`-style patterns to leave out and hard links kept in a tar. The same from a shell or a `FROM scratch` image, without the UI: `duop l|t|x|a ARCHIVE ...` (list, test, unpack - never replacing a file - and pack; Ctrl+C leaves nothing half-done; exit status 0 / 1 / 2 / 64 / 130), also in the `make headless` build. An archive inside an archive (a `.tar.gz` in a `.zip`, `data.tar.xz` of a `.deb`) opens the same way, two levels deep. Changing an archive in place: `F8` deletes, `F6` renames, `F5` from a real folder adds (.tar / .tar.gz / .tar.zst / .zip, rewritten and swapped in atomically). Not yet: `.rar`, zip append in place, writing encrypted archives (encrypted zip and 7z are read, encrypted names too); see [docs/ARCHIVE_ROADMAP_2026-11-24.md](docs/ARCHIVE_ROADMAP_2026-11-24.md). `TaskQueue` with SHA-256 post-copy verification and `Drop Stack` are planned, see [`ROADMAP.md`](ROADMAP.md).
+- **Archives**: browse, view, **unpack** (`F5` in the archive pane, `Alt+F9`), **test** (`Alt+Shift+F9`) and **create** (`Alt+F5`) archives. Reading: `.tar`, `.zip` / ZIP64 (also zip-based files), `.ar` / `.a` / `.deb`, `.cpio` (also compressed) / `.rpm`, `.iso` (Rock Ridge / Joliet), `.7z` (LZMA / LZMA2 / Deflate / BZip2 + BCJ / Delta), `.gz`, `.xz`, `.bz2`, `.zst` and the `.tar.*` forms, by contents rather than by name, of any size (streamed, checksum-verified, symlink-proof, crash-safe). Writing: `.tar.zst` (the default; our own Zstandard compressor), `.tar`, `.tar.gz`, `.zip` (atomic, never overwrites), with a compression level, `tar --exclude`-style patterns to leave out and hard links kept in a tar. The same from a shell or a `FROM scratch` image, without the UI: `duop l|t|x|a ARCHIVE ...` (list, test, unpack - never replacing a file - and pack; Ctrl+C leaves nothing half-done; exit status 0 / 1 / 2 / 64 / 130), also in the `make headless` build. An archive inside an archive (a `.tar.gz` in a `.zip`, `data.tar.xz` of a `.deb`) opens the same way, two levels deep. Changing an archive in place: `F8` deletes, `F6` renames, `F5` from a real folder adds (.tar / .tar.gz / .tar.zst / .zip, rewritten and swapped in atomically). Not yet: `.rar`, zip append in place, writing encrypted archives (encrypted zip and 7z are read, encrypted names too); see [docs/ARCHIVE_ROADMAP_2026-11-24.md](docs/ARCHIVE_ROADMAP_2026-11-24.md).
 - **Network filesystems (`sftp://`, `docker://`)** and `search://` are read-only panes from separate packages (`duop-vfs-*.tar.gz` of a release, `duop pkg install FILE`), so the core binary stays free of dependencies. Copying out of them with `F5` is not there yet.
 
 See [`CHANGELOG.md`](CHANGELOG.md), [`ROADMAP.md`](ROADMAP.md), [`docs/PRODUCT_STRATEGY_2026-11-20.md`](docs/PRODUCT_STRATEGY_2026-11-20.md), and [`docs/DEVELOPMENT_PLAN_2026-11-17.md`](docs/DEVELOPMENT_PLAN_2026-11-17.md). Contributions are welcome — read [`CONTRIBUTING.md`](CONTRIBUTING.md).

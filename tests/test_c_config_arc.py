@@ -22,7 +22,7 @@ HOST_CFLAGS = [f for f in H.COMMON if f != "-ffreestanding"] + ["-fno-stack-clas
 
 def build(t: Path, harness: str = "config_arc_cli.c") -> Path:
     objs = []
-    for m in ("config", "config_parse", "config_load", "string", "string_path"):
+    for m in ("config", "config_parse", "config_load", "config_diag", "keymap", "string", "string_path"):
         o = t / f"{m}.o"
         subprocess.run(["gcc", *HOST_CFLAGS, "-c", str(ROOT / f"src/core/{m}.c"), "-o", str(o)], check=True)
         objs.append(str(o))

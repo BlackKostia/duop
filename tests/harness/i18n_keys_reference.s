@@ -411,6 +411,16 @@ i18n_keys:
     LK vfs_err, LangStrings.vfs_err
     LK start_nomem, LangStrings.start_nomem
     LK start_term, LangStrings.start_term
+    LK cfg_e_word, LangStrings.cfg_e_word
+    LK cfg_e_value, LangStrings.cfg_e_value
+    LK cfg_e_key, LangStrings.cfg_e_key
+    LK cfg_e_action, LangStrings.cfg_e_action
+    LK cfg_e_full, LangStrings.cfg_e_full
+    LK cfg_e_twice, LangStrings.cfg_e_twice
+    LK cfg_e_missing, LangStrings.cfg_e_missing
+    LK cfg_e_keymap, LangStrings.cfg_e_keymap
+    LK cfg_ok, LangStrings.cfg_ok
+    LK cfg_see_check, LangStrings.cfg_see_check
     .short 0xFFFF
 .if lk_slots * 8 != LangStrings._size
     .error "i18n_keys: every LangStrings slot needs exactly one key"

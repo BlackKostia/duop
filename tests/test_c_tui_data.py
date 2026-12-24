@@ -14,9 +14,9 @@ import c_harness as H
 ROOT = H.ROOT
 HOST_CFLAGS = [f for f in H.COMMON if f != "-ffreestanding"] + ["-fno-stack-clash-protection"]
 PAL_INC = ["-I", str(ROOT / "include/os/linux/x86_64"), "-I", str(ROOT / "include")]
-DIFF_C = ["src/tui/theme.c", "src/tui/kbd_map.c", "src/tui/screen_rect.c", "src/core/config.c", "src/core/config_parse.c",
+DIFF_C = ["src/tui/theme.c", "src/tui/kbd_map.c", "src/tui/screen_rect.c", "src/core/config.c", "src/core/config_parse.c", "src/core/config_diag.c", "src/core/keymap.c",
           "src/core/config_load.c", "src/core/string.c", "src/core/string_path.c", "src/core/utf8.c"]
-CLI_C = ["tests/harness/data_dirs_cli.c", "src/tui/data_dirs.c", "src/core/config.c", "src/core/config_parse.c",
+CLI_C = ["tests/harness/data_dirs_cli.c", "src/tui/data_dirs.c", "src/core/config.c", "src/core/config_parse.c", "src/core/config_diag.c", "src/core/keymap.c",
          "src/core/config_load.c", "src/core/string.c", "src/core/string_path.c", "src/core/mem_prims.c", "src/core/syscall.c",
          "src/core/try_rt.c", "src/core/memory.c", "src/core/utf8.c"]
 

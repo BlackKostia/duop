@@ -37,7 +37,7 @@
 > **Why build another TUI file manager?**
 > two reasons:
 > 1. **Production servers, minimal containers, and rescue environments**: I wanted a single tiny binary I could `scp` or `docker cp` onto any Linux box (x86_64 or ARM64) without worrying about glibc/musl mismatches, terminfo databases, or external helper tools for image/hex/archive inspection.
-> 2. **Extreme directory sizes**: on a test directory with 4.8 million files (`4,798,976` entries), `mc`, `yazi`, `lf`, `nnn`, `ranger`, and `vifm` all timed out past 60 seconds sorting before drawing. Duop renders its first interactive frame in **26.4 ms** using **15.4 MiB RSS** by streaming `getdents64` into a compact 32-byte `FileEntry` + contiguous `name_pool` arena, lazy `d_type` rendering, and rolling `io_uring` (`IORING_OP_STATX`) batch statting.
+> 2. **Extreme directory sizes**: on a test directory with 4.8 million files (`4,798,976` entries), `mc`, `yazi`, `lf`, `nnn` and `vifm` did not show a file within 60 seconds (at 100,000 files `yazi` and `lf` are close to Duop: 39 and 44 ms against 30). Duop renders its first interactive frame in **30 ms** using **3.2 MiB of memory** by streaming `getdents64` into a compact 32-byte `FileEntry` + contiguous `name_pool` arena, lazy `d_type` rendering, and rolling `io_uring` (`IORING_OP_STATX`) batch statting.
 >
 > **How it's built:**
 > - **Architecture**: Duop started in pure x86-64 GNU Assembler and was migrated module-by-module (using differential tests against frozen assembly oracles) to **100% portable freestanding C23** (`-ffreestanding -nostdlib`, 269 `.c` files) over a thin compile-time **assembly PAL + SIMD layer** (30 `.s` files across `linux/x86_64` and `linux/aarch64`).
@@ -47,7 +47,7 @@
 >
 > **Current limitations:**
 > - Linux-only (`x86_64` & `aarch64`; a FreeBSD PAL is an idea for later).
-> - `.rar` and writing encrypted archives are not supported; the `sftp://` and `docker://` panes are read-only packages.
+> - `.rar` and writing encrypted archives are not supported; the `sftp://` and `docker://` panes are read-only packages (`mc`, `yazi` and `far2l` write over SFTP; that is next here).
 >
 > Happy to answer any questions about zero-`libc` C23, `io_uring`, terminal graphics, or the assembly-to-C23 differential migration!
 
@@ -56,7 +56,7 @@
 ## 2. Reddit (`r/linux`, `r/commandline`)
 
 **Title:**
-`Duop v3.0.0 – A 381 KiB zero-libc dual-pane TUI file manager for Linux (x86_64 & aarch64) with built-in Kitty/Sixel image preview, fuzzy finder, hex/ELF inspector, and 26 ms open time on 4.8M files`
+`Duop v3.0.0 – A 381 KiB zero-libc dual-pane TUI file manager for Linux (x86_64 & aarch64) with built-in Kitty/Sixel image preview, fuzzy finder, hex/ELF inspector, and 30 ms open time on 4.8M files`
 
 **Body:**
 > **Repository & Screenshots:** https://github.com/BlackKostia/duop
@@ -65,7 +65,7 @@
 >
 > ### Highlights
 > - **Drop-in static binary**: works anywhere on Linux (`scp` / `docker cp` into scratch/alpine/distroless containers or embedded ARM64 boards).
-> - **Fast on huge directories**: opens a 100,000-file directory in **~20–50 ms** and renders the first frame on a **4,798,976-file directory in 26.4 ms** (15.4 MiB RSS) via streaming `getdents64`, 32-byte `FileEntry` arenas, and rolling `io_uring` `STATX`.
+> - **Fast on huge directories**: opens a 100,000-file directory in **30 ms** and renders the first frame on a **4,798,976-file directory in 30 ms** (3.2 MiB of memory) via streaming `getdents64`, 32-byte `FileEntry` arenas, and rolling `io_uring` `STATX`.
 > - **0 wake-ups when idle**: `ppoll` event loop + `inotify` automatic directory refresh.
 > - **Batteries included (no external CLI dependencies needed)**:
 >   - Built-in decoders for **PNG, JPEG, GIF, BMP, TGA, PNM, QOI** rendered via **Kitty graphics (`f=32`)**, **Sixel**, or 2×2 Unicode blocks.
@@ -95,7 +95,7 @@
 >
 > ### Чим Duop відрізняється від `mc`, `yazi` та `lf`?
 > 1. **Один статичний файл (`381 КіБ` на x86_64 / `437 КіБ` на ARM64)**: можна закинути через `scp` або `docker cp` на будь-який сервер, у мінімальний контейнер чи на одноплатник — нічого встановлювати не потрібно.
-> 2. **Швидкість на мільйонах файлів**: на тестовому каталозі з **4 798 976 файлів** перший інтерактивний кадр з'являється за **26,4 мс** при споживанні **15,4 МіБ ОЗП** (у цьому ж тесті `mc`, `yazi`, `lf`, `nnn`, `ranger` та `vifm` не вкладаються у 60-секундний таймаут).
+> 2. **Швидкість на мільйонах файлів**: на тестовому каталозі з **4 798 976 файлів** перший інтерактивний кадр з'являється за **30 мс** при споживанні **3,2 МіБ ОЗП** (у цьому ж тесті `mc`, `yazi`, `lf`, `nnn` та `vifm` не вкладаються у 60-секундний таймаут).
 > 3. **Все всередині без сторонніх утиліт**:
 >    - власні декодери зображень (**PNG, JPEG, GIF, BMP, TGA, PNM, QOI**) з виводом піксель-у-піксель через **Kitty graphics**, **Sixel** або Unicode-блоки;
 >    - **Command Palette** (`Ctrl+K`), рекурсивний **Fuzzy Finder** (`Alt+P`), рекурсивний **Grep** у віртуальну панель (`Ctrl+F`), вкладки, закладки, frecency;

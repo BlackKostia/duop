@@ -2,6 +2,16 @@
 
 All notable changes of Duop, newest first. Versions follow [SemVer](https://semver.org); every version is a Git tag. The published releases are `v2.7.0`, `v2.11.0` and `v3.0.0`: the versions between them were steps of development.
 
+## 3.1.0 - not released yet
+
+### Keys
+- `bind` in `duoprc` reaches every command, not 19 of them: panes, tabs, archives, the Drop Stack. `none` switches a key off, two keys can be swapped, and named keys (`Shift+F6`, `Alt+Left`, `Ctrl+\`) are understood.
+- `keymap = mc` and `keymap = vim`: built-in profiles; your own go to `~/.config/duop/keymaps/`.
+- Mistakes in `duoprc` are no longer skipped in silence: `duop --check-config` lists them with line and reason, the first one is on the status line after the start.
+
+### Corrected
+- The comparison with other file managers: `scripts/bench_compare.py` ran them without a controlling terminal (`lf` quit at once and was counted as "over 60 s") and added the memory of Python to that of Duop. All numbers are measured again.
+
 ## 3.0.0 - 2026-12-24
 
 Everything since `v2.11.0`. Settings, packages, languages and command lines of `2.x` keep working.

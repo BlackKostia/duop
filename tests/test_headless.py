@@ -27,7 +27,7 @@ TOKENS = ["-h", "--help", "-v", "-V", "--version", "-L", "--license", "--lang", 
           "--choosedir=/c", "--choosedir=", "pkg", "/tmp", "a", "b", "uk", "UA", "xx", "en", "ukr", "-x", "--", "-lang", "x", "t", "l"]
 LANGIDX = {"uk": 1, "UA": 1, "xx": 0, "en": 0, "ukr": 0, "": 0}
 CLI_C = ["tests/harness/cli_parse_cli.c", "src/app/cli_args.c", "src/app/license.c", "src/tui/i18n_env.c", "src/tui/i18n_pack.c",
-         "src/tui/i18n_keys.c", "src/tui/data_dirs.c", "src/core/config.c", "src/core/config_parse.c", "src/core/config_load.c",
+         "src/tui/i18n_keys.c", "src/tui/data_dirs.c", "src/core/config.c", "src/core/config_parse.c", "src/core/config_diag.c", "src/core/keymap.c", "src/core/config_load.c",
          "src/core/string.c", "src/core/string_path.c", "src/core/mem_prims.c", "src/core/syscall.c", "src/core/try_rt.c",
          "src/core/memory.c", "src/core/utf8.c"]
 
