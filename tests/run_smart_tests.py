@@ -85,6 +85,8 @@ PATH_TEST_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("src/fs/pkg_verify*", ("tests/test_c_pkg_verify.py", "tests/test_pkg_manager.py", "tests/test_security_reliability.py")),
     ("src/fs/pkg_popup*", ("tests/test_c_pkg_popup.py", "tests/test_pkg_extensions.py")),
     ("src/fs/pkg_preview*", ("tests/test_c_pkg_popup.py", "tests/test_c_preview.py", "tests/test_pkg_improvements.py")),
+    ("packaging/oci/*", ("tests/test_oci_image.py",)),
+    (".dockerignore", ("tests/test_oci_image.py",)),
     ("packages/*vfs*", ("tests/test_vfs_packages.py", "tests/test_vfs_ui.py")),
     ("scripts/build_vfs_pkgs*", ("tests/test_vfs_packages.py",)),
     ("src/fs/pkg_vfs_pane*", ("tests/test_vfs_ui.py", "tests/test_c_pkg_vfs_pane.py", "tests/test_pkg_extensions.py", "tests/test_pkg_improvements.py")),

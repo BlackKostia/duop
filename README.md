@@ -68,6 +68,7 @@ Download `duop-linux-x86_64.tar.gz` or `duop-linux-aarch64.tar.gz` (plus `SHA256
 | **Debian / Ubuntu (`.deb`)** | `./packaging/deb/build-deb.sh && sudo dpkg -i build/deb/duop_*.deb` |
 | **Nix (Flakes)** | `nix run github:BlackKostia/duop` or `nix profile install github:BlackKostia/duop` |
 | **Homebrew (Linux)** | `brew install --build-from-source ./Formula/duop.rb` |
+| **Docker / Podman image** (`FROM scratch`) | `docker build -f packaging/oci/Dockerfile -t duop . && docker run --rm -it -v "$PWD:/work" duop /work` |
 
 ### Build from Source
 

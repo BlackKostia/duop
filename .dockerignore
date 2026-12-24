@@ -1,0 +1,12 @@
+# The image is built from these and nothing else (packaging/oci/Dockerfile): no history, no local builds, no private files
+*
+!LICENSE
+!Makefile
+!VERSION
+!include
+!lang
+!layouts
+!packaging/oci/rootfs.sh
+!src
+!tools
+**/__pycache__

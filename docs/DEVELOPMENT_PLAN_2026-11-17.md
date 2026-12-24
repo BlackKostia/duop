@@ -133,7 +133,7 @@ flowchart LR
   - Обов'язкова перевірка підпису реєстру з локалізованим повідомленням у `StatusBar`/CLI при невідповідності.
 
 ### 3.2 Офіційні VFS-провайдери (`virtual_mode = 3`) та `FROM scratch` образ
-Всі провайдери працюють поверх контракту `LIST`/`READ` у [src/fs/pkg_vfs_pane.c](../src/fs/pkg_vfs_pane.c) як окремі пакети в `packages/` (пункти 1–3 зроблено у `v2.45.0`, лише читання):
+Всі провайдери працюють поверх контракту `LIST`/`READ` у [src/fs/pkg_vfs_pane.c](../src/fs/pkg_vfs_pane.c) як окремі пакети в `packages/` (пункти 1–3 зроблено у `v2.45.0`, лише читання; пункт 4 — у `v2.46.0`):
 1. **`packages/duop-vfs-sftp/`:** навігація й копіювання `sftp://user@host/path` через системний `sftp`/`ssh` у batch-режимі (нульовий вплив на розмір `duop`).
 2. **`packages/duop-vfs-docker/`:** перегляд контейнерів і файлів усередині них (`docker://container/path`) через `docker`/`podman`.
 3. **`packages/duop-vfs-search/`:** міст `search://query` до `rg`/`fd` або локального індексатора користувача з виводом результатів прямо у `FilePane`.

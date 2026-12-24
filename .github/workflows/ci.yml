@@ -62,6 +62,38 @@ jobs:
           make -j4 ARCH=aarch64 AS=as LD=ld build_selftest/aarch64/selftest
           ./build_selftest/aarch64/selftest </dev/null
 
+  oci-image:
+    # The container image is built and run here, never pushed: publishing is .github/workflows/oci-publish.yml, started by hand
+    if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm64
+      - uses: docker/setup-buildx-action@v3
+      - name: Build both architectures and run them
+        run: |
+          want="v$(tr -d ' \n' < VERSION)"
+          for arch in amd64 arm64; do
+            docker buildx build --platform "linux/$arch" -f packaging/oci/Dockerfile -t "duop:$arch" --load .
+            docker run --rm --platform "linux/$arch" "duop:$arch" --version | grep -F "$want"
+            docker run --rm --platform "linux/$arch" "duop:$arch" -L | cmp - LICENSE
+          done
+          tar -C "$RUNNER_TEMP" -czf "$RUNNER_TEMP/t.tar.gz" --files-from /dev/null
+          docker run --rm --read-only -v "$RUNNER_TEMP:/work:ro" duop:amd64 l /work/t.tar.gz
+      - name: Browse a container of this image with the docker package
+        run: |
+          python3 scripts/build_vfs_pkgs.py
+          id="$(docker create --name duop-ci duop:amd64)"
+          docker cp "$id:/duop" ./duop
+          export DUOP_PKG_DIR="$RUNNER_TEMP/packages"
+          ./duop pkg install dist/duop-vfs-docker-1.0.0.tar.gz
+          ./duop pkg vfs-list docker://duop-ci/ | tee /dev/stderr | grep -q '^lang.*d$'
+          docker rm duop-ci
+
   release:
     # Tag push vX.Y.Z: stripped static binaries + tarballs for x86_64 and aarch64, SHA256SUMS, GitHub Release - no tests here:
     # they were run before the tag was pushed (.githooks/pre-push), and every branch push / pull request still runs the jobs above
