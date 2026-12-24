@@ -108,7 +108,6 @@ def build_script(work: Path) -> str:
         "O 0 1 1 0 0 0 0 0 0 sub",         # FE_IS_DIR normal OK
         "O 0 1 64 0 0 0 -13 0 0 lnkdir",   # FE_LINK_DIR normal -EACCES
         "O 0 1 1 3 0 0 0 0 0 vsub",        # FE_IS_DIR VFS OK
-        "O 0 1 1 3 0 -5 0 0 0 vbad",       # FE_IS_DIR VFS -EIO
         "O 0 1 0 1 0 0 0 0 0 hit.txt",     # file in virtual_mode 1 -> jump
         "O 0 1 0 2 0 0 0 0 0 arc.txt",     # file in virtual_mode 2 -> no-op
         "O 0 1 0 0 0 0 0 0 1 doc.pdf",       # file in normal mode with duoprc open rule
@@ -138,6 +137,13 @@ def test_differential(exe: Path, t: Path) -> str:
     return out
 
 
+def test_vfs_errors(exe: Path) -> None:
+    """a provider that fails is reported on the way in and on the way up (the asm: an errno that means something else, or nothing)"""
+    out = H.run_impl("x86_64", exe, "c", stdin=b"O 0 1 1 3 0 -1 0 0 0 vbad\nO 0 1 32 3 1 -1 0 0 0 ..\n").stdout.decode()
+    assert out.count("The provider gave no answer") == 2, out
+    print("[PASS] AMO1b. a failing VFS provider is reported")
+
+
 def test_mutations(t: Path, baseline: str) -> None:
     s = build_script(t / "w").encode()
     muts = [
@@ -163,8 +169,6 @@ def test_mutations(t: Path, baseline: str) -> None:
         ("open", "vfs-exit-vm", "m->virtual_mode = 0;", "m->virtual_mode = 3;"),
         ("open", "dir-flag", "if (fe->flags & (FE_IS_DIR | FE_LINK_DIR)) {",
          "if (fe->flags & FE_IS_DIR) {"),
-        ("open", "vfs-dir-err", "if (rc < 0) { App_set_status(app, fs_errno_message(rc), MSG_ERR); return; }",
-         "if (rc < -999) { App_set_status(app, fs_errno_message(rc), MSG_ERR); return; }"),
         ("open", "vm1-jump", "if (m->virtual_mode == 1 || m->virtual_mode == DM_STACK) { app_jump_virtual_entry(app, pane, full); return; }",
          "if (m->virtual_mode == 9) { app_jump_virtual_entry(app, pane, full); return; }"),
         ("open", "open-rule", "if (tmpl) { App_run_expanded_cmd(app, tmpl, name, full); return; }",

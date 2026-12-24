@@ -10,6 +10,8 @@
 #include "duop_pkg.h"
 #include "duop_stack.h"
 #include "duop_string.h"
+#include "duop_tui.h"
+#include "i18n_slots.h"
 #include "duop_ui.h"
 
 static void open_parent_entry(App *app, FilePane *pane, char *full)
@@ -17,7 +19,7 @@ static void open_parent_entry(App *app, FilePane *pane, char *full)
     DirModel *m = (DirModel *)(uintptr_t)pane->model;
     if (m->virtual_mode == 3) {
         if (pkg_vfs_parent_uri(m->path, full, PATH_MAX)) {
-            (void)pkg_vfs_load_dir((char **)(uintptr_t)app->envp, m, full);
+            if (pkg_vfs_load_dir((char **)(uintptr_t)app->envp, m, full) < 0) { App_set_status(app, i18n_get()->s[LS_vfs_err], MSG_ERR); return; }
             pane->cursor = 0; pane->scroll = 0;
             FilePane_ensure_visible(pane);
         } else {
@@ -41,7 +43,7 @@ static void open_dir_entry(App *app, FilePane *pane, const char *full)
     DirModel *m = (DirModel *)(uintptr_t)pane->model;
     if (m->virtual_mode == 3) {
         int rc = pkg_vfs_load_dir((char **)(uintptr_t)app->envp, m, full);
-        if (rc < 0) { App_set_status(app, fs_errno_message(rc), MSG_ERR); return; }
+        if (rc < 0) { App_set_status(app, i18n_get()->s[LS_vfs_err], MSG_ERR); return; }
         pane->cursor = 0; pane->scroll = 0;
         FilePane_ensure_visible(pane);
     } else {

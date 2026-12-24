@@ -55,7 +55,7 @@ def build(arch: str, t: Path, src: str = SRC) -> Path:
                     'int g_task_parent_pid; TaskShared *g_task_shm;\nint pkg_fetch_url(char **e, const char *u, const char *d) '
                     '{ (void)e; (void)u; (void)d; return -1; }\n')
     return H.build(arch, t, ["tests/harness/pkg_vfs_pane_cli.c", str(stub), *MODS, *CORE], extra,
-                   cflags=["-I", str(ROOT / "tests/harness"), "-I", str(ROOT / "build"), f'-DPKP_SRC="{path}"'])
+                   cflags=["-I", str(ROOT / "tests/harness"), "-I", str(ROOT / "build"), f'-DPKP_SRC="{path}"', "-DPKVP_TOTAL_MS=3000"])
 
 
 def run(exe: Path, impl: str, script: str, tree: Path, env: dict[str, str | None] | None = None, arch: str = "x86_64",
@@ -65,7 +65,7 @@ def run(exe: Path, impl: str, script: str, tree: Path, env: dict[str, str | None
     res = subprocess.run([*H.ARCHS[arch]["run"], str(exe), impl], input=script.encode(), capture_output=True, cwd=tree,
                          env={k: v for k, v in e.items() if v is not None}, timeout=timeout)
     assert res.returncode == 0, (impl, res.returncode, res.stderr[-300:])
-    return res.stdout.decode(errors="backslashreplace")
+    return res.stdout.decode(errors="backslashreplace") + ("NOISE\n" if b"NOISE" in res.stderr else "")
 
 
 SH = "#!/bin/sh\n"
@@ -90,6 +90,9 @@ PACKAGES = {
     "fails": ("kind=vfs\nvfs_scheme=fails\nexec=f.sh\n", {"f.sh": (SH + "printf 'x\\t1\\t1\\n'; [ \"$1\" = READ ] && echo half > \"$3\"; exit 4\n", 0o755)}),
     "crlf": ("kind=vfs\r\nvfs_scheme=crlf\r\nexec=p.sh\r\n", {"p.sh": (PROVIDER, 0o755)}),
     "burst": ("kind=vfs\nvfs_scheme=burst\nexec=b.sh\n", {"b.sh": (SH + "printf 'one\\t1\\t1\\n'; sleep 0.5; printf 'two\\t2\\t2\\n'\n", 0o755)}),
+    "drip": ("kind=vfs\nvfs_scheme=drip\nexec=d.sh\n", {"d.sh": (SH + "i=0; while [ $i -lt 30 ]; do echo; sleep 0.2; i=$((i+1)); done\n", 0o755)}),
+    "tty": ("kind=vfs\nvfs_scheme=tty\nexec=t.sh\n",
+            {"t.sh": (SH + "echo NOISE >&2; printf 'in-%s\\t1\\t1\\n' \"$(readlink /proc/self/fd/0)\" | tr / _\n", 0o755)}),
     "dirx": ("kind=vfs\nvfs_scheme=dirx\nexec=sub\n", {"sub/x": ("x", 0o644)}),
     "big": ("kind=vfs\nvfs_scheme=big\nexec=b.sh\n",
             {"b.sh": (SH + "i=0; while [ $i -lt 1500 ]; do printf 'file-%04d-%s\\t%d\\t1\\n' $i aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa $i; i=$((i+1)); done\n", 0o755)}),
@@ -154,6 +157,12 @@ def test_fixed(exe: Path, t: Path) -> None:
     assert cl[5].startswith("L r=0") and nc == 1501 and nref < nc, (nref, nc)
     assert rl[6] != cl[6] and cl[6].startswith("R r=0 file len=9 "), (rl[6], cl[6])
     assert rl[7] == "R r=-1 left" and cl[7] == "R r=-1 none" and cl[8] == "T files=0" and rl[8] == "T files=1", (rl[7:], cl[7:])
+    d = tree(t / "pp2" / "x")
+    t0 = time.monotonic()
+    assert run(exe, "c", f"N {d}/real\nL drip://\n", d).splitlines()[1].startswith("L r=-1") and 2.5 < time.monotonic() - t0 < 5.8, "a deadline for one that never ends"
+    assert run(exe, "c", "A mock://dir/file.txt\n", d) == run(exe, "c", "R mock://dir/file.txt\n", d), "the URI and the result in one buffer"
+    quiet = run(exe, "c", f"N {d}/real\nL tty://\n", d)
+    assert "NOISE" not in quiet and "in-_dev_null" in quiet, quiet
     print(f"[PASS] PP2. fixed: a hung provider is killed ({rslow:.1f} s -> {cslow:.1f} s); failing LIST / READ report -1 (asm: empty "
           f"folder, a half file); 1500 entries listed in full (asm: {nref - 1}, cut at 64 KiB); a chatty READ is drained; no stale temp file")
 
@@ -167,6 +176,10 @@ MUTANTS = [
     ("dot entries", 'found = str_cmp(nm, ".") && str_cmp(nm, "..") && ', "found = "),
     ("silence", "#define PKVP_SILENCE_MS 1500", "#define PKVP_SILENCE_MS 100"),
     ("exit status", "status == 0 ? 0 : -1;", "1 ? 0 : -1;"),
+    ("deadline", "os_clock_ms() + PKVP_TOTAL_MS;", "os_clock_ms() + 99 * PKVP_TOTAL_MS;"),
+    ("uri kept", '"READ", own, out_tmp_path', '"READ", uri, out_tmp_path'),
+    ("stderr", " && !os_is_err(os_dup2((int)null, 2))", ""),
+    ("stdin", " && !os_is_err(os_dup2((int)null, 0))", ""),
     ("grow", "size_t nc = o->cap * 2 > o->max ? o->max : o->cap * 2;", "size_t nc = o->cap;"),
     ("name cr", "if (*p != '\\r' && n < 255) name[n++] = *p;", "if (n < 255) name[n++] = *p;"),
     ("name cap", "n < 255) name[n++]", "n < 254) name[n++]"),
@@ -178,13 +191,13 @@ MUTANTS = [
     ("sorted", "    DirModel_sort(model);\n", ""),
     ("parent root", "    out[s] = 0;\n    return 1;", "    return 0;"),
     ("parent slash", "if (out[e] == '/') { out[e] = 0; return 1; }", "if (out[e] == '/') { out[e + 1] = 0; return 1; }"),
-    ("read arg", '"READ", uri, out_tmp_path, envp', '"READ", uri, nullptr, envp'),
-    ("read unlink", "    (void)os_unlinkat(AT_FDCWD, out_tmp_path, 0);", ""),
+    ("read arg", '"READ", own, out_tmp_path, envp', '"READ", own, nullptr, envp'),
+    ("read unlink", "        if (r != 0) (void)os_unlinkat(AT_FDCWD, out_tmp_path, 0);", ""),
 ]
 
 
 def c_expect(exe: Path, d: Path, arch: str = "x86_64") -> str:
-    return run(exe, "c", script(d), d, arch=arch) + run(exe, "c", f"N {d}/real\nL fails://\nR fails://f\nL big://\nR chatty://f\nR dirx://f\nT\n", d, arch=arch)
+    return run(exe, "c", script(d), d, arch=arch) + run(exe, "c", f"N {d}/real\nL fails://\nR fails://f\nL big://\nR chatty://f\nR dirx://f\nA mock://b/c\nL tty://\nL drip://\nT\n", d, arch=arch)
 
 
 def test_mutants(t: Path, expect: str) -> None:

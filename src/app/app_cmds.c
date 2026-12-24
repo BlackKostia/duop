@@ -83,7 +83,10 @@ void App_cmd_view(App *app)
             return;
         }
         if (m->virtual_mode == 3) {
-            if (pkg_vfs_read_uri((char **)(uintptr_t)app->envp, full, full, PATH_MAX) != 0) return;
+            if (pkg_vfs_read_uri((char **)(uintptr_t)app->envp, full, full, PATH_MAX) != 0) {
+                App_set_status(app, i18n_get()->s[LS_vfs_err], MSG_ERR);
+                return;
+            }
         }
     }
     App_open_viewer(app, full);

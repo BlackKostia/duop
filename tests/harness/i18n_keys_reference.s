@@ -408,6 +408,7 @@ i18n_keys:
     LK reg_no_serial, LangStrings.reg_no_serial
     LK reg_old, LangStrings.reg_old
     LK reg_big, LangStrings.reg_big
+    LK vfs_err, LangStrings.vfs_err
     .short 0xFFFF
 .if lk_slots * 8 != LangStrings._size
     .error "i18n_keys: every LangStrings slot needs exactly one key"

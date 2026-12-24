@@ -1,0 +1,228 @@
+#!/usr/bin/env python3
+"""duop-vfs-sftp: sftp://[user@]host[:port]/path in a pane of Duop.
+
+The system ssh connects, with the user's own configuration, keys and known_hosts, and never asks: a host has to work with a key or an agent and be known
+already. The SFTP protocol (version 3) is spoken here, over the "sftp" subsystem: no remote shell and no listing to parse. "/~/" is the home folder.
+"""
+
+from __future__ import annotations
+
+import os
+import re
+import stat
+import struct
+import sys
+import tempfile
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import duop_vfs_kit as kit  # noqa: E402
+
+INIT, OPEN, CLOSE, READ, OPENDIR, READDIR, STAT = 1, 3, 4, 5, 11, 12, 17
+VERSION, STATUS, HANDLE, DATA, NAME, ATTRS = 2, 101, 102, 103, 104, 105
+EOF = 1
+STATUS_TEXT = {2: "no such file", 3: "permission denied", 4: "failure"}
+MAX_PACKET, CHUNK, WINDOW, STAT_WINDOW = 1 << 20, 32768, 32, 8        # requests on the way stay below what a pipe holds
+AUTHORITY = re.compile(r"(?:([A-Za-z0-9_][A-Za-z0-9_.+-]*)@)?([A-Za-z0-9_][A-Za-z0-9_.-]*|\[[0-9A-Fa-f:.]+\])(?::([0-9]{1,5}))?")
+
+
+def string(b: bytes) -> bytes:
+    return struct.pack(">I", len(b)) + b
+
+
+class Fields:
+    """the fields of one answer; one that is cut raises ValueError"""
+
+    def __init__(self, data: bytes) -> None:
+        self.data, self.pos = data, 0
+
+    def take(self, n: int) -> bytes:
+        if self.pos + n > len(self.data):
+            raise ValueError("the server sent a damaged packet")
+        self.pos += n
+        return self.data[self.pos - n:self.pos]
+
+    def num(self, n: int = 4) -> int:
+        return int.from_bytes(self.take(n), "big")
+
+    def string(self) -> bytes:
+        return self.take(self.num())
+
+    def attrs(self) -> tuple[int, int, int]:
+        """size, mode, mtime"""
+        flags = self.num()
+        size = self.num(8) if flags & 1 else 0
+        if flags & 2:
+            self.take(8)
+        mode = self.num() if flags & 4 else 0
+        mtime = (self.num(), self.num())[1] if flags & 8 else 0
+        if flags & 0x80000000:
+            for _ in range(self.num()):
+                self.string(), self.string()
+        return size, mode, mtime
+
+
+class Sftp:
+    def __init__(self, authority: bytes) -> None:
+        m = AUTHORITY.fullmatch(authority.decode("ascii", "replace"))
+        if not m:
+            raise kit.Fail("not an address: [user@]host[:port]")
+        user, host, port = m.groups()
+        argv = ["ssh", "-T", "-o", "BatchMode=yes", "-o", "ConnectTimeout=8", "-o", "ClearAllForwardings=yes", "-o", "ForwardAgent=no", "-o", "ForwardX11=no",
+                "-o", "PermitLocalCommand=no"]
+        run = os.environ.get("XDG_RUNTIME_DIR", "")
+        if run and re.fullmatch(r"/[A-Za-z0-9_./-]{1,40}", run):       # the next folder comes over the same connection
+            argv += ["-o", "ControlMaster=auto", "-o", "ControlPersist=60", "-o", f"ControlPath={run}/duop-%C"]
+        argv += ["-l", user] if user else []
+        argv += ["-p", port] if port else []
+        self.errors = tempfile.TemporaryFile()
+        self.ssh = kit.spawn([*argv, "-s", "--", host.strip("[]"), "sftp"], stdin=-1, stderr=self.errors, bufsize=0)
+        self.count = 0
+        self.answers: dict[int, tuple[int, Fields]] = {}
+        self.send(struct.pack(">BI", INIT, 3))
+        kind, f = self.packet()
+        if kind != VERSION or f.num() < 3:
+            raise kit.Fail("the server speaks another protocol")
+
+    def exactly(self, n: int) -> bytes:
+        data = bytearray()
+        while len(data) < n:
+            part = os.read(self.ssh.stdout.fileno(), n - len(data))
+            if not part:
+                self.ssh.wait()
+                self.errors.seek(0)
+                lines = self.errors.read(4096).decode(errors="replace").strip().splitlines()
+                raise kit.Fail(lines[-1] if lines else "the connection ended")
+            data += part
+        return bytes(data)
+
+    def packet(self) -> tuple[int, Fields]:
+        n = int.from_bytes(self.exactly(4), "big")
+        if not 1 <= n <= MAX_PACKET:
+            raise kit.Fail("no SFTP answer: does the login of this account print something?")
+        data = self.exactly(n)
+        return data[0], Fields(data[1:])
+
+    def send(self, body: bytes) -> None:
+        data = memoryview(string(body))
+        try:
+            while data:
+                data = data[os.write(self.ssh.stdin.fileno(), data):]
+        except BrokenPipeError:
+            self.exactly(1)                                            # the reason
+            raise kit.Fail("the connection ended") from None
+
+    def ask(self, kind: int, *parts: bytes) -> int:
+        self.count += 1
+        self.send(struct.pack(">BI", kind, self.count) + b"".join(parts))
+        return self.count
+
+    def answer(self, request: int) -> tuple[int, Fields]:
+        while request not in self.answers:
+            kind, f = self.packet()
+            number = f.num()
+            if not 1 <= number <= self.count or number in self.answers:
+                raise kit.Fail("the server answered what nobody asked")
+            self.answers[number] = kind, f
+        return self.answers.pop(request)
+
+    def expect(self, request: int, want: int) -> Fields | None:
+        """the fields of the answer; None at the end of a file or folder"""
+        kind, f = self.answer(request)
+        if kind == STATUS:
+            code = f.num()
+            if code == EOF:
+                return None
+            raise kit.Fail(STATUS_TEXT.get(code, f"error {code}"))
+        if kind != want:
+            raise kit.Fail("an unexpected answer")
+        return f
+
+    def handle(self, kind: int, *parts: bytes) -> bytes:
+        f = self.expect(self.ask(kind, *parts), HANDLE)
+        if f is None:
+            raise kit.Fail("no such file")
+        return string(f.string())
+
+    def folder(self, path: bytes) -> list[kit.Entry]:
+        h = self.handle(OPENDIR, string(path))
+        found: list[tuple[bytes, int, int, int]] = []
+        while f := self.expect(self.ask(READDIR, h), NAME):
+            for _ in range(f.num()):
+                name, _long = f.string(), f.string()
+                if name not in (b".", b".."):
+                    found.append((name, *f.attrs()))
+                else:
+                    f.attrs()
+            if len(found) > kit.MAX_ENTRIES * 2:
+                raise kit.Fail("the folder does not end")
+        links = [i for i, e in enumerate(found) if stat.S_ISLNK(e[2]) and kit.safe_name(e[0])]
+        for at in range(0, len(links), STAT_WINDOW):                    # a link shows as what it leads to
+            part = links[at:at + STAT_WINDOW]
+            for i, request in [(i, self.ask(STAT, string(path.rstrip(b"/") + b"/" + found[i][0]))) for i in part]:
+                kind, f = self.answer(request)
+                if kind == ATTRS:
+                    found[i] = (found[i][0], *f.attrs())
+        return [kit.Entry(name, size, mtime, stat.S_ISDIR(mode)) for name, size, mode, mtime in found]
+
+    def fetch(self, path: bytes, target: str) -> None:
+        f = self.expect(self.ask(STAT, string(path)), ATTRS)
+        if f is None or not stat.S_ISREG(f.attrs()[1] or stat.S_IFREG):
+            raise kit.Fail("not a regular file")
+        h, out = self.handle(OPEN, string(path), struct.pack(">II", 1, 0)), kit.Target(target)
+        asked, offset, end = [], 0, None
+        while asked or end is None:
+            while end is None and len(asked) < WINDOW:
+                asked.append((self.ask(READ, h, struct.pack(">QI", offset, CHUNK)), offset, CHUNK))
+                offset += CHUNK
+            request, at, n = asked.pop(0)
+            f = self.expect(request, DATA)
+            if f is None:
+                end = at if end is None else min(end, at)
+                continue
+            data = f.string()
+            if not 0 < len(data) <= n:
+                raise kit.Fail("the server sent a damaged packet")
+            if end is not None and at >= end:
+                raise kit.Fail("the file changed while it was read")
+            out.write_at(at, data)
+            if len(data) < n:                                          # a short answer is no end: the rest once more, before what follows
+                asked.insert(0, (self.ask(READ, h, struct.pack(">QI", at + len(data), n - len(data))), at + len(data), n - len(data)))
+        out.close()
+
+
+def split(rest: bytes) -> tuple[bytes, bytes]:
+    authority, _, path = rest.partition(b"/")
+    path = kit.decode(path)
+    if path == b"~" or path.startswith(b"~/"):
+        return authority, path[2:].strip(b"/") or b"."
+    return authority, b"/" + path
+
+
+def known_hosts() -> list[kit.Entry]:
+    """the names in ~/.ssh/config: what sftp:// itself shows"""
+    names: dict[bytes, None] = {}
+    try:
+        with open(os.path.expanduser("~/.ssh/config"), "rb") as f:
+            for line in f.read(1 << 20).splitlines():
+                m = re.match(rb"\s*host(?:\s*=\s*|\s+)(.*)", line, re.I)
+                for name in m[1].split() if m else []:
+                    if AUTHORITY.fullmatch(name.decode("ascii", "replace")):
+                        names[name] = None
+    except FileNotFoundError:
+        pass
+    return [kit.Entry(n, is_dir=True) for n in names]
+
+
+def listing(rest: bytes) -> None:
+    authority, path = split(rest)
+    kit.print_listing(Sftp(authority).folder(path) if authority else known_hosts())
+
+
+def read(rest: bytes, target: str) -> None:
+    authority, path = split(rest)
+    Sftp(authority).fetch(path, target)
+
+
+if __name__ == "__main__":
+    kit.main("sftp", listing, read)

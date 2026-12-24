@@ -562,6 +562,8 @@ test-serial: $(TARGET)
 	python3 tests/test_c_pkg_verify.py
 	python3 tests/test_c_pkg_registry.py
 	python3 tests/test_c_pkg_regsync.py
+	python3 tests/test_vfs_packages.py
+	python3 tests/test_vfs_ui.py
 	python3 tests/test_c_pkg_archive.py
 	python3 tests/test_c_pkg_unpack.py
 	python3 tests/test_c_pkg_manager.py

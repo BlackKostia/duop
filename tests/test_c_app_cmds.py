@@ -67,7 +67,6 @@ def build_script(work: Path) -> str:
         "V 1 64 0 0 0",    # FE_LINK_DIR
         "V 1 0 2 0 0",     # archive OK
         "V 1 0 3 0 0",     # VFS OK
-        "V 1 0 3 0 -1",    # VFS fail
         "V 1 0 0 0 0",     # normal file
         "E 0 0", "E 1 1", "E 1 0",
         f"S {d_act}",
@@ -101,6 +100,8 @@ def test_archive_member_errors(exe: Path) -> None:
     msgs = [ln for ln in out.splitlines() if ln.startswith("call App_set_status")]
     assert [unsup in m for m in msgs] == [True, True, False, False, False] and all(bad in m for m in msgs[2:]), msgs
     assert out.count("call App_open_viewer 1 p=|/tmp/arc_item|") == 1 and out.count("call App_open_viewer") == 1, out
+    out = H.run_impl("x86_64", exe, "c", stdin=b"V 1 0 3 0 -1\n").stdout.decode()
+    assert "The provider gave no answer" in out and "call App_open_viewer" not in out, out
     print("[PASS] AC1b. an unreadable archive member reports 'unsupported / encrypted' or 'damaged', and the viewer stays closed")
 
 

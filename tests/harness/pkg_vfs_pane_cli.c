@@ -2,7 +2,7 @@
  * (compiled into this unit, path in PKP_SRC) over the real DirModel and package manager; providers are real scripts. argv[1] =
  * ref | c; the root comes from the environment, TREE= masks paths. Script on stdin:
  *   N <dir>   a new DirModel on a real directory      F <uri>   pkg_vfs_find_by_uri      L <uri>   pkg_vfs_load_dir, then the model
- *   U <cap> <uri>   pkg_vfs_parent_uri               R <uri>   pkg_vfs_read_uri, then the temp file      T   files in the temp dir */
+ *   U <cap> <uri>   pkg_vfs_parent_uri               R <uri>   pkg_vfs_read_uri, then the temp file (A: both in one buffer)      T   files in the temp dir */
 #include "script_cli.h"
 #include "duop_pkg.h"
 #include "duop_config.h"
@@ -104,8 +104,10 @@ int duop_main(int argc, char **argv, char **envp, const uintptr_t *auxv)
             sc_put(" over="); sc_num((int64_t)over);
             break;
         }
+        case 'A':
         case 'R': {
             mem_zero(g_buf, sizeof g_buf);
+            if (cmd == 'A') { (void)str_copy(g_buf, arg, PATH_MAX); arg = g_buf; }      /* the URI in the buffer of the result, as App_cmd_view does */
             int r = CALL(pkg_vfs_read_uri, envp, arg, g_buf, PATH_MAX);
             sc_put("R r="); sc_num(r);
             size_t got = 0;

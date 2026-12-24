@@ -3,7 +3,9 @@
  *
  * The provider of <scheme>://... is the installed package with kind = vfs and vfs_scheme = <scheme>. `<exec> LIST <uri>` prints
  * one "name<TAB>size<TAB>mtime[<TAB>d]" line per entry; `<exec> READ <uri> <tmp file>` writes the file. A call succeeds only when
- * the provider exits with status 0; 1.5 s without output stops it (killed), so a hung provider can never freeze the UI. */
+ * the provider exits with status 0; 1.5 s without output or PKVP_TOTAL_MS in all stops it (killed), so a hung provider can never
+ * freeze the UI. An empty line is no entry: a provider that waits for a server sends some. It gets neither the terminal's input nor
+ * its screen: stdin and stderr are /dev/null. */
 #include "duop_pkg.h"
 #include "duop_pal.h"
 #include "duop_string.h"
@@ -12,6 +14,9 @@
 #define PKVP_MANIFEST_MAX 4096
 #define PKVP_DIRBUF 16384
 #define PKVP_SILENCE_MS 1500
+#ifndef PKVP_TOTAL_MS
+#define PKVP_TOTAL_MS 30000
+#endif
 #define PKVP_LIST_FIRST 65536
 #define PKVP_LIST_MAX (8u << 20)   /* a listing beyond 8 MiB is refused, never cut */
 
@@ -78,12 +83,15 @@ int pkg_vfs_find_by_uri(char **envp, const char *uri, char *exe_out)
     return found ? 0 : -1;
 }
 
-/* reads the provider's stdout to EOF into o (growing to o->max); false on silence, overflow, OOM or a read error */
+/* reads the provider's stdout to EOF into o (growing to o->max); false on silence, at the deadline, on overflow, OOM or a read error */
 static bool pkvp_pump(int fd, PkvpOut *o)
 {
     static char drain[4096];
+    int64_t end = os_clock_ms() + PKVP_TOTAL_MS;
     for (;;) {
-        int pr = os_poll_in(fd, PKVP_SILENCE_MS);
+        int64_t left = end - os_clock_ms();
+        if (left <= 0) return false;
+        int pr = os_poll_in(fd, left < PKVP_SILENCE_MS ? (int)left : PKVP_SILENCE_MS);
         if (pr == -EINTR) continue;
         if (pr <= 0) return false;
         if (o->buf && o->len == o->cap) {
@@ -101,6 +109,13 @@ static bool pkvp_pump(int fd, PkvpOut *o)
     }
 }
 
+/* in the child: stdout is the pipe, stdin and stderr are nothing - what a provider or its ssh says must not land on the screen */
+static bool pkvp_child_fds(int out)
+{
+    intptr_t null = os_openat(AT_FDCWD, "/dev/null", O_RDWR | O_CLOEXEC, 0);
+    return !os_is_err(null) && !os_is_err(os_dup2((int)null, 0)) && !os_is_err(os_dup2(out, 1)) && !os_is_err(os_dup2((int)null, 2));
+}
+
 /* `<exe> <cmd> <uri> [arg4]` with stdout captured: 0 when it ran to EOF and exited with status 0, else -1 (a stuck one is killed) */
 static int pkvp_run(const char *exe, const char *cmd, const char *uri, const char *arg4, char **envp, PkvpOut *o)
 {
@@ -114,8 +129,7 @@ static int pkvp_run(const char *exe, const char *cmd, const char *uri, const cha
     }
     if (pid == 0) {
         (void)os_close(fds[0]);                                    /* fault-checked */
-        if (!os_is_err(os_dup2(fds[1], 1))) {
-            (void)os_close(fds[1]);                                /* fault-checked */
+        if (pkvp_child_fds(fds[1])) {
             os_sig_reset_pipe();
             os_mark_child_forked();
             const char *argv[] = {exe, cmd, uri, arg4, nullptr};
@@ -212,8 +226,15 @@ int pkg_vfs_read_uri(char **envp, const char *uri, char *out_tmp_path, int cap)
 {
     char exe[PATH_MAX];
     PkvpOut drain = {nullptr, 0, 0, 0};
-    if (pkg_vfs_find_by_uri(envp, uri, exe) != 0 || tmp_make_path("vfs_view", "", out_tmp_path, cap) < 0) return -1;
-    if (pkvp_run(exe, "READ", uri, out_tmp_path, envp, &drain) == 0) return 0;
-    (void)os_unlinkat(AT_FDCWD, out_tmp_path, 0);                       /* no half-written view file left behind */
-    return -1;
+    size_t n = str_len(uri) + 1;
+    char *own = mem_alloc(n);                                           /* out_tmp_path may be the buffer uri is in */
+    if (!own) return -1;
+    mem_copy(own, uri, n);
+    int r = -1;
+    if (pkg_vfs_find_by_uri(envp, own, exe) == 0 && tmp_make_path("vfs_view", "", out_tmp_path, cap) == 0) {
+        r = pkvp_run(exe, "READ", own, out_tmp_path, envp, &drain);
+        if (r != 0) (void)os_unlinkat(AT_FDCWD, out_tmp_path, 0);       /* no half-written view file left behind */
+    }
+    mem_free(own);
+    return r;
 }

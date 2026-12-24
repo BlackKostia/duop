@@ -442,6 +442,7 @@ en_reg_no_key: .asciz "No key to check the registry with: set DUOP_PKG_REGISTRY_
 en_reg_no_serial: .asciz "The signed registry has no '# serial: N' line"
 en_reg_old: .asciz "This registry is older than the last one; the newer one stays"
 en_reg_big: .asciz "The registry is larger than 64 KiB"
+en_vfs_err: .asciz "The provider gave no answer: is the server or program there?"
 
 .align 8
 .global lang_en_table
@@ -515,7 +516,7 @@ lang_en_table:
     .quad en_err_locked, en_err_key, en_pw_title, en_pw_prompt
     .quad en_pw_wrong, en_pw_skip, en_cli_arc_password
     .quad en_reg_unsigned, en_reg_bad_sig, en_reg_no_key
-    .quad en_reg_no_serial, en_reg_old, en_reg_big
+    .quad en_reg_no_serial, en_reg_old, en_reg_big, en_vfs_err
 .if (. - lang_en_table) != LangStrings._size
     .error "lang_en_table size does not match LangStrings._size"
 .endif

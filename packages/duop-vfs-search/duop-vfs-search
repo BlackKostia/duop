@@ -1,0 +1,158 @@
+#!/usr/bin/env python3
+"""duop-vfs-search: the files a search finds, as a folder of Duop.
+
+  search://<text>          below $DUOP_SEARCH_ROOT, or the folder Duop was started in
+  search:///<folder>?<text>
+  search://name:<text>     only names;  search://text:<text>  only contents
+
+Contents come from rg or else grep, names from fd or else a walk here; capital letters count only when the text has some. $DUOP_SEARCH_CMD names an index of
+one's own instead: it runs as `<command> <text>` in the folder and prints one path a line (or NUL-separated). A "/" in the text is written %2F.
+"""
+
+from __future__ import annotations
+
+import os
+import shlex
+import shutil
+import stat
+import sys
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import duop_vfs_kit as kit  # noqa: E402
+
+MAX_HITS = 5000
+
+
+class Search:
+    """what a URI means: the folder, the text (None: just the folder), a path below the folder"""
+
+    def __init__(self, rest: bytes) -> None:
+        folder, mark, tail = rest.partition(b"?") if rest.startswith(b"/") else (b"", b"?", rest)
+        text, _, inner = tail.partition(b"/")
+        self.root = kit.decode(folder) or os.fsencode(os.environ.get("DUOP_SEARCH_ROOT") or os.getcwd())
+        self.text = kit.decode(text) if mark else None
+        self.inner = kit.decode(inner).rstrip(b"/")
+        if self.inner and not kit.safe_name(self.inner, inner=True):
+            raise kit.Fail("not a path below the folder")
+        self.path = os.path.join(self.root, self.inner) if self.inner else self.root
+
+
+class Hits:
+    """paths below root in the order they came, each once; stops at MAX_HITS or at the deadline and then says so"""
+
+    def __init__(self, root: bytes) -> None:
+        self.root, self.found, self.notes, self.outside = root, {}, [], 0
+
+    def full(self) -> bool:
+        return len(self.found) >= MAX_HITS
+
+    def add(self, path: bytes) -> None:
+        if path.startswith(b"/"):
+            path = os.path.relpath(path, self.root)
+        path = os.path.normpath(path) if path else b""
+        if not path or not kit.safe_name(path, inner=True):
+            self.outside += path not in (b"", b".")
+        elif not self.full():
+            self.found[path] = None
+
+    def note(self, text: str) -> None:
+        if text not in self.notes:
+            self.notes.append(text)
+
+    def run(self, argv: list[str | bytes], sep: bytes | None = b"\0", fine: tuple[int, ...] = (0, 1)) -> None:
+        """the paths a program prints; sep None: NUL when there is one, else lines"""
+        p, rest = kit.spawn(argv, cwd=self.root), b""
+        try:
+            while not self.full() and (chunk := os.read(p.stdout.fileno(), 1 << 16)):
+                rest += chunk
+                if sep is None:
+                    sep = b"\0" if b"\0" in rest else b"\n"
+                *whole, rest = rest.split(sep)
+                for path in whole:
+                    self.add(path)
+                if len(rest) > 1 << 20:
+                    raise kit.Fail("this is no list of paths")
+            self.add(rest)
+            if not self.full() and p.wait() not in fine:
+                self.note("some files could not be read")
+        finally:
+            p.kill()
+
+    def walk(self, text: bytes) -> None:
+        fold = text == text.lower()
+        for folder, dirs, files in os.walk(self.root):
+            for name in dirs + files:
+                if text in (name.lower() if fold else name):
+                    self.add(os.path.relpath(os.path.join(folder, name), self.root))
+            if self.full():
+                return
+
+    def entries(self) -> list[kit.Entry]:
+        out = []
+        for path in self.found:
+            try:
+                st = os.stat(os.path.join(self.root, path))
+            except OSError:
+                continue                                                # gone since, or a link that leads nowhere
+            out.append(kit.Entry(path, st.st_size, int(st.st_mtime), stat.S_ISDIR(st.st_mode)))
+        return out
+
+
+def search(s: Search) -> Hits:
+    hits, text = Hits(s.root), s.text
+    names, contents = True, True
+    if text.startswith((b"name:", b"text:")):
+        names, contents, text = text.startswith(b"name:"), text.startswith(b"text:"), text[5:]
+    if not text:
+        return hits
+    if own := shlex.split(os.environ.get("DUOP_SEARCH_CMD", "")):
+        hits.run([*own, text], None)
+        return hits
+    if names:
+        if fd := shutil.which("fd") or shutil.which("fdfind"):
+            hits.run([fd, "-0", "-F", "--", text])
+        else:
+            hits.walk(text)
+    if contents and not hits.full():
+        if rg := shutil.which("rg"):
+            hits.run([rg, "-l", "-0", "-F", "-S", "--no-messages", "-e", text, "."])
+        else:
+            hits.run(["grep", "-rlIsZF", *(["-i"] if text == text.lower() else []), "-e", text, "."])
+    return hits
+
+
+def listing(rest: bytes) -> None:
+    if not rest:
+        kit.print_listing([])
+        return
+    s = Search(rest)
+    if s.text is None or s.inner:
+        with os.scandir(s.path) as it:
+            found = []
+            for e in it:
+                try:
+                    st = e.stat()
+                except OSError:
+                    st = e.stat(follow_symlinks=False)
+                found.append(kit.Entry(e.name, st.st_size, int(st.st_mtime), stat.S_ISDIR(st.st_mode)))
+        kit.print_listing(found)
+        return
+    hits = Hits(s.root)
+    try:
+        hits = search(s)
+    except kit.Timeout:
+        raise kit.Fail("the search took too long: take a smaller folder") from None
+    if hits.full():
+        hits.note(f"stopped at {MAX_HITS}: there may be more")
+    if hits.outside:
+        hits.note(f"{hits.outside} outside the folder")
+    kit.print_listing(hits.entries(), "; ".join(hits.notes), inner=True)
+
+
+def read(rest: bytes, target: str) -> None:
+    kit.copy_file(Search(rest).path, target)
+
+
+if __name__ == "__main__":
+    kit.main("search", listing, read)

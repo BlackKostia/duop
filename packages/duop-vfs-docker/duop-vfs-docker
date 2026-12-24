@@ -1,0 +1,131 @@
+#!/usr/bin/env python3
+"""duop-vfs-docker: docker:// (the containers) and docker://<container>/path in a pane of Duop, through docker or podman ($DUOP_DOCKER names another).
+
+A folder is listed by find and stat of the container. Where there are none (an image without tools, a container that does not run) `docker cp` sends it
+as a tar stream, with all that lies below. Files always come through `docker cp`. Nothing in the container is changed.
+"""
+
+from __future__ import annotations
+
+import os
+import re
+import shutil
+import stat
+import sys
+import tarfile
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import duop_vfs_kit as kit  # noqa: E402
+
+NAME = re.compile(rb"[A-Za-z0-9][A-Za-z0-9_.-]*")
+
+
+def engine() -> str:
+    for name in (os.environ.get("DUOP_DOCKER"), "docker", "podman"):
+        if name and (path := shutil.which(name)):
+            return path
+    raise kit.Fail("neither docker nor podman is installed")
+
+
+def split(rest: bytes) -> tuple[str, bytes]:
+    name, _, path = rest.partition(b"/")
+    if not NAME.fullmatch(name):
+        raise kit.Fail("not the name of a container")
+    return name.decode(), b"/" + kit.decode(path)
+
+
+def containers(tool: str) -> list[kit.Entry]:
+    rc, out = kit.output([tool, "ps", "-a", "--format", "{{.Names}}"])
+    if rc:
+        raise kit.Fail(f"{tool} ps failed: does it run, and may you use it?")
+    names = [line.split(b",")[0].strip() for line in out.splitlines()]
+    return [kit.Entry(n, is_dir=True) for n in names if NAME.fullmatch(n)]
+
+
+def records(out: bytes, folder: bytes) -> list[tuple[int, kit.Entry]]:
+    """the lines of stat; one that does not begin a record goes on with a name that holds a line feed"""
+    found: list[list] = []
+    for line in out.split(b"\n")[:-1]:
+        m = re.match(rb"([0-9a-f]{1,8}) (\d{1,19}) (\d{1,19}) " + re.escape(folder), line)
+        if m:
+            found.append([int(m[1], 16), int(m[2]), int(m[3]), line[m.end():]])
+        elif found:
+            found[-1][3] += b"\n" + line
+    return [(mode, kit.Entry(name, size, mtime, stat.S_ISDIR(mode))) for mode, size, mtime, name in found]
+
+
+def by_tools(tool: str, name: str, path: bytes) -> tuple[bool, list[kit.Entry]]:
+    """(complete, entries) of a folder, by the find and stat of GNU or busybox"""
+    folder = path.rstrip(b"/") + b"/./"                                 # "/./": also where path is a link to a folder
+    call = [tool, "exec", name, "find", folder, "-mindepth", "1", "-maxdepth", "1"]
+    show = ["-c", "%f %s %Y %n", "{}", "+"]
+    rc, out = kit.output([*call, "-exec", "stat", *show])
+    found = records(out, folder)
+    if any(stat.S_ISLNK(mode) for mode, _ in found):                    # a link shows as what it leads to; one that leads nowhere stays
+        _, out = kit.output([*call, "-type", "l", "-exec", "stat", "-L", *show])
+        led = {e.name: e for _, e in records(out, folder)}
+        found = [(mode, led.get(e.name, e)) for mode, e in found]
+    return rc == 0, [e for _, e in found]
+
+
+def by_copy(tool: str, name: str, path: bytes) -> list[kit.Entry]:
+    p = kit.spawn([tool, "cp", os.fsencode(name) + b":" + path.rstrip(b"/") + b"/.", "-"])
+    found: dict[bytes, kit.Entry] = {}
+    try:
+        with tarfile.open(fileobj=p.stdout, mode="r|", errors="surrogateescape") as tar:
+            for m in tar:
+                parts = [x for x in os.fsencode(m.name).split(b"/") if x not in (b"", b".")]
+                if len(parts) == 1:
+                    found[parts[0]] = kit.Entry(parts[0], m.size, int(m.mtime), m.isdir())
+                tar.members = []                                        # a stream needs no memory of them
+        while p.stdout.read(1 << 16):
+            pass
+        if p.wait():
+            raise kit.Fail("the folder could not be read")
+    except tarfile.TarError:
+        raise kit.Fail("no such folder, or no such container") from None
+    finally:
+        p.kill()
+    return list(found.values())
+
+
+def listing(rest: bytes) -> None:
+    tool = engine()
+    if not rest:
+        kit.print_listing(containers(tool))
+        return
+    name, path = split(rest)
+    complete, found = by_tools(tool, name, path)
+    if not complete and not found:
+        found, complete = by_copy(tool, name, path), True
+    kit.print_listing(found, "" if complete else "some entries could not be read")
+
+
+def read(rest: bytes, target: str) -> None:
+    tool = engine()
+    name, path = split(rest)
+    follow = [] if os.path.basename(tool).startswith("podman") else ["-L"]       # podman follows links by itself
+    p = kit.spawn([tool, "cp", *follow, os.fsencode(name) + b":" + path, "-"])
+    try:
+        with tarfile.open(fileobj=p.stdout, mode="r|", errors="surrogateescape") as tar:
+            m = tar.next()
+            data = tar.extractfile(m) if m is not None and m.isreg() else None
+            if data is None:
+                raise kit.Fail("not a regular file")
+            out = kit.Target(target)
+            if out.copy_from(data.read) != m.size:
+                raise kit.Fail("the file ended early")
+            out.close()
+        while p.stdout.read(1 << 16):
+            pass
+        if p.wait():
+            raise kit.Fail("the file could not be read in full")
+    except tarfile.TarError:
+        raise kit.Fail("no such file, or no such container") from None
+    finally:
+        p.kill()
+
+
+if __name__ == "__main__":
+    kit.main("docker", listing, read)
