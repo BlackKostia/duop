@@ -114,6 +114,7 @@ intptr_t App_close_dialog_ext(App *app, Dialog *dlg, FilePane *pane, DirModel *m
     case OP_ARCDEL: App_arc_delete_confirm(app); break;
     case OP_ARCREN: App_arc_rename_confirm(app, (const char *)((InputDialog *)dlg)->buf); break;
     case OP_PASSWORD: App_secret_confirm(app, (const InputDialog *)dlg); break;
+    case OP_SFTP_LOGIN: App_vfs_login(app); break;
     case OP_ARCADD: App_arc_add_confirm(app); break;
     default: break;
     }

@@ -370,5 +370,9 @@ LangStrings.sftp_e_notfile:     .space 8
 LangStrings.sftp_e_big:         .space 8
 LangStrings.sftp_e_changed:     .space 8
 LangStrings.sftp_hidden:        .space 8
+LangStrings.sftp_login_title:   .space 8
+LangStrings.sftp_login_ask:     .space 8
+LangStrings.sftp_login_hello:   .space 8
+LangStrings.sftp_login_bye:     .space 8
 LangStrings._size:
 .section .text

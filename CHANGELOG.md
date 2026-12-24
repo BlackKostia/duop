@@ -8,6 +8,7 @@ All notable changes of Duop, newest first. Versions follow [SemVer](https://semv
 - `sftp://` is built in: a server opens in a pane with `Ctrl+G`, without a package and without Python. Duop speaks SFTP itself over the system's `ssh`, so settings, keys and known hosts are those of `ssh`. It is still for reading: folders, `F3`, comparison.
 - A distant server costs a few round trips instead of one for each hundred files; a large file is read about as fast as with `sftp`.
 - When a server cannot be opened, the status line gives the reason (an unknown host key, no permission, no such folder) instead of one sentence for all. The reasons of the `docker://` and `search://` packages are shown as well.
+- A server that wants a password, the passphrase of a key or a yes to its host key: Duop asks whether to log in and gives the terminal to `ssh`, which puts its question itself. Duop neither reads nor keeps the answer. The connection then serves folders and files until 15 minutes pass without use.
 - The package `duop-vfs-sftp` stays for this version: `DUOP_SFTP=package` takes it instead.
 
 ## 3.2.0 - unreleased

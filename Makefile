@@ -233,6 +233,7 @@ C_SRCS := \
 	src/fs/sftp_conn.c \
 	src/fs/sftp_main.c \
 	src/fs/sftp_text.c \
+	src/fs/sftp_login.c \
 	src/fs/pkg_popup.c \
 	src/fs/pkg_preview.c \
 	src/ui/status_bar.c \
@@ -594,6 +595,7 @@ test-serial: $(TARGET)
 	python3 tests/test_vfs_ui.py
 	python3 tests/test_vfs_async.py
 	python3 tests/test_sftp.py
+	python3 tests/test_sftp_login.py
 	python3 tests/test_c_sftp_proto.py
 	python3 tests/test_oci_image.py
 	python3 tests/test_start_faults.py

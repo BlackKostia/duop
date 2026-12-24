@@ -368,6 +368,7 @@ int sftp_main(int argc, char **argv, char **envp)
 {
     static SftpUri uri;
     bool read = argc == 4 && !str_cmp(argv[1], "READ");
+    if (argc == 5 && !str_cmp(argv[1], "LOGIN")) return sftp_uri_parse(argv[2], &uri) && uri.host[0] ? sftp_login_main(&uri, envp, argv[3], argv[4]) : 1;
     if (!read && !(argc == 3 && !str_cmp(argv[1], "LIST"))) return 2;
     SftpWhy why = SFTP_ADDRESS;
     g.alive = os_clock_ms();
@@ -378,7 +379,7 @@ int sftp_main(int argc, char **argv, char **envp)
     }
     if (!why && !g.hidden) return 0;
     char line[320] = "sftp:";
-    bool said = why == SFTP_ENDED || why == SFTP_REFUSED;
+    bool said = why == SFTP_ENDED || why == SFTP_REFUSED || why == SFTP_LOGIN;
     if (!why) g.detail[u64_to_dec(g.hidden, g.detail)] = 0;
     line[5 + u64_to_dec(why ? why : SFTP_HIDDEN, line + 5)] = 0;
     (void)str_cat(line, ":", sizeof line);

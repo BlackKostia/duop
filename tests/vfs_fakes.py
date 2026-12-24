@@ -130,10 +130,30 @@ class Server:
                 self.status(number, 4)
 
 
+def fake_login(host: str) -> None:
+    """a server that wants a password or a yes to its key: only on the terminal, and once: then the shared connection serves everybody"""
+    open_connection = os.path.join(os.environ["FAKE_ROOT"], "..", f"connected-{host}")
+    if os.path.exists(open_connection):
+        return
+    words = {"pass": "me@pass: Permission denied (publickey,password).", "newkey": "Host key verification failed."}[host]
+    if "BatchMode=yes" not in sys.argv:
+        with open("/dev/tty", "r+b", buffering=0) as tty:
+            tty.write({"pass": b"me@pass's password: ", "newkey": b"Are you sure you want to continue connecting (yes/no)? "}[host])
+            if tty.readline() == {"pass": b"sesame\n", "newkey": b"yes\n"}[host]:
+                open(open_connection, "w").close()
+                return
+    print("a line of the server's banner\n" + words, file=sys.stderr)
+    sys.exit(255)
+
+
 def fake_ssh() -> None:
     with open(os.environ["FAKE_LOG"], "a") as log:
         log.write(repr(sys.argv[1:]) + "\n")
     host = sys.argv[sys.argv.index("--") + 1]
+    if host in ("pass", "newkey"):
+        fake_login(host)
+    if "-n" in sys.argv:                                               # as ssh does: the server sees the end of its input
+        os.dup2(os.open(os.devnull, os.O_RDONLY), 0)
     if host == "unknown":
         print("Host key verification failed.\x1b[31m", file=sys.stderr)
         sys.exit(255)

@@ -14,10 +14,11 @@ typedef enum SftpWhy {
     SFTP_ADDRESS, SFTP_NO_SSH, SFTP_ENDED, /* detail: the last words of ssh */
     SFTP_PROTO, SFTP_REFUSED,              /* detail: the words of the server */
     SFTP_NOT_FILE, SFTP_TOO_BIG,           /* detail: the limit in MiB */
-    SFTP_CHANGED, SFTP_HIDDEN              /* detail: how many entries */
+    SFTP_CHANGED, SFTP_HIDDEN,             /* detail: how many entries */
+    SFTP_LOGIN                             /* ssh has a question; detail: its words */
 } SftpWhy;
 
-int sftp_main(int argc, char **argv, char **envp);                             /* duop-vfs-sftp LIST <uri> | READ <uri> <file>: the exit status */
+int sftp_main(int argc, char **argv, char **envp);                             /* duop-vfs-sftp LIST <uri> | READ <uri> <file> | LOGIN <uri> <hello> <bye>: the exit status */
 bool sftp_builtin(char **envp, const char *uri);                               /* sftp://..., and DUOP_SFTP=package is not set */
 SftpWhy sftp_say(const char *line, char *out, size_t cap);                     /* the line above for the user; SFTP_OK: it is no such line */
 
@@ -50,7 +51,14 @@ bool sftp_uri_parse(const char *uri, SftpUri *out);                            /
 bool sftp_host_ok(const char *host);                                           /* a name or address that cannot be an option of ssh */
 size_t sftp_name_encode(const uint8_t *name, size_t n, char *out, size_t cap); /* as listings hold it; 0: no name of an entry, or too long */
 
+/* ---- sftp_login.c: ssh asks on the terminal, the connection stays for what follows ---- */
+char **sftp_env(char **envp);                                                  /* what provider and login get: both find the same socket */
+bool sftp_login(char **envp, const char *uri, const char *hello, const char *bye);   /* gives the terminal away and waits; false: no login. bye: after a failure, before Enter */
+int sftp_login_main(const SftpUri *to, char **envp, const char *hello, const char *bye);
+
 /* ---- sftp_conn.c: the ssh process and the packets on their way ---- */
+typedef struct SftpArgs { const char *a[40]; uint32_t n; char control[128]; } SftpArgs;
+void sftp_args(SftpArgs *a, const SftpUri *to, char **envp, bool login);       /* the command line of ssh; control "": no shared connection */
 typedef struct SftpConn {
     int32_t to, from, words;               /* stdin, stdout and stderr of ssh */
     uint8_t *in;
@@ -60,7 +68,7 @@ typedef struct SftpConn {
     uint32_t last_id;
     char said[200];                        /* ssh's last line, without control characters */
     uint32_t said_n;
-    bool said_all;
+    bool said_all, login;                  /* login: that line says that ssh would have asked */
 } SftpConn;
 SftpWhy sftp_connect(SftpConn *c, const SftpUri *to, char **envp);
 uint32_t sftp_ask(SftpConn *c, uint8_t type);                                  /* begins a request: its number. Then sftp_put_*, sftp_end(&c->out) */

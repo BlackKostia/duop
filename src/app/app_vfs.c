@@ -24,7 +24,9 @@ static struct {
     void (*done)(App *app, const char *tmp, int err);      /* READ: who gets the file */
     int64_t began, say_at;
     int32_t from_mode;
+    bool asking;                           /* the server wants a login and the user is asked: the request waits */
     char uri[PATH_MAX], from[PATH_MAX];    /* what is asked for; what the pane showed */
+    char why[512];                         /* the provider's own reason, if it gave one */
     char focus[256];                       /* the entry to put the cursor on */
 } g;
 
@@ -64,10 +66,8 @@ static void give_up(App *app, int err)
     if (done) done(app, nullptr, err);
 }
 
-static bool ask(App *app, const char *uri, bool read)
+static bool start(App *app, bool read)
 {
-    if (g.job.state != VFS_IDLE) give_up(app, -ECANCELED);
-    (void)str_copy(g.uri, uri, PATH_MAX);
     g.began = os_clock_ms();
     g.say_at = g.began + FIRST_WORD_MS;
     if (vfs_job_start(&g.job, (char **)(uintptr_t)app->envp, g.uri, read) < 0) {
@@ -76,6 +76,13 @@ static bool ask(App *app, const char *uri, bool read)
     }
     input_set_aux_fd(VFS_AUX, g.job.fd);
     return true;
+}
+
+static bool ask(App *app, const char *uri, bool read)
+{
+    if (g.job.state != VFS_IDLE) give_up(app, -ECANCELED);
+    (void)str_copy(g.uri, uri, PATH_MAX);
+    return start(app, read);
 }
 
 void App_vfs_list(App *app, FilePane *pane, const char *uri, const char *focus)
@@ -145,14 +152,45 @@ static void show_folder(App *app)
     App_sync_preview(app);
 }
 
+/* the server would have asked for something: may ssh ask here? */
+static void offer_login(App *app)
+{
+    const LangStrings *ls = i18n_get();
+    g.asking = true;
+    app->active_dialog = (uint64_t)(uintptr_t)ConfirmDialog_new(app, ls->s[LS_sftp_login_title], ls->s[LS_sftp_login_ask], g.why, OP_SFTP_LOGIN);
+    unsay(app);
+}
+
+static void refused(App *app)
+{
+    g.asking = false;
+    give_up(app, -EIO);
+    App_set_status(app, g.why, MSG_ERR);
+}
+
+void App_vfs_login(App *app)
+{
+    const LangStrings *ls = i18n_get();
+    bool read = g.done != nullptr;
+    bool in = sftp_login((char **)(uintptr_t)app->envp, g.uri, ls->s[LS_sftp_login_hello], ls->s[LS_sftp_login_bye]);
+    ((ScreenBuffer *)(uintptr_t)app->screen)->force_full = 1;
+    app->need_redraw = 1;
+    if (!in) {
+        refused(app);
+        return;
+    }
+    g.asking = false;
+    if (!start(app, read)) give_up(app, -EIO);
+}
+
 /* the answer is there and nobody else has the screen */
 static void finish(App *app)
 {
     if (g.job.state == VFS_FAILED) {
-        char why[512];                                             /* the provider's own reason, if it gave one */
-        if (!sftp_say(g.job.why, why, sizeof why)) (void)str_copy(why, g.job.why[0] ? g.job.why : i18n_get()->s[LS_vfs_err], sizeof why);
-        give_up(app, -EIO);
-        App_set_status(app, why, MSG_ERR);
+        SftpWhy why = sftp_say(g.job.why, g.why, sizeof g.why);
+        if (!why) (void)str_copy(g.why, g.job.why[0] ? g.job.why : i18n_get()->s[LS_vfs_err], sizeof g.why);
+        if (why == SFTP_LOGIN) offer_login(app);
+        else refused(app);
         return;
     }
     if (!g.done) {
@@ -175,6 +213,10 @@ static void finish(App *app)
 void App_vfs_tick(App *app)
 {
     if (g.job.state == VFS_IDLE) return;
+    if (g.asking) {
+        if (!app->active_dialog) refused(app);                     /* the window was closed without a yes */
+        return;
+    }
     (void)vfs_job_poll(&g.job);
     if (g.job.fd < 0) input_set_aux_fd(VFS_AUX, -1);
     if (app->active_dialog) return;                                /* its last key brings us here again */

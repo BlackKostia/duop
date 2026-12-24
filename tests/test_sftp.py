@@ -22,7 +22,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from test_vfs_packages import DUOP, MTIME, Box, build_vfs_pkgs, put  # noqa: E402
 from test_vfs_ui import DOWN, ENTER, ESC, F3, HOME, Ui  # noqa: E402
 
-ERRNO, ADDR, SSH, ENDED, PROTO, REFUSED, NOTREG, BIG, CHANGED, HIDDEN = range(1, 11)      # include/duop_sftp.h
+ERRNO, ADDR, SSH, ENDED, PROTO, REFUSED, NOTREG, BIG, CHANGED, HIDDEN, LOGIN = range(1, 12)      # include/duop_sftp.h
 NOENT, ACCES = "2", "13"
 
 
@@ -92,7 +92,7 @@ def test_files(b: Sftp) -> None:
 
 
 def test_trouble(b: Sftp) -> None:
-    jobs = [("sftp://unknown/", ENDED, "Host key verification failed", "LIST"), ("sftp://banner/", PROTO, "", "LIST"), ("sftp://wrong/", PROTO, "", "LIST"),
+    jobs = [("sftp://unknown/", LOGIN, "Host key verification failed", "LIST"), ("sftp://banner/", PROTO, "", "LIST"), ("sftp://wrong/", PROTO, "", "LIST"),
             ("sftp://floods/", PROTO, "", "LIST"), ("sftp://ok/nope", ERRNO, NOENT, "LIST"), ("sftp://drops/home/me/big.bin", ENDED, "", "READ"),
             ("sftp://ok/home/me/deep", NOTREG, "", "READ"), ("sftp://ok/home/me/hello.txt/x", REFUSED, "text", "LIST")]
     with ThreadPoolExecutor(8) as pool:
@@ -163,11 +163,15 @@ def test_pane(b: Sftp) -> None:
     ui.wait("inner.txt", "HELLO FROM THE SERVER")
     ui.keys(HOME, ENTER)
     ui.wait("big.bin", "inner.txt")
-    for uri, text in (("sftp://unknown/", "Host key verification failed."), ("sftp://ok/nope", "File or directory not found"), ("sftp://a b/", "Not an address"),
+    for uri, text in (("sftp://ok/nope", "File or directory not found"), ("sftp://a b/", "Not an address"),
                       ("sftp://banner/", "no SFTP answer")):
         ui.goto(uri)
         ui.wait(text)
         assert "big.bin" in ui.s.vt.full_text(), "the pane stays"
+    ui.goto("sftp://unknown/")
+    ui.wait("Login to the server")                                      # tests/test_sftp_login.py has the rest
+    ui.keys(ESC)
+    ui.wait("Host key verification failed.", "Login to the server")
     ui.goto("sftp://evil/")
     ui.wait("Not shown: 5")
     assert "esc%1B[2J" in ui.s.vt.full_text()

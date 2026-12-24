@@ -481,6 +481,10 @@ en_sftp_e_notfile: .asciz "This is not a regular file"
 en_sftp_e_big: .asciz "The file is larger than %1 MiB (DUOP_VFS_MAX_MB)"
 en_sftp_e_changed: .asciz "The file changed while it was read: try again"
 en_sftp_hidden: .asciz "Not shown: %1 (a name Duop cannot use, or too many entries)"
+en_sftp_login_title: .asciz "Login to the server"
+en_sftp_login_ask: .asciz "Let ssh ask here in the terminal? Duop sees no password."
+en_sftp_login_hello: .asciz "Login with ssh. Ctrl+C goes back to Duop."
+en_sftp_login_bye: .asciz "There is no connection. Enter goes back to Duop."
 
 .align 8
 .global lang_en_table
@@ -562,6 +566,7 @@ lang_en_table:
     .quad en_ssh_e_write, en_ssh_e_differs, en_ssh_e_tool, en_ssh_e_exec, en_ssh_e_owner
     .quad en_vfs_wait, en_vfs_wait_end
     .quad en_sftp_e_addr, en_sftp_e_ended, en_sftp_e_proto, en_sftp_e_refused, en_sftp_e_notfile, en_sftp_e_big, en_sftp_e_changed, en_sftp_hidden
+    .quad en_sftp_login_title, en_sftp_login_ask, en_sftp_login_hello, en_sftp_login_bye
 .if (. - lang_en_table) != LangStrings._size
     .error "lang_en_table size does not match LangStrings._size"
 .endif

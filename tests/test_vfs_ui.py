@@ -27,14 +27,17 @@ class Ui:
         self.s = PtySession(DUOP, ["--lang", "en", str(self.dir), str(self.dir)], cols=120, rows=35, extra_env=env)
         self.wait("at_home.txt")
 
+    def screen(self) -> str:
+        return self.s.vt.full_text()
+
     def wait(self, text: str, gone: str = "", timeout: float = 12) -> None:
         end = time.monotonic() + timeout
         while time.monotonic() < end:
             self.s.drain(0.08)
-            screen = self.s.vt.full_text()
+            screen = self.screen()
             if text in screen and not (gone and gone in screen):
                 return
-        raise AssertionError(f"timed out waiting for {text!r} (gone: {gone!r}):\n{self.s.vt.full_text()}")
+        raise AssertionError(f"timed out waiting for {text!r} (gone: {gone!r}):\n{self.screen()}")
 
     def keys(self, *keys: bytes) -> None:
         for k in keys:

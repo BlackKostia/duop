@@ -53,6 +53,7 @@ void App_vfs_read(App *app, const char *uri, void (*done)(App *app, const char *
 void App_vfs_view(App *app, const char *uri);
 void App_vfs_refresh(App *app);                               /* the active pane, when it is one of these */
 bool App_vfs_cancel(App *app);                                /* true when there was something to give up */
+void App_vfs_login(App *app);                                 /* yes to the question: ssh gets the terminal, then the request goes on */
 void App_vfs_tick(App *app);
 int App_vfs_timeout(App *app, int timeout_ms);
 void App_vfs_shutdown(void);

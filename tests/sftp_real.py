@@ -6,6 +6,8 @@
 
 SR1 a folder with 10000 files, links in it, names that are odd;  SR2 a large file, its SHA-256, the speed next to the `sftp` program
 SR3 a wrong key, a wrong port and an unknown host key are named;  SR4 the pane: a folder, a file, then the server goes away
+SR5 the login on the terminal: an unknown host key, then a key with a passphrase; the connection serves what follows, also after Duop has ended
+SR6 the same with a password, when $DUOP_REAL_PASSWORD has the one of the user (a server of containers made for this)
 """
 
 import hashlib
@@ -20,6 +22,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from ssh_real import DUOP, own_server  # noqa: E402
+from test_sftp_login import ASK, Case  # noqa: E402
 from test_vfs_ui import DOWN, ENTER, F3, HOME, Ui  # noqa: E402
 
 SIZE_MB = 250
@@ -135,6 +138,64 @@ def test_pane(p: Place, d: str) -> None:
     os.waitpid(ui.s.pid, 0)
 
 
+class Login(Ui):
+    screen = Case.screen
+
+
+def end_masters(p: Place) -> None:
+    for m in subprocess.run(["pgrep", "-f", f"^ssh: {p.t}/run/duop-"], capture_output=True, text=True).stdout.split():
+        os.kill(int(m), 15)
+    time.sleep(0.3)
+
+
+def test_login(p: Place, d: str) -> None:
+    end_masters(p)
+    known, key = (p.t / "known").read_text(), (p.t / "key").read_bytes()
+    (p.t / "known").write_text("")
+    subprocess.run(["ssh-keygen", "-q", "-p", "-P", "", "-N", "open sesame", "-f", str(p.t / "key")], check=True, capture_output=True)
+    ui = Login(p)
+    ui.goto(f"{p.uri}{d}/deep")
+    ui.wait(ASK)
+    ui.keys(ENTER)
+    ui.wait("(yes/no")
+    ui.keys(b"yes\n")
+    ui.wait("Enter passphrase")
+    ui.keys(b"open sesame\n")
+    ui.wait("text.txt", ASK)
+    ui.keys(HOME, DOWN, F3)
+    ui.wait("SERVER_TEXT")
+    assert (p.t / "known").read_text(), "ssh did not keep the key of the host"
+    os.kill(ui.s.pid, 15)
+    os.waitpid(ui.s.pid, 0)
+    assert names(p.call("LIST", f"{p.uri}{d}/deep")[0]).keys() == {b"text.txt"}
+    end_masters(p)
+    r, _ = p.call("LIST", f"{p.uri}{d}/deep")
+    assert r.returncode == 1 and r.stderr.startswith(b"sftp:11:") and b"Permission denied" in r.stderr, r
+    (p.t / "known").write_text(known)
+    (p.t / "key").write_bytes(key)
+    print("[PASS] SR5. ssh asks about the host key and the passphrase, then the connection serves everybody")
+
+
+def test_password(p: Place, d: str, password: str) -> None:
+    end_masters(p)
+    key = (p.t / "key").read_bytes()
+    (p.t / "key").unlink()
+    ui = Login(p)
+    for word, then in (("wrong", "Permission denied, please try again"), (password, "text.txt")):
+        if word == "wrong":
+            ui.goto(f"{p.uri}{d}/deep")
+            ui.wait(ASK)
+            ui.keys(ENTER)
+            ui.wait("password:")
+        ui.keys(word.encode() + b"\n")
+        ui.wait(then, ASK)
+    os.kill(ui.s.pid, 15)
+    os.waitpid(ui.s.pid, 0)
+    (p.t / "key").write_bytes(key)
+    (p.t / "key").chmod(0o600)
+    print("[PASS] SR6. a wrong password, then the right one")
+
+
 def main() -> None:
     top, server, p = Path(tempfile.mkdtemp(prefix="sr_")), None, None
     try:
@@ -150,6 +211,9 @@ def main() -> None:
         test_file(p, d)
         test_reasons(p)
         test_pane(p, d)
+        test_login(p, d)
+        if os.environ.get("DUOP_REAL_PASSWORD"):
+            test_password(p, d, os.environ["DUOP_REAL_PASSWORD"])
         p.sh(f"rm -rf {d}")
         print("ALL REAL SFTP TESTS PASSED.")
     finally:

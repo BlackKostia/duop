@@ -8,20 +8,19 @@
 #include "duop_string.h"
 #include "duop_sys.h"
 
-enum { IN_CAP = SFTP_PACKET_MAX + 262144, OUT_CAP = 1 << 20, ARGS = 36, LAST_WORDS_MS = 500 };
+enum { IN_CAP = SFTP_PACKET_MAX + 262144, OUT_CAP = 1 << 20, LAST_WORDS_MS = 500 };
 
-typedef struct Args { const char *a[ARGS]; uint32_t n; char control[128]; } Args;
-
-static void opt(Args *a, const char *value)
+static void opt(SftpArgs *a, const char *value)
 {
     a->a[a->n++] = "-o";
     a->a[a->n++] = value;
 }
 
-/* the next folder comes over the same connection: a socket in $XDG_RUNTIME_DIR, when ssh takes its name as it is */
-static void share(Args *a, char **envp)
+/* the next folder comes over the same connection: a socket in the folder of sftp_env, when ssh takes its name as it is */
+static void share(SftpArgs *a, char **envp, bool login)
 {
-    const char *run = env_getenv(envp, "XDG_RUNTIME_DIR");
+    const char *run = env_getenv(envp, "DUOP_SFTP_RUN");
+    if (!run) run = env_getenv(envp, "XDG_RUNTIME_DIR");
     if (!run || run[0] != '/' || !run[1] || str_len(run) > 41) return;
     for (const char *p = run; *p; p++)
         if (!((uint8_t)(*p - '0') <= 9 || (uint8_t)((*p | 32) - 'a') < 26 || str_chr("/._-", *p))) return;
@@ -29,23 +28,25 @@ static void share(Args *a, char **envp)
     (void)str_cat(a->control, run, sizeof a->control);
     (void)str_cat(a->control, "/duop-%C", sizeof a->control);
     opt(a, "ControlMaster=auto");
-    opt(a, "ControlPersist=60");
+    opt(a, login ? "ControlPersist=900" : "ControlPersist=60");        /* nobody types a password every minute */
     opt(a, a->control);
 }
 
-static void build_args(Args *a, const SftpUri *to, char **envp)
+void sftp_args(SftpArgs *a, const SftpUri *to, char **envp, bool login)
 {
     a->n = 0;
+    a->control[0] = 0;
     a->a[a->n++] = "ssh";
     a->a[a->n++] = "-T";
-    opt(a, "BatchMode=yes");
-    opt(a, "ConnectTimeout=8");
+    if (login) a->a[a->n++] = "-n";                                    /* questions are asked on the terminal, not on stdin */
+    opt(a, login ? "BatchMode=no" : "BatchMode=yes");
+    opt(a, login ? "ConnectTimeout=30" : "ConnectTimeout=8");
     opt(a, "ServerAliveInterval=5");
     opt(a, "ClearAllForwardings=yes");
     opt(a, "ForwardAgent=no");
     opt(a, "ForwardX11=no");
     opt(a, "PermitLocalCommand=no");
-    share(a, envp);
+    share(a, envp, login);
     if (to->user[0]) {
         a->a[a->n++] = "-l";
         a->a[a->n++] = to->user;
@@ -61,7 +62,7 @@ static void build_args(Args *a, const SftpUri *to, char **envp)
     a->a[a->n] = nullptr;
 }
 
-[[gnu::noinline]] static int launch(const char *exe, const Args *a, char **envp, const int fds[3])
+[[gnu::noinline]] static int launch(const char *exe, const SftpArgs *a, char **envp, const int fds[3])
 {
     int pid = (int)os_fork();
     if (pid) return pid;
@@ -72,6 +73,13 @@ static void build_args(Args *a, const SftpUri *to, char **envp)
     os_exit(127);
 }
 
+/* ssh gave up where it would have asked: such a line stays, whatever a jump host or a second ssh says after it */
+static void judge(SftpConn *c)
+{
+    c->login = c->login || str_contains_ci(c->said, "permission denied") || str_contains_ci(c->said, "host key verification failed")
+        || str_contains_ci(c->said, "too many authentication failures");
+}
+
 /* the last line ssh prints is the reason when there is one; false once it prints no more */
 static bool take_words(SftpConn *c)
 {
@@ -79,18 +87,19 @@ static bool take_words(SftpConn *c)
     intptr_t n = os_read(c->words, part, sizeof part);
     if (n == -EAGAIN || n == -EINTR) return true;
     if (n <= 0) return false;
-    for (intptr_t i = 0; i < n; i++) {
+    for (intptr_t i = 0; i < n && !c->login; i++) {
         uint8_t b = (uint8_t)part[i];
         if (b == '\n') {
             c->said_all = true;
+            judge(c);
             continue;
         }
         if (b == '\r') continue;
         if (c->said_all) c->said_n = 0;
         c->said_all = false;
         if (c->said_n < sizeof c->said - 1) c->said[c->said_n++] = b < 32 || b == 127 ? '?' : (char)b;
+        c->said[c->said_n] = 0;
     }
-    c->said[c->said_n] = 0;
     return true;
 }
 
@@ -175,14 +184,14 @@ uint32_t sftp_ask(SftpConn *c, uint8_t type)
 SftpWhy sftp_connect(SftpConn *c, const SftpUri *to, char **envp)
 {
     static char exe[PATH_MAX];
-    static Args args;
+    static SftpArgs args;
     int in[2], out[2], err[2];
     if (!proc_find(envp, "ssh", exe)) return SFTP_NO_SSH;
     c->in = mem_alloc(IN_CAP);
     c->out.p = mem_alloc(OUT_CAP);
     c->out.cap = OUT_CAP;
     if (!c->in || !c->out.p || os_pipe_cloexec(in) < 0 || os_pipe_cloexec(out) < 0 || os_pipe_cloexec(err) < 0) return SFTP_ERRNO;
-    build_args(&args, to, envp);
+    sftp_args(&args, to, envp, false);
     if (launch(exe, &args, envp, (const int[]){in[0], out[1], err[1]}) < 0) return SFTP_ERRNO;
     (void)os_close(in[0]);
     (void)os_close(out[1]);
@@ -198,6 +207,7 @@ SftpWhy sftp_connect(SftpConn *c, const SftpUri *to, char **envp)
     sftp_begin(&c->out, SSH_FXP_INIT, 3);                              /* where others have their number it has the version */
     sftp_end(&c->out);
     SftpWhy why = sftp_answer(c, &type, &version, &body);
-    if (why) return why;
+    if (why == SFTP_ENDED) judge(c);
+    if (why) return why == SFTP_ENDED && c->login && args.control[0] ? SFTP_LOGIN : why;
     return type == SSH_FXP_VERSION && version >= 3 ? SFTP_OK : SFTP_PROTO;
 }

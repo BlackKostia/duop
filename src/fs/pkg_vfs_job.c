@@ -144,7 +144,7 @@ int vfs_job_start(VfsJob *j, char **envp, const char *uri, bool read)
     r = os_pipe_cloexec(err);
     if (r < 0) goto out;
     j->err_fd = err[0];
-    r = launch(exe, read ? "READ" : "LIST", uri, read ? j->tmp : nullptr, envp, (const int[]){out[1], err[1]});
+    r = launch(exe, read ? "READ" : "LIST", uri, read ? j->tmp : nullptr, str_cmp(exe, SELF) ? envp : sftp_env(envp), (const int[]){out[1], err[1]});
     if (r < 0) goto out;
     j->pid = r;
     j->state = VFS_RUNNING;
