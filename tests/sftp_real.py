@@ -186,7 +186,15 @@ def copies(p: Place, d: str, back: Path) -> None:
     job("MKDIR", f"{url}/new")
     job("MOVE", url, f"{url}/new", "other")
     assert p.sh(f"cd {d}/w; ls -A; ls -l theirs | cut -c1-10; ls new/other | wc -l").split() == ["new", "theirs", "-rw-r-----", "21"]
-    job("DELETE", url, "", "new", "theirs")
+    edit, was = p.t / "edited", p.t / "was"
+    p.sh(f"cd {d}/w; printf old > conf; chmod 4750 conf; ln -s conf by_link")
+    edit.write_bytes(b"new text")
+    was.write_bytes(b"old")
+    job("SAVE", f"{url}/by_link", str(edit), str(was))
+    assert p.sh(f"cd {d}/w; cat conf; echo; readlink by_link; ls -l conf | cut -c1-10; ls -A").split("\n") == ["new text", "conf", "-rwsr-x---", "by_link", "conf", "new", "theirs", ""]
+    r = subprocess.run([str(exe), "none", "0", "SAVE", f"{url}/conf", str(edit), str(was)], env=p.env, capture_output=True, text=True, timeout=30)
+    assert r.stdout == "result -121 skipped 0 asked 0 sftp:15:0\n", r
+    job("DELETE", url, "", "new", "theirs", "conf", "by_link")
     for i in range(4):
         run = subprocess.Popen([str(exe), "none", "0", "COPY", str(here), url, "big"], env=p.env, stdout=subprocess.DEVNULL, start_new_session=True)
         time.sleep(0.1 + 0.1 * i)

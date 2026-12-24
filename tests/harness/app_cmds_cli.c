@@ -321,3 +321,6 @@ int duop_main(int argc, char **argv, char **envp, const uintptr_t *auxv)
     sc_flush();
     return 0;
 }
+
+/* app_remote_edit.c: no pane of these tests shows a server */
+bool App_remote_edit(App *app, const char *address) { (void)app; (void)address; return false; }

@@ -6,7 +6,6 @@
     "input_poll_event -> utf8_decode rdx": "utf8_decode returns the byte count in rdx (documented in utf8.c: Utf8Dec struct return)",
     "pv_make_thumb -> img_fit rdx": "img_fit returns (eax = ow, edx = oh); preview_helper.c reads it as the ImgFit pair struct (duop_preview.h)",
     "sftp_connect -> sftp_str rdx": "sftp_str returns the 16-byte SftpStr in rax = p, rdx = n (System V pair return, duop_sftp.h)",
-    "sftp_each -> sftp_str rdx": "sftp_str returns the 16-byte SftpStr in rax = p, rdx = n (System V pair return, duop_sftp.h)",
     "sftp_get -> sftp_str rdx": "sftp_str returns the 16-byte SftpStr in rax = p, rdx = n (System V pair return, duop_sftp.h)",
     "vim_draw_picture -> img_box_pixels rdx": "img_box_pixels returns (eax = box_px_w, edx = box_px_h); viewer_pixels.c reads it as the ImgFit pair struct (duop_img.h)"
   }

@@ -18,7 +18,9 @@ typedef enum SftpWhy {
     SFTP_CHANGED, SFTP_HIDDEN,             /* detail: how many entries */
     SFTP_LOGIN,                            /* ssh has a question; detail: its words */
     SFTP_CANCELLED, SFTP_NO_REPLACE,       /* the server cannot put a new file in the place of an old one in one step */
-    SFTP_NO_FLUSH                          /* all is there, but the server never said that it is on its disk */
+    SFTP_NO_FLUSH,                         /* all is there, but the server never said that it is on its disk */
+    SFTP_OTHER,                            /* the file is not the one that was opened */
+    SFTP_OWNER                             /* saved, but it belongs to somebody else now or has other rights */
 } SftpWhy;
 
 int sftp_main(int argc, char **argv, char **envp);                             /* duop-vfs-sftp LIST <uri> | READ <uri> <file> | LOGIN <uri> <hello> <bye>: the exit status */
@@ -38,7 +40,7 @@ enum { SFTP_PACKET_MAX = 1 << 20 };        /* a longer packet is none */
 
 typedef struct SftpIn { const uint8_t *p; size_t left; bool bad; } SftpIn;
 typedef struct SftpStr { const uint8_t *p; size_t n; } SftpStr;
-typedef struct SftpAttrs { uint64_t size; uint32_t mode, mtime; } SftpAttrs;   /* 0: not said */
+typedef struct SftpAttrs { uint64_t size; uint32_t mode, mtime, uid, gid; bool ids; } SftpAttrs;       /* 0: not said; ids: uid and gid are */
 typedef struct SftpOut { uint8_t *p; size_t len, cap, start; bool bad; } SftpOut;
 
 int sftp_frame(const uint8_t *buf, size_t len, SftpIn *packet);                /* bytes of the first packet with its length, 0: not all there, -1: no packet */
@@ -113,7 +115,9 @@ SftpWhy sftp_get(SftpConn *c, const char *path, int fd, SftpGet how, uint64_t si
 SftpWhy sftp_put(SftpConn *c, int fd, const char *path, SftpAttrs a, uint64_t *sent);   /* a new file with the rights and time of a, flushed */
 
 /* ---- sftp_task.c: jobs of the background worker ---- */
-enum { SFTP_OP_MKDIR = 4, SFTP_OP_NEWFILE = 5, SFTP_OP_RENAME = 6, SFTP_OP_CHMOD = 7 };      /* or this + one of these: src_dir the address, dst the new one or SftpRights */
+enum { SFTP_OP_MKDIR = 4, SFTP_OP_NEWFILE = 5, SFTP_OP_RENAME = 6, SFTP_OP_CHMOD = 7,
+       SFTP_OP_SAVE = 8 };                 /* or this + one of these: src_dir the address, dst the new one or SftpRights; SAVE: dst the edited file, names
+                                            * the copy as it was opened, or "" to replace whatever is there */
 typedef struct SftpRights { uint32_t mode, uid, gid, own; } SftpRights;        /* own: uid and gid too */
 typedef struct SftpReport { char line[320]; uint32_t side; } SftpReport;       /* line: for sftp_say, "" when the result says it all; side: 1 when it is about dst */
 const SftpReport *sftp_task_prepare(char **envp);                              /* before the job starts; NULL without memory */

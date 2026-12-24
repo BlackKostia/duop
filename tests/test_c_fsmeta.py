@@ -10,6 +10,8 @@ FM3 sys_fs_avail equals statvfs(f_bavail * f_frsize) of the same file system; a 
 FM4 aarch64 (qemu-user) gives the x86_64 results
 """
 
+import atexit
+import shutil
 import os
 import sys
 import tempfile
@@ -99,7 +101,9 @@ def main() -> None:
             with tempfile.TemporaryDirectory(prefix="fsm_a_") as t2:
                 script, _ = scenario(Path(t2))
                 a = [ln for ln in run(build(w / "a64", "aarch64"), script, "aarch64")]
-            script_b, _ = scenario(Path(tempfile.mkdtemp(prefix="fsm_b_")))
+            other = Path(tempfile.mkdtemp(prefix="fsm_b_"))
+            atexit.register(shutil.rmtree, other, True)
+            script_b, _ = scenario(other)
             assert [x.split()[0] + " " + x.split()[1] for x in a] == [x.split()[0] + " " + x.split()[1] for x in run(exe, script_b)], "aarch64 differs"
             print("[PASS] FM4. aarch64 returns the x86_64 results")
         else:

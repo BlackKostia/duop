@@ -71,6 +71,12 @@ bool App_remote_dialog(App *app, Dialog *dlg);               /* a window with an
 bool App_remote_refuse(App *app, bool both);                 /* true and said: the active pane (or one of both) has no files of this computer */
 bool App_remote_trash(App *app);                             /* the same for the active pane; these two do what a server can instead */
 bool App_remote_chmod(App *app);
+void App_remote_single(App *app, uint32_t op, const char *src, const void *dst, const char *names, const char *focus);   /* SFTP_OP_*; names: "" or for SAVE */
+
+/* app_remote_edit.c: F4 on a server */
+bool App_remote_edit(App *app, const char *address);         /* false: the active pane shows this computer */
+bool App_remote_edit_done(App *app, const struct TaskJob *job, int64_t result, uint32_t why, const char *text);      /* the end of a SAVE; true: ask whether to replace the file */
+void App_remote_edit_kept(App *app, const struct TaskJob *job, const char *why);          /* the edited copy stays: says why and where */
 
 /* app_diff.c */
 void App_cmd_diff_files(App *app);                            /* the files under the cursors of the two panes, side by side */

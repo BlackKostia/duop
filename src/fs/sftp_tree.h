@@ -29,6 +29,9 @@ typedef struct SftpTree {
     char tmp[PATH_MAX], last[PATH_MAX];    /* the unfinished file or link; the name it gets */
 } SftpTree;
 SftpWhy sftp_copy_file(SftpTree *t, SftpAttrs a, bool fresh);                          /* sftp_file.c; fresh: the folder is new, nothing can be in the way */
+SftpWhy sftp_send(SftpTree *t, SftpAttrs *a);                                          /* t->src into a new t->tmp next to t->last */
+void sftp_drop(SftpTree *t);                                                           /* t->tmp goes, the reason of the failure stays */
+SftpWhy sftp_save_file(SftpTree *t, const char *original);                             /* sftp_save.c: src over dst; original: what dst has to be, NULL: whatever */
 SftpWhy sftp_copy_link(SftpTree *t, bool fresh);
 SftpWhy sftp_copy_tree(SftpTree *t, SftpAttrs a);                                      /* sftp_tree.c: src to dst */
 SftpWhy sftp_scan_tree(SftpTree *t, SftpAttrs a);                                      /* adds src to the totals */

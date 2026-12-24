@@ -454,6 +454,14 @@ i18n_keys:
     LK sftp_noflush, LangStrings.sftp_noflush
     LK sftp_left, LangStrings.sftp_left
     LK remote_ro, LangStrings.remote_ro
+    LK edit_title, LangStrings.edit_title
+    LK edit_other, LangStrings.edit_other
+    LK edit_owner, LangStrings.edit_owner
+    LK edit_ask, LangStrings.edit_ask
+    LK edit_saved, LangStrings.edit_saved
+    LK edit_same, LangStrings.edit_same
+    LK edit_failed, LangStrings.edit_failed
+    LK edit_kept, LangStrings.edit_kept
     .short 0xFFFF
 .if lk_slots * 8 != LangStrings._size
     .error "i18n_keys: every LangStrings slot needs exactly one key"

@@ -10,6 +10,8 @@ AE4 the same by a mouse double click: an archive opens as a folder (not a hex du
 AE6 a .tar.gz inside a .zip opens as a folder, F5 unpacks its member to the other pane, ".." at its root returns to the zip
 """
 
+import atexit
+import shutil
 import gzip
 import io
 import os
@@ -46,6 +48,7 @@ def kill(sess):
 
 def session(files):
     tmp = tempfile.mkdtemp(prefix="aen_")
+    atexit.register(shutil.rmtree, tmp, True)
     left, right = os.path.join(tmp, "left"), os.path.join(tmp, "right")
     os.makedirs(left)
     os.makedirs(right)

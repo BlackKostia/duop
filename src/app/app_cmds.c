@@ -105,6 +105,7 @@ void App_cmd_edit(App *app)
         App_set_status(app, fs_errno_message(-ENAMETOOLONG), MSG_ERR);
         return;
     }
+    if (App_remote_edit(app, full)) return;
     (void)sys_exec_sh_arg("exec \"${EDITOR:-vi}\" \"$1\"", full, (char **)(uintptr_t)app->envp);
     ScreenBuffer *scr = (ScreenBuffer *)(uintptr_t)app->screen;
     scr->force_full = 1;

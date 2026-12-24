@@ -21,6 +21,7 @@ static struct {
     TaskJob *job;                          /* what runs now, for a second start after a login */
     const SftpReport *report;
     uint32_t state;
+    bool other;                            /* the question is about a file that changed on the server, not about a login */
     char why[512];
     char focus[256];                       /* the new name in the pane */
 } g;
@@ -91,18 +92,22 @@ static void forget(void)
 
 /* ---- what the windows ask for ---- */
 
-/* one step on the server: src is the address, dst (PATH_MAX or less) goes with it */
-static void single(App *app, uint32_t op, const char *src, const void *dst, size_t dst_n, const char *focus)
+/* one step on the server: src is the address, dst goes with it: a text, SftpRights for CHMOD, or NULL */
+void App_remote_single(App *app, uint32_t op, const char *src, const void *dst, const char *names, const char *focus)
 {
-    TaskJob *job = mem_alloc(sizeof *job + 16);
+    size_t names_n = str_len(names) + 1;
+    TaskJob *job = mem_alloc(sizeof *job + names_n + 16);
     if (!job) {
         task_status_errno(app, -ENOMEM);
         return;
     }
     mem_zero(job, sizeof *job + 16);
+    mem_copy(job->names, names, names_n);
+    job->names_len = names_n;
     job->op = TASK_OP_SFTP + op;
     (void)str_copy(job->src_dir, src, PATH_MAX);
-    if (dst) mem_copy(job->dst, dst, dst_n);
+    if (op == SFTP_OP_CHMOD) mem_copy(job->dst, dst, sizeof(SftpRights));
+    else if (dst) (void)str_copy(job->dst, dst, PATH_MAX);
     (void)str_copy(g.focus, focus, sizeof g.focus);
     App_task_launch(app, job);
     mem_free(job);
@@ -131,7 +136,7 @@ static void rename_entry(App *app, const DirModel *m, const char *text)
     static char to[PATH_MAX];
     const FileEntry *fe = FilePane_get_selected_entry((FilePane *)(uintptr_t)app->active_pane);
     if (!fe || (fe->flags & FE_IS_PARENT) || !str_cmp(text, DirModel_entry_name(m, fe))) return;
-    if (resolve(app, m, DirModel_entry_name(m, fe), from) && resolve(app, m, text, to)) single(app, SFTP_OP_RENAME, from, to, PATH_MAX, path_basename(text));
+    if (resolve(app, m, DirModel_entry_name(m, fe), from) && resolve(app, m, text, to)) App_remote_single(app, SFTP_OP_RENAME, from, to, "", path_basename(text));
 }
 
 static bool parse_id(const char **p, uint32_t *v)
@@ -155,7 +160,7 @@ static void set_rights(App *app, const ChmodDialog *d)
             return;
         }
     }
-    single(app, SFTP_OP_CHMOD, (const char *)d->target_path, &r, sizeof r, path_basename((const char *)d->target_path));
+    App_remote_single(app, SFTP_OP_CHMOD, (const char *)d->target_path, &r, "", path_basename((const char *)d->target_path));
 }
 
 bool App_remote_dialog(App *app, Dialog *dlg)
@@ -167,6 +172,17 @@ bool App_remote_dialog(App *app, Dialog *dlg)
         App_remote_login(app);
         return true;
     }
+    if (dlg->op_tag == OP_SFTP_SAVE) {                                 /* yes: replace whatever is there now */
+        TaskJob *job = g.job;
+        g.job = nullptr;
+        g.state = CALM;
+        if (!job) return true;
+        if (job->names[0]) (void)os_unlinkat(AT_FDCWD, job->names, 0);        /* the copy as it was opened is of no more use */
+        job->names[0] = 0;
+        App_task_launch(app, job);
+        mem_free(job);
+        return true;
+    }
     if (m->virtual_mode != 3) return false;
     switch (dlg->op_tag) {
     case OP_MKDIR: case OP_NEWFILE: case OP_RENAME: case OP_CHMOD: break;
@@ -176,7 +192,7 @@ bool App_remote_dialog(App *app, Dialog *dlg)
     if (dlg->op_tag == OP_CHMOD) set_rights(app, (const ChmodDialog *)dlg);
     else if (!text[0]) return true;
     else if (dlg->op_tag == OP_RENAME) rename_entry(app, m, text);
-    else if (resolve(app, m, text, path)) single(app, dlg->op_tag == OP_MKDIR ? SFTP_OP_MKDIR : SFTP_OP_NEWFILE, path, nullptr, 0, path_basename(text));
+    else if (resolve(app, m, text, path)) App_remote_single(app, dlg->op_tag == OP_MKDIR ? SFTP_OP_MKDIR : SFTP_OP_NEWFILE, path, nullptr, "", path_basename(text));
     return true;
 }
 
@@ -219,7 +235,8 @@ bool App_remote_chmod(App *app)
 static void ask(App *app)
 {
     const LangStrings *ls = i18n_get();
-    app->active_dialog = (uint64_t)(uintptr_t)ConfirmDialog_new(app, ls->s[LS_sftp_login_title], ls->s[LS_sftp_login_ask], g.why, OP_SFTP_JOB);
+    app->active_dialog = (uint64_t)(uintptr_t)(g.other ? ConfirmDialog_new(app, ls->s[LS_edit_title], ls->s[LS_edit_ask], g.why, OP_SFTP_SAVE)
+                                                       : ConfirmDialog_new(app, ls->s[LS_sftp_login_title], ls->s[LS_sftp_login_ask], g.why, OP_SFTP_JOB));
     app->need_redraw = 1;
     g.state = app->active_dialog ? ASKED : CALM;
 }
@@ -242,12 +259,25 @@ bool App_remote_done(App *app, uint32_t op, int64_t result)
     char num[24];
     const LangStrings *ls = i18n_get();
     SftpWhy why = result == 0 || result == -EREMOTEIO ? sftp_say(g.report->line, g.why, sizeof g.why) : SFTP_OK;
-    if (result && why == SFTP_LOGIN) {
+    bool save = op == TASK_OP_SFTP + SFTP_OP_SAVE;
+    g.other = false;
+    if (result && why != SFTP_LOGIN && save && !App_remote_edit_done(app, g.job, result, why, g.why)) {
+        App_vfs_again(app, g.focus);
+        forget();
+        return true;
+    }
+    if (result && (why == SFTP_LOGIN || save)) {
+        g.other = why != SFTP_LOGIN;
         g.state = WANTS;
         if (!app->active_dialog) ask(app);
         return true;
     }
     App_vfs_again(app, g.focus);
+    if (save) {
+        (void)App_remote_edit_done(app, g.job, result, why, g.why);
+        forget();
+        return true;
+    }
     if (result && !why) {
         task_status_errno(app, result);
     } else if (result || why) {
@@ -266,9 +296,11 @@ bool App_remote_done(App *app, uint32_t op, int64_t result)
 
 bool App_remote_asking(void) { return g.state != CALM; }
 
-static void login_failed(App *app)
+/* no login, or no to the question */
+static void dropped(App *app)
 {
-    App_set_status(app, g.why, MSG_ERR);
+    if (g.job && g.job->op == TASK_OP_SFTP + SFTP_OP_SAVE) App_remote_edit_kept(app, g.job, g.why);
+    else App_set_status(app, g.why, MSG_ERR);
     forget();
     App_task_queue_next(app);
 }
@@ -283,7 +315,7 @@ void App_remote_login(App *app)
     ((ScreenBuffer *)(uintptr_t)app->screen)->force_full = 1;
     app->need_redraw = 1;
     if (!in) {
-        login_failed(app);
+        dropped(app);
         return;
     }
     g.job = nullptr;
@@ -295,5 +327,5 @@ void App_remote_tick(App *app)
 {
     if (g.state == CALM || app->active_dialog) return;
     if (g.state == WANTS) ask(app);
-    else login_failed(app);                                            /* the window was closed without a yes */
+    else dropped(app);                                            /* the window was closed without a yes */
 }

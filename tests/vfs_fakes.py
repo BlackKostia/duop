@@ -17,7 +17,7 @@ def s(b: bytes) -> bytes:
 
 
 def attrs(st: os.stat_result) -> bytes:
-    return struct.pack(">IQIII", 0xD, st.st_size, st.st_mode, int(st.st_atime), int(st.st_mtime))
+    return struct.pack(">IQIIIII", 0xF, st.st_size, st.st_uid, st.st_gid, st.st_mode, int(st.st_atime), int(st.st_mtime))
 
 
 def spoil(rng: random.Random, data: bytes) -> bytes:

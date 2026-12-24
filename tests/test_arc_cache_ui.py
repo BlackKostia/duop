@@ -12,6 +12,7 @@ CU5 the streaming open: with arc_open_max_mb = 16 a .tar.gz unpacking to 68 MiB 
     decodes; its small member reads at once
 """
 
+import atexit
 import bz2
 import gzip
 import lzma
@@ -66,6 +67,7 @@ class Session:
 
 def setup(config: str = "", kind: str = "gz") -> str:
     tmp = tempfile.mkdtemp(prefix="acu_")
+    atexit.register(shutil.rmtree, tmp, True)
     for d in ("left", "right"):
         os.makedirs(os.path.join(tmp, d))
     tar = tar_bytes(members())

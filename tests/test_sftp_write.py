@@ -26,7 +26,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import c_harness as H  # noqa: E402
 from test_vfs_packages import DUOP, Box, put  # noqa: E402
 
-SFTP = [f"src/fs/sftp_{n}.c" for n in ("client", "xfer", "side", "file", "tree", "task", "conn", "uri", "proto", "login", "text")]
+SFTP = [f"src/fs/sftp_{n}.c" for n in ("client", "xfer", "side", "file", "save", "tree", "task", "conn", "uri", "proto", "login", "text")]
 MODS = [*SFTP, "src/fs/proc_find.c", "src/fs/task.c", "src/fs/task_control.c", "src/fs/task_worker.c", "src/fs/task_conflict.c", "src/fs/ops_log.c", "src/fs/file_verify.c",
         "src/fs/file_ops.c", "src/fs/file_ops_copy.c", "src/fs/copy_meta.c", "src/fs/copy_links.c", "src/fs/file_ops_delete.c", "src/fs/file_ops_overwrite.c", "src/fs/file_ops_read.c",
         "src/core/string.c", "src/core/string_path.c", "src/core/string_format.c", "src/core/mem_prims.c", "src/core/memory.c", "src/core/syscall.c", "src/core/try_rt.c",

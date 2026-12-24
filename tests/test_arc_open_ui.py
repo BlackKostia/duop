@@ -9,6 +9,8 @@ AO3 arc_open_max_mb in duoprc: a smaller limit says "too large to browse here", 
 AO4 a worker busy with something else: Enter on another archive opens it synchronously (no second worker, no "busy")
 """
 
+import atexit
+import shutil
 import bz2
 import gzip
 import io
@@ -86,6 +88,7 @@ def temp_leftovers() -> list[str]:
 class Case:
     def __init__(self, files: dict[str, bytes], config: str = "", big: tuple[str, int] | None = None):
         self.tmp = tempfile.mkdtemp(prefix="aou_")
+        atexit.register(shutil.rmtree, self.tmp, True)
         self.left, self.right = os.path.join(self.tmp, "left"), os.path.join(self.tmp, "right")
         os.makedirs(self.left)
         os.makedirs(self.right)

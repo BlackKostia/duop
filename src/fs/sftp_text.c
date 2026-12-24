@@ -34,11 +34,12 @@ SftpWhy sftp_say(const char *line, char *out, size_t cap)
     const char *p = line + 5;
     if (!str_starts_with(line, "sftp:") || (uint8_t)(*p - '0') > 9) return SFTP_OK;
     uint32_t why = number(&p);
-    if (*p++ != ':' || !why || why > SFTP_NO_FLUSH || why == SFTP_CANCELLED) return SFTP_OK;
+    if (*p++ != ':' || !why || why > SFTP_OWNER || why == SFTP_CANCELLED) return SFTP_OK;
     static const uint16_t slot[] = {
         [SFTP_ADDRESS] = LS_sftp_e_addr, [SFTP_NO_SSH] = LS_ssh_no_program, [SFTP_ENDED] = LS_sftp_e_ended, [SFTP_PROTO] = LS_sftp_e_proto,
         [SFTP_REFUSED] = LS_sftp_e_refused, [SFTP_NOT_FILE] = LS_sftp_e_notfile, [SFTP_TOO_BIG] = LS_sftp_e_big, [SFTP_CHANGED] = LS_sftp_e_changed,
         [SFTP_HIDDEN] = LS_sftp_hidden, [SFTP_NO_REPLACE] = LS_sftp_e_replace, [SFTP_NO_FLUSH] = LS_sftp_noflush,
+        [SFTP_OTHER] = LS_edit_other, [SFTP_OWNER] = LS_edit_owner,
     };
     if (why == SFTP_ERRNO) (void)str_copy(out, fs_errno_message(-(int)number(&p)), cap);
     else if ((why == SFTP_ENDED && *p) || why == SFTP_LOGIN) (void)str_copy(out, p, cap);     /* ssh knows best */

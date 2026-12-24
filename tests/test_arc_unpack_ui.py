@@ -12,6 +12,8 @@ AU7 Cancel (c) in the progress dialog stops a big unpack: "Operation canceled", 
 AU8 the pane of the archive survives an unpack (still lists the archive, ".." works); a file that only has an archive name is reported as unreadable
 """
 
+import atexit
+import shutil
 import gzip
 import os
 import sys
@@ -60,6 +62,7 @@ def kill(sess):
 class Case:
     def __init__(self, files: dict[str, bytes]):
         self.tmp = tempfile.mkdtemp(prefix="auu_")
+        atexit.register(shutil.rmtree, self.tmp, True)
         self.left, self.right = os.path.join(self.tmp, "left"), os.path.join(self.tmp, "right")
         os.makedirs(self.left)
         os.makedirs(self.right)
@@ -204,6 +207,7 @@ def test_conflicts():
 
 def test_evil():
     base = tempfile.mkdtemp(prefix="auv_")
+    atexit.register(shutil.rmtree, base, True)
     z = os.path.join(base, "evil.zip")
     with zipfile.ZipFile(z, "w") as zf:
         zf.writestr("fine.txt", b"fine")

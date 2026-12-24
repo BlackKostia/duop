@@ -28,7 +28,7 @@ static uint64_t dec(const char **p, int base)
     return v;
 }
 
-static const char *const OPS[] = {"COPY", "MOVE", "DELETE", "MKDIR", "NEWFILE", "RENAME", "CHMOD"};
+static const char *const OPS[] = {"COPY", "MOVE", "DELETE", "MKDIR", "NEWFILE", "RENAME", "CHMOD", "SAVE"};
 
 int duop_main(int argc, char **argv, char **envp, const uintptr_t *auxv)
 {
@@ -43,7 +43,7 @@ int duop_main(int argc, char **argv, char **envp, const uintptr_t *auxv)
     job->op = TASK_OP_SFTP + op + 1;
     (void)str_copy(job->src_dir, argv[4], PATH_MAX);
     if (argc > 5) (void)str_copy(job->dst, argv[5], PATH_MAX);
-    for (int i = 6; i < argc && op < 3; i++) {
+    for (int i = 6; i < argc && (op < 3 || op == 7); i++) {
         job->names_len += str_copy(job->names + job->names_len, argv[i], PATH_MAX) + 1;
         job->count++;
     }

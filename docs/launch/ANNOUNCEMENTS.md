@@ -85,7 +85,7 @@
 > ```
 > Or build from source (`make release`); there are also a `PKGBUILD`, a `.deb` script, a Nix flake and a Homebrew tap (`brew tap blackkostia/duop https://github.com/BlackKostia/duop`).
 >
-> **Limits:** Linux only, `.rar` is not supported, and files on a server cannot be edited in place yet.
+> **Limits:** Linux only, `.rar` is not supported.
 >
 > Feedback, benchmarks on your hardware, and language pack PRs (`lang/*.lang`) are very welcome!
 
@@ -112,6 +112,6 @@
 > 4. **Свої клавіші**: призначити можна кожну команду, профілі `mc` і `vim` вбудовано (`keymap = mc`).
 > 5. **Архітектура та надійність**: 273 модулів на freestanding C23 поверх асемблерного PAL/SIMD шару (`x86_64` + `aarch64`), 261 автоматизований тестовий набір (реальні PTY-сесії, fault-injection системних викликів, SEU bit-flip тести).
 >
-> **Чого ще немає:** лише Linux, `.rar` не підтримується, файли на сервері ще не можна редагувати на місці.
+> **Чого ще немає:** лише Linux, `.rar` не підтримується.
 >
 > Буду радий фідбеку, зірочкам на GitHub та ідеям для наступних релізів!

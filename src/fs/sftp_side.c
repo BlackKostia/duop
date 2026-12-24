@@ -17,7 +17,7 @@ SftpWhy side_stat(SftpConn *c, const char *path, bool follow, SftpAttrs *a)
     FileStat st;
     intptr_t r = os_statat(AT_FDCWD, path, &st, follow);
     if (r < 0) return sftp_fail(r);
-    *a = (SftpAttrs){(uint64_t)st.size, st.mode, st.mtime < 0 ? 0 : st.mtime > UINT32_MAX ? UINT32_MAX : (uint32_t)st.mtime};
+    *a = (SftpAttrs){.size = (uint64_t)st.size, .mode = st.mode, .mtime = st.mtime < 0 ? 0 : st.mtime > UINT32_MAX ? UINT32_MAX : (uint32_t)st.mtime};
     return SFTP_OK;
 }
 

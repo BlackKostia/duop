@@ -47,7 +47,11 @@ SftpAttrs sftp_attrs(SftpIn *in)
     SftpAttrs a = {};
     uint32_t has = sftp_u32(in);
     if (has & ATTR_SIZE) a.size = sftp_u64(in);
-    if (has & ATTR_IDS) (void)take(in, 8);
+    if (has & ATTR_IDS) {
+        a.uid = sftp_u32(in);
+        a.gid = sftp_u32(in);
+        a.ids = true;
+    }
     if (has & ATTR_MODE) a.mode = sftp_u32(in);
     if (has & ATTR_TIMES) {
         (void)sftp_u32(in);

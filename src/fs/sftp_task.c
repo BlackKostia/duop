@@ -157,7 +157,7 @@ static SftpWhy items(const TaskJob *job, uint32_t op, TaskShared *shm)
     return why ? why : t->to && !t->to->can_flush ? SFTP_NO_FLUSH : SFTP_OK;
 }
 
-/* mkdir, a new empty file, another name, rights: src_dir is the address */
+/* mkdir, a new empty file, an edited one, another name, rights: src_dir is the address */
 static SftpWhy single(const TaskJob *job, uint32_t op)
 {
     SftpConn *c;
@@ -170,6 +170,11 @@ static SftpWhy single(const TaskJob *job, uint32_t op)
         SftpHandle h;
         why = sftp_open(c, SSH_FXP_OPEN, path, true, &h);
         if (!why) why = sftp_set(c, path, SFTP_HAS_MODE, 0644, 0, 0);
+    } else if (op == SFTP_OP_SAVE) {
+        g_tree.to = c;
+        (void)str_copy(g_tree.src, job->dst, PATH_MAX);
+        (void)str_copy(g_tree.dst, path, PATH_MAX);
+        return sftp_save_file(&g_tree, job->names_len && job->names[0] ? job->names : nullptr);
     } else if (op == SFTP_OP_RENAME) {
         if (!sftp_uri_parse(job->dst, &g_to) || !same_place(&g_from, &g_to)) return SFTP_ADDRESS;
         return side_commit(c, path, g_to.path, false);
@@ -196,5 +201,5 @@ intptr_t sftp_task_run(const TaskJob *job, TaskShared *shm)
     g_report->side = 0;
     SftpWhy why = op <= TASK_OP_DELETE ? items(job, op, shm) : single(job, op);
     if (why && why != SFTP_CANCELLED && why != SFTP_ERRNO) sftp_line(g_report->line, sizeof g_report->line, why, 0);
-    return why == SFTP_NO_FLUSH ? 0 : result_of(why);
+    return why == SFTP_NO_FLUSH || why == SFTP_OWNER ? 0 : result_of(why);
 }

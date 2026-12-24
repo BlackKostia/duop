@@ -238,6 +238,7 @@ C_SRCS := \
 	src/fs/sftp_xfer.c \
 	src/fs/sftp_side.c \
 	src/fs/sftp_file.c \
+	src/fs/sftp_save.c \
 	src/fs/sftp_tree.c \
 	src/fs/sftp_task.c \
 	src/fs/pkg_popup.c \
@@ -328,6 +329,7 @@ C_SRCS := \
 	src/app/app_open.c \
 	src/app/app_vfs.c \
 	src/app/app_remote.c \
+	src/app/app_remote_edit.c \
 	src/app/app_cmds.c \
 	src/app/app_attr.c \
 	src/app/app_ext.c \
@@ -605,6 +607,7 @@ test-serial: $(TARGET)
 	python3 tests/test_sftp_login.py
 	python3 tests/test_sftp_write.py
 	python3 tests/test_sftp_write_ui.py
+	python3 tests/test_sftp_edit.py
 	python3 tests/test_c_sftp_proto.py
 	python3 tests/test_oci_image.py
 	python3 tests/test_start_faults.py

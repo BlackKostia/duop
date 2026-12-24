@@ -489,6 +489,14 @@ en_sftp_e_replace: .asciz "This server cannot replace a file in one step: nothin
 en_sftp_noflush: .asciz "Done, but this server does not confirm that the files are on its disk"
 en_sftp_left: .asciz "Left out, no plain files: "
 en_remote_ro: .asciz "This pane is for reading only"
+en_edit_title: .asciz "Save on the server"
+en_edit_other: .asciz "The file on the server is not the one you opened: it has changed or is gone"
+en_edit_owner: .asciz "Saved, but the file could not keep its owner or rights"
+en_edit_ask: .asciz "Replace it with your version?"
+en_edit_saved: .asciz "Saved on the server"
+en_edit_same: .asciz "Not changed: nothing to save"
+en_edit_failed: .asciz "The editor ended with an error: nothing was saved on the server"
+en_edit_kept: .asciz "Your version: "
 
 .align 8
 .global lang_en_table
@@ -572,6 +580,7 @@ lang_en_table:
     .quad en_sftp_e_addr, en_sftp_e_ended, en_sftp_e_proto, en_sftp_e_refused, en_sftp_e_notfile, en_sftp_e_big, en_sftp_e_changed, en_sftp_hidden
     .quad en_sftp_login_title, en_sftp_login_ask, en_sftp_login_hello, en_sftp_login_bye
     .quad en_sftp_e_replace, en_sftp_noflush, en_sftp_left, en_remote_ro
+    .quad en_edit_title, en_edit_other, en_edit_owner, en_edit_ask, en_edit_saved, en_edit_same, en_edit_failed, en_edit_kept
 .if (. - lang_en_table) != LangStrings._size
     .error "lang_en_table size does not match LangStrings._size"
 .endif

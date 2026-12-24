@@ -192,7 +192,7 @@ MUTANTS = [
     ("proto", "endless", "n && !in->bad; n--", "n; n--"),
     ("proto", "frame limit", "n > SFTP_PACKET_MAX", "n > SFTP_PACKET_MAX + 1"),
     ("proto", "frame part", "if (n > head.left) return 0;", ""),
-    ("proto", "ids", "if (has & ATTR_IDS) (void)take(in, 8);", ""),
+    ("proto", "ids", "        a.gid = sftp_u32(in);\n", ""),
     ("proto", "times", "(void)sftp_u32(in);\n        a.mtime", "a.mtime"),
     ("proto", "out bounds", "n > out->cap - out->len", "n > out->cap - out->len + 1"),
     ("proto", "length", "end - out->start - 4", "end - out->start"),

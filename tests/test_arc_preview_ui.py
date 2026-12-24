@@ -8,6 +8,8 @@ AP3 the same in Ukrainian (--lang uk)
 AP4 Alt+I (Properties) on an archive: a "Format:" row with the info line and rows of facts and of the zip comment under it; none for an ordinary file
 """
 
+import atexit
+import shutil
 import gzip
 import os
 import sys
@@ -43,6 +45,7 @@ def kill(sess):
 
 def session(files: dict[str, bytes], lang: str = "en"):
     tmp = tempfile.mkdtemp(prefix="apu_")
+    atexit.register(shutil.rmtree, tmp, True)
     left, right = os.path.join(tmp, "left"), os.path.join(tmp, "right")
     os.makedirs(left)
     os.makedirs(right)

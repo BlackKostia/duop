@@ -58,7 +58,7 @@ static SftpWhy tmp_name(SftpTree *t)
     return SFTP_OK;
 }
 
-static void drop_tmp(SftpTree *t)
+void sftp_drop(SftpTree *t)
 {
     if (!t->tmp[0]) return;
     int err = g_sftp_errno;                                            /* the reason of the failure, not of this */
@@ -98,13 +98,13 @@ static SftpWhy rest_here(SftpTree *t, SftpAttrs a, int *fd)
     return why;
 }
 
-static SftpWhy upload(SftpTree *t, SftpAttrs *a)
+SftpWhy sftp_send(SftpTree *t, SftpAttrs *a)
 {
     FileStat st = {}, now;
     int fd = -1;
     SftpWhy why = t->from ? rest_here(t, *a, &fd) : open_local(t->src, &fd, &st);
     if (why) return why;
-    if (!t->from) *a = (SftpAttrs){(uint64_t)st.size, st.mode, st.mtime < 0 ? 0 : (uint32_t)st.mtime};
+    if (!t->from) *a = (SftpAttrs){.size = (uint64_t)st.size, .mode = st.mode, .mtime = st.mtime < 0 ? 0 : (uint32_t)st.mtime};
     uint64_t sent = 0;
     why = tmp_name(t);
     if (!why) why = sftp_put(t->to, fd, t->tmp, *a, &sent);
@@ -186,9 +186,9 @@ SftpWhy sftp_copy_file(SftpTree *t, SftpAttrs a, bool fresh)
     fs_progress_begin(t->src);
     SftpWhy why = settle(t, a.size, fresh, &skip, &replace);
     if (!why && !skip) {
-        why = t->to ? upload(t, &a) : download(t, a);
+        why = t->to ? sftp_send(t, &a) : download(t, a);
         if (!why) why = finish(t, a, replace);
-        if (why) drop_tmp(t);
+        if (why) sftp_drop(t);
     }
     if (!why) fs_progress_item();
     return why;
@@ -208,7 +208,7 @@ SftpWhy sftp_copy_link(SftpTree *t, bool fresh)
         if (!why) why = tmp_name(t);
         if (!why) why = side_symlink(t->to, target, t->tmp);
         if (!why) why = finish(t, a, replace);
-        if (why) drop_tmp(t);
+        if (why) sftp_drop(t);
     }
     if (!why) fs_progress_item();
     return why;
