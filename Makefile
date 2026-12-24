@@ -620,6 +620,7 @@ test-serial: $(TARGET)
 	python3 tests/test_sftp_part.py
 	python3 tests/test_vfs_write.py
 	python3 tests/test_vfs_write_ui.py
+	python3 tests/test_vfs_rclone.py
 	python3 tests/test_sync.py
 	python3 tests/test_sync_ui.py
 	python3 tests/test_c_sftp_proto.py

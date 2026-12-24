@@ -12,6 +12,7 @@ All notable changes of Duop, newest first. Versions follow [SemVer](https://semv
 ### Packages
 - A provider package can change files: `caps = write, mkdir, remove, rename` in its `manifest.ini` turns on `F4` to `F8`, `Ctrl+N` and `F2` in its pane, with progress, conflicts and the queue as elsewhere. A move reads the copy back before the source goes, and what a provider did not list in full is never deleted. Packages without the field stay for reading only.
 - `duop-vfs-docker` 1.1.0 writes into containers that run and have a shell. A file gets its name when it is complete.
+- New package `duop-vfs-rclone`: `rclone://` shows the storages of `rclone config` and works on their files: S3, WebDAV, SMB, FTP, Google Drive and the others that rclone knows. Storages without empty folders say so, and a move never loses one.
 - `F5` copies files out of the pane of every provider package, also `search://`.
 
 ## 3.3.0 - unreleased

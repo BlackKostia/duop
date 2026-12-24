@@ -96,6 +96,8 @@ class Provider:
         if self.mood == "dies":
             os.kill(os.getpid(), signal.SIGKILL)
         part = self.path + b".part"
+        if self.mood == "flat":
+            os.makedirs(os.path.dirname(self.path), exist_ok=True)
         data = Path(os.fsdecode(file)).read_bytes()
         if self.mood == "damages":
             data = data[:-1] + b"!"
@@ -112,6 +114,9 @@ class Provider:
     def mkdir(self) -> None:
         if os.path.lexists(self.path):
             fail("there is something", 17)
+        if self.mood == "flat":
+            print("no empty folders here", file=sys.stderr)
+            return
         os.mkdir(self.path)
 
     def remove(self) -> None:
@@ -119,6 +124,10 @@ class Provider:
             fail("box: the lid is closed")
         if not os.path.isdir(self.path) or os.path.islink(self.path):
             os.unlink(self.path)
+            up = os.path.dirname(self.path)
+            while self.mood == "flat" and not os.listdir(up):
+                os.rmdir(up)
+                up = os.path.dirname(up)
         elif self.args == [b"all"]:
             shutil.rmtree(self.path)
         else:

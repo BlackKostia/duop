@@ -89,7 +89,7 @@ def test_build(b: Box) -> None:
         assert r.returncode == 0 and want in r.stdout.splitlines(), (uri, r)
     for n in build_vfs_pkgs.NAMES:
         assert subprocess.run([DUOP, "pkg", "verify", n], env=b.env, capture_output=True).returncode == 0, f"{n}: running it changed its folder"
-    print("[PASS] VP1. three packages: reproducible, installed, verified, listed through duop")
+    print("[PASS] VP1. four packages: reproducible, installed, verified, listed through duop")
 
 
 def test_sftp(b: Box) -> None:

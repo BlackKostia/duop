@@ -112,7 +112,10 @@ static SftpWhy call(const char *cmd, const char *uri, const char *a, const char 
         int t = vfs_job_timeout(&g_job);
         (void)os_poll_in(g_job.fd, t < 0 || t > LOOK_MS ? LOOK_MS : t);
     }
-    if (g_job.state == VFS_DONE) return SFTP_OK;
+    if (g_job.state == VFS_DONE) {
+        (void)str_copy(g_words, g_job.why, sizeof g_words);
+        return SFTP_OK;
+    }
     (void)str_copy(g_words, g_job.why[0] ? g_job.why : i18n_get()->s[LS_vfs_err], sizeof g_words);
     return g_job.code == VFS_STATUS_EXISTS ? sftp_fail(-EEXIST) : SFTP_REFUSED;
 }

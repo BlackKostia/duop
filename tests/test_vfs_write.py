@@ -202,9 +202,15 @@ def test_changes(p: Place) -> None:
     put(p.there / "newA/deep/x", b"x")
     assert p.run("DELETE", "box://ok", "", "newA", "h") == (0, 0, 0, "") and os.listdir(p.there) == ["g"]
     assert p.run("DELETE", "box://keeps", "", "g") == (EREMOTE, 0, 0, "vfs:box: the lid is closed") and (p.there / "g").exists()
+    assert p.run("MKDIR", "box://flat/seen") == (EREMOTE, 0, 0, "vfs:no empty folders here")
+    put(p.here / "t/sub/x", b"x")
+    (p.here / "t/hollow").mkdir()
+    assert p.run("MOVE", str(p.here), "box://flat", "t") == (0, 1, 0, "") and (p.here / "t/hollow").is_dir() and not (p.here / "t/sub").exists(), "a folder that would be lost stays"
+    (p.here / "t/hollow").rmdir()
+    assert p.run("MOVE", "box://flat", str(p.here), "t") == (0, 0, 0, "") and (p.here / "t/sub/x").exists() and os.listdir(p.there) == ["g"], "folders that went with their last file"
     p.no_leftovers()
     p.clean()
-    W.say("[PASS] VW6. small changes")
+    W.say("[PASS] VW6. small changes, a storage without empty folders")
 
 
 def test_save(p: Place) -> None:
@@ -275,8 +281,10 @@ MUTANTS = (
     ("vfs_file", "an unfinished file stays", "if (t->tmp[0]) (void)os_unlinkat(AT_FDCWD, t->tmp, 0);", "", "trouble"),
     ("sftp_task", "a worker makes a folder of its own", "(void)tmp_ensure_dir(nullptr, 0);", "", "moves"),
     ("vfs_file", "the copy read back stays", "(void)os_unlinkat(AT_FDCWD, back, 0);", "", "moves"),
+    ("vfs_task", "an empty folder is lost", "&& files == g_fs_progress->done_files", "&& false", "changes"),
+    ("vfs_task", "a folder that is gone counts", "if (!t->from || !gone(t->src)) t->left++;", "t->left++;", "changes"),
     ("vfs_task", "into itself", "path_is_same_or_descendant(t->src, t->dst)", "false", "hostile"),
-    ("vfs_task", "a folder with something left goes", "t->left + t->kept == stay", "true", "trouble"),
+    ("vfs_task", "a folder with something left goes", "t->move && t->left + t->kept == stay", "t->move", "trouble"),
     ("vfs_task", "a link to a folder is followed", "kind == S_IFDIR && !e->link) return copy", "kind == S_IFDIR) return copy", "trees"),
     ("vfs_task", "a rename where something is", "&& !vfs_find(&there, path_basename(t->dst), &old)", "", "moves_seen"),
     ("vfs_task", "a rename to another place", "return same_place(job->src_dir, job->dst) ?", "return true ?", "changes"),

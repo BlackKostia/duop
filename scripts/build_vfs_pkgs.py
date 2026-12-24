@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Builds the VFS provider packages (.tar.gz + .sha256) into dist/, or the folder given: duop-vfs-sftp, duop-vfs-docker, duop-vfs-search.
+"""Builds the VFS provider packages (.tar.gz + .sha256) into dist/, or the folder given: duop-vfs-sftp, duop-vfs-docker, duop-vfs-search,
+duop-vfs-rclone.
 The same sources give the same bytes, so the sha256 of a registry can be checked by building again."""
 
 from __future__ import annotations
@@ -13,7 +14,7 @@ import tarfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-NAMES = ("duop-vfs-sftp", "duop-vfs-docker", "duop-vfs-search")
+NAMES = ("duop-vfs-sftp", "duop-vfs-docker", "duop-vfs-search", "duop-vfs-rclone")
 
 
 def build(name: str, dist: Path) -> Path:

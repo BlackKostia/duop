@@ -1,0 +1,290 @@
+#!/usr/bin/env python3
+"""duop-vfs-rclone: rclone:// (the remotes of `rclone config`) and rclone://<remote>/path in a pane of Duop: S3, WebDAV, SMB, FTP and the clouds
+that rclone knows ($DUOP_RCLONE names another program). Keys and passwords stay with rclone; it is never let to ask for one.
+
+An address names a remote of the configuration and nothing else: rclone would also take options or a whole connection where the name stands. Storages
+differ, so every change looks first at what is there. A name that a storage has twice (Google Drive) is not shown: nobody could tell which one is meant.
+"""
+
+from __future__ import annotations
+
+import calendar
+import collections
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import duop_vfs_kit as kit  # noqa: E402
+
+REMOTE = re.compile(r"[\w.+@][\w.+@ -]*")
+# what would hide files, change nothing in earnest, or send the messages elsewhere
+ODD = re.compile(r"RCLONE_(FILTER|FILES_FROM|INCLUDE|EXCLUDE|M(IN|AX)_(SIZE|AGE|DEPTH|DURATION|TRANSFER)|IGNORE|DRY_RUN|INTERACTIVE|IMMUTABLE|UPDATE|SIZE_ONLY|CHECKSUM|INPLACE|"
+                 r"COMPARE_DEST|COPY_DEST|BACKUP_DIR|SUFFIX|LOG|USE_JSON_LOG|SYSLOG|VERBOSE|QUIET|STATS|PROGRESS|ASK_PASSWORD)")
+NO_FOLDERS = "this storage has no empty folders: it appears with the first file in it"
+
+
+def program() -> str:
+    for name in (os.environ.get("DUOP_RCLONE"), "rclone"):
+        if name and (path := shutil.which(name)):
+            return os.path.abspath(path)
+    raise kit.Fail("rclone is not installed")
+
+
+def environment() -> dict[str, str]:
+    env = {k: v for k, v in os.environ.items() if not ODD.match(k)}
+    if env.get("RCLONE_CONFIG"):
+        env["RCLONE_CONFIG"] = os.path.abspath(env["RCLONE_CONFIG"])
+    for kind in ("S3", "GCS", "AZUREBLOB"):                              # an empty folder of these is an object of its own, when rclone knows how
+        env.setdefault(f"RCLONE_{kind}_DIRECTORY_MARKERS", "true")
+    return env
+
+
+def reason(err: bytes) -> str:
+    """the last line rclone wrote, without the time"""
+    lines = err.decode(errors="replace").strip().splitlines()
+    if not lines:
+        return "rclone failed"
+    line = lines[-1]
+    if line.startswith("{"):
+        line = str(message(line).get("msg", line))
+    line = re.sub(r"^\d{4}/\d\d/\d\d \d\d:\d\d:\d\d ([A-Z]+ *: )?", "", line).strip()
+    if "decrypt" in line or "configuration password" in line:
+        return "the configuration has a password: set RCLONE_PASSWORD_COMMAND"
+    return line
+
+
+def message(line: str | bytes) -> dict:
+    try:
+        said = json.loads(line)
+    except ValueError:
+        return {}
+    return said if isinstance(said, dict) else {}
+
+
+def ask(*args: str) -> tuple[int, bytes, bytes]:
+    """exit status, stdout, stderr. The folder it runs in is / : a remote of this computer's files begins there"""
+    with tempfile.TemporaryFile() as err:
+        rc, out = kit.output([program(), "--ask-password=false", *args], 128 << 20, stderr=err, env=environment(), cwd="/")
+        err.seek(0)
+        return rc, out, err.read(1 << 20)
+
+
+def do(*args: str) -> None:
+    rc, _, err = ask(*args)
+    if rc:
+        raise kit.Fail(reason(err))
+
+
+def split(rest: bytes) -> tuple[str, str]:
+    name, _, path = rest.partition(b"/")
+    try:
+        remote, inner = name.decode(), kit.decode(path).decode().strip("/")
+    except UnicodeDecodeError:
+        raise kit.Fail("rclone knows only names in UTF-8") from None
+    if not REMOTE.fullmatch(remote):
+        raise kit.Fail("not the name of a remote")
+    if inner and not kit.safe_name(inner.encode(), inner=True):
+        raise kit.Fail("not a path below the remote")
+    return remote, inner
+
+
+def when(text: str) -> int:
+    """seconds of 2024-05-06T07:08:09.123456789+02:00"""
+    m = re.match(r"(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)(?:\.\d+)?(?:([+-])(\d\d):(\d\d))?", text)
+    if not m:
+        return 0
+    away = (int(m[3]) * 3600 + int(m[4]) * 60) * (-1 if m[2] == "-" else 1) if m[2] else 0
+    return max(0, calendar.timegm(time.strptime(m[1], "%Y-%m-%dT%H:%M:%S")) - away)
+
+
+def entry(d: dict) -> kit.Entry:
+    folder = d.get("IsDir") is True
+    return kit.Entry(str(d.get("Name", "")).encode(errors="replace"), 0 if folder else int(d.get("Size", 0)), when(str(d.get("ModTime", ""))), folder)
+
+
+def names(address: str, *how: str) -> list[dict]:
+    rc, out, err = ask("lsjson", "--no-mimetype", "--no-modtime", *how, address)
+    if rc == 3:
+        return []
+    if rc:
+        raise kit.Fail(reason(err))
+    return json.loads(out or b"[]")
+
+
+def look(remote: str, inner: str, quick: bool = False) -> dict | None:
+    """what is there, None: nothing. An object storage calls every name that is no object a folder: only the folder above knows. quick: an empty folder
+    may pass for nothing, which a file that is to be written there finds out by itself"""
+    if not inner:
+        return {"IsDir": True}
+    rc, out, err = ask("lsjson", "--stat", "--no-mimetype", f"{remote}:{inner}")
+    if rc in (3, 4):                                                    # rclone: directory, file not found
+        return None
+    if rc:
+        raise kit.Fail(reason(err))
+    said = json.loads(out or b"null")
+    if not isinstance(said, dict) or not said.get("IsDir"):
+        return said if isinstance(said, dict) else None
+    if quick:
+        return said if names(f"{remote}:{inner}") else None
+    above, _, last = inner.rpartition("/")
+    return said if any(d.get("Name") == last for d in names(f"{remote}:{above}", "--dirs-only")) else None
+
+
+def listing(rest: bytes) -> None:
+    if not rest:
+        rc, out, err = ask("listremotes")
+        remotes = [n.rstrip(":") for n in out.decode(errors="replace").split("\n") if n]
+        if rc or not remotes:
+            raise kit.Fail(reason(err) if rc else "no storage is set up yet: run `rclone config`")
+        kit.print_listing([kit.Entry(n.encode(), is_dir=True) for n in remotes if REMOTE.fullmatch(n)])
+        return
+    remote, inner = split(rest)
+    rc, out, err = ask("lsjson", "--no-mimetype", f"{remote}:{inner}")
+    if rc:
+        raise kit.Fail(reason(err))
+    found = [entry(d) for d in json.loads(out or b"[]")]
+    times = collections.Counter(e.name for e in found)
+    twice = sum(1 for n in times.values() if n > 1)
+    odd = sum(1 for e in found if "\ufffd".encode() in e.name)
+    notes = [f"{twice} names are there more than once, see `rclone dedupe`"] if twice else []
+    if odd:
+        notes.append(f"{odd} names are not UTF-8")
+    if links := err.count(b"follow symlink"):
+        notes.append(f"{links} links")
+    if re.search(rb" ERROR *:", err):
+        notes.append("some entries could not be read")
+    kit.print_listing([e for e in found if times[e.name] == 1 and "\ufffd".encode() not in e.name], ", ".join(notes))
+
+
+def read(rest: bytes, target: str) -> None:
+    remote, inner = split(rest)
+    there = look(remote, inner)
+    if there is None:
+        raise kit.Fail("no such file")
+    if there.get("IsDir"):                                              # `rclone cat` would send every file below it
+        raise kit.Fail("not a regular file")
+    with tempfile.TemporaryFile() as err:
+        p = kit.spawn([program(), "--ask-password=false", "cat", f"{remote}:{inner}"], stderr=err, env=environment(), cwd="/")
+        try:
+            out = kit.Target(target)
+            done = out.copy_from(lambda n: os.read(p.stdout.fileno(), n))
+            out.close()
+            if p.wait():
+                err.seek(0)
+                raise kit.Fail(reason(err.read()))
+        finally:
+            p.kill()
+    size = int(there.get("Size", -1))
+    if 0 <= size != done:
+        raise kit.Fail("the file ended early")
+
+
+def change(rest: bytes) -> tuple[str, str]:
+    remote, inner = split(rest)
+    if not inner:
+        raise kit.Fail("remotes are changed with `rclone config`")
+    return remote, inner
+
+
+def partial_names() -> bool:
+    """rclone 1.63 and later give a file its name when it is complete, where the storage does not do so by itself"""
+    _, out, _ = ask("version")
+    m = re.match(rb"rclone v(\d+)\.(\d+)", out)
+    return bool(m) and (int(m[1]), int(m[2])) >= (1, 63)
+
+
+def send(file: str, to: str) -> None:
+    """a file it would leave out for whatever reason is not a copy: rclone has to say that it was copied"""
+    done, copied, last = [0], False, b""
+    kit.start_clock(0 if kit.JOB else kit.READ_SECONDS, lambda: done[0])
+    p = kit.spawn([program(), "--ask-password=false", "copyto", "--ignore-times", "--use-json-log", "-v", "--stats", "500ms", file, to],
+                  stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, env=environment(), cwd="/")
+    try:
+        for line in p.stderr:
+            said = message(line)
+            stats = said.get("stats")
+            if isinstance(stats, dict):
+                done[0] = max(done[0], int(stats.get("bytes", 0)))
+                continue
+            copied = copied or str(said.get("msg", "")).startswith("Copied (")
+            last = line if line.strip() else last
+        if p.wait():
+            raise kit.Fail(reason(last))
+    finally:
+        p.kill()
+        kit.stop_clock()
+    if not copied:
+        raise kit.Fail("rclone did not copy the file")
+
+
+def write(rest: bytes, file: str, replace: bool) -> None:
+    remote, inner = change(rest)
+    there = look(remote, inner, quick=True)
+    if there and there.get("IsDir"):
+        raise kit.Fail("a folder is in the way") if replace else kit.Exists("there is a folder with this name")
+    if there and not replace:
+        raise kit.Exists("there is something with this name")
+    file, to = os.path.abspath(file), f"{remote}:{inner}"
+    if partial_names():
+        send(file, to)
+        return
+    folder, _, _ = inner.rpartition("/")
+    part = f"{remote}:{folder + '/' if folder else ''}.duop-part.{os.urandom(8).hex()}"
+    try:
+        send(file, part)
+        do("moveto", "--ignore-times", part, to)                         # else one of the same size and time stays as it is, and the new one goes
+    except BaseException:
+        ask("deletefile", "--retries", "1", part)
+        raise
+
+
+def mkdir(rest: bytes) -> None:
+    remote, inner = change(rest)
+    if look(remote, inner):
+        raise kit.Exists("there is something with this name")
+    do("mkdir", f"{remote}:{inner}")
+    if not look(remote, inner):
+        print(NO_FOLDERS, file=sys.stderr)
+
+
+def remove(rest: bytes, everything: bool) -> None:
+    remote, inner = change(rest)
+    there, at = look(remote, inner), f"{remote}:{inner}"
+    if not there:
+        raise kit.Fail("no such file or folder")
+    if not there.get("IsDir"):
+        do("deletefile", at)
+        return
+    do("purge" if everything else "rmdir", at)
+    if look(remote, inner):                                             # some storages say yes to a folder that is not empty
+        raise kit.Fail("the folder is still there" if everything else "the folder is not empty")
+
+
+def rename(rest: bytes, new: bytes) -> None:
+    (remote, inner), (other, to) = change(rest), change(new)
+    if remote != other:
+        raise kit.Fail("a new name is in the same remote")
+    if f"{to}/".startswith(f"{inner}/"):
+        raise kit.Fail("a folder does not go into itself") if to != inner else kit.Exists("this is its name")
+    there = look(remote, inner)
+    if not there:
+        raise kit.Fail("no such file or folder")
+    if look(remote, to):
+        raise kit.Exists("there is something with this name")
+    if there.get("IsDir"):                                              # one step where the storage can do it, else file by file
+        do("move", "--create-empty-src-dirs", "--delete-empty-src-dirs", f"{remote}:{inner}", f"{remote}:{to}")
+        if look(remote, inner):
+            do("rmdirs", f"{remote}:{inner}")
+    else:
+        do("moveto", f"{remote}:{inner}", f"{remote}:{to}")
+
+
+if __name__ == "__main__":
+    kit.main("rclone", listing, read, write=write, mkdir=mkdir, remove=remove, rename=rename)

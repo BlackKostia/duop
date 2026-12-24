@@ -136,6 +136,20 @@ static SftpWhy copy_inside(VfsTree *t, const VfsNames *inside, int depth)
     return why;
 }
 
+/* uri is not there any more; the folders above it may have gone as well, and only the first that is left can tell */
+static bool gone(const char *uri)
+{
+    static char p[PATH_MAX], up[PATH_MAX];
+    VfsEntry e;
+    (void)str_copy(p, uri, PATH_MAX);
+    for (;;) {
+        SftpWhy why = vfs_stat(p, &e);
+        if (side_absent(why)) return true;
+        if (why != SFTP_REFUSED || !pkg_vfs_parent_uri(p, up, PATH_MAX)) return false;
+        (void)str_copy(p, up, PATH_MAX);
+    }
+}
+
 static SftpWhy copy_folder(VfsTree *t, const VfsEntry *e, const VfsNames *there, int depth)
 {
     VfsNames inside;
@@ -144,14 +158,17 @@ static SftpWhy copy_folder(VfsTree *t, const VfsEntry *e, const VfsNames *there,
     if (depth >= DEPTH_MAX) return sftp_fail(-ENAMETOOLONG);
     fs_progress_begin(t->src);
     SftpWhy why = enter(t, e, there, &inside, &made);
+    bool unseen = !why && made && t->to && vfs_words()[0];             /* a storage without empty folders: this one comes with its first file */
+    uint64_t files = g_fs_progress->done_files;
     if (!why) why = copy_inside(t, made ? nullptr : &inside, depth);
     mem_free(inside.p);
     if (why) return why;
+    if (unseen && files == g_fs_progress->done_files && t->left + t->kept == stay) t->left++;
     if (made && !t->to && side_dress(nullptr, t->dst, (SftpAttrs){.mode = e->mode, .mtime = e->mtime}) != SFTP_OK && !g_copy_meta_err) g_copy_meta_err = EPERM;
     if (t->move && t->left + t->kept == stay) {
         why = t->from ? vfs_call("REMOVE", t->src, nullptr, nullptr) : side_remove(nullptr, t->src, true);
-        if (why == SFTP_REFUSED || why == SFTP_ERRNO) {                /* something came into it meanwhile */
-            t->left++;
+        if (why == SFTP_REFUSED || why == SFTP_ERRNO) {                /* something came into it meanwhile, or it went with its last file */
+            if (!t->from || !gone(t->src)) t->left++;
             why = SFTP_OK;
         }
     }
@@ -308,7 +325,10 @@ SftpWhy vfs_task(const TaskJob *job, uint32_t op, TaskShared *shm)
 {
     vfs_begin((char **)(uintptr_t)g_envp);
     switch (op) {
-    case SFTP_OP_MKDIR: return vfs_call("MKDIR", job->src_dir, nullptr, nullptr);
+    case SFTP_OP_MKDIR: {
+        SftpWhy why = vfs_call("MKDIR", job->src_dir, nullptr, nullptr);
+        return !why && vfs_words()[0] ? SFTP_REFUSED : why;             /* it will not be seen: say why */
+    }
     case SFTP_OP_NEWFILE: return new_file(job->src_dir);
     case SFTP_OP_RENAME: return same_place(job->src_dir, job->dst) ? vfs_call("RENAME", job->src_dir, job->dst, nullptr) : sftp_fail(-EXDEV);
     case SFTP_OP_SAVE: return vfs_save_file(job->src_dir, job->dst, job->names_len && job->names[0] ? job->names : nullptr);

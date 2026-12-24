@@ -35,7 +35,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install toolchain
-        run: sudo apt-get update && sudo apt-get install -y binutils binutils-aarch64-linux-gnu gcc clang make python3 qemu-user openssh-server
+        run: sudo apt-get update && sudo apt-get install -y binutils binutils-aarch64-linux-gnu gcc clang make python3 qemu-user openssh-server rclone
       - name: Build duop, headless (x86_64 + aarch64) and run the cross-arch CLI checks
         run: |
           make -j4
@@ -96,7 +96,7 @@ jobs:
           id="$(docker create --name duop-ci duop:amd64)"
           docker cp "$id:/duop" ./duop
           export DUOP_PKG_DIR="$RUNNER_TEMP/packages"
-          ./duop pkg install dist/duop-vfs-docker-1.0.0.tar.gz
+          ./duop pkg install dist/duop-vfs-docker-*.tar.gz
           ./duop pkg vfs-list docker://duop-ci/ | tee /dev/stderr | grep -q '^lang.*d$'
           docker rm duop-ci
 

@@ -11,7 +11,7 @@ typedef struct VfsEntry { char name[256]; uint64_t size; uint32_t mtime, mode; b
 bool vfs_uri(const char *text);                                                        /* an address of a provider package */
 void vfs_begin(char **envp);
 SftpWhy vfs_call(const char *cmd, const char *uri, const char *a, const char *b);      /* SFTP_REFUSED: see vfs_words */
-const char *vfs_words(void);
+const char *vfs_words(void);                                                           /* why it failed, or what it had to add: "" nothing */
 SftpWhy vfs_read(const char *uri, const char *file);                                   /* into a file that is there; counts the bytes */
 SftpWhy vfs_list(const char *uri, VfsNames *l);
 bool vfs_next(const VfsNames *l, size_t *at, VfsEntry *e);                             /* the entries that can be one, name[0] 0: this one cannot */
