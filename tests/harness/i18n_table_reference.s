@@ -77,7 +77,7 @@ en_dlg_title_help:
     DUOP_VER_ASCII
     .asciz ")"
 en_dlg_title_view:  .asciz "File Viewer"
-en_dlg_vw_hint:     .asciz "↑↓/Wheel: Scroll   H: Text/Hex   F: Follow   Esc/Q: Close"
+en_dlg_vw_hint:     .asciz "↑↓: Scroll   /: Filter   L: Errors   H: Text/Hex   F: Follow   Esc/Q: Close"
 en_dlg_hlp_hint:    .asciz "↑↓/Wheel: Scroll   Esc/Enter: Close"
 
 en_hl_0:  .asciz "◆ KEYBOARD NAVIGATION"
@@ -288,7 +288,7 @@ en_hi_29: .asciz "  Alt+U / J / X / Z         User Menu / Tasks / Stack: add, op
 en_hi_30: .asciz "  Alt+A / Alt+I             chmod / File Info"
 en_hi_31: .asciz "  Alt+S / Alt+H             Create symlink / hardlink"
 en_hi_32: .asciz "◆ VIEWER (F3) & HEX EDITOR"
-en_hi_33: .asciz "  Up/Dn/PgUp/PgDn/Space     Scroll; Home/End: top/bottom; H: Text/Hex; F: Follow"
+en_hi_33: .asciz "  Up/Dn/PgUp/PgDn/Space     Scroll; Home/End: top/bottom; H: Text/Hex; F: Follow; /: Filter; L: Errors"
 en_hi_34: .asciz "  Image: +/-, 1(100%), 0/f(Fit), Arrows(Pan), B(Braille), O(Open)"
 en_hi_35: .asciz "  Hex Edit: E(Toggle edit), 0-9a-f(Nibbles), Ctrl+Z(Undo), Ctrl+S(Save)"
 en_hi_36: .asciz "  Esc / q / F3 / F10        Close viewer (Tab/Arrows switch Help tabs)"
@@ -534,6 +534,17 @@ en_root_ask: .asciz "No permission. Do exactly this as root, through sudo?"
 en_root_bye: .asciz "Nothing was done as root. Enter goes back to Duop."
 en_root_failed: .asciz "Not done: root rights were not given"
 en_root_done: .asciz "Done as root"
+en_vw_filter: .asciz "Filter"
+en_vw_filter_none: .asciz "No such lines"
+en_vw_filter_plain: .asciz "(plain text)"
+en_vw_level_warn: .asciz "Warnings and errors"
+en_vw_level_err: .asciz "Errors"
+en_vw_unpacking: .asciz "UNPACKING"
+en_vw_unpacked: .asciz "UNPACKED"
+en_vw_packed: .asciz "PACKED"
+en_vw_unpack_ro: .asciz "Unpacked text cannot be edited, Z shows the file itself"
+en_vw_damaged: .asciz "DAMAGED: only what could be read"
+en_vw_cut: .asciz "NO ROOM: only the beginning"
 en_sftp_e_part: .asciz "The connection ended, what has arrived is kept: repeat to go on from there. %1"
 en_pal_sync: .asciz "Synchronise the folders of both panes"
 
@@ -621,6 +632,7 @@ lang_en_table:
     .quad en_sftp_e_replace, en_sftp_noflush, en_sftp_left, en_remote_ro
     .quad en_edit_title, en_edit_other, en_edit_owner, en_edit_ask, en_edit_saved, en_edit_same, en_edit_failed, en_edit_kept
     .quad en_sync_title, en_sync_compare, en_sync_need, en_sync_alike, en_sync_m0, en_sync_m1, en_sync_m2, en_sync_m3, en_sync_m4, en_sync_by_time, en_sync_by_bytes, en_sync_files, en_sync_link, en_sync_kind, en_sync_unread, en_sync_copy, en_sync_replace, en_sync_delete, en_sync_none, en_sync_same, en_sync_odd, en_sync_ask_del, en_sync_ask, en_sync_hint, en_sync_start, en_sync_cannot, en_sync_done, en_sync_stopped, en_sync_deleted, en_sync_changed, en_sync_failed, en_pal_sync, en_sftp_e_part, en_remote_mixed, en_root_title, en_root_ask, en_root_bye, en_root_failed, en_root_done
+    .quad en_vw_filter, en_vw_filter_none, en_vw_filter_plain, en_vw_level_warn, en_vw_level_err, en_vw_unpacking, en_vw_unpacked, en_vw_packed, en_vw_unpack_ro, en_vw_damaged, en_vw_cut
 .if (. - lang_en_table) != LangStrings._size
     .error "lang_en_table size does not match LangStrings._size"
 .endif

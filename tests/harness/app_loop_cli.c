@@ -115,6 +115,9 @@ int App_events_timeout(App *a) { (void)a; return g_ev_to; }
 /* the followed file of the viewer (C side only; tests/test_c_viewer_follow.py covers it) */
 int viewer_follow_timeout(int timeout_ms) { return timeout_ms; }
 void viewer_follow_tick(void) {}
+int viewer_filter_timeout(int timeout_ms) { return timeout_ms; }
+void viewer_filter_tick(void) {}
+void viewer_unpack_tick(void) {}
 int locks_timeout(int timeout_ms) { return timeout_ms; }
 void App_secret_tick(App *app) { (void)app; }
 void locks_tick(void) {}

@@ -45,6 +45,7 @@ CORE = [
     "build/i18n_en.c",
     "src/ui/dialog.c",
     "src/ui/syntax.c",
+    "src/ui/log_level.c",
     "src/ui/viewer_scrollbar.c",
 ]
 

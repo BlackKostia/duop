@@ -10,6 +10,7 @@
 #include "duop_sys.h"
 #include "duop_tui.h"
 #include "duop_ui.h"
+#include "duop_viewer.h"
 
 static void handle_mouse(App *app, Event *evt)
 {
@@ -82,6 +83,8 @@ static void stream_step(App *app, uint64_t *last_ms)
     App_task_tick(app);
     App_events_tick(app);
     viewer_follow_tick();
+    viewer_unpack_tick();
+    viewer_filter_tick();
     locks_tick();
     App_secret_tick(app);
     App_vfs_tick(app);
@@ -127,7 +130,7 @@ void App_run(App *app)
     if (lm->git_ctx || rm->git_ctx) App_render(app);
 
     while (app->running && !g_sigterm) {
-        int to = (lm->is_loading || rm->is_loading) ? 0 : App_vfs_timeout(app, locks_timeout(viewer_follow_timeout(App_events_timeout(app))));
+        int to = (lm->is_loading || rm->is_loading) ? 0 : App_vfs_timeout(app, locks_timeout(viewer_filter_timeout(viewer_follow_timeout(App_events_timeout(app)))));
         Event evt;
         int er = input_next_event(&evt, to);
 

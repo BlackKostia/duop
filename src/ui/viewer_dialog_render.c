@@ -5,6 +5,7 @@
 #include "duop_string.h"
 #include "duop_tui.h"
 #include "duop_ui.h"
+#include "duop_viewer.h"
 #include "i18n_slots.h"
 
 #define VW_LINE_MAX 248
@@ -20,7 +21,7 @@ static void vw_draw_header_and_hint(Widget *self, const ViewerDialog *v, ScreenB
     ScreenBuffer_set_pen(scr, th->muted, th->dialog_bg, ATTR_NONE);
     const HitZone *bz = (const HitZone *)(const void *)((const Dialog *)self)->btns;
     int room = (int16_t)bz[0].x1 - (self->x + 3);
-    if (room > 0)
+    if (!viewer_filter_draw(v, scr, th, room) && room > 0)
         (void)ScreenBuffer_draw_text(scr, self->x + 2, self->y + self->h - 2, ls->s[LS_dlg_vw_hint], room);
 }
 
@@ -42,7 +43,11 @@ static int64_t vw_render_text(const Widget *self, const ViewerDialog *v, ScreenB
                               const Theme *th, int rows)
 {
     char line[256], num[32];
-    int nw = (int)u64_to_dec(v->top_line + (uint64_t)rows, num);
+    bool chosen = viewer_filter_on(v);
+    uint64_t last = v->top_line + (uint64_t)rows, at;
+    for (int row = rows; chosen && row-- > 0;)
+        if (viewer_filter_row(v, row, &at, &last)) { last++; break; }
+    int nw = (int)u64_to_dec(last, num);
     if (nw < 5) nw = 5;
     int numw = nw + 1;
     uint64_t line_no = v->top_line;
@@ -50,6 +55,7 @@ static int64_t vw_render_text(const Widget *self, const ViewerDialog *v, ScreenB
     const uint8_t *data = (const uint8_t *)(uintptr_t)v->data;
 
     for (int row = 0; row < rows && off < v->data_len; row++, line_no++) {
+        if (chosen && !viewer_filter_row(v, row, &off, &line_no)) break;
         (void)u64_to_dec(line_no + 1u, num);
         ScreenBuffer_set_pen(scr, th->muted, th->dialog_bg, ATTR_NONE);
         ScreenBuffer_draw_text_pad(scr, self->x + 2, self->y + 2 + row, num, numw);
@@ -123,5 +129,6 @@ void ViewerDialog_render(Widget *self, void *screen, void *theme)
             end_off = vw_render_hex(self, v, scr, th, rows);
     }
     viewer_follow_draw(v, scr, th);
-    vw_draw_text_scrollbar(v, scr, th, end_off);
+    viewer_unpack_draw(v, scr, th);
+    if (!viewer_filter_on(v)) vw_draw_text_scrollbar(v, scr, th, end_off);
 }

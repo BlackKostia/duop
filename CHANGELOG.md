@@ -2,6 +2,17 @@
 
 All notable changes of Duop, newest first. Versions follow [SemVer](https://semver.org); every version is a Git tag. The published releases are `v2.7.0`, `v2.11.0`, `v3.0.0` and `v3.1.0`: the versions between them were steps of development.
 
+## 3.6.0 - unreleased
+
+### Viewer
+- `/` in the `F3` viewer leaves only the lines that match a regular expression, while it is typed; `!` in front leaves the others. Lines keep their numbers, a file of any size is read without holding up the keys, and with `F` new lines that match appear by themselves. `Esc` shows the whole text around the line that was on top.
+- `L` leaves warnings and errors, then errors only; a stack trace stays with its line. In a log the whole line has the colour of its level, also in `app.log.1`, `syslog-20261224` and `app.log.2.gz`. Levels are recognised in the formats of syslog, journald, nginx, Apache, PostgreSQL, MySQL, JSON, logfmt, glog and logcat.
+- A `.gz`, `.zst`, `.xz`, `.bz2` or `.lzma` file is shown unpacked, its beginning at once and the rest as it comes; `Z` shows the file itself. A damaged one is shown up to the damage and says so.
+- A log opened from a server or a provider package is highlighted by its name, as one on the disk.
+
+### Fixes
+- `arc_open_max_mb` and the other archive limits of `duoprc` also apply when the first thing opened is a file in the viewer.
+
 ## 3.5.0 - unreleased
 
 ### Files

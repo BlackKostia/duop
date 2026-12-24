@@ -12,6 +12,7 @@
 #include "duop_sys.h"
 #include "duop_tui.h"
 #include "duop_ui.h"
+#include "duop_viewer.h"
 #include "i18n_slots.h"
 
 #define FOLLOW_AUX 4                                                   /* input_set_aux_fd slot */
@@ -83,6 +84,7 @@ static void take(ViewerDialog *v, uint8_t *p, uint64_t len, bool same)
     v->data_len = v->map_len = len;
     v->total_lines = g.lines + (len && p[len - 1] != '\n');
     if (!more) v->top_off = v->top_line = 0;
+    viewer_filter_data(v, more);
     g.tail_len = len < sizeof g.tail ? (uint32_t)len : (uint32_t)sizeof g.tail;
     if (g.tail_len) mem_copy(g.tail, p + len - g.tail_len, g.tail_len);
 }
@@ -198,19 +200,24 @@ int viewer_follow_timeout(int timeout_ms)
     return timeout_ms >= 0 && timeout_ms < left ? timeout_ms : (int)left;
 }
 
+void viewer_badge(const ViewerDialog *v, ScreenBuffer *scr, const Theme *th, const char *s, bool good)
+{
+    uintptr_t addr = (uintptr_t)v;
+    const Widget *w = (const Widget *)addr;
+    int sw = utf8_display_width(s) + 2;
+    if (sw > w->w - 4) return;
+    ScreenBuffer_set_pen(scr, good ? th->accent : th->warn_fg, th->dialog_bg, ATTR_BOLD);
+    int x = w->x + w->w - 2 - sw;
+    (void)ScreenBuffer_draw_text(scr, x, w->y + 1, "[", 1);
+    (void)ScreenBuffer_draw_text(scr, x + 1, w->y + 1, s, sw - 2);
+    (void)ScreenBuffer_draw_text(scr, x + sw - 1, w->y + 1, "]", 1);
+}
+
 void viewer_follow_draw(const ViewerDialog *v, ScreenBuffer *scr, const Theme *th)
 {
     if (g.v != v) return;
     const LangStrings *ls = i18n_get();
     const char *s = !g.on ? (g.err == NOT_A_FILE ? ls->s[LS_vw_follow_no] : fs_errno_message(g.err))
                   : ls->s[g.paused ? LS_vw_follow_paused : g.gone ? LS_vw_follow_gone : LS_vw_follow_on];
-    uintptr_t addr = (uintptr_t)v;
-    const Widget *w = (const Widget *)addr;
-    int sw = utf8_display_width(s) + 2;
-    if (sw > w->w - 4) return;
-    ScreenBuffer_set_pen(scr, g.on && !g.paused && !g.gone ? th->accent : th->warn_fg, th->dialog_bg, ATTR_BOLD);
-    int x = w->x + w->w - 2 - sw;
-    (void)ScreenBuffer_draw_text(scr, x, w->y + 1, "[", 1);
-    (void)ScreenBuffer_draw_text(scr, x + 1, w->y + 1, s, sw - 2);
-    (void)ScreenBuffer_draw_text(scr, x + sw - 1, w->y + 1, "]", 1);
+    viewer_badge(v, scr, th, s, g.on && !g.paused && !g.gone);
 }

@@ -79,3 +79,14 @@ LangStrings.root_ask:           .space 8
 LangStrings.root_bye:           .space 8
 LangStrings.root_failed:        .space 8
 LangStrings.root_done:          .space 8
+LangStrings.vw_filter:          .space 8
+LangStrings.vw_filter_none:     .space 8
+LangStrings.vw_filter_plain:    .space 8
+LangStrings.vw_level_warn:      .space 8
+LangStrings.vw_level_err:       .space 8
+LangStrings.vw_unpacking:       .space 8
+LangStrings.vw_unpacked:        .space 8
+LangStrings.vw_packed:          .space 8
+LangStrings.vw_unpack_ro:       .space 8
+LangStrings.vw_damaged:         .space 8
+LangStrings.vw_cut:             .space 8

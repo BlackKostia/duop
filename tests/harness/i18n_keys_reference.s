@@ -501,6 +501,17 @@ i18n_keys:
     LK root_bye, LangStrings.root_bye
     LK root_failed, LangStrings.root_failed
     LK root_done, LangStrings.root_done
+    LK vw_filter, LangStrings.vw_filter
+    LK vw_filter_none, LangStrings.vw_filter_none
+    LK vw_filter_plain, LangStrings.vw_filter_plain
+    LK vw_level_warn, LangStrings.vw_level_warn
+    LK vw_level_err, LangStrings.vw_level_err
+    LK vw_unpacking, LangStrings.vw_unpacking
+    LK vw_unpacked, LangStrings.vw_unpacked
+    LK vw_packed, LangStrings.vw_packed
+    LK vw_unpack_ro, LangStrings.vw_unpack_ro
+    LK vw_damaged, LangStrings.vw_damaged
+    LK vw_cut, LangStrings.vw_cut
     .short 0xFFFF
 .if lk_slots * 8 != LangStrings._size
     .error "i18n_keys: every LangStrings slot needs exactly one key"

@@ -7,7 +7,7 @@
 - **Structs (`.struct`)**: 16
 - **OOP Classes (`CLASS_BEGIN`)**: 25
 - **Vtable Contracts (`VTBL_*`)**: 3
-- **Exported `.global` Symbols**: 1086
+- **Exported `.global` Symbols**: 1114
 
 ## Structs (`include/*.inc`)
 
@@ -318,6 +318,17 @@
   - `Widget_layout` — `void Widget_layout(Widget *self, int x, int y, int w, int h)`
   - `Widget_on_focus` — `void Widget_on_focus(Widget *self, int gained)`
   - `Widget_hit_test` — `int Widget_hit_test(Widget *self, int mx, int my)`
+- **`src/core/regex.c`**
+  - `regex_search` — `bool regex_search(Regex *r, const uint8_t *s, size_t n)`
+  - `regex_new` — `int regex_new(const char *pattern, uint32_t flags, Regex **out)`
+- **`src/core/regex_class.c`**
+  - `re_class_add` — `bool re_class_add(CharClass *c, uint32_t lo, uint32_t hi, bool nocase)`
+  - `re_class_negate` — `bool re_class_negate(CharClass *c)`
+  - `re_class_emit` — `bool re_class_emit(ReProg *p, const CharClass *c)`
+- **`src/core/regex_parse.c`**
+  - `re_emit` — `bool re_emit(ReProg *p, int op, int x, int y)`
+  - `re_alt` — `bool re_alt(ReProg *p, int a, int b)`
+  - `regex_parse` — `int regex_parse(const char *pattern, uint32_t flags, ReProg *out)`
 - **`src/core/secret.c`**
   - `secret_after_fork` — `void secret_after_fork(void)`
   - `secret_set` — `int secret_set(const void *pw, size_t n)`
@@ -490,6 +501,10 @@
 - **`src/fs/arc_extract.c`**
   - `arc_extract_to` — `intptr_t arc_extract_to(const ArcSource *s, const ArcItem *it, int fd, ArcXfer *x)`
   - `arc_zip_packed` — `intptr_t arc_zip_packed(const ArcSource *s, const ArcItem *it, const uint8_t **p)`
+- **`src/fs/arc_flow.c`**
+  - `arc_flow_start` — `int arc_flow_start(ArcFlow *f, const char *path)`
+  - `arc_flow_poll` — `bool arc_flow_poll(ArcFlow *f)`
+  - `arc_flow_stop` — `void arc_flow_stop(ArcFlow *f)`
 - **`src/fs/arc_index.c`**
   - `arc_idx_free` — `void arc_idx_free(ArcIndex *x)`
   - `arc_item_link` — `const char *arc_item_link(const ArcIndex *x, const ArcItem *it)`
@@ -1202,6 +1217,8 @@
   - `LocksDialog_new` — `Dialog *LocksDialog_new(App *app, const char *path, int *err)`
   - `locks_tick` — `void locks_tick(void)`
   - `locks_timeout` — `int locks_timeout(int timeout_ms)`
+- **`src/ui/log_level.c`**
+  - `log_level` — `int log_level(const char *s, size_t n, size_t *at, size_t *len)`
 - **`src/ui/pack_dialog.c`**
   - `PackDialog_new` — `InputDialog *PackDialog_new(App *app, const char *title, const char *prompt, const char *name, uint32_t level, const char *exclude)`
   - `PackDialog_choice` — `bool PackDialog_choice(const char *text, uint32_t *level, const char **exclude)`
@@ -1269,12 +1286,23 @@
   - `viewer_end` — `void viewer_end(ViewerDialog *v)`
 - **`src/ui/viewer_dialog_render.c`**
   - `ViewerDialog_render` — `void ViewerDialog_render(Widget *self, void *screen, void *theme)`
+- **`src/ui/viewer_filter.c`**
+  - `viewer_filter_tick` — `void viewer_filter_tick(void)`
+  - `viewer_filter_data` — `void viewer_filter_data(const ViewerDialog *v, bool more)`
+  - `viewer_filter_scroll` — `void viewer_filter_scroll(ViewerDialog *v, int64_t delta)`
+  - `viewer_filter_end` — `void viewer_filter_end(ViewerDialog *v)`
+  - `viewer_filter_row` — `bool viewer_filter_row(const ViewerDialog *v, int row, uint64_t *off, uint64_t *line)`
+  - `viewer_filter_leave` — `void viewer_filter_leave(ViewerDialog *v)`
+  - `viewer_filter_stop` — `void viewer_filter_stop(const ViewerDialog *v)`
+  - `viewer_filter_key` — `bool viewer_filter_key(ViewerDialog *v, const Event *e)`
+  - `viewer_filter_draw` — `bool viewer_filter_draw(const ViewerDialog *v, ScreenBuffer *scr, const Theme *th, int room)`
 - **`src/ui/viewer_follow.c`**
   - `viewer_follow_stop` — `void viewer_follow_stop(const ViewerDialog *v)`
   - `viewer_follow_toggle` — `void viewer_follow_toggle(ViewerDialog *v)`
   - `viewer_follow_resume` — `void viewer_follow_resume(const ViewerDialog *v)`
   - `viewer_follow_tick` — `void viewer_follow_tick(void)`
   - `viewer_follow_timeout` — `int viewer_follow_timeout(int timeout_ms)`
+  - `viewer_badge` — `void viewer_badge(const ViewerDialog *v, ScreenBuffer *scr, const Theme *th, const char *s, bool good)`
   - `viewer_follow_draw` — `void viewer_follow_draw(const ViewerDialog *v, ScreenBuffer *scr, const Theme *th)`
 - **`src/ui/viewer_image.c`**
   - `ViewerDialog_set_mode` — `void ViewerDialog_set_mode(ViewerDialog *v, int mode)`
@@ -1286,8 +1314,15 @@
   - `vim_draw_picture` — `void vim_draw_picture(ViewerDialog *v, ScreenBuffer *scr, const Theme *theme)`
 - **`src/ui/viewer_scrollbar.c`**
   - `vw_draw_img_scrollbars` — `void vw_draw_img_scrollbars(ViewerDialog *v, ScreenBuffer *scr, const Theme *th)`
+  - `viewer_rows_bar` — `void viewer_rows_bar(const ViewerDialog *v, ScreenBuffer *scr, const Theme *th, int64_t pos, int64_t vis, int64_t total)`
   - `vw_draw_text_scrollbar` — `void vw_draw_text_scrollbar(ViewerDialog *v, ScreenBuffer *scr, const Theme *th, int64_t end_off)`
   - `vw_img_scrollbar_mouse` — `int vw_img_scrollbar_mouse(ViewerDialog *v, Event *e)`
+- **`src/ui/viewer_unpack.c`**
+  - `viewer_unpack_start` — `bool viewer_unpack_start(ViewerDialog *v, const char *path)`
+  - `viewer_unpack_stop` — `void viewer_unpack_stop(const ViewerDialog *v)`
+  - `viewer_unpack_tick` — `void viewer_unpack_tick(void)`
+  - `viewer_unpack_key` — `bool viewer_unpack_key(ViewerDialog *v, const Event *e)`
+  - `viewer_unpack_draw` — `void viewer_unpack_draw(const ViewerDialog *v, ScreenBuffer *scr, const Theme *th)`
 - **`src/ui/viewer_zoom.c`**
   - `vz_invalidate` — `void vz_invalidate(ViewerDialog *v)`
   - `vim_zoom_key` — `int vim_zoom_key(ViewerDialog *v, Event *e)`

@@ -55,6 +55,9 @@ SRCS :=
 # Freestanding C23 modules (docs/HYBRID_PORTABILITY_PLAN.md); migrated leaf-first from the .s list above
 C_SRCS := \
 	src/core/utf8.c \
+	src/core/regex.c \
+	src/core/regex_parse.c \
+	src/core/regex_class.c \
 	src/core/hash.c \
 	src/core/hash_xxh.c \
 	src/core/hash_crc64.c \
@@ -143,6 +146,7 @@ C_SRCS := \
 	src/fs/arc_open_task.c \
 	src/fs/arc_open_bg.c \
 	src/fs/arc_temp.c \
+	src/fs/arc_flow.c \
 	src/fs/arc_preview.c \
 	src/tui/theme.c \
 	src/tui/kbd_map.c \
@@ -294,6 +298,9 @@ C_SRCS := \
 	src/ui/hex_edit.c \
 	src/ui/viewer_dialog.c \
 	src/ui/viewer_follow.c \
+	src/ui/viewer_filter.c \
+	src/ui/viewer_unpack.c \
+	src/ui/log_level.c \
 	src/ui/diff_dialog.c \
 	src/fs/text_diff.c \
 	src/fs/text_diff_file.c \
@@ -735,6 +742,10 @@ test-serial: $(TARGET)
 	python3 tests/test_bulk_rename.py
 	python3 tests/test_viewer_pro.py
 	python3 tests/test_c_viewer_follow.py
+	python3 tests/test_c_regex.py
+	python3 tests/test_c_log_level.py
+	python3 tests/test_viewer_filter_ui.py
+	python3 tests/test_viewer_unpack_ui.py
 	python3 tests/test_viewer_follow_ui.py
 	python3 tests/test_c_text_diff.py
 	python3 tests/test_diff_ui.py

@@ -10,6 +10,7 @@
 
 void App_open_viewer(App *app, const char *path)
 {
+    App_arc_limits_init();                                             /* a compressed file is unpacked within them */
     uint8_t head[32];
     size_t n = 0;
     (void)fs_read_file_head(path, head, sizeof head, &n);

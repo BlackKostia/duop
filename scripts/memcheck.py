@@ -2,6 +2,7 @@
 """Service utility for checking Duop (pure x86-64 assembly) for memory leaks & bad frees."""
 import argparse
 import collections
+import gzip
 import os
 import re
 import subprocess
@@ -101,6 +102,8 @@ def run_smoke(log_path):
         os.makedirs(r)
         with open(os.path.join(l, "sample.txt"), "w") as f:
             f.write("hello memcheck\nline 2\n")
+        with gzip.open(os.path.join(l, "sample.zlog.gz"), "wt") as f:
+            f.write("INFO one\nERROR two\n  three\nWARN four\n" * 500)
         sess = PtySession(
             MC_BIN, ["--lang", "en", l, r], cols=100, rows=30,
             extra_env={"DUOP_MEMCHECK_LOG": log_path},
@@ -110,6 +113,11 @@ def run_smoke(log_path):
             sess.send(b"\x1b[B", wait=0.15)    # select sample.txt
             sess.send(b"\x1bOR", wait=0.25)    # F3 view
             sess.send(b"\x1b", wait=0.20)      # Esc close viewer
+            sess.send(b"\x1b[B", wait=0.10)    # sample.zlog.gz: unpacked, chosen lines, levels, packed and back, closed with a filter on
+            sess.send(b"\x1bOR", wait=0.30)
+            assert "UNPACKED" in sess.vt.full_text(), sess.vt.full_text()
+            for keys in (b"/", b"t(", b"\x15", b"e$", b"\r", b"l", b"l", b"h", b"h", b"z", b"z", b"/", b"5", b"\r", b"q"):
+                sess.send(keys, wait=0.05)
             sess.send(b"\x1b[21~", wait=0.15)  # F10 quit
             rc = sess.wait_exit(timeout=5.0)
             assert rc == 0, f"Unexpected exit: {rc}"

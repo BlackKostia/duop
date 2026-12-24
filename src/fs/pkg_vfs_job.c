@@ -116,6 +116,21 @@ bool vfs_job_known(char **envp, const char *uri)
     return sftp_builtin(envp, uri) || pkg_vfs_find_by_uri(envp, uri, exe) == 0;
 }
 
+/* the temporary file of a READ: its name ends with that of the file (the end of a long one), so the viewer knows what it is */
+static int temp_for(const char *uri, char *out)
+{
+    char tail[72] = "_";
+    size_t n = str_len(uri), from = n;
+    while (from && uri[from - 1] != '/' && n - from < sizeof tail - 2) from--;
+    for (size_t i = from; i < n; i++) {
+        char c = uri[i];
+        bool plain = (c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || c == '.' || c == '-';
+        tail[1 + i - from] = plain ? c : '_';
+    }
+    tail[1 + n - from] = 0;
+    return tmp_make_path("vfs_view", tail, out, PATH_MAX);
+}
+
 /* READ without a: into a new temporary file */
 static int begin(VfsJob *j, char **envp, const char *cmd, const char *uri, const char *a, const char *b)
 {
@@ -138,7 +153,7 @@ static int begin(VfsJob *j, char **envp, const char *cmd, const char *uri, const
     r = find_exe(envp, uri, exe);
     if (r < 0) goto out;
     r = -EIO;
-    if (read && tmp_make_path("vfs_view", "", j->tmp, PATH_MAX) != 0) {
+    if (read && temp_for(uri, j->tmp) != 0) {
         j->tmp[0] = 0;
         goto out;
     }

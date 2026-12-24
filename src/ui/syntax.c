@@ -6,6 +6,7 @@
 #include "duop_string.h"
 #include "duop_tui.h"
 #include "duop_ui.h"
+#include "duop_viewer.h"
 
 enum {
     F_KEYS = 1,                    /* `name:` / `name =` at the start of a line is a key, also "name": */
@@ -77,7 +78,7 @@ static const struct { const char *names; uint8_t lang; } g_names[] = {
     {" .java .kt .kts .scala .groovy .gradle .cs ", L_JVM}, {" .yml .yaml ", L_YAML}, {" .toml ", L_TOML},
     {" .ini .cfg .conf .cnf .env .properties .service .timer .socket .mount .desktop .editorconfig .gitconfig duoprc .keymap .lang .layout ", L_INI},
     {" .sql ", L_SQL}, {" .html .htm .xml .svg .xhtml .vue ", L_MARKUP}, {" .css .scss .less ", L_CSS}, {" Dockerfile Containerfile .dockerfile ", L_DOCKER},
-    {" .lua ", L_LUA}, {" .diff .patch ", L_DIFF}, {" .log syslog ", L_LOG},
+    {" .lua ", L_LUA}, {" .diff .patch ", L_DIFF}, {" .log .err syslog messages dmesg maillog access_log error_log ", L_LOG},
 };
 #define COUNT(a) (sizeof(a) / sizeof((a)[0]))
 
@@ -99,16 +100,29 @@ static bool has_word(const char *words, const char *w, size_t n, bool nocase)
     return false;
 }
 
-int syntax_detect(const char *path)
+static int by_name(const char *name, size_t n)
 {
-    if (!path || !*path) return L_NONE;
-    const char *name = path_basename(path), *ext = nullptr;
-    size_t n = 0;
-    for (; name[n]; n++)
-        if (name[n] == '.') ext = name + n;
+    const char *ext = nullptr;
+    for (size_t i = 0; i < n; i++)
+        if (name[i] == '.') ext = name + i;
     for (size_t i = 0; i < COUNT(g_names); i++)
         if (has_word(g_names[i].names, name, n, true) || (ext && has_word(g_names[i].names, ext, (size_t)(name + n - ext), true))) return g_names[i].lang;
     return str_starts_with(name, "Dockerfile.") ? L_DOCKER : L_NONE;
+}
+
+int syntax_detect(const char *path)
+{
+    if (!path || !*path) return L_NONE;
+    const char *name = path_basename(path);
+    if (str_starts_with(name, "vfs_view_") && str_len(name) > 18) name += 18;   /* a file of a server: pkg_vfs_job.c puts its name behind a number */
+    size_t n = str_len(name), e = n;
+    int id = by_name(name, n);
+    while (e && name[e - 1] != '.') e--;
+    if (!id && e > 1 && has_word(" gz zst xz bz2 lzma ", name + e, n - e, true)) id = by_name(name, n = e - 1);   /* what is packed in it */
+    for (e = n; e && (is_digit(name[e - 1]) || name[e - 1] == '-'); e--) {}
+    if (id || e == n || !e) return id;
+    if (name[e] != '-') e--;
+    return by_name(name, e) == L_LOG ? L_LOG : L_NONE;                 /* app.log.1, syslog-20261224: put aside by logrotate */
 }
 
 typedef struct Pen { ScreenBuffer *scr; const Theme *th; int x, y, left; uint32_t bg; } Pen;
@@ -183,6 +197,19 @@ static bool draw_level(Pen *p, const char *s, size_t n)
             return true;
         }
     return false;
+}
+
+/* the whole line in the colour of its level, the word that says it in bold; false: an ordinary line, or good news */
+static bool draw_log(Pen *p, const char *s, size_t n)
+{
+    size_t at, len;
+    int l = log_level(s, n, &at, &len);
+    if (l != LOG_ERROR && l != LOG_WARN && l != LOG_DEBUG) return false;
+    uint32_t fg = l == LOG_ERROR ? p->th->err_fg : l == LOG_WARN ? p->th->warn_fg : p->th->muted;
+    span(p, s, at, fg, ATTR_NONE);
+    span(p, s + at, len, fg, l == LOG_DEBUG ? ATTR_NONE : ATTR_BOLD);
+    span(p, s + at + len, n - at - len, fg, ATTR_NONE);
+    return true;
 }
 
 static size_t comment_len(const Lang *l, const char *s, const char *start)
@@ -276,6 +303,7 @@ void syntax_draw_line(ScreenBuffer *scr, int x, int y, const char *line, int max
     size_t n = 0;
     if (id == L_NONE) { span(&p, line, str_len(line), theme->text, ATTR_NONE); return; }
     if (id == L_DIFF) { draw_diff(&p, line, str_len(line)); return; }
+    if (id == L_LOG && draw_log(&p, line, str_len(line))) return;
     while (line[n] == ' ') n++;
     span(&p, line, n, theme->text, ATTR_NONE);
     n += draw_head(&p, id, line + n);

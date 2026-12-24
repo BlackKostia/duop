@@ -4,6 +4,7 @@
 #include "duop_img.h"
 #include "duop_tui.h"
 #include "duop_ui.h"
+#include "duop_viewer.h"
 
 static void vw_draw_bar(ScreenBuffer *scr, const Theme *th, int x, int y, int track_len,
                         int horiz, int64_t pos, int64_t vis, int64_t total)
@@ -52,6 +53,12 @@ void vw_draw_img_scrollbars(ViewerDialog *v, ScreenBuffer *scr, const Theme *th)
                 v->base.base.w - 2, 1, (int64_t)v->img_pan_x, (int64_t)vis_w, (int64_t)img->w);
 }
 
+void viewer_rows_bar(const ViewerDialog *v, ScreenBuffer *scr, const Theme *th, int64_t pos, int64_t vis, int64_t total)
+{
+    vw_draw_bar(scr, th, v->base.base.x + v->base.base.w - 1, v->base.base.y + 2,
+                (int32_t)v->vis_rows, 0, pos, vis, total);
+}
+
 void vw_draw_text_scrollbar(ViewerDialog *v, ScreenBuffer *scr, const Theme *th, int64_t end_off)
 {
     if (v->data_len == 0 || (int32_t)v->vis_rows <= 0) return;
@@ -66,8 +73,7 @@ void vw_draw_text_scrollbar(ViewerDialog *v, ScreenBuffer *scr, const Theme *th,
         vis = (int64_t)(int32_t)v->vis_rows;
         pos = (int64_t)v->hex_row;
     }
-    vw_draw_bar(scr, th, v->base.base.x + v->base.base.w - 1, v->base.base.y + 2,
-                (int32_t)v->vis_rows, 0, pos, vis, total);
+    viewer_rows_bar(v, scr, th, pos, vis, total);
 }
 
 static uint32_t vw_scrub_axis(int rel, int track, int img_dim, uint32_t box_dim, uint32_t zoom)

@@ -8,6 +8,7 @@
 #include "duop_string.h"
 #include "duop_tui.h"
 #include "duop_ui.h"
+#include "duop_viewer.h"
 #include "ui_app_stub.h"
 #include "ui_event.h"
 
@@ -57,6 +58,22 @@ void viewer_follow_stop(const ViewerDialog *v) { (void)v; }
 void viewer_follow_pause(const ViewerDialog *v) { (void)v; }
 void viewer_follow_resume(const ViewerDialog *v) { (void)v; }
 void viewer_follow_draw(const ViewerDialog *v, ScreenBuffer *scr, const Theme *th) { (void)v; (void)scr; (void)th; }
+
+/* choosing lines and unpacking (tests/test_viewer_filter_ui.py, tests/test_viewer_unpack_ui.py) */
+bool viewer_filter_on(const ViewerDialog *v) { (void)v; return false; }
+bool viewer_filter_key(ViewerDialog *v, const Event *e) { (void)v; (void)e; return false; }
+void viewer_filter_scroll(ViewerDialog *v, int64_t delta) { (void)v; (void)delta; }
+void viewer_filter_home(ViewerDialog *v) { (void)v; }
+void viewer_filter_end(ViewerDialog *v) { (void)v; }
+bool viewer_filter_row(const ViewerDialog *v, int row, uint64_t *off, uint64_t *line) { (void)v; (void)row; (void)off; (void)line; return false; }
+void viewer_filter_data(const ViewerDialog *v, bool more) { (void)v; (void)more; }
+void viewer_filter_leave(ViewerDialog *v) { (void)v; }
+void viewer_filter_stop(const ViewerDialog *v) { (void)v; }
+bool viewer_filter_draw(const ViewerDialog *v, ScreenBuffer *scr, const Theme *th, int room) { (void)v; (void)scr; (void)th; (void)room; return false; }
+bool viewer_unpack_start(ViewerDialog *v, const char *path) { (void)v; (void)path; return false; }
+bool viewer_unpack_key(ViewerDialog *v, const Event *e) { (void)v; (void)e; return false; }
+void viewer_unpack_stop(const ViewerDialog *v) { (void)v; }
+void viewer_unpack_draw(const ViewerDialog *v, ScreenBuffer *scr, const Theme *th) { (void)v; (void)scr; (void)th; }
 
 #define Object_alloc fake_object_alloc
 #define viewer_img_free fake_viewer_img_free

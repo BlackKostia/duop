@@ -19,7 +19,7 @@ ROOT = H.ROOT
 SRC = "src/ui/syntax.c"
 REF = "tests/harness/syntax_reference.s"
 CORE = [
-    "src/core/oop_rt.c", "src/core/string.c", "src/core/string_path.c", "src/core/utf8.c",
+    "src/ui/log_level.c", "src/core/oop_rt.c", "src/core/string.c", "src/core/string_path.c", "src/core/utf8.c",
     "src/core/memory.c", "src/core/syscall.c", "src/core/mem_prims.c", "src/core/string_format.c",
     "src/tui/screen.c", "src/tui/screen_buffer.c", "src/tui/screen_text.c", "src/tui/screen_rect.c",
 ]
@@ -46,9 +46,9 @@ NAMES = [
     "a.py x.PYI", "run.sh .bashrc dir/PKGBUILD", "x.s boot.asm", "Makefile d/makefile a.mk CMakeLists.txt", "main.c duop.h",
     "a.cpp a.hpp a.cc", "a.json", "README.md dir/.md", "m.go", "m.rs", "a.js a.ts a.tsx", "A.java a.kt a.cs", "a.yml a.yaml",
     "Cargo.toml", "a.ini a.conf x.service .env duoprc", "a.sql", "a.html a.svg a.xml", "a.css a.scss", "Dockerfile d/Dockerfile.dev Containerfile",
-    "a.lua", "a.diff a.patch", "a.log syslog",
+    "a.lua", "a.diff a.patch", "a.log syslog messages a.log.1 a.LOG.12 syslog-20261224 a.log-2026-12-24 a.log.2.gz b.err vfs_view_0000000a_syslog.1.gz",
 ]
-PLAIN = ["!", "", "a", ".p", "a.py.bak", "MyMakefile", "Makefile.bak", "main.cx", "go", "rs", "notes.txt", "dir.c/file", "a.", "a. b"]
+PLAIN = ["!", "", "a", ".p", "a.py.bak", "MyMakefile", "Makefile.bak", "main.cx", "go", "rs", "notes.txt", "dir.c/file", "a.c.1", "a.gz", ".gz", "1", "-1", "a.txt.1", "vfs_view_0000000a", "x.7z", "a.", "a. b"]
 
 # K word, S string, N number, C comment, H key or section, T everything else; E W O M level or diff colours
 LINES = [
@@ -94,7 +94,12 @@ LINES = [
     ("a.diff", "- 12", "EEEE"),
     ("a.diff", "@@ -1", "LLLLL"),
     ("a.diff", "--- a", "CCCCC"),
-    ("a.log", "ERROR x Warning info debug", "EEEEETTTWWWWWWWTOOOOTCCCCC"),
+    ("a.log", "ERROR x Warning info 5", "EEEEEEEEEEEEEEEEEEEEEE"),
+    ("a.log", " [warn] err 5", "NNWWWWNNNNNNN"),
+    ("a.log", "x DEBUG 5", "CCCCCCCCC"),
+    ("a.log", "INFO x Warning info debug 5", "OOOOTTTWWWWWWWTOOOOTCCCCCTN"),
+    ("a.log", "an error 'x' 5", "TTTEEEEETSSSTN"),
+    ("a.c.gz", "int x", "KKKTT"),
 ]
 COLOURS = {("accent", "1"): "K", ("exec_fg", "0"): "S", ("warn_fg", "0"): "N", ("muted", "0"): "C", ("dir_fg", "0"): "H", ("text", "0"): "T",
            ("err_fg", "1"): "E", ("err_fg", "0"): "E", ("warn_fg", "1"): "W", ("ok_fg", "0"): "O", ("link_fg", "0"): "L"}
@@ -198,7 +203,13 @@ MUTANTS = [
     ("split-char", "while (k > 1 && ((uint8_t)s[k] & 0xC0) == 0x80) k--;", "k--;"),
     ("wide-edge", "w < utf8_display_width(buf) ? 0 : p->left - w", "p->left - w"),
     ("diff-head", "span(p, s, n, head ? ", "span(p, s, n, !head && !s[0] ? "),
-    ("level", "if (id == L_LOG && ", "if (false && "),
+    ("level", "if (id == L_LOG && draw_level", "if (false && draw_level"),
+    ("whole-line", "if (id == L_LOG && draw_log", "if (false && draw_log"),
+    ("rotated", "== L_LOG ? L_LOG : L_NONE", "== L_LOG ? L_NONE : L_NONE"),
+    ("rotated-only-logs", "return by_name(name, e) == L_LOG ? L_LOG : L_NONE;", "return by_name(name, e);"),
+    ("packed", "id = by_name(name, n = e - 1);", "n = e - 1;"),
+    ("remote", "name += 18;", "name += 17;"),
+    ("level-bold", "l == LOG_DEBUG ? ATTR_NONE : ATTR_BOLD", "ATTR_NONE"),
     ("tag-close", "s[1] == '/' ||", ""),
 ]
 

@@ -8,6 +8,7 @@
 #include "duop_string.h"
 #include "duop_tui.h"
 #include "duop_ui.h"
+#include "duop_viewer.h"
 #include "i18n_slots.h"
 
 #define VIEWER_MAX_SIZE 1048576u
@@ -58,7 +59,7 @@ ViewerDialog *ViewerDialog_new(App *app, const char *path)
     v->base.focus_btn = 1;
     v->total_lines = (uint64_t)(int64_t)-1;
     (void)str_copy((char *)v->path, path, PATH_MAX);
-    vw_load_file(v, path);
+    if (!viewer_unpack_start(v, path)) vw_load_file(v, path);
     if (v->data != 0) {
         size_t scan = v->data_len <= 512u ? (size_t)v->data_len : 512u;
         size_t pos = os_mem_find_byte((const void *)(uintptr_t)v->data, scan, 0);
@@ -72,6 +73,8 @@ static void ViewerDialog_dtor(Object *self)
 {
     ViewerDialog *v = (ViewerDialog *)(void *)self;
     viewer_follow_stop(v);
+    viewer_unpack_stop(v);
+    viewer_filter_stop(v);
     viewer_img_free(v);
     hex_edit_free(v);
     if (v->map_len != 0)
@@ -97,12 +100,14 @@ static void ViewerDialog_layout(Widget *self, int x, int y, int w, int h)
 void ViewerDialog_on_btn0(ViewerDialog *v)
 {
     viewer_follow_stop(v);
+    if (viewer_filter_on(v)) viewer_filter_leave(v);
     v->hex_mode ^= 1u;
     if (v->hex_mode) {
         v->hex_row = v->top_off >> 4;
     } else {
         v->top_off = 0;
         v->top_line = 0;
+        viewer_filter_data(v, false);                                  /* the bytes may have been edited */
     }
     ((App *)(uintptr_t)v->base.app)->need_redraw = 1;
 }
@@ -140,7 +145,12 @@ static int vw_line_up(ViewerDialog *v)
 static void vw_scroll(ViewerDialog *v, int64_t delta)
 {
     if (v->hex_mode == 0) {
-        if (delta < 0 && v->top_off) viewer_follow_pause(v);
+        bool chosen = viewer_filter_on(v);
+        if (delta < 0 && (v->top_off || chosen)) viewer_follow_pause(v);
+        if (chosen) {
+            viewer_filter_scroll(v, delta);
+            return;
+        }
         while (delta > 0 && vw_line_down(v)) delta--;
         while (delta < 0 && vw_line_up(v)) delta++;
     } else {
@@ -156,7 +166,12 @@ static void vw_scroll(ViewerDialog *v, int64_t delta)
 
 static void vw_home(ViewerDialog *v)
 {
-    if (v->top_off) viewer_follow_pause(v);
+    bool chosen = viewer_filter_on(v);
+    if (v->top_off || chosen) viewer_follow_pause(v);
+    if (chosen) {
+        viewer_filter_home(v);
+        return;
+    }
     v->top_off = 0;
     v->top_line = 0;
     v->hex_row = 0;
@@ -165,6 +180,10 @@ static void vw_home(ViewerDialog *v)
 
 void viewer_end(ViewerDialog *v)
 {
+    if (viewer_filter_on(v)) {
+        viewer_filter_end(v);
+        return;
+    }
     uint64_t len = v->data_len;
     if (v->hex_mode != 0) {
         int64_t hr = (int64_t)((len + 15u) >> 4) - (int64_t)(int32_t)v->vis_rows;
@@ -198,6 +217,7 @@ static int ViewerDialog_on_key(Widget *self, void *event)
 {
     ViewerDialog *v = (ViewerDialog *)(void *)self;
     Event *ev = event;
+    if (viewer_filter_key(v, ev) || viewer_unpack_key(v, ev)) return 1;
     if (hex_edit_on_key(v, ev)) return 1;
     if (viewer_mode_key(v, ev)) return 1;
     if (vim_zoom_key(v, ev)) return 1;

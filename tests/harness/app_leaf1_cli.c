@@ -190,6 +190,8 @@ const LangStrings *fake_i18n_set_lang(int idx)
 #undef arc_enter_model
 #undef arc_nav_up_model
 
+void App_arc_limits_init(void) {}
+
 #ifdef __x86_64__
 extern void ref_App_write_choosedir(App *, const char *);
 extern void ref_app_mouse_hover(App *, Event *);

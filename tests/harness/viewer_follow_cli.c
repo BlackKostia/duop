@@ -37,6 +37,9 @@ int ScreenBuffer_draw_text(ScreenBuffer *s, int x, int y, const char *t, int w) 
 extern const LangStrings lang_en_table;
 const LangStrings *i18n_get(void) { return &lang_en_table; }
 
+#include "duop_viewer.h"
+void viewer_filter_data(const ViewerDialog *v, bool more) { (void)v; (void)more; }
+
 #include VF_SRC
 
 static void state(const ViewerDialog *v)
