@@ -1,8 +1,8 @@
 # Changelog
 
-All notable changes of Duop, newest first. Versions follow [SemVer](https://semver.org); every version is a Git tag. The published releases are `v2.7.0`, `v2.11.0`, `v3.0.0` and `v3.1.0`: the versions between them were steps of development.
+All notable changes of Duop, newest first. Versions follow [SemVer](https://semver.org); every version is a Git tag. The published releases are `v2.7.0`, `v2.11.0`, `v3.0.0`, `v3.1.0` and `v3.9.0`: the versions between them were steps of development.
 
-## 3.9.0 - unreleased
+## 3.9.0 - 2026-12-25
 
 ### Background jobs
 - Up to three jobs run at the same time when they need different disks or servers: a copy to a USB stick goes on while another one comes from a server. `parallel_jobs = 1..4` in `duoprc` sets how many; `1` is one after the other, as before.
@@ -12,7 +12,7 @@ All notable changes of Duop, newest first. Versions follow [SemVer](https://semv
 ### Fixes
 - The question about an existing file closes when its job has ended meanwhile, so that its answer cannot reach the next job.
 
-## 3.8.0 - unreleased
+## 3.8.0 - published with 3.9.0
 
 ### Editor
 - `F4` opens an editor of Duop's own when `$EDITOR` is not set, or with `editor = internal` in `duoprc`; `editor = external` keeps to `$EDITOR`, else `vi`. It has undo without a limit, finding and replacing, going to a line, syntax highlighting, automatic indentation, a selection by keys or mouse and the clipboard of the terminal. Files up to 256 MiB, also those of a server and of provider packages.
@@ -22,7 +22,7 @@ All notable changes of Duop, newest first. Versions follow [SemVer](https://semv
 ### Fixes
 - A long pasted text no longer loses letters other than Latin.
 
-## 3.7.0 - unreleased
+## 3.7.0 - published with 3.9.0
 
 ### Files
 - `Ctrl+Z` takes back a move, a copy, a rename (also many at once), a new folder and a new file, not only the trash: the last sixteen actions of a session, also what a failed or canceled job had done.
@@ -32,7 +32,7 @@ All notable changes of Duop, newest first. Versions follow [SemVer](https://semv
 ### Fixes
 - Canceling a move to the trash on another disk no longer leaves the original half removed when its copy was already complete.
 
-## 3.6.0 - unreleased
+## 3.6.0 - published with 3.9.0
 
 ### Viewer
 - `/` in the `F3` viewer leaves only the lines that match a regular expression, while it is typed; `!` in front leaves the others. Lines keep their numbers, a file of any size is read without holding up the keys, and with `F` new lines that match appear by themselves. `Esc` shows the whole text around the line that was on top.
@@ -43,14 +43,14 @@ All notable changes of Duop, newest first. Versions follow [SemVer](https://semv
 ### Fixes
 - `arc_open_max_mb` and the other archive limits of `duoprc` also apply when the first thing opened is a file in the viewer.
 
-## 3.5.0 - unreleased
+## 3.5.0 - published with 3.9.0
 
 ### Files
 - What ends with "Permission denied" can be done again as root: Duop asks, `sudo` (or `doas`) asks for the password on the terminal, and a process of its own does exactly this one operation: a copy, a move, a deletion, a new folder or file, a rename, new rights or a link. Duop itself never becomes root and sees no password.
 - A batch goes on from the entry where it stopped. Progress, questions about conflicts, pause, cancel, the queue and the journal are those of every other job; when Duop ends, the process of root ends too.
 - A file copied this way belongs to root, or to the owner of the file it replaces, and never gets setuid or capabilities; a move keeps everything. The trash, archives and `Ctrl+Z` do not use root.
 
-## 3.4.0 - unreleased
+## 3.4.0 - published with 3.9.0
 
 ### Servers
 - `Alt+Y` makes the folders of both panes alike, also when one or both are on a server. Duop compares them with everything below, by size and time or (`C`) by content, and shows first what it would do: each row has its own direction, and `M` changes all of them (both ways, to the right, to the left, with or without deleting what is extra). Whatever replaces or deletes is asked about with its numbers.
@@ -63,7 +63,7 @@ All notable changes of Duop, newest first. Versions follow [SemVer](https://semv
 - New package `duop-vfs-rclone`: `rclone://` shows the storages of `rclone config` and works on their files: S3, WebDAV, SMB, FTP, Google Drive and the others that rclone knows. Storages without empty folders say so, and a move never loses one.
 - `F5` copies files out of the pane of every provider package, also `search://`.
 
-## 3.3.0 - unreleased
+## 3.3.0 - published with 3.9.0
 
 ### Servers
 - `sftp://` is built in: a server opens in a pane with `Ctrl+G`, without a package and without Python. Duop speaks SFTP itself over the system's `ssh`, so settings, keys and known hosts are those of `ssh`.
@@ -76,7 +76,7 @@ All notable changes of Duop, newest first. Versions follow [SemVer](https://semv
 - A server that wants a password, the passphrase of a key or a yes to its host key: Duop asks whether to log in and gives the terminal to `ssh`, which puts its question itself. Duop neither reads nor keeps the answer. The connection then serves folders and files until 15 minutes pass without use.
 - The package `duop-vfs-sftp` stays for this version: `DUOP_SFTP=package` takes it instead.
 
-## 3.2.0 - unreleased
+## 3.2.0 - published with 3.9.0
 
 ### Servers
 - `duop ssh [user@]host [path]` starts Duop on a server where it is not installed: the binary, the language pack and the keyboard layouts are copied into `~/.cache/duop/<version>/`, checked by SHA-256 on the server and started there. The next visit copies nothing, `--clean` removes the files at the end.
