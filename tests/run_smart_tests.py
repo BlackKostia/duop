@@ -151,6 +151,8 @@ PATH_TEST_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("src/core/config_diag*", ("tests/test_keymap.py",)),
     ("include/duop_keymap*", ("tests/test_keymap.py", "tests/test_c_config.py", "tests/test_c_app_keys.py")),
     ("src/tui/keymap_load*", ("tests/test_keymap.py",)),
+    ("src/app/cli_ssh*", ("tests/test_cli_ssh.py",)),
+    ("include/duop_ssh.h", ("tests/test_cli_ssh.py",)),
     ("src/app/cli_config*", ("tests/test_keymap.py",)),
     ("src/core/config_parse*", ("tests/test_keymap.py",)),
     ("src/core/config_parse*", ("tests/test_c_config.py", "tests/test_c_config_arc.py")),

@@ -3,11 +3,11 @@
 [![CI](https://github.com/BlackKostia/duop/actions/workflows/ci.yml/badge.svg)](https://github.com/BlackKostia/duop/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/BlackKostia/duop?label=release)](https://github.com/BlackKostia/duop/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Static ELF](https://img.shields.io/badge/static_ELF-393_KiB_(x86__64)_%7C_450_KiB_(aarch64)-success)](#benchmarks)
+[![Static ELF](https://img.shields.io/badge/static_ELF-404_KiB_(x86__64)_%7C_462_KiB_(aarch64)-success)](#benchmarks)
 
 **English** | [Українська](README.uk.md)
 
-**A ~380 KiB zero-`libc` dual-pane terminal file manager for Linux (`x86_64` & `aarch64`).**
+**A ~400 KiB zero-`libc` dual-pane terminal file manager for Linux (`x86_64` & `aarch64`).**
 One static binary — no `libc`, no `ncurses`, no runtime dependencies. Opens a 4.8-million-file directory in **30 ms** (3.2 MiB of memory) and packs fuzzy search, pixel-exact image preview, git badges, hex/ELF inspection, an archive VFS that unpacks and packs, and an embedded PTY terminal out of the box.
 
 ![Duop in half a minute: preview, viewer, an archive as a folder, command palette, themes, languages](docs/media/demo.svg)
@@ -33,7 +33,8 @@ One static binary — no `libc`, no `ncurses`, no runtime dependencies. Opens a 
 
 ## Why Duop?
 
-- **Drop-in anywhere (Containers, Servers, Rescue environments)**: single static ELF64 (`402,728` B / `393 KiB` on `x86_64`, `461,304` B / `450 KiB` on `aarch64`, NX-safe). Copy it with `scp` or `docker cp` into a minimal container or embedded board and it runs immediately.
+- **Drop-in anywhere (Containers, Servers, Rescue environments)**: single static ELF64 (`414,168` B / `404 KiB` on `x86_64`, `473,400` B / `462 KiB` on `aarch64`, NX-safe). Copy it with `scp` or `docker cp` into a minimal container or embedded board and it runs immediately.
+- **On a server without installing anything**: `duop ssh user@host /var/log` copies this same binary into `~/.cache/duop/` of the server, checks it by SHA-256 and starts it there through your own `ssh` (keys, agent, `~/.ssh/config`, jump hosts). The next visit copies nothing; `--clean` removes it afterwards ([how it works](docs/USER_GUIDE.md)).
 - **Built for extreme directories**:
   - Compact 32-byte `FileEntry` + contiguous `name_pool` + 4-byte `order[]` index sorting (Introsort + LSD Radix Sort).
   - Lazy `d_type` open + rolling `io_uring` (`IORING_OP_STATX`) batch statting + `copy_file_range` / `FICLONE` fast-path copy.
@@ -95,7 +96,7 @@ source /usr/local/share/duop/duop-cd.sh
 
 | Feature / Metric | **Duop** | `mc` 4.8.30 | `yazi` 26.9.1 | `lf` 31 | `nnn` 4.9 | `far2l` 2.9 |
 | --- | --- | --- | --- | --- | --- | --- |
-| **Binary (`x86_64`)** | **393 KiB**, static | 1.1 MiB + libs | 23 MiB, static | 3.5 MiB | 126 KiB + libs | not measured |
+| **Binary (`x86_64`)** | **404 KiB**, static | 1.1 MiB + libs | 23 MiB, static | 3.5 MiB | 126 KiB + libs | not measured |
 | **Runtime dependencies** | **none** | `glib2`, `slang` / `ncurses` | none; optional helpers for previews and archives | `libc` | `libc`, `ncurses`, `readline` | several, more for the GUI |
 | **Layout** | Two panes, tabs, preview | Two panes | Miller columns, tabs | Miller columns | One pane, contexts | Two panes |
 | **4,798,976 files, first frame** | **30 ms** | > 60 s | > 60 s | > 60 s | > 60 s | not measured |
@@ -108,6 +109,7 @@ source /usr/local/share/duop/duop-cd.sh
 | **Archives** | browse, unpack, test, create, change in place; no helper programs | browse and change, by helper programs | by `7z` | by scripts | by helper programs | yes |
 | **Copy checked by SHA-256** | **yes**, on request | no | no | no | no | not checked |
 | **Files on a server (SFTP)** | read only, by a package that needs `python3` | **read and write** | **read and write** | mount it yourself | `sshfs` | **read and write**, also FTP, SMB, NFS, WebDAV, S3 |
+| **Run on a server where it is not installed** | **one command**: `duop ssh host` | install it there | install it there | install it there | install it there | install it there |
 | **Plugins** | programs in any language, user menu | user menu, scripts | **Lua, a large catalogue** | shell commands | shell scripts | binary plugins |
 | **Systems** | Linux | **Linux, macOS, BSD** | **Linux, macOS, Windows, BSD** | **Linux, macOS, BSD, Windows** | **Linux, macOS, BSD** | **Linux, macOS, BSD** |
 
@@ -123,7 +125,7 @@ Measured on Linux Mint 22.3 (`Linux 7.0.0-43-generic x86_64`, Intel Core 5 120U,
 
 | Benchmark | Result (`x86_64`) | Notes |
 | --- | ---: | --- |
-| Stripped static ELF size | **402,728 B (393 KiB)** | `aarch64`: **461,304 B (450 KiB)** |
+| Stripped static ELF size | **414,168 B (404 KiB)** | `aarch64`: **473,400 B (462 KiB)** |
 | Cold process spawn (`hyperfine -N './duop --version'`) | **0.5 ms** | Baseline `/bin/true`: `0.7 ms`; Peak RSS: `264 KiB` |
 | 100,000-file directory first frame (PTY) | **30 ms median** | [`scripts/bench_compare.py`](scripts/bench_compare.py) |
 | 4,798,976-file directory first frame (PTY) | **30 ms median** | Peak RSS `3.2 MiB`; the earlier report (15.4 MiB was the measuring script, not Duop): ([`docs/BENCHMARK_20M_2026-11-17.md`](docs/BENCHMARK_20M_2026-11-17.md)) |

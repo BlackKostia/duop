@@ -53,7 +53,7 @@ static const char *dec(char *b, uint64_t v)
 }
 
 /* a message slot with %1..%9 replaced by arg[], and a newline */
-static void say(int fd, uint32_t slot, const char *const *arg, int n)
+void cli_say(int fd, uint32_t slot, const char *const *arg, int n)
 {
     char out[2048];
     size_t k = 0;
@@ -151,7 +151,7 @@ static int cmd_list(const char *archive)
     }
     out_flush(&o);
     mem_free(o.buf);
-    if (rc == -ECANCELED) say(STDERR_FD, LS_cli_arc_cancelled, nullptr, 0);
+    if (rc == -ECANCELED) cli_say(STDERR_FD, LS_cli_arc_cancelled, nullptr, 0);
     else if (rc) fail(archive, rc);
     return rc == -ECANCELED ? EX_INT : rc ? EX_FAIL : r.damaged || r.skipped ? EX_PARTIAL : EX_OK;
 }
@@ -210,7 +210,7 @@ static void say_skipped(uint64_t n, const char *name, int64_t err)
 {
     char b[24];
     const char *a[3] = {dec(b, n), name[0] ? name : "-", why(err, true)};
-    say(STDOUT_FD, LS_cli_arc_skipped, a, 3);
+    cli_say(STDOUT_FD, LS_cli_arc_skipped, a, 3);
 }
 
 /* the report of a finished x / t / a: the exit status */
@@ -224,25 +224,25 @@ static int report(const CliJob *j, const CliRun *run)
         char out[24];
         format_size((int64_t)p->bytes_out, out);
         const char *a[6] = {j->archive, dec(b[0], p->files), dec(b[1], p->dirs), dec(b[2], p->links), b[3], out};
-        say(STDOUT_FD, LS_cli_arc_created, a, 6);
-        if (p->excluded) say(STDOUT_FD, LS_cli_arc_excluded, (const char *const[]){dec(b[0], p->excluded)}, 1);
+        cli_say(STDOUT_FD, LS_cli_arc_created, a, 6);
+        if (p->excluded) cli_say(STDOUT_FD, LS_cli_arc_excluded, (const char *const[]){dec(b[0], p->excluded)}, 1);
         if (p->skipped) say_skipped(p->skipped, p->first_name, p->first_error);
         return p->skipped || p->changed ? EX_PARTIAL : EX_OK;
     }
     format_size((int64_t)u->bytes, b[3]);
     if (j->cmd == 'x') {
         const char *a[5] = {j->dst, dec(b[0], u->files), dec(b[1], u->dirs), dec(b[2], u->links), b[3]};
-        say(STDOUT_FD, LS_cli_arc_unpacked, a, 5);
-        if (u->kept) say(STDOUT_FD, LS_cli_arc_kept, (const char *const[]){dec(b[0], u->kept)}, 1);
+        cli_say(STDOUT_FD, LS_cli_arc_unpacked, a, 5);
+        if (u->kept) cli_say(STDOUT_FD, LS_cli_arc_kept, (const char *const[]){dec(b[0], u->kept)}, 1);
     } else if (u->skipped) {
         const char *a[3] = {j->archive, dec(b[0], u->skipped), dec(b[1], u->files + u->skipped)};
-        say(STDOUT_FD, LS_cli_arc_test_bad, a, 3);
+        cli_say(STDOUT_FD, LS_cli_arc_test_bad, a, 3);
     } else {
         const char *a[3] = {j->archive, dec(b[0], u->files), b[3]};
-        say(STDOUT_FD, LS_cli_arc_tested, a, 3);
+        cli_say(STDOUT_FD, LS_cli_arc_tested, a, 3);
     }
     if (u->skipped) say_skipped(u->skipped, u->first_name, u->first_error);
-    if (u->damaged) say(STDOUT_FD, LS_cli_arc_damaged, nullptr, 0);
+    if (u->damaged) cli_say(STDOUT_FD, LS_cli_arc_damaged, nullptr, 0);
     return u->skipped || u->kept || u->damaged ? EX_PARTIAL : EX_OK;
 }
 
@@ -273,13 +273,13 @@ static int run_job(const CliJob *j)
     intptr_t rc = run_asking(run, j);
     int ex = EX_OK;
     if (rc == -ECANCELED || (rc && g_sigterm)) {
-        say(STDERR_FD, LS_cli_arc_cancelled, nullptr, 0);
+        cli_say(STDERR_FD, LS_cli_arc_cancelled, nullptr, 0);
         ex = EX_INT;
     } else if (rc == -EEXIST && j->cmd == 'a') {
         put(STDERR_FD, "duop: ");
         put(STDERR_FD, j->archive);
         put(STDERR_FD, ": ");
-        say(STDERR_FD, LS_pack_exists, nullptr, 0);
+        cli_say(STDERR_FD, LS_pack_exists, nullptr, 0);
         ex = EX_FAIL;
     } else if (rc) {
         fail(j->archive, rc);
@@ -345,13 +345,13 @@ static int cmd_pack(CliArc *c, CliJob *j, char *names)
 {
     j->format = arc_pack_format(c->pos[0]);
     if (j->format < 0) {
-        say(STDERR_FD, LS_pack_format, nullptr, 0);
+        cli_say(STDERR_FD, LS_pack_format, nullptr, 0);
         return EX_USAGE;
     }
     size_t n = str_copy(names, c->base ? c->base : ".", PATH_MAX) + 1;
     for (uint32_t i = 1; i < c->npos; i++)
         if (!pack_name(c->pos[i], names, &n)) {
-            say(STDERR_FD, LS_cli_arc_bad_name, &c->pos[i], 1);
+            cli_say(STDERR_FD, LS_cli_arc_bad_name, &c->pos[i], 1);
             return EX_USAGE;
         }
     j->names = names;
@@ -376,7 +376,7 @@ static int dispatch(CliArc *c, char *names)
 {
     if (c->pass_fd && !password_given(c->pass_fd)) {
         const char *what = "--password-fd";
-        say(STDERR_FD, LS_cli_arc_bad_option, &what, 1);
+        cli_say(STDERR_FD, LS_cli_arc_bad_option, &what, 1);
         return EX_USAGE;
     }
     CliJob j = {c->cmd, c->pos[0], nullptr, nullptr, 0, 6, 0, nullptr};
@@ -410,6 +410,7 @@ int cli_arc_main(int argc, char **argv, char **envp)
     }
     (void)i18n_set_lang(lang >= 0 ? lang : i18n_detect_env(envp));
     if (!str_cmp(argv[1], "--check-config")) return cli_config_check(envp);
+    if (!str_cmp(argv[1], "ssh")) return cli_ssh_main(argc, argv);
     size_t room = 0;
     for (int i = 0; i < argc; i++) room += str_len(argv[i]) + 2;
     CliArc c = {argv[1][0], mem_alloc((size_t)argc * sizeof(char *)), 0, 6, nullptr, mem_alloc(room + 2), 0, nullptr, false, nullptr};
@@ -419,11 +420,11 @@ int cli_arc_main(int argc, char **argv, char **envp)
         parse(&c, argc, argv);
         bool need = c.cmd == 'a' ? c.npos >= 2 : c.cmd == 'l' ? c.npos == 1 : c.npos >= 1;
         if (c.help) {
-            say(STDOUT_FD, LS_cli_arc_usage, nullptr, 0);
+            cli_say(STDOUT_FD, LS_cli_arc_usage, nullptr, 0);
             ex = EX_OK;
         } else if (c.bad || !need) {
             const char *what = c.bad ? c.bad : argv[1];
-            say(STDERR_FD, LS_cli_arc_bad_option, &what, 1);
+            cli_say(STDERR_FD, LS_cli_arc_bad_option, &what, 1);
             ex = EX_USAGE;
         } else {
             signals_install();                                          /* Ctrl+C -> g_sigterm: the child is asked to cancel */

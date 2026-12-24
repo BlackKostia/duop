@@ -345,5 +345,20 @@ LangStrings.cfg_e_missing:      .space 8
 LangStrings.cfg_e_keymap:       .space 8
 LangStrings.cfg_ok:             .space 8
 LangStrings.cfg_see_check:      .space 8
+LangStrings.ssh_usage:          .space 8
+LangStrings.ssh_bad_use:        .space 8
+LangStrings.ssh_no_program:     .space 8
+LangStrings.ssh_copying:        .space 8
+LangStrings.ssh_ask:            .space 8
+LangStrings.ssh_download_bad:   .space 8
+LangStrings.ssh_need_binary:    .space 8
+LangStrings.ssh_binary_bad:     .space 8
+LangStrings.ssh_e_system:       .space 8
+LangStrings.ssh_no_answer:      .space 8
+LangStrings.ssh_e_write:        .space 8
+LangStrings.ssh_e_differs:      .space 8
+LangStrings.ssh_e_tool:         .space 8
+LangStrings.ssh_e_exec:         .space 8
+LangStrings.ssh_e_owner:        .space 8
 LangStrings._size:
 .section .text

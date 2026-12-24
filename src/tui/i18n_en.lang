@@ -210,7 +210,7 @@ pal_usermenu        = User Menu: Custom Commands (Alt+U)
 pal_shell           = Shell: Suspend to Shell (Ctrl+O)
 pal_quit            = Quit: Exit Duop (F10)
 cli_version         = Duop v{version} (Linux, static ELF64, zero-libc)\nCopyright (C) 2026 Kostiantyn Nedbailo (Недбайло Костянтин Геннадійович) <ChessPlayerSedoy@gmail.com>\nLicense: MIT License (Open Source — run with --license for full text)\n
-cli_usage           = Duop v{version} — Modern Dual-Pane Terminal File Manager (no libc, one static file)\nUsage: duop [--lang ID] [--choosedir=FILE] [-V|--version] [-L|--license] [LEFT_DIR [RIGHT_DIR]]\n       duop x|t|l|a ARCHIVE ...   unpack, test, list or pack without the UI (duop a --help)\n       duop --check-config        say what is wrong in duoprc\n\nFeatures:\n  • 24-bit TrueColor UI with 3 switchable themes (Alt+T)\n  • Interface languages: built-in English + lang/*.lang packs (Alt+L, --lang ID, LANG=xx_*)\n  • Full SGR 1006 Mouse support (click, double-click, right-click, wheel, drag, hover)\n  • Dual-pane navigation & Live Preview mode (F9 / Ctrl+P)\n  • Built-in Text & Hex Viewer (F3), Copy/Move/Rename/Mkdir/Delete, Live Filter (/)\n\nAuthor: Kostiantyn Nedbailo (Недбайло Костянтин Геннадійович) <ChessPlayerSedoy@gmail.com>\nLicense: MIT License (Open Source)\nPress F1 inside Duop for full keyboard and mouse shortcuts.\n
+cli_usage           = Duop v{version} — Modern Dual-Pane Terminal File Manager (no libc, one static file)\nUsage: duop [--lang ID] [--choosedir=FILE] [-V|--version] [-L|--license] [LEFT_DIR [RIGHT_DIR]]\n       duop x|t|l|a ARCHIVE ...   unpack, test, list or pack without the UI (duop a --help)\n       duop --check-config        say what is wrong in duoprc\n       duop ssh [USER@]HOST [PATH]   Duop on a server without installing it (duop ssh --help)\n\nFeatures:\n  • 24-bit TrueColor UI with 3 switchable themes (Alt+T)\n  • Interface languages: built-in English + lang/*.lang packs (Alt+L, --lang ID, LANG=xx_*)\n  • Full SGR 1006 Mouse support (click, double-click, right-click, wheel, drag, hover)\n  • Dual-pane navigation & Live Preview mode (F9 / Ctrl+P)\n  • Built-in Text & Hex Viewer (F3), Copy/Move/Rename/Mkdir/Delete, Live Filter (/)\n\nAuthor: Kostiantyn Nedbailo (Недбайло Костянтин Геннадійович) <ChessPlayerSedoy@gmail.com>\nLicense: MIT License (Open Source)\nPress F1 inside Duop for full keyboard and mouse shortcuts.\n
 help_tab_overview   = " Overview "
 help_tab_instr      = " Instruction "
 help_instr_lines.1  = ◆ FUNCTION KEYS (F1-F10)
@@ -411,3 +411,18 @@ cfg_e_missing       = "something is missing at the end"
 cfg_e_keymap        = "no such keymap"
 cfg_ok              = "The settings are fine"
 cfg_see_check       = "  (duop --check-config)"
+ssh_usage           = "Duop on a server where it is not installed:\n  duop ssh [OPTIONS] [USER@]HOST [PATH]\n\nCopies this Duop into ~/.cache/duop/ of the server, checks it by SHA-256 and starts it there. The next visit copies nothing.\n\n  --clean          remove the copied files from the server at the end\n  --dir FOLDER     another folder than ~/.cache of the server\n  --binary FILE    the Duop for a server with another type of machine\n  --yes            download that file from GitHub without a question\n  --lang ID        interface language\n  -p -i -J -F -o -l VALUE, -4 -6 -A -C -v    are given to ssh\n\nSettings, keys and passwords are those of ssh; Duop does not see them."
+ssh_bad_use         = "Wrong option or argument: %1 (duop ssh --help)"
+ssh_no_program      = "There is no ssh program on this computer (package openssh-client)"
+ssh_copying         = "Copying Duop to %1 (%2)..."
+ssh_ask             = "%1 is an %2 machine, and this Duop is for another one. Download the right file from %3 ? [y/N]"
+ssh_download_bad    = "The download from %1 failed, or its SHA-256 is wrong"
+ssh_need_binary     = "%1 needs a Duop for %2: give one with --binary FILE, or let it be downloaded with --yes"
+ssh_binary_bad      = "%1 is not a program for %2"
+ssh_e_system        = "%1 runs %2 on %3; Duop needs Linux on x86_64 or aarch64. Its files can be looked at in a pane: sftp://%1/ (package duop-vfs-sftp)"
+ssh_no_answer       = "%2 did not answer as a shell does: Duop could not be copied"
+ssh_e_write         = "Cannot write into %1 on %2: no permission or no room. Another folder: --dir FOLDER"
+ssh_e_differs       = "The copy on %2 has another SHA-256 than the original; it was removed"
+ssh_e_tool          = "%2 has neither sha256sum nor shasum nor openssl: the copy cannot be checked, so it was removed"
+ssh_e_exec          = "Programs in %1 on %2 are not allowed to start (noexec?). Another folder: --dir FOLDER; or look at the files in a pane: sftp://%2/ (package duop-vfs-sftp)"
+ssh_e_owner         = "%1 on %2 belongs to another user, Duop is not started from there. Another folder: --dir FOLDER"

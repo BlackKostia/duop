@@ -241,7 +241,7 @@ en_cli_usage:
     .ascii " — Modern Dual-Pane Terminal File Manager (no libc, one static file)\n"
     .ascii "Usage: duop [--lang ID] [--choosedir=FILE] [-V|--version] [-L|--license] [LEFT_DIR [RIGHT_DIR]]\n"
     .ascii "       duop x|t|l|a ARCHIVE ...   unpack, test, list or pack without the UI (duop a --help)\n"
-    .ascii "       duop --check-config        say what is wrong in duoprc\n"
+    .ascii "       duop --check-config        say what is wrong in duoprc\n       duop ssh [USER@]HOST [PATH]   Duop on a server without installing it (duop ssh --help)\n"
     .ascii "\n"
     .ascii "Features:\n"
     .ascii "  • 24-bit TrueColor UI with 3 switchable themes (Alt+T)\n"
@@ -456,6 +456,21 @@ en_cfg_e_missing: .asciz "something is missing at the end"
 en_cfg_e_keymap: .asciz "no such keymap"
 en_cfg_ok: .asciz "The settings are fine"
 en_cfg_see_check: .asciz "  (duop --check-config)"
+en_ssh_usage: .asciz "Duop on a server where it is not installed:\n  duop ssh [OPTIONS] [USER@]HOST [PATH]\n\nCopies this Duop into ~/.cache/duop/ of the server, checks it by SHA-256 and starts it there. The next visit copies nothing.\n\n  --clean          remove the copied files from the server at the end\n  --dir FOLDER     another folder than ~/.cache of the server\n  --binary FILE    the Duop for a server with another type of machine\n  --yes            download that file from GitHub without a question\n  --lang ID        interface language\n  -p -i -J -F -o -l VALUE, -4 -6 -A -C -v    are given to ssh\n\nSettings, keys and passwords are those of ssh; Duop does not see them."
+en_ssh_bad_use: .asciz "Wrong option or argument: %1 (duop ssh --help)"
+en_ssh_no_program: .asciz "There is no ssh program on this computer (package openssh-client)"
+en_ssh_copying: .asciz "Copying Duop to %1 (%2)..."
+en_ssh_ask: .asciz "%1 is an %2 machine, and this Duop is for another one. Download the right file from %3 ? [y/N]"
+en_ssh_download_bad: .asciz "The download from %1 failed, or its SHA-256 is wrong"
+en_ssh_need_binary: .asciz "%1 needs a Duop for %2: give one with --binary FILE, or let it be downloaded with --yes"
+en_ssh_binary_bad: .asciz "%1 is not a program for %2"
+en_ssh_e_system: .asciz "%1 runs %2 on %3; Duop needs Linux on x86_64 or aarch64. Its files can be looked at in a pane: sftp://%1/ (package duop-vfs-sftp)"
+en_ssh_no_answer: .asciz "%2 did not answer as a shell does: Duop could not be copied"
+en_ssh_e_write: .asciz "Cannot write into %1 on %2: no permission or no room. Another folder: --dir FOLDER"
+en_ssh_e_differs: .asciz "The copy on %2 has another SHA-256 than the original; it was removed"
+en_ssh_e_tool: .asciz "%2 has neither sha256sum nor shasum nor openssl: the copy cannot be checked, so it was removed"
+en_ssh_e_exec: .asciz "Programs in %1 on %2 are not allowed to start (noexec?). Another folder: --dir FOLDER; or look at the files in a pane: sftp://%2/ (package duop-vfs-sftp)"
+en_ssh_e_owner: .asciz "%1 on %2 belongs to another user, Duop is not started from there. Another folder: --dir FOLDER"
 
 .align 8
 .global lang_en_table
@@ -532,6 +547,9 @@ lang_en_table:
     .quad en_reg_no_serial, en_reg_old, en_reg_big, en_vfs_err, en_start_nomem, en_start_term
     .quad en_cfg_e_word, en_cfg_e_value, en_cfg_e_key, en_cfg_e_action, en_cfg_e_full
     .quad en_cfg_e_twice, en_cfg_e_missing, en_cfg_e_keymap, en_cfg_ok, en_cfg_see_check
+    .quad en_ssh_usage, en_ssh_bad_use, en_ssh_no_program, en_ssh_copying, en_ssh_ask
+    .quad en_ssh_download_bad, en_ssh_need_binary, en_ssh_binary_bad, en_ssh_e_system, en_ssh_no_answer
+    .quad en_ssh_e_write, en_ssh_e_differs, en_ssh_e_tool, en_ssh_e_exec, en_ssh_e_owner
 .if (. - lang_en_table) != LangStrings._size
     .error "lang_en_table size does not match LangStrings._size"
 .endif

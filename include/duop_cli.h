@@ -10,7 +10,7 @@ typedef struct CliArgs {
     int lang;                      /* language index from --lang (i18n_find, English when unknown), -1 = detect from the environment */
     bool help, version, license;   /* print-and-exit requests; help wins over version over license */
     bool pkg;                      /* argv[1] == "pkg": the package manager sub-command owns the rest of argv */
-    char arc;                      /* 'x', 't', 'l', 'a': argv[1] of an archive command (cli_arc_main owns argv), else 0; 'c': --check-config */
+    char arc;                      /* 'x', 't', 'l', 'a': argv[1] of an archive command (cli_arc_main owns argv), else 0; 'c': --check-config, 's': ssh */
     const char *choosedir;         /* file that receives the directory the user leaves in, or nullptr */
     const char *left, *right;      /* start directories (first two positionals), or nullptr */
 } CliArgs;
@@ -32,6 +32,13 @@ int cli_arc_main(int argc, char **argv, char **envp);
 struct CfgDiag;
 int cli_config_check(char **envp);
 void cli_config_text(char *out, size_t cap, const struct CfgDiag *d);
+
+/* cli_ssh.c: `duop ssh [user@]host [path]` - the exit status of Duop on the server, 255 without a connection, 2 when Duop cannot run there,
+ * 64 wrong usage, 130 interrupted. A folder named ssh opens as ./ssh */
+int cli_ssh_main(int argc, char **argv);
+
+/* cli_arc.c: a LangStrings slot with %1..%9 replaced by arg[], and a newline */
+void cli_say(int fd, uint32_t slot, const char *const *arg, int n);
 
 /* cli_password.c: the password of an encrypted archive into duop_secret.h - 0, -EINVAL (nothing there, too long), the read error;
  * ask: typed unseen on standard input, -ECANCELED (Ctrl+C), -ENOTTY when that is no terminal */

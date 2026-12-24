@@ -2,6 +2,14 @@
 
 All notable changes of Duop, newest first. Versions follow [SemVer](https://semver.org); every version is a Git tag. The published releases are `v2.7.0`, `v2.11.0`, `v3.0.0` and `v3.1.0`: the versions between them were steps of development.
 
+## 3.2.0 - unreleased
+
+### Servers
+- `duop ssh [user@]host [path]` starts Duop on a server where it is not installed: the binary, the language pack and the keyboard layouts are copied into `~/.cache/duop/<version>/`, checked by SHA-256 on the server and started there. The next visit copies nothing, `--clean` removes the files at the end.
+- Login, keys and jump hosts are those of the system's `ssh`; one connection serves all steps, no password passes through Duop.
+- For another type of machine the file of the release is downloaded after a question and checked against `SHA256SUMS`, or given with `--binary FILE`. A server that forbids to start programs in the folder (`noexec`), another system and a missing SHA-256 tool are named in plain words.
+- A folder named `ssh` opens as `duop ./ssh`.
+
 ## 3.1.0 - 2026-12-24
 
 ### Keys

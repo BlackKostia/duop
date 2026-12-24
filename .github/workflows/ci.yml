@@ -35,12 +35,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install toolchain
-        run: sudo apt-get update && sudo apt-get install -y binutils binutils-aarch64-linux-gnu gcc clang make python3 qemu-user
+        run: sudo apt-get update && sudo apt-get install -y binutils binutils-aarch64-linux-gnu gcc clang make python3 qemu-user openssh-server
       - name: Build duop, headless (x86_64 + aarch64) and run the cross-arch CLI checks
         run: |
           make -j4
           python3 tests/test_headless.py
           python3 tests/test_c_i18n_table.py
+      - name: duop ssh against a real sshd
+        run: |
+          sudo mkdir -p /run/sshd
+          python3 tests/test_cli_ssh.py
+          python3 tests/ssh_real.py
 
   headless-arm64-native:
     # Native AArch64: no emulation, real kernel ABI

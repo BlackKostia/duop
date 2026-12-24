@@ -421,6 +421,21 @@ i18n_keys:
     LK cfg_e_keymap, LangStrings.cfg_e_keymap
     LK cfg_ok, LangStrings.cfg_ok
     LK cfg_see_check, LangStrings.cfg_see_check
+    LK ssh_usage, LangStrings.ssh_usage
+    LK ssh_bad_use, LangStrings.ssh_bad_use
+    LK ssh_no_program, LangStrings.ssh_no_program
+    LK ssh_copying, LangStrings.ssh_copying
+    LK ssh_ask, LangStrings.ssh_ask
+    LK ssh_download_bad, LangStrings.ssh_download_bad
+    LK ssh_need_binary, LangStrings.ssh_need_binary
+    LK ssh_binary_bad, LangStrings.ssh_binary_bad
+    LK ssh_e_system, LangStrings.ssh_e_system
+    LK ssh_no_answer, LangStrings.ssh_no_answer
+    LK ssh_e_write, LangStrings.ssh_e_write
+    LK ssh_e_differs, LangStrings.ssh_e_differs
+    LK ssh_e_tool, LangStrings.ssh_e_tool
+    LK ssh_e_exec, LangStrings.ssh_e_exec
+    LK ssh_e_owner, LangStrings.ssh_e_owner
     .short 0xFFFF
 .if lk_slots * 8 != LangStrings._size
     .error "i18n_keys: every LangStrings slot needs exactly one key"

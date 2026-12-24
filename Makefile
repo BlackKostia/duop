@@ -323,6 +323,9 @@ C_SRCS := \
 	src/app/cli_args.c \
 	src/app/cli_arc.c \
 	src/app/cli_config.c \
+	src/app/cli_ssh.c \
+	src/app/cli_ssh_proc.c \
+	src/app/cli_ssh_bin.c \
 	src/app/license.c \
 	src/app/main.c \
 	src/fs/file_ops_read.c
@@ -541,6 +544,7 @@ test-serial: $(TARGET)
 	python3 tests/test_c_harness_utils.py
 	python3 tests/test_headless.py
 	python3 tests/test_cli_arc.py
+	python3 tests/test_cli_ssh.py
 	python3 tests/test_run_tests.py
 	python3 tests/test_c_screen.py
 	python3 tests/test_c_img.py
