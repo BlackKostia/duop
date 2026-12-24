@@ -137,7 +137,7 @@ int       os_fs_is_derived(int fd);                           /* 1: proc / sysfs
 int       os_batch_stat(int dirfd, const char *const *names, FileStat *out_stats, int32_t *out_errs, size_t count, int follow_symlinks);
 void      os_get_winsize(int *cols, int *rows);
 void      os_get_winsize_px(int *xpix, int *ypix);   /* terminal size in pixels (0, 0 when not reported) */
-void      os_term_save_and_raw(void);
+DUOP_NODISCARD int os_term_save_and_raw(void);       /* 0 (also when already raw) or -errno: the mode is unchanged */
 int       os_term_restore(void);
 void      os_signals_worker_mode(void);
 int       os_watch_init(void);

@@ -51,9 +51,10 @@ int cli_password_ask(const char *archive)
     uint8_t termios[64];
     if (os_ioctl(STDIN_FD, TCGETS_, termios) < 0) return -ENOTTY_;
     const char *part[3] = {i18n_get()->s[LS_cli_arc_password], archive, ": "};
+    int r = os_term_save_and_raw();                                    /* no echo; Ctrl+C arrives as a byte */
+    if (r < 0) return r;                                               /* a password is never typed in the open */
     for (int i = 0; i < 3; i++) (void)sys_write_all(STDERR_FD, part[i], str_len(part[i]));
-    os_term_save_and_raw();                                            /* no echo; Ctrl+C arrives as a byte */
-    int r = take(STDIN_FD, true);
+    r = take(STDIN_FD, true);
     (void)os_term_restore();
     (void)sys_write_all(STDERR_FD, "\n", 1);
     return r;

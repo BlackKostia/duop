@@ -399,3 +399,5 @@ reg_no_serial       = "The signed registry has no '# serial: N' line"
 reg_old             = "This registry is older than the last one; the newer one stays"
 reg_big             = "The registry is larger than 64 KiB"
 vfs_err             = "The provider gave no answer: is the server or program there?"
+start_nomem         = cannot start: not enough memory
+start_term          = cannot start: the terminal refuses its settings

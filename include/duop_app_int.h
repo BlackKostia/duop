@@ -68,6 +68,7 @@ void App_run_expanded_cmd(App *app, const char *tmpl, const char *cur_name, cons
 /* app_task.c */
 typedef struct ConflictDialog ConflictDialog;
 void task_status_errno(App *app, int64_t neg_errno);
+App *app_start(const char *left, const char *right, char **envp, int lang);   /* raw mode and the App; NULL: said why, terminal restored */
 void App_task_start(App *app, int op, const char *dst_input);
 void App_task_tick(App *app);
 void App_task_show(App *app);

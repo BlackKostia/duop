@@ -333,5 +333,7 @@ LangStrings.reg_no_serial:      .space 8
 LangStrings.reg_old:            .space 8
 LangStrings.reg_big:            .space 8
 LangStrings.vfs_err:            .space 8
+LangStrings.start_nomem:        .space 8
+LangStrings.start_term:         .space 8
 LangStrings._size:
 .section .text

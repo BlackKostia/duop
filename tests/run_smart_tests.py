@@ -181,6 +181,7 @@ PATH_TEST_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("src/ui/header_bar_git*", ("tests/test_c_ui_leaf1.py", "tests/test_git_status.py")),
     ("src/fs/nav_state*", ("tests/test_nav_tabs.py", "tests/test_nav_viewer.py", "tests/test_choosedir.py", "tests/test_c_nav_state.py")),
     ("src/fs/nav_persist*", ("tests/test_nav_tabs.py", "tests/test_nav_viewer.py", "tests/test_choosedir.py", "tests/test_c_nav_state.py", "tests/test_medium_fixes.py")),
+    ("src/app/app_start*", ("tests/test_c_main.py", "tests/test_start_faults.py")),
     ("src/app/app_choosedir*", ("tests/test_c_app_leaf1.py", "tests/test_choosedir.py")),
     ("src/fs/dir_search*", ("tests/test_search_virtual.py", "tests/test_crash_regressions.py")),
     ("src/fs/dir_fuzzy*", ("tests/test_fuzzy_palette.py", "tests/test_c_dir_fuzzy.py")),

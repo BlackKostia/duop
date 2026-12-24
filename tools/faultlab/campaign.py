@@ -7,7 +7,7 @@
   campaign.py seu SCEN --runs N        single bit flips (registers, stack, .bss, heap, code)
   campaign.py one SCEN -r RULE         a single run, verbose (reproduce a finding)
 
-SCEN: ui | copy | copy_x | tree | tree_x | move | move_x | delete   (_x = cross-device, read/write path)
+SCEN: start | ui | copy | copy_x | tree | tree_x | move | move_x | delete   (_x = cross-device, read/write path)
 Results: JSON lines in --out plus a summary grouped by class."""
 
 from __future__ import annotations
@@ -52,7 +52,7 @@ PLAN = {0: [("EIO", "file"), ("EINTR", "any"), ("EAGAIN", "tty")], 1: [("ENOSPC"
         293: [("EMFILE", "any")], 294: [("EMFILE", "any")], 316: [("EIO", "any"), ("ENOSPC", "any"), ("EROFS", "any")], 326: [("EIO", "any"), ("ENOSPC", "any"), ("EINTR", "any")],
         332: [("EIO", "any")], 425: [("ENOMEM", "any")], 426: [("EINTR", "any"), ("EIO", "any")]}
 
-SCEN = {"ui": ("ui", False), "copy": ("copy", False), "copy_x": ("copy", True), "tree": ("tree", False),
+SCEN = {"start": ("start", False), "ui": ("ui", False), "copy": ("copy", False), "copy_x": ("copy", True), "tree": ("tree", False),
         "tree_x": ("tree", True), "move": ("move", False), "move_x": ("move", True), "delete": ("delete", False)}
 _TEMPLATE = None
 _SYMS = None
@@ -68,8 +68,10 @@ def template():
 
 def drive(s: flab.Session, kind: str, notes: list):
     """Scenario keystrokes. Cursor order in the left pane: .., tree, a_note.txt, big.bin, pic.png."""
-    if not s.wait_for(lambda: s.on_screen("a_note.txt") and s.on_screen("keep.txt"), 4.0):
+    if not s.wait_for(lambda: s.on_screen("a_note.txt") and s.on_screen("keep.txt"), 1.5 if kind == "start" else 4.0):
         notes.append("no_initial_render")
+        return
+    if kind == "start":
         return
     done = lambda: bool(s.seen)                                    # noqa: E731
     if kind == "ui":
@@ -145,6 +147,21 @@ def integrity(kind: str, fx: flab.Fixture, seen: set):
     return out
 
 
+def start_verdict(s: flab.Session, early: bool, status: int | None):
+    """A start has three honest ends: both listings complete, an error in words on the screen, or a message on stderr with a non-zero exit."""
+    raw = bytes(s.raw)
+    if early:
+        said = raw[raw.rfind(b"\x1b[?1049l") + 8 if b"\x1b[?1049l" in raw else 0:]
+        if b"duop: " not in said:
+            return [("SILENT_FAILURE", f"exit {status} at start without a message")]
+        return [] if status else [("SILENT_FAILURE", "a message, but exit 0")]
+    text = s.start_screen
+    missing = [n for n in ("tree", "a_note.txt", "big.bin", "pic.png", "keep.txt") if n not in text]
+    if missing and not any(m in text for m in flab.ERR_MARKS):
+        return [("SILENT_FAILURE", f"{missing} not shown and no error on the screen")]
+    return []
+
+
 def run_one(job):
     """job = {scen, rules, tag}; returns a result dict."""
     kind, xdev = SCEN[job["scen"]]
@@ -157,6 +174,7 @@ def run_one(job):
     notes, res = [], {"tag": job.get("tag", ""), "scen": job["scen"], "rules": job.get("rules", [])}
     try:
         drive(s, kind, notes)
+        early, s.start_screen = s.exited(), s.vt.full_text()
         exited = quit_app(s, notes)
         if not exited:
             os.kill(s.pid, signal.SIGTERM)                          # faultlab dumps blocked tasks
@@ -168,7 +186,8 @@ def run_one(job):
             verdicts.append(("HANG", "; ".join(rep["blocked"])[:300]))
         elif "killed" in rep:
             verdicts.append(("CRASH_UI", f"UI killed by signal {rep['killed']}"))
-        if exited and (dirty := s.tty_dirty()):
+        dead_tty = any(r.startswith("e:u:1:") and r.split(":")[4] == "0" for r in job.get("rules", []))   # nothing can be written any more
+        if exited and not dead_tty and (dirty := s.tty_dirty()):
             verdicts.append(("TTY_DIRTY", ",".join(dirty)))
         if exited and "needed_extra_keys" in notes:
             verdicts.append(("UNRESPONSIVE", "F10 did not quit; extra keys were needed"))
@@ -177,7 +196,10 @@ def run_one(job):
                 verdicts.append(("WORKER_CRASH", f"signal {f['sig']} in a forked worker"))
             elif "killed" not in rep:
                 verdicts.append(("RECOVERED_FAULT", f"signal {f['sig']} in the UI (TRY/CATCH or patched)"))
-        verdicts += integrity(kind, fx, s.seen)
+        refused = early and "no_initial_render" in notes            # the operation never began: judge the start, and that no file changed
+        verdicts += [v for v in integrity(kind, fx, s.seen) if not (refused and v[0] == "SILENT_FAILURE")]
+        if (kind == "start" or refused) and not dead_tty:
+            verdicts += start_verdict(s, early, rep.get("exit"))
         if kind == "ui" and exited and rep.get("exit", 0) != 0:
             verdicts.append(("UNRESPONSIVE", f"exit code {rep.get('exit')}"))
         cls = max((v[0] for v in verdicts), key=SEV.index, default="OK")
@@ -210,7 +232,7 @@ def plan_sweep(counts, max_k, persistent):
                     continue
                 for k in sample_k(cnt, max_k):
                     jobs.append((f"{role}:{SYS.get(nr, nr)}:{err}@{k}", [f"e:{scope}:{nr}:{k}:1:{E[err]}:{sel}"]))
-                if persistent and err not in ("EINTR", "EAGAIN"):   # fault persists from occurrence k on
+                if persistent and err not in ("EINTR", "EAGAIN") and nr != 271:   # ppoll that never works again: no input to act on   # fault persists from occurrence k on
                     for k in sorted({1, max(1, cnt // 2)}):
                         jobs.append((f"{role}:{SYS.get(nr, nr)}:{err}@{k}+", [f"e:{scope}:{nr}:{k}:0:{E[err]}:{sel}"]))
     return jobs

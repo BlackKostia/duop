@@ -5,14 +5,16 @@ MN1 differential (x86_64):
     - --help / -h, --version / -v / -V, --license / -L, --lang / -l / --lang=, env LANG
     - pkg subcommand forwarding (argc, argv, envp, return code)
     - TUI path: stdin EOF early exit (rc=0, no raw mode)
-    - TUI path: App_new OOM (term_exit_raw called, rc=1)
+    - TUI path: App_new OOM (term_exit_raw called, rc=1; the asm said nothing, C writes the reason to stderr: MN5)
     - TUI path: normal run with positional left/right, --lang, --choosedir / --choosedir=,
       Object_free, term_exit_raw, rc=0
 MN2 qemu-aarch64 matches x86_64 byte for byte
 MN3 MEMCHECK=1 build invokes mc_init + mc_report on every exit path
-MN4 mutation check (14 mutants across main.c)
+MN4 mutation check (main.c + app_start.c)
+MN5 app_start.c, which the asm did not have: a refused terminal mode, a missing memory, a listing that failed once or twice
 """
 
+import re
 import subprocess
 import tempfile
 from pathlib import Path
@@ -21,6 +23,7 @@ import c_harness as H
 
 ROOT = H.ROOT
 SRC = "src/app/main.c"
+START = "src/app/app_start.c"
 REF = "tests/harness/main_reference.s"
 CORE = ["src/core/string.c", "src/core/string_format.c", "src/core/mem_prims.c"]
 
@@ -38,6 +41,33 @@ CASES = [
     (["/left", "/right", "--lang", "uk", "--choosedir=/tmp/cd"], {}),
     (["--choosedir", "/tmp/out", "-l", "xx", "/only"], {}),
 ]
+
+
+# argv, env, exit status, what stdout + stderr must hold in this order
+START_CASES = [
+    (["/l", "/r"], {"DUOP_TEST_OOM": "1"}, 1, ["App_new", "term_exit_raw", "i18n_set_lang 0", "duop: NOMEM_EN\n"]),
+    (["/l", "--lang", "uk"], {"DUOP_TEST_OOM": "1"}, 1, ["term_exit_raw", "duop: NOMEM_UK\n"]),
+    (["/l"], {"DUOP_TEST_TTY": "5", "LANG": "uk_UA.UTF-8"}, 1, ["term_enter_raw", "term_exit_raw", "duop: TERM_UK\n"]),
+    (["/l"], {"DUOP_TEST_TTY": "25"}, 0, ["term_enter_raw", "App_new", "App_run 1"]),
+    (["/l"], {"DUOP_TEST_LIST": "1"}, 0, ["DirModel_reload 1", "DirModel_reload 1", "App_run 1"]),
+    (["/l"], {"DUOP_TEST_LIST": "2", "DUOP_TEST_RELOAD": "24"}, 0, ["DirModel_reload 1", "task_status_errno 1 -24", "DirModel_reload 1", "task_status_errno 1 -24", "App_run 1"]),
+    (["/l"], {"DUOP_TEST_LIST": "3"}, 0, ["App_run 1"]),
+]
+
+
+def test_start(arch: str, exe: Path) -> bool:
+    for argv, env, rc, parts in START_CASES:
+        r = subprocess.run([*H.ARCHS[arch]["run"], str(exe), *argv], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env={"PATH": "/usr/bin:/bin", **env}, timeout=15)
+        text, at = re.sub(r"write fd=2 len=\d+\n", "", r.stdout.decode()), 0
+        for p in parts:
+            at = text.find(p, at) + len(p)
+            if at < len(p):
+                return False
+        if r.returncode != rc or text.count("DirModel_reload") != sum("DirModel_reload" in p for p in parts) or ("App_new" in text) != (env.get("DUOP_TEST_TTY") != "5"):
+            return False
+        if "task_status" in text and "task_status_errno 1 -24" not in parts:
+            return False
+    return True
 
 
 def build_ref(t: Path) -> Path:
@@ -68,13 +98,13 @@ def build_ref(t: Path) -> Path:
     return exe
 
 
-def build_c(arch: str, t: Path, src_ovr: Path | None = None, memcheck: bool = False) -> Path:
+def build_c(arch: str, t: Path, src_ovr: Path | None = None, memcheck: bool = False, start: Path | None = None) -> Path:
     t.mkdir(parents=True, exist_ok=True)
     extra_flags = ["-I", str(ROOT / "build")]
     if memcheck:
         extra_flags.append("-DMEMCHECK=1")
     main_src = str(src_ovr) if src_ovr else SRC
-    return H.build(arch, t, [main_src, "src/app/cli_args.c", "src/app/license.c",
+    return H.build(arch, t, [main_src, str(start or START), "src/app/cli_args.c", "src/app/license.c",
                              "tests/harness/main_stubs.c", *CORE],
                    cflags=extra_flags)
 
@@ -95,6 +125,9 @@ def test_differential(t: Path) -> tuple[list[tuple[int, bytes]], Path]:
     want = run_all("x86_64", ref_exe)
     got = run_all("x86_64", c_exe)
     for (argv, env), w, g in zip(CASES, want, got):
+        if "DUOP_TEST_OOM" in env:                                          # C adds the message after what the asm did
+            assert g[0] == w[0] and g[1].startswith(w[1]) and b"write fd=2" in g[1][len(w[1]):], (w, g)
+            continue
         assert w == g, f"diff on {argv} {env}:\n  ref={w!r}\n  c  ={g!r}"
     print(f"[PASS] MN1. main.c matches frozen main.s byte for byte across {len(CASES)} cases")
     return got, c_exe
@@ -126,9 +159,7 @@ def test_mutations(t: Path, baseline: list[tuple[int, bytes]]) -> None:
         ("info", "else if (!cli_print_info(&args, envp))", "else if (1)"),
         ("eof", "if (input_probe_eof()) return 0;", ""),
         ("sig", "signals_install();", ""),
-        ("raw-in", "(void)term_enter_raw();", ""),
         ("oom-rc", "return 1;", "return 0;"),
-        ("oom-raw", "term_exit_raw();\n        return 1;", "return 1;"),
         ("run", "App_run(app);", ""),
         ("cdir", "App_write_choosedir(app, choosedir);", "(void)choosedir;"),
         ("free", "Object_free((Object *)app);", ""),
@@ -148,16 +179,27 @@ def test_mutations(t: Path, baseline: list[tuple[int, bytes]]) -> None:
             me = build_c("x86_64", t / f"m_{name}", src_ovr=mp)
             assert run_all("x86_64", me) != baseline, f"mutant {name} survived!"
         killed += 1
-    print(f"[PASS] MN4. {killed}/{len(muts)} mutants killed across main.c")
+    text = (ROOT / START).read_text()
+    smuts = [("term_exit_raw();   ", "   "), ("r < 0 && r != -ENOTTY_", "r != -ENOTTY_ && 0"), (" && r != -ENOTTY_", ""), ("lang >= 0 ?", "lang < 0 ?"), ("LS_start_term, envp", "LS_start_nomem, envp"),
+             ("m->is_loading || ", ""), (" && !m->load_aborted", ""), ("m->raw_count && ", ""), ("if (r < 0) task_status_errno(app, r);", "if (r > 0) task_status_errno(app, r);"), ("start_listing(app, app->right_pane);", ""),
+             ("i < 3; i++) (void)sys_write_all(STDERR_FD", "i < 1; i++) (void)sys_write_all(STDERR_FD")]
+    for i, (old, new) in enumerate(smuts):
+        assert text.count(old) == 1, old
+        mp = t / f"smut_{i}.c"
+        mp.write_text(text.replace(old, new))
+        assert not test_start("x86_64", build_c("x86_64", t / f"s_{i}", start=mp)), f"mutant survived: {old!r}"
+    print(f"[PASS] MN4. {killed}/{len(muts)} mutants of main.c and {len(smuts)}/{len(smuts)} of app_start.c killed")
 
 
 def main() -> None:
     with tempfile.TemporaryDirectory(prefix="duop_c_main_") as td:
         t = Path(td)
-        base, _ = test_differential(t)
+        base, exe = test_differential(t)
         a64 = build_c("aarch64", t / "c_a64")
         got_a64 = run_all("aarch64", a64)
         assert got_a64 == base, "aarch64 output differs from x86_64"
+        assert test_start("x86_64", exe) and test_start("aarch64", a64)
+        print("[PASS] MN5. a refused start says why; a listing is tried twice")
         print("[PASS] MN2. qemu-aarch64 matches x86_64 byte for byte")
         test_memcheck(t)
         test_mutations(t, base)

@@ -289,6 +289,7 @@ C_SRCS := \
 	src/ui/file_pane_render.c \
 	src/ui/file_pane.c \
 	src/app/app_choosedir.c \
+	src/app/app_start.c \
 	src/app/app_arc.c \
 	src/app/app_arc_cmds.c \
 	src/app/app_arc_open.c \
@@ -565,6 +566,7 @@ test-serial: $(TARGET)
 	python3 tests/test_vfs_packages.py
 	python3 tests/test_vfs_ui.py
 	python3 tests/test_oci_image.py
+	python3 tests/test_start_faults.py
 	python3 tests/test_c_pkg_archive.py
 	python3 tests/test_c_pkg_unpack.py
 	python3 tests/test_c_pkg_manager.py

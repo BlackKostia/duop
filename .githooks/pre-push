@@ -13,7 +13,7 @@ make -s release
 # pre-commit is tiered (smart tests for module-local commits); the complete suite is the gate before anything leaves the machine
 make -s test
 
-for scen in copy delete move tree; do
+for scen in start copy delete move tree; do
     echo "[pre-push] faultlab sweep: $scen"
     python3 "$ROOT/tools/faultlab/campaign.py" sweep "$scen"
 done

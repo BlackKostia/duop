@@ -265,17 +265,30 @@ os_get_winsize:
     add sp, sp, #16
     ret
 
+// TTY_IOCTL req, buf: ioctl(stdin, req, buf) again on -EINTR and up to twice on -EIO; x0 = result, w14 clobbered
+.macro TTY_IOCTL req, buf
+    mov w14, #0
+.Ltio_\@:
+    mov w0, #0; mov x1, #\req
+    adrp x2, \buf; add x2, x2, :lo12:\buf
+    OS_IOCTL
+    cmn x0, #EINTR
+    b.eq .Ltio_\@
+    cmn x0, #EIO
+    b.ne .Ltio_end_\@
+    add w14, w14, #1
+    cmp w14, #3
+    b.lo .Ltio_\@
+.Ltio_end_\@:
+.endm
+
 os_term_save_and_raw:
+    mov w0, #0
     adrp x9, g_raw_active
     ldr w10, [x9, :lo12:g_raw_active]
     cmp w10, #1
     b.eq 9f
-1:
-    mov w0, #0; mov x1, #TCGETS
-    adrp x2, orig_termios; add x2, x2, :lo12:orig_termios
-    OS_IOCTL
-    cmn x0, #4
-    b.eq 1b
+    TTY_IOCTL TCGETS, orig_termios
     cmp x0, #0
     b.lt 9f
     adrp x10, orig_termios; add x10, x10, :lo12:orig_termios
@@ -308,17 +321,13 @@ os_term_save_and_raw:
 
     mov w12, #1; strb w12, [x11, #KTERMIOS_VMIN]
     strb wzr, [x11, #KTERMIOS_VTIME]
-3:
-    mov w0, #0; mov x1, #TCSETSW
-    adrp x2, raw_termios; add x2, x2, :lo12:raw_termios
-    OS_IOCTL
-    cmn x0, #4
-    b.eq 3b
+    TTY_IOCTL TCSETSW, raw_termios
     cmp x0, #0
     b.lt 9f
     adrp x9, g_raw_active
     mov w10, #1
     str w10, [x9, :lo12:g_raw_active]
+    mov w0, #0
 9:
     ret
 
@@ -326,12 +335,7 @@ os_term_restore:
     adrp x9, g_raw_active
     ldr w10, [x9, :lo12:g_raw_active]
     cbz w10, 2f
-1:
-    mov w0, #0; mov x1, #TCSETSW
-    adrp x2, orig_termios; add x2, x2, :lo12:orig_termios
-    OS_IOCTL
-    cmn x0, #4
-    b.eq 1b
+    TTY_IOCTL TCSETSW, orig_termios         // -EINTR and -EIO are retried
     adrp x9, g_raw_active
     str wzr, [x9, :lo12:g_raw_active]
     mov w0, #1

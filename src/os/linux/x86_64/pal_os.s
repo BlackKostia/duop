@@ -387,16 +387,28 @@ os_get_winsize:
     pop rbx
     ret
 
-# void os_term_save_and_raw(void)
+# TTY_IOCTL req: ioctl(stdin, req, rdx) again on -EINTR and up to twice on -EIO (a line that hiccups); rax = result, r8d clobbered
+.macro TTY_IOCTL req
+    xor r8d, r8d
+.Ltio_\@:
+    mov edi, STDIN_FD; mov esi, \req
+    mov eax, OS_SYS_ioctl; syscall
+    cmp rax, -EINTR; je .Ltio_\@
+    cmp rax, -EIO; jne .Ltio_end_\@
+    inc r8d
+    cmp r8d, 3; jb .Ltio_\@
+.Ltio_end_\@:
+.endm
+
+# int os_term_save_and_raw(void): 0 (also when already raw) or -errno
 os_term_save_and_raw:
     push rbx
+    xor eax, eax
     cmp dword ptr [rip + g_raw_active], 1
     je .Lotsr_done
 
-.Lotsr_get:
-    mov edi, STDIN_FD; mov esi, TCGETS; lea rdx, [rip + orig_termios]
-    mov eax, OS_SYS_ioctl; syscall
-    cmp rax, -EINTR; je .Lotsr_get
+    lea rdx, [rip + orig_termios]
+    TTY_IOCTL TCGETS
     test rax, rax; js .Lotsr_done
 
     lea rdi, [rip + raw_termios]
@@ -424,12 +436,11 @@ os_term_save_and_raw:
     mov byte ptr [rbx + KTERMIOS_VMIN], 1
     mov byte ptr [rbx + KTERMIOS_VTIME], 0
 
-.Lotsr_set:
-    mov edi, STDIN_FD; mov esi, TCSETSW; mov rdx, rbx
-    mov eax, OS_SYS_ioctl; syscall
-    cmp rax, -EINTR; je .Lotsr_set
+    mov rdx, rbx
+    TTY_IOCTL TCSETSW
     test rax, rax; js .Lotsr_done
     mov dword ptr [rip + g_raw_active], 1
+    xor eax, eax
 .Lotsr_done:
     pop rbx
     ret
@@ -438,10 +449,8 @@ os_term_save_and_raw:
 os_term_restore:
     xor eax, eax
     cmp dword ptr [rip + g_raw_active], 0; je .Lotr_done
-.Lotr_retry:
-    mov edi, STDIN_FD; mov esi, TCSETSW; lea rdx, [rip + orig_termios]
-    mov eax, OS_SYS_ioctl; syscall
-    cmp rax, -EINTR; je .Lotr_retry
+    lea rdx, [rip + orig_termios]
+    TTY_IOCTL TCSETSW                       # -EINTR and -EIO are retried
     mov dword ptr [rip + g_raw_active], 0; mov eax, 1
 .Lotr_done:
     ret

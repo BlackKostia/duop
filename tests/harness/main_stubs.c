@@ -2,6 +2,7 @@
 #include "duop_abi.h"
 #include "duop_app_int.h"
 #include "duop_classes.h"
+#include "duop_fs.h"
 #include "duop_oop.h"
 #include "duop_pkg.h"
 #include "duop_string.h"
@@ -18,6 +19,8 @@ static char g_ver_en[] = "VER_EN\n";
 static char g_usage_uk[] = "USAGE_UK\n";
 static char g_ver_uk[] = "VER_UK\n";
 static App g_app_dummy;
+static FilePane g_pane;
+static DirModel g_model;
 
 static void out_str(const char *s)
 {
@@ -72,6 +75,8 @@ void i18n_load(char **envp)
 {
     g_lang_en.s[LS_cli_usage] = g_usage_en;
     g_lang_en.s[LS_cli_version] = g_ver_en;
+    g_lang_en.s[LS_start_nomem] = "NOMEM_EN"; g_lang_uk.s[LS_start_nomem] = "NOMEM_UK";
+    g_lang_en.s[LS_start_term] = "TERM_EN"; g_lang_uk.s[LS_start_term] = "TERM_UK";
     g_lang_uk.s[LS_cli_usage] = g_usage_uk;
     g_lang_uk.s[LS_cli_version] = g_ver_uk;
     out_str("i18n_load env="); out_num(envp == g_envp && envp != nullptr); out_str("\n");
@@ -112,7 +117,18 @@ int input_probe_eof(void)
 }
 
 void signals_install(void) { out_str("signals_install\n"); }
-int term_enter_raw(void) { out_str("term_enter_raw\n"); return 0; }
+int term_enter_raw(void) { out_str("term_enter_raw\n"); return -env_int("DUOP_TEST_TTY="); }
+
+int DirModel_reload(DirModel *m)
+{
+    out_str("DirModel_reload "); out_num(m == &g_model); out_str("\n");
+    return -env_int("DUOP_TEST_RELOAD=");
+}
+
+void task_status_errno(App *app, int64_t e)
+{
+    out_str("task_status_errno "); out_num(app == &g_app_dummy); out_str(" "); out_num(e); out_str("\n");
+}
 void term_exit_raw(void) { out_str("term_exit_raw\n"); }
 
 App *App_new(const char *left, const char *right, char **envp, int lang_override)
@@ -122,6 +138,12 @@ App *App_new(const char *left, const char *right, char **envp, int lang_override
     out_str(" env="); out_num(envp == g_envp && envp != nullptr);
     out_str(" lang="); out_num(lang_override); out_str("\n");
     if (env_int("DUOP_TEST_OOM=")) return nullptr;
+    int st = env_int("DUOP_TEST_LIST=");                                /* 0 listed, 1 nothing listed, 2 broken off, 3 still loading */
+    g_model.raw_count = st == 1 || st == 3 ? 0 : 5;
+    g_model.load_aborted = st == 2;
+    g_model.is_loading = st == 3;
+    g_pane.model = (uint64_t)(uintptr_t)&g_model;
+    g_app_dummy.left_pane = g_app_dummy.right_pane = (uint64_t)(uintptr_t)&g_pane;
     return &g_app_dummy;
 }
 

@@ -197,7 +197,7 @@ static void test_signals_term(void)
     int c = 99, r = 99;
     os_get_winsize(&c, &r);
     check(c >= 0 && r >= 0, "get_winsize tolerates non-tty", c);
-    os_term_save_and_raw();
+    check(os_term_save_and_raw() == -25, "raw mode of a non-tty is -ENOTTY", 0);
     check(os_term_restore() == 0, "term_restore without raw mode is a no-op", 0);
 }
 

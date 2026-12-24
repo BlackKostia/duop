@@ -3,7 +3,7 @@
 #include "duop_string.h"
 #include "duop_sys.h"
 
-enum { EINTR_ = 4, EAGAIN_ = 11, AT_FDCWD_ = -100, O_RDWR_ = 2 };
+enum { EINTR_ = 4, EIO_ = 5, TTY_TRIES = 3, EAGAIN_ = 11, AT_FDCWD_ = -100, O_RDWR_ = 2 };
 
 volatile int32_t g_sigwinch;
 volatile int32_t g_sigterm;
@@ -13,7 +13,7 @@ intptr_t sys_write_all(int fd, const void *buf, size_t len)
 {
     const uint8_t *p = buf;
     size_t total = 0;
-    int stalls = 0;
+    int stalls = 0, failed = 0;
     while (len) {
         intptr_t r = os_write(fd, p, len);
         if (r == -EINTR_) continue;
@@ -24,9 +24,10 @@ intptr_t sys_write_all(int fd, const void *buf, size_t len)
             if (w > 0) continue;
             return -EAGAIN_;
         }
+        if (r == -EIO_ && fd == 1 && ++failed < TTY_TRIES) continue;     /* the screen: a lost frame or a lost "leave the alternate screen" */
         if (r < 0) return r;
         if (r == 0) break;
-        stalls = 0;
+        stalls = failed = 0;
         p += r;
         len -= (size_t)r;
         total += (size_t)r;
@@ -57,9 +58,9 @@ void sys_get_winsize(int *cols, int *rows) { os_get_winsize(cols, rows); }
 int term_enter_raw(void)
 {
     static const char seq[] = "\x1b[?1049h\x1b[?25l\x1b[?1000h\x1b[?1002h\x1b[?1003h\x1b[?1006h";
-    os_term_save_and_raw();
+    int r = os_term_save_and_raw();
     (void)sys_write_all(1, seq, sizeof seq - 1);
-    return 0;
+    return r;
 }
 
 void term_exit_raw(void)

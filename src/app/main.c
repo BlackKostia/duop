@@ -12,12 +12,8 @@ static int main_run_tui(const char *left, const char *right, char **envp,
 {
     if (input_probe_eof()) return 0;
     signals_install();
-    (void)term_enter_raw();
-    App *app = App_new(left, right, envp, lang_override);
-    if (!app) {
-        term_exit_raw();
-        return 1;
-    }
+    App *app = app_start(left, right, envp, lang_override);
+    if (!app) return 1;
     App_run(app);
     App_write_choosedir(app, choosedir);
     Object_free((Object *)app);
