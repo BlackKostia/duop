@@ -85,7 +85,7 @@ def build_script(work: Path) -> str:
     return "\n".join([
         # app_menu
         "M 0",
-        *[f"M 1 {i}" for i in (*range(20), 22)],
+        *[f"M 1 {i}" for i in (*range(20), 23)],
         "M 2 0 0 foo.txt echo:%f",         # NULL entry
         "M 2 1 0 foo.txt echo:%f",         # normal entry
         "M 2 1 1 longname.txt echo:%f",    # path_join overflow -> skip
@@ -203,10 +203,10 @@ def test_archive_first(exe: Path) -> None:
 
 
 def test_compare(exe: Path) -> None:
-    """Actions 20 (compare two files) and 21 (who uses the file) exist only in the C version"""
-    out = H.run_impl("x86_64", exe, "c", stdin=b"M 1 20\nM 1 21\n").stdout.decode()
-    assert "call App_cmd_diff_files 1" in out and "call App_cmd_locks 1" in out, out
-    print("[PASS] AM1c. the actions 20 and 21 reach App_cmd_diff_files and App_cmd_locks")
+    """Actions 20 (compare two files), 21 (who uses the file) and 22 (synchronise) exist only in the C version"""
+    out = H.run_impl("x86_64", exe, "c", stdin=b"M 1 20\nM 1 21\nM 1 22\n").stdout.decode()
+    assert "call App_cmd_diff_files 1" in out and "call App_cmd_locks 1" in out and "call App_cmd_sync 1" in out, out
+    print("[PASS] AM1c. the actions 20, 21 and 22 reach App_cmd_diff_files, App_cmd_locks and App_cmd_sync")
 
 
 def main() -> None:

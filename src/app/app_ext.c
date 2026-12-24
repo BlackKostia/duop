@@ -199,6 +199,7 @@ static int handle_ext_alt(App *app, int key, int mods)
         return 1;
     }
     if (lc == 'o') { App_cmd_locks(app); return 1; }
+    if (lc == 'y') { App_cmd_sync(app); return 1; }
     if (lc == 'z') { App_cmd_stack_open(app); return 1; }
     if (lc == 'b') {
         if (App_stack_refuse(app)) return 1;                        /* its entries lie in different folders */

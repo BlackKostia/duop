@@ -172,6 +172,10 @@ bool App_remote_dialog(App *app, Dialog *dlg)
         App_remote_login(app);
         return true;
     }
+    if (dlg->op_tag == OP_SYNC) {
+        App_sync_start(app);
+        return true;
+    }
     if (dlg->op_tag == OP_SFTP_SAVE) {                                 /* yes: replace whatever is there now */
         TaskJob *job = g.job;
         g.job = nullptr;
@@ -272,6 +276,12 @@ bool App_remote_done(App *app, uint32_t op, int64_t result)
         if (!app->active_dialog) ask(app);
         return true;
     }
+    if (op >= TASK_OP_SFTP + SFTP_OP_COMPARE) {
+        if (op == TASK_OP_SFTP + SFTP_OP_SYNC) App_vfs_again(app, "");
+        App_sync_done(app, op - TASK_OP_SFTP, result, g.report, why ? g.why : "");
+        forget();
+        return true;
+    }
     App_vfs_again(app, g.focus);
     if (save) {
         (void)App_remote_edit_done(app, g.job, result, why, g.why);
@@ -325,6 +335,7 @@ void App_remote_login(App *app)
 
 void App_remote_tick(App *app)
 {
+    App_sync_tick(app);
     if (g.state == CALM || app->active_dialog) return;
     if (g.state == WANTS) ask(app);
     else dropped(app);                                            /* the window was closed without a yes */

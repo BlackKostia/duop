@@ -212,7 +212,7 @@ enum {
     OP_NEWFILE = 6, OP_FILTER = 7, OP_GOTO = 8, OP_CHMOD = 9, OP_PROGRESS = 10, OP_QUIT = 11,
     OP_USERMENU = 12, OP_BOOKMARKS = 13, OP_FRECENCY = 14, OP_CONFLICT = 15, OP_SEARCH = 16,
     OP_INFO = 17, OP_SYMLINK = 18, OP_HARDLINK = 19, OP_PALETTE = 20, OP_FUZZY = 21, OP_VIEWAS = 22, OP_UNPACK = 23, OP_PACK = 24,
-    OP_PKG_INSTALL = 25, OP_ARCDEL = 26, OP_ARCREN = 27, OP_ARCADD = 28, OP_PASSWORD = 29, OP_SFTP_LOGIN = 30, OP_SFTP_JOB = 31, OP_SFTP_SAVE = 32,      /* 25: the package install line (pkg_dialog.c); 26..: C only, not in classes.inc */
+    OP_PKG_INSTALL = 25, OP_ARCDEL = 26, OP_ARCREN = 27, OP_ARCADD = 28, OP_PASSWORD = 29, OP_SFTP_LOGIN = 30, OP_SFTP_JOB = 31, OP_SFTP_SAVE = 32, OP_SYNC = 33,      /* 25: the package install line (pkg_dialog.c); 26..: C only, not in classes.inc */
 };
 enum { PV_MODE_AUTO = 0, PV_MODE_IMAGE = 1, PV_MODE_HEX = 2, PV_MODE_TEXT = 3 };
 /* Configurable action IDs (config.inc: ACT_*) */
@@ -220,7 +220,7 @@ enum {
     ACT_QUIT = 1, ACT_HELP = 2, ACT_RENAME = 3, ACT_VIEW = 4, ACT_EDIT = 5, ACT_COPY = 6,
     ACT_MOVE = 7, ACT_MKDIR = 8, ACT_DELETE = 9, ACT_PREVIEW = 10, ACT_HIDDEN = 11,
     ACT_THEME = 12, ACT_LANG = 13, ACT_FILTER = 14, ACT_GOTO = 15, ACT_NEWFILE = 16,
-    ACT_SHELL = 17, ACT_REFRESH = 18, ACT_USERMENU = 19, ACT_DIFF_FILES = 20, ACT_LOCKS = 21,
+    ACT_SHELL = 17, ACT_REFRESH = 18, ACT_USERMENU = 19, ACT_DIFF_FILES = 20, ACT_LOCKS = 21, ACT_SYNC = 22,
 };
 
 extern const DialogVtbl ConfirmDialog_vtbl;

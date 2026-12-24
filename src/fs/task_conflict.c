@@ -86,6 +86,8 @@ intptr_t fs_task_ask_conflict(const char *dst_rel, uint64_t src_sz, uint64_t dst
     return act;
 }
 
+void fs_task_preset_conflict(uint32_t act) { g_conflict_all_act = act; }
+
 /* the same (RENAME: the free name in out_name) */
 intptr_t fs_task_resolve_conflict(int dst_dfd, const char *dst_rel, uint64_t src_sz, uint64_t dst_sz, char *out_name)
 {

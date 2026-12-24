@@ -83,7 +83,7 @@ def test_other(p: W.Place) -> None:
 
 MUTANTS = [
     ("not compared", "if (original && (why", "if (false && (why", test_other),
-    ("size only", "sftp_get(t->to, t->last, (int)fd, SFTP_COMPARE, there.size, UINT64_MAX)", "(t ? SFTP_OK : SFTP_PROTO)", test_other),
+    ("size only", "sftp_get(t->to, t->last, (int)fd, SFTP_COMPARE, nullptr, there.size, UINT64_MAX)", "(t ? SFTP_OK : SFTP_PROTO)", test_other),
     ("no last look", "now.size != there.size || now.mtime != there.mtime", "false", test_other),
     ("no replace", "if (!gone && !t->to->can_replace) return SFTP_NO_REPLACE;", "", test_other),
     ("not verified", "t->verify = true;", "", test_other),

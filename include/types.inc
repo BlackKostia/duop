@@ -345,46 +345,6 @@ LangStrings.cfg_e_missing:      .space 8
 LangStrings.cfg_e_keymap:       .space 8
 LangStrings.cfg_ok:             .space 8
 LangStrings.cfg_see_check:      .space 8
-LangStrings.ssh_usage:          .space 8
-LangStrings.ssh_bad_use:        .space 8
-LangStrings.ssh_no_program:     .space 8
-LangStrings.ssh_copying:        .space 8
-LangStrings.ssh_ask:            .space 8
-LangStrings.ssh_download_bad:   .space 8
-LangStrings.ssh_need_binary:    .space 8
-LangStrings.ssh_binary_bad:     .space 8
-LangStrings.ssh_e_system:       .space 8
-LangStrings.ssh_no_answer:      .space 8
-LangStrings.ssh_e_write:        .space 8
-LangStrings.ssh_e_differs:      .space 8
-LangStrings.ssh_e_tool:         .space 8
-LangStrings.ssh_e_exec:         .space 8
-LangStrings.ssh_e_owner:        .space 8
-LangStrings.vfs_wait:           .space 8
-LangStrings.vfs_wait_end:       .space 8
-LangStrings.sftp_e_addr:        .space 8
-LangStrings.sftp_e_ended:       .space 8
-LangStrings.sftp_e_proto:       .space 8
-LangStrings.sftp_e_refused:     .space 8
-LangStrings.sftp_e_notfile:     .space 8
-LangStrings.sftp_e_big:         .space 8
-LangStrings.sftp_e_changed:     .space 8
-LangStrings.sftp_hidden:        .space 8
-LangStrings.sftp_login_title:   .space 8
-LangStrings.sftp_login_ask:     .space 8
-LangStrings.sftp_login_hello:   .space 8
-LangStrings.sftp_login_bye:     .space 8
-LangStrings.sftp_e_replace:     .space 8
-LangStrings.sftp_noflush:       .space 8
-LangStrings.sftp_left:          .space 8
-LangStrings.remote_ro:          .space 8
-LangStrings.edit_title:         .space 8
-LangStrings.edit_other:         .space 8
-LangStrings.edit_owner:         .space 8
-LangStrings.edit_ask:           .space 8
-LangStrings.edit_saved:         .space 8
-LangStrings.edit_same:          .space 8
-LangStrings.edit_failed:        .space 8
-LangStrings.edit_kept:          .space 8
+.include "lang_remote.inc"
 LangStrings._size:
 .section .text

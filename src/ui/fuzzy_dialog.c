@@ -32,7 +32,7 @@ static const struct { uint16_t act; uint16_t slot; } fuz_palette_cmds[] = {
     {ACT_MOVE, LS_pal_move},       {ACT_MKDIR, LS_pal_mkdir},     {ACT_DELETE, LS_pal_delete},
     {ACT_NEWFILE, LS_pal_newfile}, {ACT_FILTER, LS_pal_filter},   {ACT_GOTO, LS_pal_goto},
     {ACT_REFRESH, LS_pal_refresh}, {ACT_USERMENU, LS_pal_usermenu}, {ACT_SHELL, LS_pal_shell},
-    {ACT_DIFF_FILES, LS_pal_diff}, {ACT_LOCKS, LS_pal_locks}, {ACT_QUIT, LS_pal_quit},
+    {ACT_DIFF_FILES, LS_pal_diff}, {ACT_LOCKS, LS_pal_locks}, {ACT_SYNC, LS_pal_sync}, {ACT_QUIT, LS_pal_quit},
 };
 #define FUZ_PALETTE_CNT (sizeof fuz_palette_cmds / sizeof fuz_palette_cmds[0])
 

@@ -78,6 +78,13 @@ bool App_remote_edit(App *app, const char *address);         /* false: the activ
 bool App_remote_edit_done(App *app, const struct TaskJob *job, int64_t result, uint32_t why, const char *text);      /* the end of a SAVE; true: ask whether to replace the file */
 void App_remote_edit_kept(App *app, const struct TaskJob *job, const char *why);          /* the edited copy stays: says why and where */
 
+/* app_sync.c */
+struct SftpReport;
+void App_cmd_sync(App *app);                                  /* Alt+Y */
+void App_sync_start(App *app);                                /* the window was confirmed */
+void App_sync_done(App *app, uint32_t op, int64_t result, const struct SftpReport *rep, const char *text);   /* the end of SFTP_OP_COMPARE / _SYNC */
+void App_sync_tick(App *app);                                 /* opens the window once no other one is open */
+
 /* app_diff.c */
 void App_cmd_diff_files(App *app);                            /* the files under the cursors of the two panes, side by side */
 

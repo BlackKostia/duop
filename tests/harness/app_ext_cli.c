@@ -196,6 +196,7 @@ void App_layout(App *app) { sc_put("call App_layout "); sc_num(app != nullptr); 
 /* the Drop Stack (C side only; tests/test_drop_stack_ui.py covers it) */
 void App_cmd_stack_toggle(App *app) { sc_put("call App_cmd_stack_toggle "); sc_num(app != nullptr); sc_nl(); }
 void App_secret_confirm(App *app, const InputDialog *d) { sc_put("call App_secret_confirm "); sc_num(app != nullptr && d != nullptr); sc_nl(); }
+void App_cmd_sync(App *app) { sc_put("call App_cmd_sync "); sc_num(app != nullptr); sc_nl(); }
 void App_cmd_locks(App *app) { sc_put("call App_cmd_locks "); sc_num(app != nullptr); sc_nl(); }
 void App_cmd_stack_open(App *app) { sc_put("call App_cmd_stack_open "); sc_num(app != nullptr); sc_nl(); }
 void App_cmd_stack_clear(App *app) { sc_put("call App_cmd_stack_clear "); sc_num(app != nullptr); sc_nl(); }

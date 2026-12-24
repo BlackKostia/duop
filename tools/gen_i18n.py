@@ -22,6 +22,12 @@ ESCAPES = {"n": "\n", "t": "\t", "\\": "\\", '"': '"'}
 KEY_CHARS = re.compile(r"[A-Za-z0-9_.]+")
 
 
+def types_text(path: Path) -> str:
+    """types.inc with the files put in where it includes them (include/lang_remote.inc has the later slots)"""
+    text = path.read_text(encoding="utf-8")
+    return re.sub(r'^\.include "(lang_\w+\.inc)"$', lambda m: (path.parent / m[1]).read_text(encoding="utf-8").rstrip("\n"), text, flags=re.M)
+
+
 def slot_keys(types_text: str) -> list[str]:
     """Pack keys of every LangStrings slot in struct order; array fields are numbered from 1 (f_labels.1 ...)."""
     body = re.search(r"LangStrings\.code:.*?LangStrings\._size:", types_text, re.S)
@@ -153,9 +159,9 @@ def main() -> int:
     if not args.out and not args.out_slots:
         ap.error("give --out and/or --out-slots")
     try:
-        types_text = Path(args.types).read_text(encoding="utf-8")
-        text = generate(types_text, Path(args.lang).read_text(encoding="utf-8")) if args.out else ""
-        header = slots_header(types_text) if args.out_slots else ""
+        types = types_text(Path(args.types))
+        text = generate(types, Path(args.lang).read_text(encoding="utf-8")) if args.out else ""
+        header = slots_header(types) if args.out_slots else ""
     except (OSError, ValueError) as exc:
         print(f"gen_i18n: {exc}", file=sys.stderr)
         return 1

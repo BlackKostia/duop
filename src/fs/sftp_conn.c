@@ -203,6 +203,11 @@ SftpWhy sftp_connect(SftpConn *c, const SftpUri *to, char **envp)
     static SftpArgs args;
     int in[2], out[2], err[2];
     g_sftp_last = c;
+    (void)str_copy(c->place, to->user, sizeof c->place);
+    (void)str_cat(c->place, "@", sizeof c->place);
+    (void)str_cat(c->place, to->host, sizeof c->place);
+    (void)str_cat(c->place, ":", sizeof c->place);
+    (void)str_cat(c->place, to->port, sizeof c->place);
     if (!proc_find(envp, "ssh", exe)) return SFTP_NO_SSH;
     c->in = mem_alloc(IN_CAP);
     c->out.p = mem_alloc(OUT_CAP);

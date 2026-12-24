@@ -88,9 +88,3 @@ int duop_main(int argc, char **argv, char **envp, const uintptr_t *auxv)
 
 /* the worker needs them for other jobs only */
 void os_uring_atfork_reset(void) {}
-int trash_copy_move(const char *src_path, const char *trash_path)
-{
-    (void)src_path;
-    (void)trash_path;
-    return -ENOSYS;
-}

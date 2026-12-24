@@ -168,7 +168,7 @@ static SftpWhy single(const TaskJob *job, uint32_t op)
         why = sftp_mkdir(c, path, 0755);
     } else if (op == SFTP_OP_NEWFILE) {
         SftpHandle h;
-        why = sftp_open(c, SSH_FXP_OPEN, path, true, &h);
+        why = sftp_open(c, SSH_FXP_OPEN, path, SFTP_NEW, &h);
         if (!why) why = sftp_set(c, path, SFTP_HAS_MODE, 0644, 0, 0);
     } else if (op == SFTP_OP_SAVE) {
         g_tree.to = c;
@@ -193,13 +193,27 @@ static SftpWhy single(const TaskJob *job, uint32_t op)
     return SFTP_REFUSED;
 }
 
+/* two folders side by side */
+static SftpWhy sides(const TaskJob *job, uint32_t op)
+{
+    SftpTree *t = &g_tree;
+    SftpWhy why = enter(job->src_dir, &g_from, 0, &t->from);
+    if (!why) why = enter(job->dst, &g_to, 1, &t->to);
+    (void)str_copy(t->src, g_from.path, PATH_MAX);
+    (void)str_copy(t->dst, g_to.path, PATH_MAX);
+    if (!why) why = sync_root(t->from, t->src);
+    if (!why) why = sync_root(t->to, t->dst);
+    if (why) return why;
+    if (t->from == t->to && (path_is_same_or_descendant(t->src, t->dst) || path_is_same_or_descendant(t->dst, t->src))) return sftp_fail(-FS_ERR_SAME);
+    return op == SFTP_OP_COMPARE ? sync_compare(job, t) : sync_run(job, t, g_report);
+}
+
 intptr_t sftp_task_run(const TaskJob *job, TaskShared *shm)
 {
     if (!g_report) return -ENOSYS;
     uint32_t op = job->op - TASK_OP_SFTP;
-    g_report->line[0] = 0;
-    g_report->side = 0;
-    SftpWhy why = op <= TASK_OP_DELETE ? items(job, op, shm) : single(job, op);
+    *g_report = (SftpReport){};
+    SftpWhy why = op <= TASK_OP_DELETE ? items(job, op, shm) : op >= SFTP_OP_COMPARE ? sides(job, op) : single(job, op);
     if (why && why != SFTP_CANCELLED && why != SFTP_ERRNO) sftp_line(g_report->line, sizeof g_report->line, why, 0);
     return why == SFTP_NO_FLUSH || why == SFTP_OWNER ? 0 : result_of(why);
 }

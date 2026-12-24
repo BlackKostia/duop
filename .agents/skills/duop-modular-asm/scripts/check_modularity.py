@@ -152,7 +152,9 @@ def check_i18n_symmetry(root: Path, errors: list[str]) -> None:
         errors.append("Missing include/types.inc or src/tui/i18n_en.lang for i18n check")
         return
 
-    m = re.search(r"LangStrings\.code:.*?LangStrings\._size:", types_path.read_text(encoding="utf-8"), re.S)
+    text = re.sub(r'^\.include "(lang_\w+\.inc)"$', lambda f: (types_path.parent / f[1]).read_text(encoding="utf-8").rstrip("\n"),
+                  types_path.read_text(encoding="utf-8"), flags=re.M)
+    m = re.search(r"LangStrings\.code:.*?LangStrings\._size:", text, re.S)
     if not m:
         errors.append("Could not parse LangStrings struct in include/types.inc")
         return

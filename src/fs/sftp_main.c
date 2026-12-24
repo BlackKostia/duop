@@ -196,7 +196,7 @@ static SftpWhy fetch(const SftpUri *uri, const char *to, char **envp)
     g_max = mb ? mb : 256;
     intptr_t fd = os_openat(AT_FDCWD, to, O_WRONLY | O_TRUNC | O_NOFOLLOW | O_CLOEXEC, 0);
     if (fd < 0) return sftp_fail(fd);
-    why = sftp_get(&g_conn, uri->path, (int)fd, SFTP_WRITE, a.size, g_max << 20);
+    why = sftp_get(&g_conn, uri->path, (int)fd, SFTP_WRITE, nullptr, a.size, g_max << 20);
     intptr_t e = os_close((int)fd);                                    /* a full disk may be reported only here */
     return !why && e < 0 ? sftp_fail(e) : why;
 }

@@ -79,6 +79,8 @@ const char *ProgressDialog_title_for(int op)
     case TASK_OP_SFTP + SFTP_OP_RENAME: return ls->s[LS_app_title_rename];
     case TASK_OP_SFTP + SFTP_OP_CHMOD: return ls->s[LS_dlg_title_chmod];
     case TASK_OP_SFTP + SFTP_OP_SAVE: return ls->s[LS_edit_title];
+    case TASK_OP_SFTP + SFTP_OP_COMPARE: return ls->s[LS_sync_compare];
+    case TASK_OP_SFTP + SFTP_OP_SYNC: return ls->s[LS_sync_title];
     default: break;
     }
     if (op == TASK_OP_MOVE) return ls->s[LS_task_title_move];

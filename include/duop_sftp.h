@@ -20,7 +20,8 @@ typedef enum SftpWhy {
     SFTP_CANCELLED, SFTP_NO_REPLACE,       /* the server cannot put a new file in the place of an old one in one step */
     SFTP_NO_FLUSH,                         /* all is there, but the server never said that it is on its disk */
     SFTP_OTHER,                            /* the file is not the one that was opened */
-    SFTP_OWNER                             /* saved, but it belongs to somebody else now or has other rights */
+    SFTP_OWNER,                            /* saved, but it belongs to somebody else now or has other rights */
+    SFTP_PART                              /* the connection ended, what is there stays for the next time (sftp_part.c); detail: the last words of ssh */
 } SftpWhy;
 
 int sftp_main(int argc, char **argv, char **envp);                             /* duop-vfs-sftp LIST <uri> | READ <uri> <file> | LOGIN <uri> <hello> <bye>: the exit status */
@@ -76,6 +77,7 @@ typedef struct SftpConn {
     SftpOut out;
     size_t out_at;
     uint32_t last_id;
+    char place[416];                       /* user@host:port */
     char said[200];                        /* ssh's last line, without control characters */
     uint32_t said_n;
     bool can_replace, can_flush;           /* the extensions above */
@@ -90,6 +92,7 @@ SftpWhy sftp_answer(SftpConn *c, uint8_t *type, uint32_t *id, SftpIn *body);   /
 size_t sftp_room(const SftpConn *c);                                            /* bytes of requests that still fit */
 
 /* ---- sftp_client.c: one request and its answer ---- */
+enum { SFTP_READ = 1, SFTP_OLD = 2, SFTP_NEW = 0x2A };                         /* to read; to write into a file that is there, or a new one (0600) */
 typedef struct SftpHandle { uint32_t n; uint8_t b[256]; } SftpHandle;
 extern int g_sftp_errno;                                                       /* of the last SFTP_ERRNO */
 extern SftpConn *g_sftp_last;                                                  /* waited for last: its `said` goes with SFTP_ENDED, _LOGIN and _REFUSED */
@@ -98,7 +101,7 @@ void sftp_line(char *out, size_t cap, SftpWhy why, uint64_t detail);           /
 SftpWhy sftp_status(SftpConn *c, SftpIn *in, bool *end);                       /* a STATUS: SFTP_OK also at the end of a file or folder */
 SftpWhy sftp_wait(SftpConn *c, uint8_t want, SftpIn *in);                      /* the answer to the last request, of this type */
 void sftp_calm(SftpConn *c);                                                   /* after a cancel: a while to tidy up, as long as the server answers */
-SftpWhy sftp_open(SftpConn *c, uint8_t type, const char *path, bool create, SftpHandle *h);     /* OPENDIR, or OPEN for reading / of a new file (0600) */
+SftpWhy sftp_open(SftpConn *c, uint8_t type, const char *path, uint32_t how, SftpHandle *h);    /* OPENDIR, or OPEN: SFTP_OLD.. */
 void sftp_ask_handle(SftpConn *c, uint8_t type, const SftpHandle *h);          /* begins a request about it */
 void sftp_close(SftpConn *c, const SftpHandle *h);
 SftpWhy sftp_stat(SftpConn *c, const char *path, bool follow, SftpAttrs *a);
@@ -110,15 +113,18 @@ SftpWhy sftp_name_of(SftpConn *c, uint8_t type, const char *path, char *out, siz
 SftpWhy sftp_each(SftpConn *c, const char *path, SftpWhy (*take)(void *ctx, SftpStr name, SftpStr text, SftpAttrs a), void *ctx);
 
 /* ---- sftp_xfer.c: the bytes of a file; fd has to be seekable ---- */
-typedef enum SftpGet { SFTP_WRITE, SFTP_COMPARE } SftpGet;                     /* into fd, or with what fd has (-EBADMSG) */
-SftpWhy sftp_get(SftpConn *c, const char *path, int fd, SftpGet how, uint64_t size, uint64_t max);
-SftpWhy sftp_put(SftpConn *c, int fd, const char *path, SftpAttrs a, uint64_t *sent);   /* a new file with the rights and time of a, flushed */
+typedef enum SftpGet { SFTP_WRITE, SFTP_COMPARE, SFTP_TAIL } SftpGet;          /* into fd; with what fd has (-EBADMSG); the same, but only up to size */
+SftpWhy sftp_get(SftpConn *c, const char *path, int fd, SftpGet how, uint64_t *at, uint64_t size, uint64_t max);
+                                                                               /* *at, or NULL for 0: where to begin; afterwards: all before it is there */
+SftpWhy sftp_put(SftpConn *c, int fd, const char *path, SftpAttrs a, uint64_t *at);     /* with the rights and time of a, flushed. *at: 0 for a new file, or where
+                                                                                * to go on; afterwards its size, after a failure what surely arrived */
 
 /* ---- sftp_task.c: jobs of the background worker ---- */
 enum { SFTP_OP_MKDIR = 4, SFTP_OP_NEWFILE = 5, SFTP_OP_RENAME = 6, SFTP_OP_CHMOD = 7,
-       SFTP_OP_SAVE = 8 };                 /* or this + one of these: src_dir the address, dst the new one or SftpRights; SAVE: dst the edited file, names
-                                            * the copy as it was opened, or "" to replace whatever is there */
+       SFTP_OP_SAVE = 8, SFTP_OP_COMPARE = 9, SFTP_OP_SYNC = 10 };                 /* or this + one of these: src_dir the address, dst the new one or SftpRights; SAVE: dst the edited file, names
+                                            * the copy as it was opened, or "" to replace whatever is there. COMPARE, SYNC: src_dir and dst the folders, count the
+                                            * descriptor of the rows (duop_sync.h), join_dst: COMPARE looks at the bytes of files of one size */
 typedef struct SftpRights { uint32_t mode, uid, gid, own; } SftpRights;        /* own: uid and gid too */
-typedef struct SftpReport { char line[320]; uint32_t side; } SftpReport;       /* line: for sftp_say, "" when the result says it all; side: 1 when it is about dst */
+typedef struct SftpReport { char line[320]; uint32_t side; uint32_t copied, deleted, changed, failed; } SftpReport;       /* line: for sftp_say, "" when the result says it all; side: 1 when it is about dst; the counts are of SYNC */
 const SftpReport *sftp_task_prepare(char **envp);                              /* before the job starts; NULL without memory */
 intptr_t sftp_task_run(const TaskJob *job, TaskShared *shm);                   /* g_task_remote_hook. -EREMOTEIO: see the report */

@@ -283,7 +283,7 @@ en_hi_24: .asciz "  Ctrl+N / Ctrl+R / Ctrl+Z  New file / Refresh panes / Undo tr
 en_hi_25: .asciz "  Ctrl+O / Ctrl+` / Ctrl+P  External $SHELL / Embedded terminal / Preview"
 en_hi_26: .asciz "  Ctrl+Q / Ctrl+C / q       Quit Duop"
 en_hi_27: .asciz "  Alt+T / Alt+L / Alt+V     Cycle Theme / Language / Preview Mode"
-en_hi_28: .asciz "  Alt+D / = / B / O         Disk Usage / Dir Diff / Bulk Rename / Who Uses"
+en_hi_28: .asciz "  Alt+D / = / Y / B / O     Disk Usage / Dir Diff / Sync / Bulk Rename / Who Uses"
 en_hi_29: .asciz "  Alt+U / J / X / Z         User Menu / Tasks / Stack: add, open"
 en_hi_30: .asciz "  Alt+A / Alt+I             chmod / File Info"
 en_hi_31: .asciz "  Alt+S / Alt+H             Create symlink / hardlink"
@@ -497,6 +497,39 @@ en_edit_saved: .asciz "Saved on the server"
 en_edit_same: .asciz "Not changed: nothing to save"
 en_edit_failed: .asciz "The editor ended with an error: nothing was saved on the server"
 en_edit_kept: .asciz "Your version: "
+en_sync_title: .asciz "Synchronise folders"
+en_sync_compare: .asciz "Comparing folders"
+en_sync_need: .asciz "Both panes have to show a folder of this computer or of a server"
+en_sync_alike: .asciz "The folders are alike. Compared: "
+en_sync_m0: .asciz "Both ways, the newer one wins"
+en_sync_m1: .asciz "To the right"
+en_sync_m2: .asciz "To the right, and delete there what is not on the left"
+en_sync_m3: .asciz "To the left"
+en_sync_m4: .asciz "To the left, and delete there what is not on the right"
+en_sync_by_time: .asciz "compared by size and time"
+en_sync_by_bytes: .asciz "compared by content"
+en_sync_files: .asciz "files: "
+en_sync_link: .asciz "link"
+en_sync_kind: .asciz "a file on one side, a folder or link on the other"
+en_sync_unread: .asciz "cannot be read: left alone"
+en_sync_copy: .asciz "To copy: "
+en_sync_replace: .asciz "of them replacing: "
+en_sync_delete: .asciz "To delete: "
+en_sync_none: .asciz "Nothing is chosen"
+en_sync_same: .asciz "Alike: "
+en_sync_odd: .asciz "No plain files, left out: "
+en_sync_ask_del: .asciz "Here it goes to the trash, on a server it is gone for good. "
+en_sync_ask: .asciz "Enter: do it, any other key: back"
+en_sync_hint: .asciz "←/→ copy  Space skip  Del delete  M direction of all  C by content"
+en_sync_start: .asciz " Start "
+en_sync_cannot: .asciz "Not possible for this row"
+en_sync_done: .asciz "Synchronised. Copied: "
+en_sync_stopped: .asciz "Stopped. Copied: "
+en_sync_deleted: .asciz ", deleted: "
+en_sync_changed: .asciz ", changed meanwhile, left alone: "
+en_sync_failed: .asciz ", failed: "
+en_sftp_e_part: .asciz "The connection ended, what has arrived is kept: repeat to go on from there. %1"
+en_pal_sync: .asciz "Synchronise the folders of both panes"
 
 .align 8
 .global lang_en_table
@@ -581,6 +614,7 @@ lang_en_table:
     .quad en_sftp_login_title, en_sftp_login_ask, en_sftp_login_hello, en_sftp_login_bye
     .quad en_sftp_e_replace, en_sftp_noflush, en_sftp_left, en_remote_ro
     .quad en_edit_title, en_edit_other, en_edit_owner, en_edit_ask, en_edit_saved, en_edit_same, en_edit_failed, en_edit_kept
+    .quad en_sync_title, en_sync_compare, en_sync_need, en_sync_alike, en_sync_m0, en_sync_m1, en_sync_m2, en_sync_m3, en_sync_m4, en_sync_by_time, en_sync_by_bytes, en_sync_files, en_sync_link, en_sync_kind, en_sync_unread, en_sync_copy, en_sync_replace, en_sync_delete, en_sync_none, en_sync_same, en_sync_odd, en_sync_ask_del, en_sync_ask, en_sync_hint, en_sync_start, en_sync_cannot, en_sync_done, en_sync_stopped, en_sync_deleted, en_sync_changed, en_sync_failed, en_pal_sync, en_sftp_e_part
 .if (. - lang_en_table) != LangStrings._size
     .error "lang_en_table size does not match LangStrings._size"
 .endif

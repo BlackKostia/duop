@@ -67,7 +67,7 @@ SftpWhy sftp_wait(SftpConn *c, uint8_t want, SftpIn *in)
 void sftp_line(char *out, size_t cap, SftpWhy why, uint64_t detail)
 {
     char num[24];
-    bool words = why == SFTP_ENDED || why == SFTP_REFUSED || why == SFTP_LOGIN;
+    bool words = why == SFTP_ENDED || why == SFTP_PART || why == SFTP_REFUSED || why == SFTP_LOGIN;
     (void)str_copy(out, "sftp:", cap);
     num[u64_to_dec(why, num)] = 0;
     (void)str_cat(out, num, cap);
@@ -84,15 +84,15 @@ void sftp_calm(SftpConn *c)
     c->stop = calm_over;
 }
 
-SftpWhy sftp_open(SftpConn *c, uint8_t type, const char *path, bool create, SftpHandle *h)
+SftpWhy sftp_open(SftpConn *c, uint8_t type, const char *path, uint32_t how, SftpHandle *h)
 {
     SftpIn in;
     (void)sftp_ask(c, type);
     sftp_put_str(&c->out, path, str_len(path));
     if (type == SSH_FXP_OPEN) {
-        sftp_put_u32(&c->out, create ? 0x2A : 1);                      /* write, create, only a new one : read */
-        sftp_put_u32(&c->out, create ? SFTP_HAS_MODE : 0);
-        if (create) sftp_put_u32(&c->out, 0600);
+        sftp_put_u32(&c->out, how);
+        sftp_put_u32(&c->out, how == SFTP_NEW ? SFTP_HAS_MODE : 0);
+        if (how == SFTP_NEW) sftp_put_u32(&c->out, 0600);
     }
     sftp_end(&c->out);
     SftpWhy why = sftp_wait(c, SSH_FXP_HANDLE, &in);
@@ -194,7 +194,7 @@ SftpWhy sftp_each(SftpConn *c, const char *path, SftpWhy (*take)(void *ctx, Sftp
 {
     SftpHandle h;
     uint32_t busy = 0;
-    SftpWhy why = sftp_open(c, SSH_FXP_OPENDIR, path, false, &h);
+    SftpWhy why = sftp_open(c, SSH_FXP_OPENDIR, path, 0, &h);
     if (why) return why;
     uint32_t first = c->last_id + 1;
     for (bool end = false; !why && (busy || !end);) {

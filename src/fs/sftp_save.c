@@ -15,7 +15,7 @@ static SftpWhy untouched(SftpTree *t, const char *original, SftpAttrs there)
     intptr_t fd = os_openat(AT_FDCWD, original, O_RDONLY | O_NOFOLLOW | O_CLOEXEC, 0);
     if (fd < 0) return sftp_fail(fd);
     intptr_t r = os_fstat((int)fd, &st);
-    SftpWhy why = r < 0 ? sftp_fail(r) : (uint64_t)st.size != there.size ? SFTP_OTHER : sftp_get(t->to, t->last, (int)fd, SFTP_COMPARE, there.size, UINT64_MAX);
+    SftpWhy why = r < 0 ? sftp_fail(r) : (uint64_t)st.size != there.size ? SFTP_OTHER : sftp_get(t->to, t->last, (int)fd, SFTP_COMPARE, nullptr, there.size, UINT64_MAX);
     (void)os_close((int)fd);
     return why == SFTP_ERRNO && g_sftp_errno == EBADMSG ? SFTP_OTHER : why;
 }

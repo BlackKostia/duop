@@ -11,7 +11,7 @@
 enum { DEPTH_MAX = 512 };
 
 /* path/name in place: the length to cut it back to, 0 when it gets too long */
-static size_t down(char *path, const char *name)
+size_t side_down(char *path, const char *name)
 {
     size_t n = str_len(path), len = str_len(name);
     bool slash = n && path[n - 1] != '/';
@@ -36,7 +36,7 @@ static SftpWhy each(SftpTree *t, Visit visit, int depth, bool fresh, bool with_d
             why = SFTP_CANCELLED;
             break;
         }
-        size_t src = down(t->src, name), dst = with_dst ? down(t->dst, name) : 1;
+        size_t src = side_down(t->src, name), dst = with_dst ? side_down(t->dst, name) : 1;
         if (!src || !dst) why = sftp_fail(-ENAMETOOLONG);
         else if (!(a.mode & S_IFMT)) why = side_stat(t->from, t->src, false, &a);
         if (!why) why = visit(t, a, depth + 1, fresh);

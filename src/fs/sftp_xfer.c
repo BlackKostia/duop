@@ -19,6 +19,7 @@ typedef struct Fetch {
     SftpHandle h;
     uint32_t busy, chunk;                                              /* chunk: as much as the server gives at once, as far as we know */
     int32_t fd;
+    bool tail;                                                         /* only up to size */
     bool compare;                                                      /* fd has the bytes already: they must be the same */
     uint64_t size, ask_at, written, end, max;                          /* size: what the server said; end: what it is, once known */
     uint64_t file_at;                                                  /* where the next write lands */
@@ -36,11 +37,12 @@ static void ask_read(Fetch *f, Read *r)
 /* many at once up to the size the server gave, then one after the other until it says that there is no more */
 static void ask_more(Fetch *f)
 {
-    for (int i = 0; i < READS && f->end == UINT64_MAX && (!f->busy || f->ask_at < f->size); i++) {
+    for (int i = 0; i < READS && (f->tail ? f->ask_at < f->end : f->end == UINT64_MAX && (!f->busy || f->ask_at < f->size)); i++) {
         if (f->reads[i].id) continue;
-        f->reads[i] = (Read){f->ask_at, 0, f->chunk};
+        uint64_t most = f->tail ? f->end - f->ask_at : UINT64_MAX;
+        f->reads[i] = (Read){f->ask_at, 0, f->chunk < most ? f->chunk : (uint32_t)most};
+        f->ask_at += f->reads[i].want;
         ask_read(f, &f->reads[i]);
-        f->ask_at += f->chunk;
         f->busy++;
     }
 }
@@ -102,7 +104,7 @@ static SftpWhy take_data(Fetch *f, Read *r, SftpIn *in)
 
 static SftpWhy fetch_all(Fetch *f)
 {
-    while (f->end == UINT64_MAX || f->busy) {
+    while (f->end == UINT64_MAX || f->busy || (f->tail && f->ask_at < f->end)) {
         ask_more(f);
         uint8_t type;
         uint32_t id, i = 0;
@@ -132,22 +134,29 @@ static SftpWhy fetch_all(Fetch *f)
     return f->written > f->end ? SFTP_CHANGED : SFTP_OK;               /* bytes after an end: the file changed meanwhile */
 }
 
-SftpWhy sftp_get(SftpConn *c, const char *path, int fd, SftpGet how, uint64_t size, uint64_t max)
+SftpWhy sftp_get(SftpConn *c, const char *path, int fd, SftpGet how, uint64_t *at, uint64_t size, uint64_t max)
 {
     static Fetch f;
     mem_zero(&f, sizeof f);
     f.c = c;
     f.fd = fd;
-    f.compare = how == SFTP_COMPARE;
+    f.compare = how != SFTP_WRITE;
+    f.tail = how == SFTP_TAIL;
     f.size = size;
     f.max = max;
     f.chunk = CHUNK;
-    f.end = UINT64_MAX;
-    intptr_t e = os_lseek(fd, 0, 0);
+    f.end = f.tail ? size : UINT64_MAX;
+    f.ask_at = f.file_at = at ? *at : 0;
+    intptr_t e = os_lseek(fd, (int64_t)f.file_at, 0);
     if (e < 0) return sftp_fail(e);
-    SftpWhy why = sftp_open(c, SSH_FXP_OPEN, path, false, &f.h);
+    SftpWhy why = sftp_open(c, SSH_FXP_OPEN, path, SFTP_READ, &f.h);
     if (why) return why;
     why = fetch_all(&f);
+    if (at) {
+        *at = f.ask_at;
+        for (int i = 0; i < READS; i++)
+            if (f.reads[i].id && f.reads[i].at < *at) *at = f.reads[i].at;
+    }
     c->stray += f.busy;
     sftp_close(c, &f.h);
     if (!why && f.compare && f.end != size) return sftp_fail(-EBADMSG);
@@ -193,16 +202,16 @@ static uint32_t ask_finish(SftpConn *c, const SftpHandle *h, SftpAttrs a)
     return c->can_flush ? 3 : 2;
 }
 
-SftpWhy sftp_put(SftpConn *c, int fd, const char *path, SftpAttrs a, uint64_t *sent)
+SftpWhy sftp_put(SftpConn *c, int fd, const char *path, SftpAttrs a, uint64_t *done)
 {
     SftpHandle h;
     SftpIn in;
-    uint64_t at = 0;
-    intptr_t e = os_lseek(fd, 0, 0);
+    uint64_t at = *done, there = 0;                                    /* there: a bit for each WRITE behind *done that was answered */
+    intptr_t e = os_lseek(fd, (int64_t)at, 0);
     if (e < 0) return sftp_fail(e);
-    SftpWhy why = sftp_open(c, SSH_FXP_OPEN, path, true, &h);
+    SftpWhy why = sftp_open(c, SSH_FXP_OPEN, path, at ? SFTP_OLD : SFTP_NEW, &h);
     if (why) return why;
-    uint32_t first = c->last_id + 1, attrs_id = 0, busy = 0;
+    uint32_t first = c->last_id + 1, next = first, attrs_id = 0, busy = 0;
     while (!why && (busy || !attrs_id)) {
         while (!attrs_id && busy < WRITES && sftp_room(c) > 2 * WCHUNK) {
             intptr_t n = ask_write(c, &h, fd, at);
@@ -237,9 +246,11 @@ SftpWhy sftp_put(SftpConn *c, int fd, const char *path, SftpAttrs a, uint64_t *s
             why = SFTP_OK;
             if (!g_copy_meta_err) g_copy_meta_err = EPERM;
         }
+        if (why || (attrs_id && id >= attrs_id) || id - next >= 64) continue;
+        for (there |= 1ull << (id - next); there & 1; there >>= 1, next++) *done += WCHUNK;
     }
+    if (!why || *done > at) *done = at;                                /* the last one was shorter */
     c->stray += busy;
     if (!attrs_id) sftp_close(c, &h);
-    *sent = at;
     return why;
 }

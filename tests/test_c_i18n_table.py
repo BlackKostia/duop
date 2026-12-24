@@ -17,7 +17,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 import gen_i18n as G  # noqa: E402
 
 VERSION = (ROOT / "VERSION").read_text().strip()
-TYPES = (ROOT / "include/types.inc").read_text()
+TYPES = G.types_text(ROOT / "include/types.inc")
 LANG = ROOT / "src/tui/i18n_en.lang"
 KEYS = G.slot_keys(TYPES)
 CLI = ["tests/harness/i18n_table_cli.c", "src/tui/i18n_keys.c", "src/core/string.c", "src/core/string_path.c", "src/core/mem_prims.c",
@@ -66,7 +66,7 @@ def both(exe: Path, *args: str) -> str:
 def test_table(exe: Path) -> None:
     out = both(exe, "table")
     lines = out.splitlines()
-    assert len(lines) == len(KEYS) == 447, len(lines)
+    assert len(lines) == len(KEYS) == 480, len(lines)
     assert any(VERSION in ln for ln in lines), "{version} reaches the table"
     assert any("\\x0a" in ln for ln in lines) and any("\\xe2" in ln for ln in lines), "multi-line and UTF-8 slots are covered"
     print(f"[PASS] T1. all {len(lines)} slots of the generated English table are byte-identical to the asm table")

@@ -2,6 +2,13 @@
 
 All notable changes of Duop, newest first. Versions follow [SemVer](https://semver.org); every version is a Git tag. The published releases are `v2.7.0`, `v2.11.0`, `v3.0.0` and `v3.1.0`: the versions between them were steps of development.
 
+## 3.4.0 - unreleased
+
+### Servers
+- `Alt+Y` makes the folders of both panes alike, also when one or both are on a server. Duop compares them with everything below, by size and time or (`C`) by content, and shows first what it would do: each row has its own direction, and `M` changes all of them (both ways, to the right, to the left, with or without deleting what is extra). Whatever replaces or deletes is asked about with its numbers.
+- Right before each row both sides are looked at again: what somebody changed after the comparison stays as it is and is counted. A folder that cannot be read never counts as empty. What goes from this computer goes to the trash; a server has none.
+- A copy of a file to or from a server goes on where the connection ended: repeat it with the same source and target. The part that arrived is used only while the source is unchanged and its last MiB is still the same; otherwise the copy starts anew.
+
 ## 3.3.0 - unreleased
 
 ### Servers

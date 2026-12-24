@@ -21,6 +21,9 @@
 #define EXDEV 18
 #define ENOTDIR 20
 #define ENOSPC 28
+#define EROFS 30
+#define ESTALE 116
+#define EDQUOT 122
 #define EISDIR 21
 #define EINVAL 22
 #define EFBIG 27

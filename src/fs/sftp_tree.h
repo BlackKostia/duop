@@ -1,6 +1,7 @@
 /* src/fs/sftp_tree.h - inside of the built-in sftp:// jobs: sftp_side.c, sftp_tree.c, sftp_file.c, sftp_task.c. Freestanding C23. */
 #pragma once
 #include "duop_sftp.h"
+#include "duop_sync.h"
 #include "duop_task.h"
 
 #define FS_ERR_SAME 9999                   /* fs_errno_message: the target is the source */
@@ -19,6 +20,8 @@ SftpWhy side_symlink(SftpConn *c, const char *target, const char *path);
 SftpWhy side_list(SftpConn *c, const char *path, SideNames *l);
 const char *side_next(const SideNames *l, size_t *at, SftpAttrs *a);                   /* a.mode 0: nobody has looked yet */
 
+size_t side_down(char *path, const char *name);                                         /* path/name in place: the length to cut it back to, 0 when too long */
+
 /* ---- what a job works on: one item with everything below it ---- */
 typedef struct SftpTree {
     SftpConn *from, *to;
@@ -30,9 +33,22 @@ typedef struct SftpTree {
 } SftpTree;
 SftpWhy sftp_copy_file(SftpTree *t, SftpAttrs a, bool fresh);                          /* sftp_file.c; fresh: the folder is new, nothing can be in the way */
 SftpWhy sftp_send(SftpTree *t, SftpAttrs *a);                                          /* t->src into a new t->tmp next to t->last */
+typedef struct SftpMark { uint64_t size, mtime, nsec, ino; } SftpMark;                 /* what the source is; 0: not known */
+uint64_t sftp_part_take(SftpTree *t, const SftpMark *source, int fd);                  /* sftp_part.c: t->tmp is an unfinished copy of it that is good up to here, or 0. fd: the source, or -1 when it is on the server */
+bool sftp_part_keep(SftpTree *t, const SftpMark *source, uint64_t done);               /* t->tmp stays for the next time */
 void sftp_drop(SftpTree *t);                                                           /* t->tmp goes, the reason of the failure stays */
 SftpWhy sftp_save_file(SftpTree *t, const char *original);                             /* sftp_save.c: src over dst; original: what dst has to be, NULL: whatever */
 SftpWhy sftp_copy_link(SftpTree *t, bool fresh);
 SftpWhy sftp_copy_tree(SftpTree *t, SftpAttrs a);                                      /* sftp_tree.c: src to dst */
 SftpWhy sftp_scan_tree(SftpTree *t, SftpAttrs a);                                      /* adds src to the totals */
 SftpWhy sftp_delete_tree(SftpTree *t, SftpAttrs a);                                    /* src */
+SftpWhy sftp_open_local(const char *path, int *fd, FileStat *st);                      /* a file of this computer for reading */
+SftpWhy sftp_rest_here(SftpTree *t, SftpAttrs a, int *fd);                             /* the file src of a server in a nameless one here */
+
+/* ---- sync_compare.c, sync_run.c: t has both sides, src and dst are the two folders ---- */
+SftpWhy sync_root(SftpConn *c, char *path);                                            /* path without links */
+SftpWhy sync_compare(const TaskJob *job, SftpTree *t);
+SftpWhy sync_run(const TaskJob *job, SftpTree *t, SftpReport *rep);
+SftpWhy sync_measure(SftpConn *c, const char *path, SftpAttrs a, SyncSide *out);       /* everything in the folder: its files and size */
+bool sync_fatal(SftpWhy why);                                                          /* the next entry would fail as well */
+bool sync_unfinished(const char *name);                                                /* one of our own temporary names */

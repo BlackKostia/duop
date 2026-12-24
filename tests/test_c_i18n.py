@@ -20,7 +20,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 import gen_i18n as G  # noqa: E402
 
 VERSION = (ROOT / "VERSION").read_text().strip()
-KEYS = G.slot_keys((ROOT / "include/types.inc").read_text())
+KEYS = G.slot_keys(G.types_text(ROOT / "include/types.inc"))
 CLI_C = ["tests/harness/i18n_cli.c", "src/tui/i18n_env.c", "src/tui/i18n_pack.c", "src/tui/i18n_keys.c", "src/tui/data_dirs.c", "src/core/config.c",
          "src/core/config_parse.c", "src/core/config_diag.c", "src/core/keymap.c", "src/core/config_load.c", "src/core/string.c", "src/core/string_path.c", "src/core/mem_prims.c",
          "src/core/syscall.c", "src/core/try_rt.c", "src/core/memory.c", "src/core/utf8.c"]

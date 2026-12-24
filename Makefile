@@ -238,9 +238,13 @@ C_SRCS := \
 	src/fs/sftp_xfer.c \
 	src/fs/sftp_side.c \
 	src/fs/sftp_file.c \
+	src/fs/sftp_part.c \
 	src/fs/sftp_save.c \
 	src/fs/sftp_tree.c \
 	src/fs/sftp_task.c \
+	src/fs/sync_plan.c \
+	src/fs/sync_compare.c \
+	src/fs/sync_run.c \
 	src/fs/pkg_popup.c \
 	src/fs/pkg_preview.c \
 	src/ui/status_bar.c \
@@ -294,6 +298,7 @@ C_SRCS := \
 	src/fs/proc_stray.c \
 	src/fs/proc_find.c \
 	src/ui/locks_dialog.c \
+	src/ui/sync_dialog.c \
 	src/app/app_locks.c \
 	src/ui/viewer_dialog_render.c \
 	src/ui/preview_mode.c \
@@ -329,6 +334,7 @@ C_SRCS := \
 	src/app/app_open.c \
 	src/app/app_vfs.c \
 	src/app/app_remote.c \
+	src/app/app_sync.c \
 	src/app/app_remote_edit.c \
 	src/app/app_cmds.c \
 	src/app/app_attr.c \
@@ -408,16 +414,16 @@ $(BUILD)/%.o: src/%.c $(wildcard include/*.h) | $(BUILD)/version.h $(BUILD)/i18n
 	$(CC) $(CFLAGS) -MMD -MP -c $< -o $@
 
 # LS_<key> slot indices of LangStrings (i18n_get()->s[LS_cli_usage]), generated from include/types.inc
-$(BUILD)/i18n_slots.h: tools/gen_i18n.py include/types.inc
+$(BUILD)/i18n_slots.h: tools/gen_i18n.py include/types.inc include/lang_remote.inc
 	@mkdir -p $(BUILD)
 	python3 tools/gen_i18n.py --out-slots $@
 
 # C structs of the assembler's classes and .struct layouts (tools/gen_abi.py; hand-written duop_*.h structs are skipped)
-$(BUILD)/duop_classes.h: tools/gen_abi.py include/classes.inc include/dialogs_ext.inc include/types.inc include/types_core.inc include/pal.inc include/config.inc include/oop.inc $(wildcard include/duop_*.h)
+$(BUILD)/duop_classes.h: tools/gen_abi.py include/classes.inc include/dialogs_ext.inc include/types.inc include/lang_remote.inc include/types_core.inc include/pal.inc include/config.inc include/oop.inc $(wildcard include/duop_*.h)
 	@mkdir -p $(BUILD)
 	python3 tools/gen_abi.py --out $@
 
-$(BUILD)/i18n_en.c: tools/gen_i18n.py src/tui/i18n_en.lang include/types.inc
+$(BUILD)/i18n_en.c: tools/gen_i18n.py src/tui/i18n_en.lang include/types.inc include/lang_remote.inc
 	@mkdir -p $(BUILD)
 	python3 tools/gen_i18n.py --out $@
 
@@ -608,6 +614,9 @@ test-serial: $(TARGET)
 	python3 tests/test_sftp_write.py
 	python3 tests/test_sftp_write_ui.py
 	python3 tests/test_sftp_edit.py
+	python3 tests/test_sftp_part.py
+	python3 tests/test_sync.py
+	python3 tests/test_sync_ui.py
 	python3 tests/test_c_sftp_proto.py
 	python3 tests/test_oci_image.py
 	python3 tests/test_start_faults.py

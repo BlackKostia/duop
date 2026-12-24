@@ -9,6 +9,7 @@ SR1 a folder with 10000 files, links in it, names that are odd;  SR2 a large fil
 SR3 a wrong key, a wrong port and an unknown host key are named;  SR4 the pane: a folder, a file, then the server goes away
 SR5 the login on the terminal: an unknown host key, then a key with a passphrase; the connection serves what follows, also after Duop has ended
 SR6 the same with a password, when $DUOP_REAL_PASSWORD has the one of the user (a server of containers made for this)
+SR8 two folders made alike; the server's sshd dies in the middle of a large file: the next copy goes on, up and down
 SR7 copying there and back: 10000 small files and a large one, the speed next to `sftp`; a move; other names and rights; a killed job leaves no half file
 """
 
@@ -26,6 +27,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from ssh_real import DUOP, own_server  # noqa: E402
 import test_sftp_write as W  # noqa: E402
+import test_sync as S  # noqa: E402
 from test_sftp_login import ASK, Case  # noqa: E402
 from test_vfs_ui import DOWN, ENTER, F3, HOME, Ui  # noqa: E402
 
@@ -206,6 +208,48 @@ def copies(p: Place, d: str, back: Path) -> None:
     print("[PASS] SR7. trees and a large file there and back, a move, names and rights; a kill leaves nothing under the real name")
 
 
+def test_alike(p: Place, d: str) -> None:
+    exe, sync, l, back = W.build("x86_64", p.t / "exe8"), S.build("x86_64", p.t / "sync8"), p.t / "alike", p.t / "back8"
+    back.mkdir()
+    for i in range(300):
+        S.put(l / f"d{i % 7}/f {i}", f"{i}" * i)
+    p.sh(f"mkdir -p {d}/s/there; echo there > {d}/s/there/x; echo old > {d}/s/f; touch -d '2001-01-01 00:00:00' {d}/s/f")
+    S.put(l / "f", "new")
+    os.symlink("f", l / "link")
+
+    def alike(mode: str, by: str = "size") -> list[str]:
+        r = subprocess.run([str(sync), str(l), f"{p.uri}{d}/s", by, mode], env=p.env, capture_output=True, text=True, timeout=60)
+        assert r.returncode in (0, 1) and not r.stderr, r
+        return r.stdout.splitlines()
+
+    assert alike("newer")[-1].startswith("run 0 copied 311 deleted 0 changed 0 failed 0 ") and (l / "there/x").read_text() == "there\n"
+    assert alike("-") == alike("-", "bytes") == ["same 303 odd 0"], alike("-")
+    (l / "f").unlink()
+    assert alike("mirror_right")[-1].startswith("run 0 copied 0 deleted 1 ") and p.sh(f"cd {d}/s; ls").split() == [*(f"d{i}" for i in range(7)), "link", "there"]
+    big, size = l / "big", 400 << 20
+    with big.open("wb") as f:
+        f.writelines(os.urandom(1 << 20) for _ in range(400))
+    want = hashlib.sha256(big.read_bytes()).hexdigest()
+    p.sh(f"mkdir -p {d}/up")
+    for src, dst, seen in ((str(l), f"{p.uri}{d}/up", None), (f"{p.uri}{d}/up", str(back), back)):
+        run = subprocess.Popen([str(exe), "none", "0", "COPY", src, dst, "big"], env=p.env, stdout=subprocess.PIPE, text=True)
+        have = 0
+        while have < 60 << 20:                                                 # then the connection dies
+            have = sum(x.stat().st_size for x in seen.glob(".duop*")) if seen else int(p.sh(f"stat -c %s {d}/up/.duop* 2>/dev/null || echo 0"))
+            assert run.poll() is None, run.communicate()
+        subprocess.run(["pkill", "-9", "-f", f"^{shutil.which('ssh')} .*-i {p.t}/key .*sftp$"], check=True)
+        out = run.communicate(timeout=60)[0]
+        assert out.startswith("result -121") and "sftp:17:" in out, out
+        t0 = time.monotonic()
+        r = subprocess.run([str(exe), "none", "0", "COPY", src, dst, "big"], env={**p.env, "XDG_STATE_HOME": p.env.get("XDG_STATE_HOME", "")}, capture_output=True, text=True, timeout=80)
+        assert r.stdout == "result 0 skipped 0 asked 0 \n", r
+        got = hashlib.sha256((back / "big").read_bytes()).hexdigest() if seen else p.sh(f"sha256sum {d}/up/big").split()[0]
+        left = [x.name for x in back.glob(".duop*")] if seen else p.sh(f"cd {d}/up; ls -A").split()
+        assert got == want and left in ([], ["big"]), (got, want, left)
+        print(f"       cut at {have >> 20} of {size >> 20} MB, the rest took {time.monotonic() - t0:.1f} s")
+    print("[PASS] SR8. a folder on a server made alike; a large file goes on where the connection died")
+
+
 class Login(Ui):
     screen = Case.screen
 
@@ -277,7 +321,7 @@ def main() -> None:
         p = Place(top, port, key, user)
         d = p.sh("mktemp -d /tmp/sr_XXXXXX").strip()
         password = os.environ.get("DUOP_REAL_PASSWORD", "")
-        for name, test in {"folder": test_folder, "file": test_file, "copies": test_copies, "reasons": lambda p, d: test_reasons(p), "pane": test_pane, "login": test_login,
+        for name, test in {"folder": test_folder, "file": test_file, "copies": test_copies, "alike": test_alike, "reasons": lambda p, d: test_reasons(p), "pane": test_pane, "login": test_login,
                            "password": lambda p, d: test_password(p, d, password)}.items():
             if (not only or name in only) and (name != "password" or password):
                 test(p, d)

@@ -26,8 +26,8 @@ static const char *env_value(const char *name, size_t n)
     return nullptr;
 }
 
-/* the journal path into out (PATH_MAX), its directories created; false without a home */
-static bool log_path(char *out)
+/* where Duop keeps the file `name` of its state, into out (PATH_MAX), the directories created; false without a home */
+bool fs_state_path(char *out, const char *name)
 {
     const char *state = env_value("XDG_STATE_HOME=", 15);
     if (state && state[0] == '/') {
@@ -41,7 +41,7 @@ static bool log_path(char *out)
     (void)os_mkdirat(AT_FDCWD, out, 0700);                              /* fault-checked: may exist */
     if (path_join(out, out, "duop", PATH_MAX) < 0) return false;
     (void)os_mkdirat(AT_FDCWD, out, 0700);                              /* fault-checked: may exist */
-    return path_join(out, out, "ops.log", PATH_MAX) >= 0;
+    return path_join(out, out, name, PATH_MAX) >= 0;
 }
 
 static size_t put_escaped(char *o, const char *s)
@@ -107,7 +107,7 @@ intptr_t ops_log_item(uint32_t op, intptr_t result, uint64_t bytes, const char *
     if (!buf) return -ENOMEM;
     char *path = buf + OPS_LINE_CAP, *old = path + PATH_MAX;
     intptr_t r = -ENOENT;
-    if (log_path(path)) {
+    if (fs_state_path(path, "ops.log")) {
         size_t n = format_line(buf, op, result, bytes, src, dst);
         intptr_t fd = open_log(path, old);
         r = fd;

@@ -26,8 +26,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import c_harness as H  # noqa: E402
 from test_vfs_packages import DUOP, Box, put  # noqa: E402
 
-SFTP = [f"src/fs/sftp_{n}.c" for n in ("client", "xfer", "side", "file", "save", "tree", "task", "conn", "uri", "proto", "login", "text")]
-MODS = [*SFTP, "src/fs/proc_find.c", "src/fs/task.c", "src/fs/task_control.c", "src/fs/task_worker.c", "src/fs/task_conflict.c", "src/fs/ops_log.c", "src/fs/file_verify.c",
+SFTP = [f"src/fs/sftp_{n}.c" for n in ("client", "xfer", "side", "file", "part", "save", "tree", "task", "conn", "uri", "proto", "login", "text")] + [f"src/fs/sync_{n}.c" for n in ("plan", "compare", "run")]
+MODS = [*SFTP, "src/fs/trash_undo.c", "src/fs/trash_info.c", "src/fs/trash_dirs.c", "src/core/string_datetime.c", "src/core/tz_local.c", "src/fs/proc_find.c", "src/fs/task.c", "src/fs/task_control.c", "src/fs/task_worker.c", "src/fs/task_conflict.c", "src/fs/ops_log.c", "src/fs/file_verify.c",
         "src/fs/file_ops.c", "src/fs/file_ops_copy.c", "src/fs/copy_meta.c", "src/fs/copy_links.c", "src/fs/file_ops_delete.c", "src/fs/file_ops_overwrite.c", "src/fs/file_ops_read.c",
         "src/core/string.c", "src/core/string_path.c", "src/core/string_format.c", "src/core/mem_prims.c", "src/core/memory.c", "src/core/syscall.c", "src/core/try_rt.c",
         "src/core/tmpfile.c", "src/core/hash.c", "src/core/hash_file.c", "src/core/oop_rt.c", "src/core/utf8.c", "build/i18n_en.c"]
@@ -36,7 +36,7 @@ EACCES, EEXIST, EISDIR, EREMOTE, EBADMSG, SAME, CANCEL, NOENT = -13, -17, -21, -
 
 
 def say(text: str) -> None:
-    if threading.current_thread() is threading.main_thread():              # not from a mutant
+    if not threading.current_thread().name.startswith("mut"):              # not from a mutant
         print(text)
 
 
@@ -176,7 +176,7 @@ def test_moves(p: Place) -> None:
 
 def test_trouble(p: Place) -> None:
     data = os.urandom(700_000)
-    for host, result, word in (("damages", EBADMSG, ""), ("full", EREMOTE, "sftp:6:text ?[31m"), ("cuts", EREMOTE, "sftp:4:"), ("readonly", EACCES, "")):
+    for host, result, word in (("damages", EBADMSG, ""), ("full", EREMOTE, "sftp:6:text ?[31m"), ("cuts", EREMOTE, "sftp:17:"), ("readonly", EACCES, "")):
         for old in (None, b"the old content"):
             p.clean()
             put(p.here / "f", data)
@@ -194,8 +194,9 @@ def test_trouble(p: Place) -> None:
     put(p.there / "big", data * 3)
     put(p.here / "big", b"old")
     r = p.run("MOVE", "sftp://drops/home/me", str(p.here), "big", answer="overwrite")
-    assert r[0] == EREMOTE and (p.here / "big").read_bytes() == b"old" and (p.there / "big").exists(), r
-    p.no_leftovers()
+    assert r[0] == EREMOTE and (p.here / "big").read_bytes() == b"old" and (p.there / "big").exists() and r[3].startswith("sftp:17:"), r
+    [kept] = p.here.glob(".duop-ovw*")                                     # for the next time: tests/test_sftp_part.py
+    kept.unlink()
     assert p.run("COPY", str(p.here), "sftp://unknown/home/me", "big")[::3] == (EREMOTE, "sftp:11:Host key verification failed.?[31m")
     assert p.run("COPY", str(p.here), "sftp://ok/no/such/folder/x", "big")[0] == NOENT
     assert p.run("COPY", "sftp://ok/home/me", str(p.here), "missing")[0] == NOENT
@@ -345,7 +346,7 @@ def mutant(top: Path, i: int) -> bool:
 
 
 def test_mutants(p: Place) -> None:
-    with ThreadPoolExecutor(8) as pool:
+    with ThreadPoolExecutor(8, "mut") as pool:
         lost = [MUTANTS[i][1] for i, ok in enumerate(pool.map(lambda i: mutant(p.t, i), range(len(MUTANTS)))) if not ok]
     assert not lost, f"mutants not noticed: {lost}"
     print(f"[PASS] SW11. {len(MUTANTS)}/{len(MUTANTS)} mutants are noticed")

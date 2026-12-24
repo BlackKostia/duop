@@ -12,7 +12,7 @@ description: >-
 
 Every user-visible string MUST be added/updated immediately in **both** default project languages (`en` + `uk`) in the same change — never hardcode display text inside `src/ui/` or `src/app/`, and never leave one language behind:
 
-1. Add a `.space 8` pointer slot (or `.space N*8` array) to `LangStrings` in `include/types.inc` (the C view `LangStrings` in `include/duop_tui.h` is checked against it by `tests/test_abi_layouts.py`).
+1. Add a `.space 8` pointer slot (or `.space N*8` array) to `LangStrings` in `include/types.inc` (new ones: at the end of `include/lang_remote.inc`, which it includes; the C view `LangStrings` in `include/duop_tui.h` is checked against it by `tests/test_abi_layouts.py`).
 2. Add the English `<name> = <text>` line at the same position in `src/tui/i18n_en.lang` (same `key = value` format as `lang/*.lang`; arrays `<name>.1 .. <name>.N`; `"…"` keeps outer spaces; escapes `\n \t \" \\`, `{version}`). `tools/gen_i18n.py` compiles it with `include/types.inc` into `build/i18n_en.c` (`lang_en_table` + the key names `i18n_key_offset` searches) for every architecture, and the build fails when a slot has no text or a key is unknown/duplicate. English is the built-in base and the fallback for any key a pack omits; there is no key table to edit.
 3. Add the Ukrainian `<name> = <text>` line to `lang/uk.lang` (same quoting/escape rules).
 4. **Automatic Hook & Gate**: `.agents/hooks/duop_lifecycle.py` (`PostToolUse`) automatically checks EN+UA i18n symmetry via `check_modularity.py` whenever `src/ui/`, `src/tui/`, `src/app/`, `include/types.inc`, or `lang/uk.lang` is edited, and reminds to synchronize `en` + `uk` translations on UI edits. Other languages are extra `lang/<id>.lang` files — no code change.

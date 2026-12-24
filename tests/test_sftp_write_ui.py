@@ -24,8 +24,8 @@ DELETE, INSERT, CTRL_N, WIPE = b"\x1b[3~", b"\x1b[2~", b"\x0e", b"\x7f" * 200
 
 
 class Work(Case):
-    def __init__(self, top: Path, name: str, host: str = "ok", folder: str = "/home/me") -> None:
-        super().__init__(top, name)
+    def __init__(self, top: Path, name: str, host: str = "ok", folder: str = "/home/me", **env: str) -> None:
+        super().__init__(top, name, **env)
         self.there = self.b.root / "home/me"
         self.goto(f"sftp://{host}{folder}")
 
@@ -61,6 +61,7 @@ def test_copy(top: Path) -> None:
     ui.on("hello.txt")
     ui.dialog(F5, "Copy")
     ui.until(lambda: (ui.dir / "hello.txt").exists(), "F5 from the server")
+    ui.wait("successfully")
     ui.on("deep")
     ui.keys(INSERT)
     ui.keys(INSERT)

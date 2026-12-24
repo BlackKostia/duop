@@ -74,7 +74,7 @@ void sftp_drop(SftpTree *t)
 }
 
 /* the file to send: opened for reading, with what it is now */
-static SftpWhy open_local(const char *path, int *fd, FileStat *st)
+SftpWhy sftp_open_local(const char *path, int *fd, FileStat *st)
 {
     intptr_t r = os_openat(AT_FDCWD, path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC, 0);
     if (r < 0) return sftp_fail(r);
@@ -86,14 +86,14 @@ static SftpWhy open_local(const char *path, int *fd, FileStat *st)
 }
 
 /* on the way between two servers the file rests here, without a name */
-static SftpWhy rest_here(SftpTree *t, SftpAttrs a, int *fd)
+SftpWhy sftp_rest_here(SftpTree *t, SftpAttrs a, int *fd)
 {
     char path[PATH_MAX];
     intptr_t r = tmp_open_unique("sftp", "", path, PATH_MAX);
     if (r < 0) return sftp_fail(-ENOSPC);
     (void)os_unlinkat(AT_FDCWD, path, 0);
     *fd = (int)r;
-    SftpWhy why = sftp_get(t->from, t->src, *fd, SFTP_WRITE, a.size, UINT64_MAX);
+    SftpWhy why = sftp_get(t->from, t->src, *fd, SFTP_WRITE, nullptr, a.size, UINT64_MAX);
     if (why) (void)os_close(*fd);
     return why;
 }
@@ -102,27 +102,46 @@ SftpWhy sftp_send(SftpTree *t, SftpAttrs *a)
 {
     FileStat st = {}, now;
     int fd = -1;
-    SftpWhy why = t->from ? rest_here(t, *a, &fd) : open_local(t->src, &fd, &st);
+    SftpWhy why = t->from ? sftp_rest_here(t, *a, &fd) : sftp_open_local(t->src, &fd, &st);
     if (why) return why;
     if (!t->from) *a = (SftpAttrs){.size = (uint64_t)st.size, .mode = st.mode, .mtime = st.mtime < 0 ? 0 : (uint32_t)st.mtime};
-    uint64_t sent = 0;
-    why = tmp_name(t);
+    const SftpMark mark = t->from ? (SftpMark){a->size, a->mtime, 0, 0} : (SftpMark){a->size, (uint64_t)st.mtime, (uint64_t)st.mtime_nsec, st.ino};
+    uint64_t sent = sftp_part_take(t, &mark, fd);
+    if (!sent) why = step();
+    if (!why && !sent) why = tmp_name(t);
     if (!why) why = sftp_put(t->to, fd, t->tmp, *a, &sent);
     if (!why && sent != a->size) why = SFTP_CHANGED;
-    if (!why && t->verify) why = sftp_get(t->to, t->tmp, fd, SFTP_COMPARE, sent, UINT64_MAX);
+    if (!why && t->verify) why = sftp_get(t->to, t->tmp, fd, SFTP_COMPARE, nullptr, sent, UINT64_MAX);
+    if (why == SFTP_ENDED && sftp_part_keep(t, &mark, sent)) why = SFTP_PART;
     if (!why && !t->from && (os_fstat(fd, &now) < 0 || now.size != st.size || now.mtime != st.mtime || now.mtime_nsec != st.mtime_nsec)) why = SFTP_CHANGED;
     (void)os_close(fd);
     return why;
 }
 
+/* the unfinished file of the last time, only when it is ours alone; else a new one */
+static intptr_t open_part(SftpTree *t, uint64_t *done)
+{
+    FileStat st;
+    if (*done) {
+        intptr_t fd = os_openat(AT_FDCWD, t->tmp, O_WRONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC, 0);
+        if (fd >= 0 && os_fstat((int)fd, &st) >= 0 && (st.mode & S_IFMT) == S_IFREG && st.nlink == 1 && st.uid == (uint32_t)os_getuid()) return fd;
+        if (fd >= 0) (void)os_close((int)fd);
+        *done = 0;
+    }
+    intptr_t fd = fo_overwrite_open(AT_FDCWD, t->last, 0600, t->tmp);
+    if (fd < 0) t->tmp[0] = 0;
+    return fd;
+}
+
 static SftpWhy download(SftpTree *t, SftpAttrs a)
 {
-    intptr_t fd = fo_overwrite_open(AT_FDCWD, t->last, 0600, t->tmp);
-    if (fd < 0) {
-        t->tmp[0] = 0;
-        return sftp_fail(fd);
-    }
-    SftpWhy why = sftp_get(t->from, t->src, (int)fd, SFTP_WRITE, a.size, UINT64_MAX);
+    const SftpMark mark = {a.size, a.mtime, 0, 0};
+    uint64_t done = sftp_part_take(t, &mark, -1);
+    if (fs_progress_cancelled()) return SFTP_CANCELLED;
+    intptr_t fd = open_part(t, &done);
+    if (fd < 0) return sftp_fail(fd);
+    SftpWhy why = sftp_get(t->from, t->src, (int)fd, SFTP_WRITE, &done, a.size, UINT64_MAX);
+    bool keep = why == SFTP_ENDED && a.size && os_fsync((int)fd) >= 0;
     const int64_t ts[4] = {a.mtime, 0, a.mtime, 0};
     FileStat st;
     intptr_t r = why ? 0 : os_fchmod((int)fd, a.mode ? a.mode & 0777 : 0644);
@@ -137,12 +156,13 @@ static SftpWhy download(SftpTree *t, SftpAttrs a)
     }
     r = os_close((int)fd);
     if (!why && r < 0) why = sftp_fail(r);
+    if (keep && r >= 0 && sftp_part_keep(t, &mark, done)) return SFTP_PART;
     if (why || !t->verify) return why;
     fd = os_openat(AT_FDCWD, t->tmp, O_RDONLY | O_NOFOLLOW | O_CLOEXEC, 0);
     if (fd < 0) return sftp_fail(fd);
-    why = sftp_get(t->from, t->src, (int)fd, SFTP_COMPARE, (uint64_t)st.size, UINT64_MAX);
+    why = sftp_get(t->from, t->src, (int)fd, SFTP_COMPARE, nullptr, (uint64_t)st.size, UINT64_MAX);
     (void)os_close((int)fd);
-    return why;
+    return why == SFTP_ENDED && sftp_part_keep(t, &mark, done) ? SFTP_PART : why;
 }
 
 /* the last look before the source of a move goes: it is what was copied, and not the copy itself under another address */

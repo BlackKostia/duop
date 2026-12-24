@@ -212,6 +212,7 @@
 .equ ACT_USERMENU,        19
 .equ ACT_DIFF_FILES,      20
 .equ ACT_LOCKS,           21
+.equ ACT_SYNC,            22
 
 # --- Unicode Codepoints for Modern UI ---
 .equ CH_BOX_TL,           0x256D   # ╭

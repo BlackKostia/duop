@@ -19,6 +19,7 @@ static const KmAction km_actions[] = {
     {"tasks", 'j', MOD_ALT},      {"usermenu", 'u', MOD_ALT},   {"packages", 'k', MOD_ALT},   {"chmod", 'a', MOD_ALT},
     {"info", 'i', MOD_ALT},       {"view_mode", 'v', MOD_ALT},  {"symlink", 's', MOD_ALT},    {"hardlink", 'h', MOD_ALT},
     {"disk_usage", 'd', MOD_ALT}, {"bulk_rename", 'b', MOD_ALT}, {"compare_dirs", '=', MOD_ALT}, {"compare_files", KEYMAP_ACT | 20, 0},
+    {"sync_dirs", 'y', MOD_ALT},
     {"locks", 'o', MOD_ALT},      {"stack", 'x', MOD_ALT},      {"stack_show", 'z', MOD_ALT}, {"stack_clear", 'X', MOD_ALT | MOD_SHIFT},
     {"pack", KEY_F5, MOD_ALT},    {"unpack", KEY_F9, MOD_ALT},  {"archive_test", KEY_F9, MOD_ALT | MOD_SHIFT},
     {"back", KEY_LEFT, MOD_ALT},  {"forward", KEY_RIGHT, MOD_ALT}, {"other_pane", KEY_TAB, 0}, {"cancel", KEY_ESC, 0},

@@ -35,12 +35,51 @@ def spoil(rng: random.Random, data: bytes) -> bytes:
     return bytes(b)
 
 
-class Changes:
+class Line:
+    """the line to the server"""
+
+    def hello(self) -> None:
+        able = b"" if self.mode == "plain" else s(b"posix-rename@openssh.com") + s(b"1") + s(b"fsync@openssh.com") + s(b"1")
+        sys.stdout.buffer.write(s(struct.pack(">BI", 2, 3) + s(b"limits@openssh.com") + s(b"1") + able))
+        sys.stdout.buffer.flush()
+
+    def cut(self, offset: int, what: str, size: int) -> None:
+        """$FAKE_CUT is a file with a number: the line breaks there, once. $FAKE_OFFSETS gets what was asked for"""
+        if "FAKE_OFFSETS" in os.environ:
+            with open(os.environ["FAKE_OFFSETS"], "a") as trace:
+                trace.write(f"{what} {offset} {size}\n")
+        cut = os.environ.get("FAKE_CUT", "")
+        if cut and os.path.exists(cut) and offset >= int(open(cut).read()):
+            os.unlink(cut)
+            for data in self.held:
+                sys.stdout.buffer.write(data)
+            sys.stdout.buffer.flush()
+            sys.exit(0)
+
+    def set_attrs(self, what: int | bytes, rest: bytes) -> None:
+        has, at = int.from_bytes(rest[:4], "big"), 4
+        if has & 2:
+            os.chown(what, *struct.unpack(">II", rest[at:at + 8]))
+            at += 8
+        if has & 4:
+            os.chmod(what, int.from_bytes(rest[at:at + 4], "big") & 0o7777)
+            at += 4
+        if has & 8:
+            os.utime(what, struct.unpack(">II", rest[at:at + 8]))
+            at += 8
+        assert at == len(rest) and not has & ~14
+
+
+class Changes(Line):
     """the requests that change something; a mood may refuse, damage or cut them"""
 
     def create(self, number: int, path: bytes, rest: bytes) -> None:
         """only what Duop asks for: a new file, never one that is there"""
-        flags, has, mode = struct.unpack(">III", rest)
+        flags, has, mode = struct.unpack(">III", (rest + b"\0" * 4)[:12])
+        if (flags, has) == (2, 0):                                     # to go on with one that is there
+            self.handles[b"h%d" % number] = {"fd": os.open(path, os.O_RDWR | os.O_NOFOLLOW), "path": path}
+            self.reply(102, number, s(b"h%d" % number))
+            return
         assert (flags, has, mode) == (0x2A, 4, 0o600), (flags, has, mode)
         if self.mode == "readonly":
             raise PermissionError
@@ -51,6 +90,7 @@ class Changes:
         offset, size = struct.unpack(">QI", rest[:12])
         data = rest[12:]
         assert len(data) == size
+        self.cut(offset, "w", size)
         if self.mode == "full" and offset >= 100_000:
             self.status(number, 4)
             return
@@ -117,24 +157,11 @@ class Changes:
         else:
             raise OSError
 
-    def set_attrs(self, what: int | bytes, rest: bytes) -> None:
-        has, at = int.from_bytes(rest[:4], "big"), 4
-        if has & 2:
-            os.chown(what, *struct.unpack(">II", rest[at:at + 8]))
-            at += 8
-        if has & 4:
-            os.chmod(what, int.from_bytes(rest[at:at + 4], "big") & 0o7777)
-            at += 4
-        if has & 8:
-            os.utime(what, struct.unpack(">II", rest[at:at + 8]))
-            at += 8
-        assert at == len(rest) and not has & ~14
-
 
 class Server(Changes):
     def __init__(self, mode: str) -> None:
-        self.mode, self.handles, self.root = mode, {}, os.fsencode(os.environ["FAKE_ROOT"])
-        self.rng, self.held = random.Random(int(os.environ.get("FAKE_SEED", "0"))), []
+        self.mode, self.handles, self.held, self.root = mode, {}, [], os.fsencode(os.environ["FAKE_ROOT"])
+        self.rng = random.Random(int(os.environ.get("FAKE_SEED", "0")))
 
     def reply(self, kind: int, number: int, body: bytes) -> None:
         data = s(struct.pack(">BI", kind, number) + body)
@@ -181,6 +208,7 @@ class Server(Changes):
             self.reply(102, number, s(b"h%d" % number))
         elif kind == 5:
             offset, size = struct.unpack(">QI", rest)
+            self.cut(offset, "r", size)
             if self.mode == "short":
                 size = min(size, 1000 + number % 7000)
             got = os.pread(self.handles[first]["fd"], size, offset)
@@ -211,9 +239,7 @@ class Server(Changes):
             data = read(int.from_bytes(head, "big"))
             number = int.from_bytes(data[1:5], "big")
             if data[0] == 1:
-                able = b"" if self.mode == "plain" else s(b"posix-rename@openssh.com") + s(b"1") + s(b"fsync@openssh.com") + s(b"1")
-                sys.stdout.buffer.write(s(struct.pack(">BI", 2, 3) + s(b"limits@openssh.com") + s(b"1") + able))
-                sys.stdout.buffer.flush()
+                self.hello()
                 continue
             if self.mode == "drops" and data[0] == 5 and number > 5:
                 return

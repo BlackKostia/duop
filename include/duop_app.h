@@ -19,6 +19,7 @@ void App_open_selected_entry(App *app, FilePane *pane);           /* Enter / dou
 
 /* ---- dialogs ---- */
 void App_close_dialog(App *app, int result);                      /* pops the modal dialog; result = DLG_* code */
+void App_sync_again(App *app, bool content);                      /* closes the window of the synchronisation and compares once more */
 void App_run_pkg_action(App *app, PkgAction *action);
 
 /* ---- commands (function bar, header buttons, palette, keys) ---- */

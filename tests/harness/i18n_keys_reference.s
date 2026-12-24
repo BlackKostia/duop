@@ -462,6 +462,39 @@ i18n_keys:
     LK edit_same, LangStrings.edit_same
     LK edit_failed, LangStrings.edit_failed
     LK edit_kept, LangStrings.edit_kept
+    LK sync_title, LangStrings.sync_title
+    LK sync_compare, LangStrings.sync_compare
+    LK sync_need, LangStrings.sync_need
+    LK sync_alike, LangStrings.sync_alike
+    LK sync_m0, LangStrings.sync_m0
+    LK sync_m1, LangStrings.sync_m1
+    LK sync_m2, LangStrings.sync_m2
+    LK sync_m3, LangStrings.sync_m3
+    LK sync_m4, LangStrings.sync_m4
+    LK sync_by_time, LangStrings.sync_by_time
+    LK sync_by_bytes, LangStrings.sync_by_bytes
+    LK sync_files, LangStrings.sync_files
+    LK sync_link, LangStrings.sync_link
+    LK sync_kind, LangStrings.sync_kind
+    LK sync_unread, LangStrings.sync_unread
+    LK sync_copy, LangStrings.sync_copy
+    LK sync_replace, LangStrings.sync_replace
+    LK sync_delete, LangStrings.sync_delete
+    LK sync_none, LangStrings.sync_none
+    LK sync_same, LangStrings.sync_same
+    LK sync_odd, LangStrings.sync_odd
+    LK sync_ask_del, LangStrings.sync_ask_del
+    LK sync_ask, LangStrings.sync_ask
+    LK sync_hint, LangStrings.sync_hint
+    LK sync_start, LangStrings.sync_start
+    LK sync_cannot, LangStrings.sync_cannot
+    LK sync_done, LangStrings.sync_done
+    LK sync_stopped, LangStrings.sync_stopped
+    LK sync_deleted, LangStrings.sync_deleted
+    LK sync_changed, LangStrings.sync_changed
+    LK sync_failed, LangStrings.sync_failed
+    LK pal_sync, LangStrings.pal_sync
+    LK sftp_e_part, LangStrings.sftp_e_part
     .short 0xFFFF
 .if lk_slots * 8 != LangStrings._size
     .error "i18n_keys: every LangStrings slot needs exactly one key"

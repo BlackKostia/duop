@@ -27,7 +27,7 @@ FAULT_RELEVANT_PREFIXES = ("src/fs/", "src/core/", "src/os/", "src/main.s", "src
 LEAN_SCRIPT = Path(".agents/skills/duop-lean-modules/scripts/check_lean.py")
 MODULARITY_SCRIPT = Path(".agents/skills/duop-modular-asm/scripts/check_modularity.py")
 RELIABILITY_SCRIPT = Path(".agents/skills/duop-reliability-audit/scripts/audit_stack_abi.py")
-I18N_PATHS = ("src/ui/", "src/tui/", "src/app/", "include/types.inc", "lang/uk.lang")
+I18N_PATHS = ("src/ui/", "src/tui/", "src/app/", "include/types.inc", "include/lang_remote.inc", "lang/uk.lang")
 
 
 def lean_target(rel_path: str) -> bool:

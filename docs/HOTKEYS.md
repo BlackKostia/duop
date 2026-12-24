@@ -74,6 +74,7 @@
 | **`Alt+V`** | Перемкнути режим панелі перегляду (`Image` / `Hex` / `Text`) |
 | **`Alt+D`** | Режим аналізу використання диска (`Disk Usage`); довгий підрахунок показує вікно прогресу, `Esc` — скасувати |
 | **`Alt+=`** | Порівняння каталогів лівої та правої панелей (`Dir Diff`) |
+| **`Alt+Y`** | Синхронізація тек обох панелей (`Sync`), також із сервером: спершу список дій, потім виконання. У вікні: `←` / `→` — напрямок для рядка, `Пробіл` — пропустити, `Del` — видалити, `M` — напрямок для всіх (в обидва боки, праворуч, ліворуч, із видаленням зайвого чи без), `C` — порівняти за вмістом, `Enter` — виконати, `Esc` — закрити |
 | **`Ctrl+K`** → «Порівняти» | Порівняння двох файлів під курсорами лівої та правої панелей у дві колонки. У вікні: `N` / `P` — наступна / попередня відмінність, стрілки, `PgUp` / `PgDn`, `Home` / `End`, коліщатко — прокрутка, `←` / `→` — убік, `Esc` — закрити |
 | **`Alt+B`** | Масове перейменування (`Bulk Rename`) |
 | **`Alt+X`** | Drop Stack: покласти позначені файли (або елемент під курсором) у стек чи зняти їх, якщо всі вже там; у рядку стану — `[Стек: N]` |
@@ -168,6 +169,6 @@ bind Q        none        # вимкнути клавішу
 | Файли | `view` `edit` `copy` `move` `rename` `mkdir` `newfile` `delete` `trash` `undo` `chmod` `info` `symlink` `hardlink` `bulk_rename` `locks` |
 | Позначення | `select` `select_all` `stack` `stack_show` `stack_clear` |
 | Рух | `up` `down` `page_up` `page_down` `top` `bottom` `enter` `parent` `home` `back` `forward` `goto` `bookmarks` `frecency` `other_pane` `tab_new` `tab_close` |
-| Пошук і порівняння | `filter` `search` `finder` `compare_dirs` `compare_files` `disk_usage` |
+| Пошук і порівняння | `filter` `search` `finder` `compare_dirs` `compare_files` `sync_dirs` `disk_usage` |
 | Архіви | `pack` `unpack` `archive_test` |
 | Інтерфейс | `help` `palette` `usermenu` `packages` `tasks` `preview` `view_mode` `hidden` `theme` `lang` `refresh` `shell` `terminal` `cancel` `quit` `none` |
