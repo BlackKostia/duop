@@ -10,6 +10,7 @@ typedef struct Event Event;
 typedef struct FilePane FilePane;
 typedef struct ViewAsDialog ViewAsDialog;
 struct TaskJob;
+typedef struct Dialog Dialog;
 typedef struct InputDialog InputDialog;
 struct FileEntry;
 
@@ -57,6 +58,19 @@ void App_vfs_login(App *app);                                 /* yes to the ques
 void App_vfs_tick(App *app);
 int App_vfs_timeout(App *app, int timeout_ms);
 void App_vfs_shutdown(void);
+void App_vfs_again(App *app, const char *focus);             /* something changed on a server: its panes are listed again, soon; focus: "" or the entry for the cursor */
+
+/* app_remote.c: changes on a server */
+bool App_remote_adopt(App *app, struct TaskJob *job);             /* a job with an address in it gets its op; false: it cannot be done, and that is said */
+bool App_remote_ready(App *app, const struct TaskJob *job);       /* right before the worker starts; false: said */
+bool App_remote_done(App *app, uint32_t op, int64_t result); /* false: not such a job */
+bool App_remote_asking(void);                                /* a job waits for a login: nothing else starts */
+void App_remote_login(App *app);                             /* yes to the question */
+void App_remote_tick(App *app);
+bool App_remote_dialog(App *app, Dialog *dlg);               /* a window with an answer about a server's pane; false: not one of these */
+bool App_remote_refuse(App *app, bool both);                 /* true and said: the active pane (or one of both) has no files of this computer */
+bool App_remote_trash(App *app);                             /* the same for the active pane; these two do what a server can instead */
+bool App_remote_chmod(App *app);
 
 /* app_diff.c */
 void App_cmd_diff_files(App *app);                            /* the files under the cursors of the two panes, side by side */
@@ -123,7 +137,6 @@ typedef struct StackNames {                                    /* the chosen ent
 int App_stack_names(App *app, StackNames *out);               /* 0, -ENOENT nothing there, -EXDEV no common folder but the root, -ENOMEM */
 
 /* app_ext.c */
-typedef struct Dialog Dialog;
 typedef struct DirModel DirModel;
 void App_cmd_unpack(App *app);                                /* Alt+F9, F5 in an archive pane: ask where to, then unpack (app_arc_cmds.c) */
 void App_cmd_pack(App *app);                                  /* Alt+F5: ask for the archive to create from the marked entries (app_pack_cmds.c) */

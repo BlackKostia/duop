@@ -52,7 +52,7 @@
 >
 > **Current limitations:**
 > - Linux-only (`x86_64` & `aarch64`; a FreeBSD PAL is an idea for later).
-> - `.rar` and writing encrypted archives are not supported; the `sftp://` and `docker://` panes are read-only packages (`mc`, `yazi` and `far2l` write over SFTP; that is next here).
+> - `.rar` and writing encrypted archives are not supported; the `docker://` pane is a read-only package.
 >
 > Happy to answer any questions about zero-`libc` C23, `io_uring`, terminal graphics, or the assembly-to-C23 differential migration!
 
@@ -85,7 +85,7 @@
 > ```
 > Or build from source (`make release`); there are also a `PKGBUILD`, a `.deb` script, a Nix flake and a Homebrew tap (`brew tap blackkostia/duop https://github.com/BlackKostia/duop`).
 >
-> **Limits:** Linux only, `.rar` is not supported, and servers over SFTP can only be browsed so far: `mc`, `yazi` and `far2l` are better there.
+> **Limits:** Linux only, `.rar` is not supported, and files on a server cannot be edited in place yet.
 >
 > Feedback, benchmarks on your hardware, and language pack PRs (`lang/*.lang`) are very welcome!
 
@@ -112,6 +112,6 @@
 > 4. **Свої клавіші**: призначити можна кожну команду, профілі `mc` і `vim` вбудовано (`keymap = mc`).
 > 5. **Архітектура та надійність**: 273 модулів на freestanding C23 поверх асемблерного PAL/SIMD шару (`x86_64` + `aarch64`), 261 автоматизований тестовий набір (реальні PTY-сесії, fault-injection системних викликів, SEU bit-flip тести).
 >
-> **Чого ще немає:** лише Linux, `.rar` не підтримується, файли на сервері через SFTP поки можна тільки переглядати (тут `mc`, `yazi` і `far2l` сильніші).
+> **Чого ще немає:** лише Linux, `.rar` не підтримується, файли на сервері ще не можна редагувати на місці.
 >
 > Буду радий фідбеку, зірочкам на GitHub та ідеям для наступних релізів!

@@ -139,7 +139,7 @@ void App_stack_task(App *app, int op, const char *dst)
                 task_status_errno(app, -ENOMEM);
                 break;
             }
-            App_task_launch(app, job);
+            if (App_remote_adopt(app, job)) App_task_launch(app, job);
             mem_free(job);
         }
         if (p.gone) App_stack_status(app, LS_stack_gone, p.gone, MSG_WARN);

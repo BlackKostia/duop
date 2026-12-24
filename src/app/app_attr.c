@@ -48,13 +48,13 @@ static void *aa_info_ctor(App *app, const char *p) { return InfoDialog_new(app, 
 static void *aa_chmod_ctor(App *app, const char *p) { return ChmodDialog_new(app, p); }
 
 void App_cmd_info(App *app) { aa_open_sel_dlg(app, aa_info_ctor); }
-void App_cmd_chmod(App *app) { aa_open_sel_dlg(app, aa_chmod_ctor); }
+void App_cmd_chmod(App *app) { if (!App_remote_chmod(app)) aa_open_sel_dlg(app, aa_chmod_ctor); }
 
 void App_cmd_link(App *app, int is_hard)
 {
     FilePane *pane = (FilePane *)(uintptr_t)app->active_pane;
     FileEntry *fe = FilePane_get_selected_entry(pane);
-    if (!fe || (fe->flags & FE_IS_PARENT)) return;
+    if (!fe || (fe->flags & FE_IS_PARENT) || App_remote_refuse(app, true)) return;
 
     DirModel *m = (DirModel *)(uintptr_t)pane->model;
     const char *name = DirModel_entry_name(m, fe);
@@ -75,6 +75,7 @@ void App_cmd_link(App *app, int is_hard)
 
 void App_cmd_trash(App *app)
 {
+    if (App_remote_trash(app)) return;
     TrashBuf *tb = mem_alloc(sizeof *tb);
     if (!tb) {
         aa_err_status(app, -ENOMEM);

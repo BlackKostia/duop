@@ -28,6 +28,7 @@
 #define ENOSYS 38
 #define ENOTEMPTY 39
 #define EBADMSG 74
+#define EREMOTEIO 121
 #define EOPNOTSUPP 95
 #define ECANCELED 125
 #define ENOKEY 126

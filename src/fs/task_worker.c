@@ -13,6 +13,7 @@
 
 int64_t g_task_start_ms;
 intptr_t (*g_task_run_hook)(const TaskJob *job, TaskShared *shm);
+intptr_t (*g_task_remote_hook)(const TaskJob *job, TaskShared *shm);
 int g_task_wake_fd, g_task_op, g_task_parent_pid;
 static int g_task_pipe[2];
 
@@ -88,8 +89,9 @@ static intptr_t tw_item(const TaskJob *job, const char *name)
     g_measure_bytes = job->op != TASK_OP_DELETE;
     if (fs_progress_cancelled()) task_worker_exit(shm, -ECANCELED);
     if (job->op > TASK_OP_DELETE && job->op != TASK_OP_TRASH) {      /* archive unpack / test / pack / open */
-        intptr_t ar = g_task_run_hook ? g_task_run_hook(job, shm) : -ENOSYS;
-        if (job->op != TASK_OP_ARCOPEN) (void)ops_log_item(job->op, ar, shm->done_bytes, job->src_dir, job->dst);   /* best effort */
+        intptr_t (*run)(const TaskJob *, TaskShared *) = job->op < TASK_OP_SFTP ? g_task_run_hook : g_task_remote_hook;
+        intptr_t ar = run ? run(job, shm) : -ENOSYS;
+        if (job->op != TASK_OP_ARCOPEN && job->op < TASK_OP_SFTP) (void)ops_log_item(job->op, ar, shm->done_bytes, job->src_dir, job->dst);   /* best effort; those with a server write a line for every item */
         task_worker_exit(shm, ar);
     }
     TwCum *cum = mem_alloc((size_t)job->count * sizeof(TwCum) + 16);

@@ -28,6 +28,8 @@ static struct {
     char uri[PATH_MAX], from[PATH_MAX];    /* what is asked for; what the pane showed */
     char why[512];                         /* the provider's own reason, if it gave one */
     char focus[256];                       /* the entry to put the cursor on */
+    bool again[2];                         /* the left, the right pane is out of date */
+    char again_focus[256];                 /* for the active one */
 } g;
 
 static StatusBar *bar(App *app) { return (StatusBar *)(uintptr_t)app->status_bar; }
@@ -130,6 +132,7 @@ void App_vfs_refresh(App *app)
 
 bool App_vfs_cancel(App *app)
 {
+    g.again[0] = g.again[1] = false;
     if (g.job.state == VFS_IDLE) return false;
     give_up(app, -ECANCELED);
     task_status_errno(app, -ECANCELED);
@@ -141,13 +144,16 @@ static void show_folder(App *app)
     FilePane *pane = g.pane;
     DirModel *m = (DirModel *)(uintptr_t)pane->model;
     if ((int32_t)m->virtual_mode != g.from_mode || str_cmp((const char *)m->path, g.from)) return;      /* it shows something else by now */
+    bool same = !str_cmp((const char *)m->path, g.uri);
     if (pkg_vfs_fill(m, g.uri, g.job.buf, g.job.len) < 0) {
         task_status_errno(app, -ENOMEM);
         return;
     }
     intptr_t at = g.focus[0] ? DirModel_find_by_name(m, g.focus) : 0;
-    pane->cursor = at > 0 ? (uint32_t)at : 0;
-    pane->scroll = 0;
+    if (at > 0) pane->cursor = (uint32_t)at;
+    else if (!same || !m->count) pane->cursor = 0;
+    else if (pane->cursor >= m->count) pane->cursor = (uint32_t)m->count - 1;      /* the entry is gone: the cursor stays where it was */
+    if (!same) pane->scroll = 0;
     FilePane_ensure_visible(pane);
     App_sync_preview(app);
 }
@@ -210,8 +216,35 @@ static void finish(App *app)
     done(app, tmp, 0);
 }
 
+void App_vfs_again(App *app, const char *focus)
+{
+    (void)app;
+    g.again[0] = g.again[1] = true;
+    (void)str_copy(g.again_focus, focus, sizeof g.again_focus);
+}
+
+/* the panes that show a server, one after the other */
+static void next_again(App *app)
+{
+    for (int i = 0; i < 2; i++) {
+        if (!g.again[i]) continue;
+        g.again[i] = false;
+        FilePane *pane = (FilePane *)(uintptr_t)(i ? app->right_pane : app->left_pane);
+        const DirModel *m = (const DirModel *)(uintptr_t)pane->model;
+        if (m->virtual_mode != 3 || !str_starts_with((const char *)m->path, "sftp://")) continue;
+        const FileEntry *fe = FilePane_get_selected_entry(pane);
+        bool named = g.again_focus[0] && pane == (FilePane *)(uintptr_t)app->active_pane;
+        char focus[256];
+        (void)str_copy(focus, named ? g.again_focus : fe ? DirModel_entry_name(m, fe) : "", sizeof focus);
+        App_vfs_list(app, pane, (const char *)m->path, focus);
+        return;
+    }
+}
+
 void App_vfs_tick(App *app)
 {
+    App_remote_tick(app);
+    if (g.job.state == VFS_IDLE) next_again(app);
     if (g.job.state == VFS_IDLE) return;
     if (g.asking) {
         if (!app->active_dialog) refused(app);                     /* the window was closed without a yes */

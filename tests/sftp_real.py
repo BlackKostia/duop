@@ -2,16 +2,19 @@
 """The built-in sftp:// against a real sshd: not in `make test`, because it needs one.
 
     python3 tests/sftp_real.py                              starts /usr/sbin/sshd as this user on 127.0.0.1
-    python3 tests/sftp_real.py PORT KEY USER                a server that is already there, with sh, seq and touch
+    python3 tests/sftp_real.py PORT KEY USER                a server that is already there, with sh, seq and touch;
+                                                            more words (folder, file, copies ...) pick the tests
 
 SR1 a folder with 10000 files, links in it, names that are odd;  SR2 a large file, its SHA-256, the speed next to the `sftp` program
 SR3 a wrong key, a wrong port and an unknown host key are named;  SR4 the pane: a folder, a file, then the server goes away
 SR5 the login on the terminal: an unknown host key, then a key with a passphrase; the connection serves what follows, also after Duop has ended
 SR6 the same with a password, when $DUOP_REAL_PASSWORD has the one of the user (a server of containers made for this)
+SR7 copying there and back: 10000 small files and a large one, the speed next to `sftp`; a move; other names and rights; a killed job leaves no half file
 """
 
 import hashlib
 import os
+import re
 import shutil
 import statistics
 import subprocess
@@ -22,6 +25,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from ssh_real import DUOP, own_server  # noqa: E402
+import test_sftp_write as W  # noqa: E402
 from test_sftp_login import ASK, Case  # noqa: E402
 from test_vfs_ui import DOWN, ENTER, F3, HOME, Ui  # noqa: E402
 
@@ -66,7 +70,7 @@ def test_folder(p: Place, d: str) -> None:
          f"cd ../odd; printf hello > 'a b%41;$(id)'; printf x > \"$(printf 'tab\\there')\"; printf SERVER_TEXT > ../deep/text.txt")
     r, first = p.call("LIST", f"{p.uri}{d}/many")
     got = names(r)
-    assert len(got) == 10002 and got[b"link"][2:] == [b"d"] and len(got[b"dangling"]) == 2, len(got)
+    assert len(got) == 10002 and got[b"link"][2:3] == [b"d"] and got[b"dangling"][2:3] != [b"d"], len(got)
     r, again = p.call("LIST", f"{p.uri}{d}/many")
     assert names(r) == got
     r, _ = p.call("LIST", f"{p.uri}{d}/odd")
@@ -138,6 +142,62 @@ def test_pane(p: Place, d: str) -> None:
     os.waitpid(ui.s.pid, 0)
 
 
+def test_copies(p: Place, d: str) -> None:
+    with tempfile.TemporaryDirectory(prefix="sr_", dir="/dev/shm") as m:      # every file is flushed: the disk of this computer is not what is measured
+        copies(p, d, Path(m))
+
+
+def copies(p: Place, d: str, back: Path) -> None:
+    exe, here = W.build("x86_64", p.t / "exe"), p.t / "here"
+    here.mkdir()
+
+    def job(op: str, src: str, dst: str = "", *what: str, answer: str = "none") -> float:
+        t0 = time.monotonic()
+        r = subprocess.run([str(exe), answer, "0", op, src, dst, *what], env=p.env, capture_output=True, text=True, timeout=80)
+        took = time.monotonic() - t0
+        assert r.returncode == 0 and re.fullmatch(r"result 0 skipped 0 asked [01] \n", r.stdout), (op, src, dst, r.stdout, r.stderr)
+        return took
+
+    for i in range(10000):
+        f = here / f"small/{i // 500}/file {i}"
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_bytes(b"%d\n" % i * (i % 300))
+    (here / "small/link").symlink_to("0/file 1")
+    with (here / "big").open("wb") as f:
+        f.writelines(os.urandom(1_000_000) for _ in range(SIZE_MB))
+    want, url = W.tree(here), f"{p.uri}{d}/w"
+    p.sh(f"mkdir -p {d}/w")
+    up = job("COPY", str(here), url, "small")
+    down = job("COPY", url, str(back), "small")
+    mine, theirs = [], []
+    for i in range(3):
+        mine.append(job("COPY", str(here), url, "big", answer="overwrite" if i else "none"))
+        t0 = time.monotonic()
+        subprocess.run([shutil.which("sftp"), *p.opts, "-q", "-b", "-", "-P", p.port, "-o", f"ControlPath={p.t}/run/duop-%C", f"{p.user}@127.0.0.1"], check=True,
+                       capture_output=True, input=f"put {here}/big {d}/w/theirs\n".encode())
+        theirs.append(time.monotonic() - t0)
+    me, other = statistics.median(mine), statistics.median(theirs)
+    print(f"       10000 files: up {up:.1f} s, down {down:.1f} s; {SIZE_MB} MB up {SIZE_MB / me:.0f} MB/s, sftp {SIZE_MB / other:.0f} MB/s ({other / me:.0%})")
+    assert other / me > 0.8, "clearly slower than sftp (the aim is 90 %)"
+    job("MOVE", url, str(back), "big")
+    assert W.tree(back) == want and p.sh(f"ls -A {d}/w").split() == ["small", "theirs"]
+    job("RENAME", f"{url}/small", f"{url}/other")
+    job("CHMOD", f"{url}/theirs", "640")
+    job("MKDIR", f"{url}/new")
+    job("MOVE", url, f"{url}/new", "other")
+    assert p.sh(f"cd {d}/w; ls -A; ls -l theirs | cut -c1-10; ls new/other | wc -l").split() == ["new", "theirs", "-rw-r-----", "21"]
+    job("DELETE", url, "", "new", "theirs")
+    for i in range(4):
+        run = subprocess.Popen([str(exe), "none", "0", "COPY", str(here), url, "big"], env=p.env, stdout=subprocess.DEVNULL, start_new_session=True)
+        time.sleep(0.1 + 0.1 * i)
+        os.killpg(run.pid, 9)
+        run.wait()
+        time.sleep(0.2)
+        left = p.sh(f"cd {d}/w; ls -A").split()
+        assert all(x.startswith(".duop-ovw.") for x in left), left
+    print("[PASS] SR7. trees and a large file there and back, a move, names and rights; a kill leaves nothing under the real name")
+
+
 class Login(Ui):
     screen = Case.screen
 
@@ -197,23 +257,22 @@ def test_password(p: Place, d: str, password: str) -> None:
 
 
 def main() -> None:
-    top, server, p = Path(tempfile.mkdtemp(prefix="sr_")), None, None
+    top, server, p, only = Path(tempfile.mkdtemp(prefix="sr_")), None, None, []
     try:
         if sys.argv[1:]:
             port, key, user = sys.argv[1:4]
+            only = sys.argv[4:]
         else:
             (top / "srv").mkdir()
             server, port, key = own_server(top / "srv")
             user = subprocess.check_output(["id", "-un"], text=True).strip()
         p = Place(top, port, key, user)
         d = p.sh("mktemp -d /tmp/sr_XXXXXX").strip()
-        test_folder(p, d)
-        test_file(p, d)
-        test_reasons(p)
-        test_pane(p, d)
-        test_login(p, d)
-        if os.environ.get("DUOP_REAL_PASSWORD"):
-            test_password(p, d, os.environ["DUOP_REAL_PASSWORD"])
+        password = os.environ.get("DUOP_REAL_PASSWORD", "")
+        for name, test in {"folder": test_folder, "file": test_file, "copies": test_copies, "reasons": lambda p, d: test_reasons(p), "pane": test_pane, "login": test_login,
+                           "password": lambda p, d: test_password(p, d, password)}.items():
+            if (not only or name in only) and (name != "password" or password):
+                test(p, d)
         p.sh(f"rm -rf {d}")
         print("ALL REAL SFTP TESTS PASSED.")
     finally:

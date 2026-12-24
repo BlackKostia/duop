@@ -16,9 +16,8 @@ static uint32_t g_conflict_all_act;  /* worker: the action chosen "for all" (0: 
 static uint32_t g_cfl_seq;
 int g_copy_had_skip;
 
-/* "<stem>_<n><ext>" of orig (the extension: the last '.' of the last component that is not its first byte) that dfd does not hold
- * yet, into out (PATH_MAX); after UNIQUE_TRIES failures out keeps the last candidate */
-void task_make_unique_name(int dfd, const char *orig, char *out)
+/* candidate n (1 ..) for a free name like orig, see task_make_unique_name */
+void task_name_number(const char *orig, uint32_t n, char *out)
 {
     const char *dot = nullptr, *p = orig;
     for (; *p; p++) {
@@ -28,18 +27,25 @@ void task_make_unique_name(int dfd, const char *orig, char *out)
     if (!dot || dot == orig || dot[-1] == '/') dot = p;               /* no extension: append at the end */
     size_t stem = (size_t)(dot - orig);
     if (stem > PATH_MAX - 16) stem = PATH_MAX - 16;
+    mem_copy(out, orig, stem);
+    size_t k = stem;
+    out[k++] = '_';
+    uint32_t v = n;
+    if (n >= 1024) {
+        out[k++] = 'x';
+        v = __atomic_add_fetch(&g_cfl_seq, 1, __ATOMIC_SEQ_CST);
+    }
+    k += u64_to_dec(v, out + k);
+    (void)str_copy(out + k, dot, PATH_MAX - k);
+}
+
+/* "<stem>_<n><ext>" of orig (the extension: the last '.' of the last component that is not its first byte) that dfd does not hold
+ * yet, into out (PATH_MAX); after UNIQUE_TRIES failures out keeps the last candidate */
+void task_make_unique_name(int dfd, const char *orig, char *out)
+{
     for (uint32_t n = 1; n < UNIQUE_TRIES; n++) {
-        mem_copy(out, orig, stem);
-        size_t k = stem;
-        out[k++] = '_';
-        uint32_t v = n;
-        if (n >= 1024) {
-            out[k++] = 'x';
-            v = __atomic_add_fetch(&g_cfl_seq, 1, __ATOMIC_SEQ_CST);
-        }
-        k += u64_to_dec(v, out + k);
-        (void)str_copy(out + k, dot, PATH_MAX - k);
         FileStat st;
+        task_name_number(orig, n, out);
         if (os_statat(dfd, out, &st, 0) == -ENOENT) return;
     }
 }
@@ -55,8 +61,8 @@ static int wait_conflict_reply(const TaskShared *s)
     }
 }
 
-/* CONFLICT_ACT_* for an existing dst_rel (RENAME: the free name in out_name), or -ECANCELED */
-intptr_t fs_task_resolve_conflict(int dst_dfd, const char *dst_rel, uint64_t src_sz, uint64_t dst_sz, char *out_name)
+/* CONFLICT_ACT_* for an existing dst_rel, or -ECANCELED: what the user wants, nothing is done yet */
+intptr_t fs_task_ask_conflict(const char *dst_rel, uint64_t src_sz, uint64_t dst_sz)
 {
     TaskShared *s = g_fs_progress;
     if (!s) return CONFLICT_ACT_OVERWRITE;
@@ -77,6 +83,13 @@ intptr_t fs_task_resolve_conflict(int dst_dfd, const char *dst_rel, uint64_t src
         s->conflict_state = 0;
         if (all) g_conflict_all_act = act;
     }
+    return act;
+}
+
+/* the same (RENAME: the free name in out_name) */
+intptr_t fs_task_resolve_conflict(int dst_dfd, const char *dst_rel, uint64_t src_sz, uint64_t dst_sz, char *out_name)
+{
+    intptr_t act = fs_task_ask_conflict(dst_rel, src_sz, dst_sz);
     if (act == CONFLICT_ACT_RENAME) task_make_unique_name(dst_dfd, dst_rel, out_name);
     return act;
 }

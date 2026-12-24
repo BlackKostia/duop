@@ -450,6 +450,10 @@ i18n_keys:
     LK sftp_login_ask, LangStrings.sftp_login_ask
     LK sftp_login_hello, LangStrings.sftp_login_hello
     LK sftp_login_bye, LangStrings.sftp_login_bye
+    LK sftp_e_replace, LangStrings.sftp_e_replace
+    LK sftp_noflush, LangStrings.sftp_noflush
+    LK sftp_left, LangStrings.sftp_left
+    LK remote_ro, LangStrings.remote_ro
     .short 0xFFFF
 .if lk_slots * 8 != LangStrings._size
     .error "i18n_keys: every LangStrings slot needs exactly one key"

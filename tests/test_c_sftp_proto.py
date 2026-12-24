@@ -180,6 +180,7 @@ def check_uri(exe: Path) -> None:
     for name, out in zip(names, run(exe, [f"E {n.hex()}" for n in names])):
         text = bytes.fromhex(out)
         assert not any(c < 32 or c == 127 for c in text), name
+        assert name != b"~" or text == b"%7E", "sftp://h/~ is the home folder, not an entry of /"
         if name in names[:8]:
             assert run(exe, ["U sftp://h/d/" + text.decode()]) == ["|h||" + (b"/d/" + name).hex()], name
     assert run(exe, [f"E {n.hex()}" for n in (b".", b"..", b"a/b", b"/", b"a\0b", b"", b"x" * 256, b"\n" * 86, b"a" + b"\n" * 85)]) == ["none"] * 9
@@ -202,6 +203,7 @@ MUTANTS = [
     ("uri", "name room", "w + (odd ? 3 : 1) >= cap", "w + 1 >= cap"),
     ("uri", "percent", "n - i > 2 && ", ""),
     ("uri", "del", "c < 32 || c == 127", "c < 32"),
+    ("uri", "home folder", "(c == '~' && n == 1)", "false"),
 ]
 
 

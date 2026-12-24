@@ -182,7 +182,7 @@ def test_mutations(t: Path, baseline: str) -> None:
         ("eta-spad", "if (sec_r < 10) *p++ = '0';", "if (sec_r < 1) *p++ = '0';"),
         ("state-canc", "if (s->canceling)", "if (0)"),
         ("state-paus", "if (s->paused)", "if (0)"),
-        ("state-del", "if (s->op != TASK_OP_DELETE)", "if (1)"),
+        ("state-del", "if (s->op != TASK_OP_DELETE && s->op != TASK_OP_SFTP + TASK_OP_DELETE)", "if (1)"),
         ("bar-clamp", "uint32_t pct = s->percent > 100u ? 100u : s->percent;", "uint32_t pct = s->percent;"),
         ("df-clamp", "uint64_t df = s->done_files > s->total_files ? s->total_files : s->done_files;",
          "uint64_t df = s->done_files;"),

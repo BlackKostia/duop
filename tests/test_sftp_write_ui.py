@@ -1,0 +1,188 @@
+#!/usr/bin/env python3
+"""F5, F6, F7, F8, new files, names and rights in the pane of a server (src/app/app_remote.c), against the stand-in of tests/vfs_fakes.py.
+
+SU1 F5 there and back, several marked entries, a conflict asked about; the pane of the server shows the change by itself
+SU2 F6, F7, Ctrl+N, F2, Alt+A, F8 and Delete; the cursor goes to the new name and stays when an entry goes
+SU3 a password in the middle: the job waits for the login and then runs; "No" says why and drops it; what waited behind it runs too
+SU4 what cannot be done is said: links, many names at once, the list of servers, a provider for reading only, a server that refuses
+"""
+
+import os
+import re
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from test_sftp_login import ASK, TAB, Case  # noqa: E402
+from test_vfs_packages import put  # noqa: E402
+from test_vfs_ui import DOWN, ENTER, HOME  # noqa: E402
+
+F2, F5, F6, F7, F8 = b"\x1bOQ", b"\x1b[15~", b"\x1b[17~", b"\x1b[18~", b"\x1b[19~"
+DELETE, INSERT, CTRL_N, WIPE = b"\x1b[3~", b"\x1b[2~", b"\x0e", b"\x7f" * 200
+
+
+class Work(Case):
+    def __init__(self, top: Path, name: str, host: str = "ok", folder: str = "/home/me") -> None:
+        super().__init__(top, name)
+        self.there = self.b.root / "home/me"
+        self.goto(f"sftp://{host}{folder}")
+
+    def until(self, what, note: str) -> None:
+        end = time.monotonic() + 12
+        while not what():
+            assert time.monotonic() < end, f"{note}\n{self.screen()}\n{list(self.b.root.rglob('*'))}"
+            self.s.drain(0.05)
+
+    def dialog(self, key: bytes, title: str, text: str | None = None) -> None:
+        self.keys(key)
+        self.wait(title)
+        if text is not None:
+            self.keys(WIPE, text.encode())
+        self.keys(ENTER)
+
+    def names(self, side: int = 0) -> list[str]:
+        """the entries of the left or the right pane from the top down, ".." first"""
+        rows = [line.replace("││", "│").split("│") for line in self.screen().splitlines() if line.startswith("│")]
+        cells = [r[1 + side] for r in rows if len(r) > 2 + side]
+        return [m.group(1) for c in cells if (m := re.match(r"  \S (.+?)  ", c))]
+
+    def on(self, name: str, side: int = 0) -> None:
+        self.wait(name)
+        names = self.names(side)
+        assert name in names, (name, names)
+        self.keys(HOME, *[DOWN] * names.index(name))
+
+
+def test_copy(top: Path) -> None:
+    ui = Work(top, "copy")
+    ui.wait("hello.txt")
+    ui.on("hello.txt")
+    ui.dialog(F5, "Copy")
+    ui.until(lambda: (ui.dir / "hello.txt").exists(), "F5 from the server")
+    ui.on("deep")
+    ui.keys(INSERT)
+    ui.keys(INSERT)
+    ui.dialog(F5, "Copy")
+    ui.wait("Skip")
+    ui.keys(b"s")
+    ui.until(lambda: (ui.dir / "deep/inner.txt").exists(), "two marked entries")
+    ui.wait("successfully", "Skip")
+    put(ui.dir / "up.txt", b"UP")
+    ui.keys(TAB, b"\x12")
+    ui.wait("up.txt")
+    ui.on("up.txt", 1)
+    ui.dialog(F5, "Copy")
+    ui.until(lambda: (ui.there / "up.txt").exists() and "up.txt" in ui.names(), "F5 to the server, seen in its pane")
+    assert (ui.there / "up.txt").read_bytes() == b"UP"
+    ui.end()
+    print("[PASS] SU1. F5 there and back, the pane follows")
+
+
+def test_changes(top: Path) -> None:
+    ui = Work(top, "change")
+    ui.wait("hello.txt")
+    ui.dialog(F7, "Directory", "new folder")
+    ui.until(lambda: (ui.there / "new folder").is_dir() and "new folder" in ui.names(), "F7")
+    ui.dialog(CTRL_N, "File", "empty.txt")
+    ui.until(lambda: (ui.there / "empty.txt").exists() and "empty.txt" in ui.names(), "Ctrl+N")
+    ui.dialog(F2, "Rename", "named.txt")
+    ui.until(lambda: (ui.there / "named.txt").exists() and "named.txt" in ui.names(), "F2")
+    ui.keys(b"\x1ba")
+    ui.wait("Octal")
+    assert "0644" in ui.screen(), ui.screen()
+    ui.keys(b"3", ENTER)
+    ui.until(lambda: (ui.there / "named.txt").stat().st_mode & 0o777 == 0o744, "Alt+A")
+    ui.dialog(F6, "Move", "moved.txt")
+    ui.until(lambda: (ui.there / "moved.txt").exists() and "named.txt" not in ui.names(), "F6 to a name")
+    ui.on("hello.txt")
+    ui.dialog(F6, "Move")
+    ui.until(lambda: (ui.dir / "hello.txt").exists() and not (ui.there / "hello.txt").exists() and "hello.txt" not in ui.names(), "F6 to this computer")
+    for key, name in ((F8, "new folder"), (DELETE, "moved.txt"), (F8, "deep")):
+        ui.on(name)
+        ui.dialog(key, "Delete")
+        ui.until(lambda name=name: not (ui.there / name).exists() and name not in ui.names(), name)
+    ui.end()
+    print("[PASS] SU2. F6, F7, F8, Delete, Ctrl+N, F2, Alt+A")
+
+
+def test_login(top: Path) -> None:
+    ui = Case(top, "login")
+    ui.b.log.unlink(missing_ok=True)
+    ui.keys(DOWN)
+    ui.keys(F5)
+    ui.wait("Copy")
+    ui.keys(WIPE, b"sftp://me@pass/home/me", ENTER)
+    ui.wait(ASK)
+    ui.keys(TAB, ENTER)
+    ui.wait("Permission denied", ASK)
+    assert not (ui.b.root / "home/me/at_home.txt").exists() and not ui.logins()
+    ui.keys(F5)
+    ui.wait("Copy")
+    ui.keys(WIPE, b"sftp://me@pass/home/me", ENTER)
+    ui.wait(ASK)
+    ui.keys(ENTER)
+    ui.wait("me@pass's password:")
+    ui.keys(b"sesame\n")
+    end = time.monotonic() + 10
+    while not (ui.b.root / "home/me/at_home.txt").exists():
+        assert time.monotonic() < end, ui.screen()
+        ui.s.drain(0.1)
+    logins = [c for c in ui.logins() if len(c) > 1]
+    assert len(logins) == 1, logins
+    ui.wait("at_home.txt", ASK)
+    ui.end()
+    ui = Case(top, "queue")
+    (ui.dir / "at_home.txt").write_bytes(b"b" * 900_000)
+    ui.keys(DOWN)
+    for host, name in (("crawls", "first"), ("pass", "second"), ("ok", "third")):
+        ui.keys(F5)
+        ui.wait("Copy")
+        ui.keys(WIPE, f"sftp://me@{host}/home/me/{name}".encode(), ENTER)
+        if host == "crawls":
+            ui.wait("Pause")
+            ui.keys(b"b")                                               # the progress goes to the background
+    ui.wait(ASK)
+    there = ui.b.root / "home/me"
+    ui.s.drain(0.5)
+    assert (there / "first").exists() and not (there / "third").exists()
+    ui.keys(TAB, ENTER)
+    ui.wait("successfully", ASK)
+    assert (there / "third").stat().st_size == 900_000 and not (there / "second").exists()
+    ui.end()
+    print("[PASS] SU3. a job waits for the login")
+
+
+def test_refused(top: Path) -> None:
+    ui = Work(top, "refused", "readonly")
+    ui.wait("hello.txt")
+    ui.on("hello.txt")
+    for key in (b"\x1bs", b"\x1bh", b"\x1bb"):
+        ui.keys(key)
+        ui.wait("reading only")
+        ui.keys(DOWN)
+    ui.on("hello.txt")
+    ui.dialog(F8, "Delete")
+    ui.wait("Permission denied")
+    ui.dialog(F7, "Directory", "x")
+    ui.wait("Permission denied")
+    assert (ui.there / "hello.txt").exists()
+    ui.goto("sftp://")
+    ui.wait("sftp://", "hello.txt")
+    ui.dialog(F7, "Directory", "x")
+    ui.wait("reading only")
+    ui.end()
+    print("[PASS] SU4. what cannot be done is said")
+
+
+def main() -> None:
+    with tempfile.TemporaryDirectory(prefix="su_") as d:
+        for test in (test_copy, test_changes, test_login, test_refused):
+            if len(sys.argv) < 2 or test.__name__ in sys.argv[1:]:
+                test(Path(d).resolve())
+    print("ALL SFTP WRITE UI TESTS PASSED.")
+
+
+if __name__ == "__main__":
+    main()

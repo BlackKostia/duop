@@ -2,7 +2,7 @@
  * the model, the URI above (freestanding C23; replaces pkg_vfs_pane.s, kept as tests/harness/pkg_vfs_pane_reference.s).
  *
  * The provider of <scheme>://... is the installed package with kind = vfs and vfs_scheme = <scheme>; pkg_vfs_job.c runs it. A listing has one
- * "name<TAB>size<TAB>mtime[<TAB>d]" line per entry; an empty line is no entry: a provider that waits for a server sends some. */
+ * "name<TAB>size<TAB>mtime[<TAB>d|f[<TAB>rights, decimal]]" line per entry; an empty line is no entry: a provider that waits for a server sends some. */
 #include "duop_pkg.h"
 #include "duop_pal.h"
 #include "duop_string.h"
@@ -80,7 +80,7 @@ static int64_t pkvp_dec(const char **p, const char *end)            /* decimal d
     return (int64_t)v;
 }
 
-/* one "name<TAB>size<TAB>mtime[<TAB>d]" line appended (CRs in the name dropped, at most 255 bytes): 0, or -1 when the model is full */
+/* one such line appended (CRs in the name dropped, at most 255 bytes): 0, or -1 when the model is full */
 static int pkvp_add_line(DirModel *m, const char *p, const char *eol)
 {
     char name[256];
@@ -98,6 +98,10 @@ static int pkvp_add_line(DirModel *m, const char *p, const char *eol)
         p++;
         st.mtime = pkvp_dec(&p, eol);
         if (p < eol && *p == '\t' && p + 1 < eol && p[1] == 'd') st.mode = S_IFDIR | 0755;
+        if (p + 3 < eol && p[0] == '\t' && p[2] == '\t' && (uint8_t)(p[3] - '0') <= 9) {
+            p += 3;
+            st.mode = (st.mode & S_IFMT) | ((uint32_t)pkvp_dec(&p, eol) & 07777);
+        }
     }
     return ds_append_entry(m, name, &st) < 0 ? -1 : 0;
 }

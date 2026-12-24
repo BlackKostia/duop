@@ -83,6 +83,8 @@ void fs_task_shutdown(void);                                   /* cancel, reap, 
 #define CONFLICT_ACT_RENAME 3
 extern int g_copy_had_skip;                                    /* a copy skipped an item: a move keeps its source */
 void task_make_unique_name(int dfd, const char *orig, char *out);        /* "<stem>_<n><ext>" of orig that dfd does not hold yet (PATH_MAX buffer) */
+void task_name_number(const char *orig, uint32_t n, char *out);          /* its candidate n = 1 .. */
+intptr_t fs_task_ask_conflict(const char *dst_rel, uint64_t src_sz, uint64_t dst_sz);     /* CONFLICT_ACT_* as the user (or an earlier "for all") says, -ECANCELED */
 intptr_t fs_task_resolve_conflict(int dst_dfd, const char *dst_rel, uint64_t src_sz, uint64_t dst_sz, char *out_name);
 int fs_task_check_conflict(char *out_name, uint64_t *out_src_sz, uint64_t *out_dst_sz);   /* UI: 1 while the worker waits */
 void fs_task_reply_conflict(int action, int for_all);
@@ -91,12 +93,14 @@ intptr_t fo_move_check_conflict(const char *src, const char *dst, char *out_ren)
 
 /* the worker (task_worker.c) */
 extern intptr_t (*g_task_run_hook)(const TaskJob *job, TaskShared *shm);   /* runs the ops above TASK_OP_DELETE (archive unpack / test, set by the app) in the worker */
+extern intptr_t (*g_task_remote_hook)(const TaskJob *job, TaskShared *shm);        /* the same from TASK_OP_SFTP on (sftp_task_prepare) */
 intptr_t fs_task_start(const TaskJob *job);                    /* forks the worker: 0 (the caller may free job), -EBUSY, -errno */
 /* file_verify.c / file_ops_copy.c: SHA-256 read-back of every copied regular file before it gets its name (verify_copy in duoprc) */
 intptr_t fs_verify_same(int sdir, const char *sname, int ddir, const char *dname);   /* 0 equal, -EBADMSG differ, -errno */
 extern intptr_t (*g_copy_verify)(int sdir, const char *sname, int ddir, const char *dname);   /* NULL: no verification */
 extern int g_copy_no_fifo;                                     /* 1: the copy engine refuses FIFOs in the worker too (trash_copy_move) */
 /* ops_log.c: the journal of file operations ($XDG_STATE_HOME/duop/ops.log, rotated to ops.log.1 above g_ops_log_max) */
+#define TASK_OP_SFTP 16                    /* TaskJob.op = this + TASK_OP_COPY / MOVE / DELETE: src_dir and dst, one or both an address, names as the pane has them */
 #define TASK_OP_TRASH 8          /* an item into the trash on another filesystem (job: src_dir + one name, dst = its free trash name, join_dst 0) */
 #define TASK_OP_ARCEDIT 9        /* an archive changed (arc_edit.c; job: src_dir = the archive, names = folder + entries, dst = the new name / the archive folder, join_dst = ARC_EDIT_*) */
 intptr_t ops_log_item(uint32_t op, intptr_t result, uint64_t bytes, const char *src, const char *dst);   /* 0, or -errno (best effort) */

@@ -113,6 +113,8 @@ static SftpWhy ended(SftpConn *c)
     return SFTP_ENDED;
 }
 
+size_t sftp_room(const SftpConn *c) { return c->out.cap - (c->out.len - c->out_at); }
+
 /* what ssh takes now; the rest waits */
 static intptr_t send_some(SftpConn *c)
 {
@@ -143,8 +145,9 @@ static SftpWhy receive(SftpConn *c)
             return SFTP_OK;
         }
         if (n != -EINTR && n != -EAGAIN) return ended(c);
+        if (c->stop && c->stop()) return SFTP_CANCELLED;
         const int fds[2] = {c->from, c->words};
-        int r = os_poll_many(fds, 2, c->out.len ? 5 : -1);
+        int r = os_poll_many(fds, 2, c->out.len ? 1 : c->stop ? 100 : -1);
         if (r < 0 && r != -EINTR) return ended(c);
         if (r > 0 && (r & 2) && !take_words(c)) {                      /* closed: poll would report it for ever */
             (void)os_close(c->words);
@@ -155,6 +158,7 @@ static SftpWhy receive(SftpConn *c)
 
 SftpWhy sftp_answer(SftpConn *c, uint8_t *type, uint32_t *id, SftpIn *body)
 {
+    g_sftp_last = c;
     for (;;) {
         int n = sftp_frame(c->in + c->in_at, c->in_len - c->in_at, body);
         if (n < 0) return SFTP_PROTO;
@@ -167,12 +171,13 @@ SftpWhy sftp_answer(SftpConn *c, uint8_t *type, uint32_t *id, SftpIn *body)
     }
     *type = sftp_u8(body);
     *id = sftp_u32(body);
-    return body->bad || (*type != SSH_FXP_VERSION && *id - 1 >= c->last_id) ? SFTP_PROTO : SFTP_OK;
+    if (body->bad || (*type != SSH_FXP_VERSION && *id - 1 >= c->last_id)) return SFTP_PROTO;
+    return c->heard ? c->heard() : SFTP_OK;
 }
 
 uint32_t sftp_ask(SftpConn *c, uint8_t type)
 {
-    if (c->out_at) {
+    if (c->out_at && c->out.cap - c->out.len < OUT_CAP / 4) {
         c->out.len -= c->out_at;
         mem_move(c->out.p, c->out.p + c->out_at, c->out.len);
         c->out_at = 0;
@@ -181,26 +186,39 @@ uint32_t sftp_ask(SftpConn *c, uint8_t type)
     return c->last_id;
 }
 
+/* the extensions a server names with its version: name and version, one after the other */
+static void able(SftpConn *c, SftpIn *in)
+{
+    while (!in->bad && in->left) {
+        SftpStr name = sftp_str(in), version = sftp_str(in);
+        if (in->bad || version.n != 1 || version.p[0] != '1') continue;
+        if (name.n == sizeof SFTP_REPLACE - 1 && !os_mem_cmp_fast(name.p, SFTP_REPLACE, name.n)) c->can_replace = true;
+        if (name.n == sizeof SFTP_FLUSH - 1 && !os_mem_cmp_fast(name.p, SFTP_FLUSH, name.n)) c->can_flush = true;
+    }
+}
+
 SftpWhy sftp_connect(SftpConn *c, const SftpUri *to, char **envp)
 {
     static char exe[PATH_MAX];
     static SftpArgs args;
     int in[2], out[2], err[2];
+    g_sftp_last = c;
     if (!proc_find(envp, "ssh", exe)) return SFTP_NO_SSH;
     c->in = mem_alloc(IN_CAP);
     c->out.p = mem_alloc(OUT_CAP);
     c->out.cap = OUT_CAP;
-    if (!c->in || !c->out.p || os_pipe_cloexec(in) < 0 || os_pipe_cloexec(out) < 0 || os_pipe_cloexec(err) < 0) return SFTP_ERRNO;
+    if (!c->in || !c->out.p || os_pipe_cloexec(in) < 0 || os_pipe_cloexec(out) < 0 || os_pipe_cloexec(err) < 0) return sftp_fail(-ENOMEM);
     sftp_args(&args, to, envp, false);
-    if (launch(exe, &args, envp, (const int[]){in[0], out[1], err[1]}) < 0) return SFTP_ERRNO;
+    if (launch(exe, &args, envp, (const int[]){in[0], out[1], err[1]}) < 0) return sftp_fail(-ENOMEM);
     (void)os_close(in[0]);
     (void)os_close(out[1]);
     (void)os_close(err[1]);
     (void)os_fcntl(out[0], F_SETPIPE_SZ, 1 << 20);                      /* ssh hands over a whole packet at once; without it all works, slower */
+    (void)os_fcntl(in[1], F_SETPIPE_SZ, 1 << 20);
     c->to = in[1];
     c->from = out[0];
     c->words = err[0];
-    if (os_set_nonblock(c->to) < 0 || os_set_nonblock(c->from) < 0 || os_set_nonblock(c->words) < 0) return SFTP_ERRNO;
+    if (os_set_nonblock(c->to) < 0 || os_set_nonblock(c->from) < 0 || os_set_nonblock(c->words) < 0) return sftp_fail(-ENOMEM);
     uint8_t type;
     uint32_t version;
     SftpIn body;
@@ -209,5 +227,7 @@ SftpWhy sftp_connect(SftpConn *c, const SftpUri *to, char **envp)
     SftpWhy why = sftp_answer(c, &type, &version, &body);
     if (why == SFTP_ENDED) judge(c);
     if (why) return why == SFTP_ENDED && c->login && args.control[0] ? SFTP_LOGIN : why;
-    return type == SSH_FXP_VERSION && version >= 3 ? SFTP_OK : SFTP_PROTO;
+    if (type != SSH_FXP_VERSION || version < 3) return SFTP_PROTO;
+    able(c, &body);
+    return SFTP_OK;
 }

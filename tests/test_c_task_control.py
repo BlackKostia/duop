@@ -111,7 +111,7 @@ MUTANTS = [
     ("wake fd kept", "    g_task_wake_fd = -1;\n", ""),
     ("pauses counted", "el = now - g_task_start_ms - g_task_pause_ms;", "el = now - g_task_start_ms;"),
     ("running pause counted", "if (g_task_paused) el -= now - g_task_pause_at;", ""),
-    ("entries for copy", "bool by_bytes = out->op != TASK_OP_DELETE && out->total_bytes;", "bool by_bytes = false;"),
+    ("entries for copy", "bool by_bytes = out->op != TASK_OP_DELETE && out->op != TASK_OP_SFTP + TASK_OP_DELETE && out->total_bytes;", "bool by_bytes = false;"),
     ("no clamp", "if (done > total) done = total;", ""),
     ("percent in scan", "total && out->phase != TASK_PHASE_SCAN ?", "total ?"),
     ("speed threshold", "if (elapsed < 500) return;", "if (elapsed < 499) return;"),

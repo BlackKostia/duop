@@ -105,6 +105,7 @@ static intptr_t cd_dispatch_ok(App *app, Dialog *dlg, int result)
     DirModel *m = (DirModel *)(uintptr_t)pane->model;
     InputDialog *idlg = (InputDialog *)dlg;
     const char *buf = (const char *)idlg->buf;
+    if (App_remote_dialog(app, dlg)) return 0;
     switch (dlg->op_tag) {
     case OP_MKDIR: return cd_mkdir(app, m, buf);
     case OP_NEWFILE: return cd_newfile(app, m, buf);

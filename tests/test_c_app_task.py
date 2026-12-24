@@ -179,7 +179,7 @@ def test_mutations(t: Path, baseline: str) -> None:
          "int kind = MSG_ERR; (void)neg_errno;"),
         ("busy-queue", "if (fs_task_is_active() && job->op != TASK_OP_ARCOPEN) {", "if (0) {"),
         ("arcopen-queued", "if (fs_task_is_active() && job->op != TASK_OP_ARCOPEN) {", "if (fs_task_is_active()) {"),
-        ("next-after-done", "        App_task_queue_next(app);\n", "\n"),
+        ("next-after-done", "        if (!App_remote_asking()) App_task_queue_next(app);\n", "\n"),
         ("shutdown-keeps-queue", "    task_queue_clear();\n", "\n"),
         ("trash-done", "        App_trash_done(app, result);\n", "\n"),
         ("verify-not-passed", "    g_copy_verify = g_cfg_verify_copy ? fs_verify_same : nullptr;", "    (void)0;"),

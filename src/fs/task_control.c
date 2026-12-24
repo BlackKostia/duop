@@ -103,7 +103,7 @@ void fs_task_snapshot(TaskSnap *out)
     if (g_task_paused) el -= now - g_task_pause_at;
     uint64_t elapsed = el < 0 ? 0 : (uint64_t)el;
     out->elapsed_ms = elapsed;
-    bool by_bytes = out->op != TASK_OP_DELETE && out->total_bytes;    /* bytes for copy / move when known, else entries */
+    bool by_bytes = out->op != TASK_OP_DELETE && out->op != TASK_OP_SFTP + TASK_OP_DELETE && out->total_bytes;    /* bytes for copy / move when known, else entries */
     uint64_t done = by_bytes ? out->done_bytes : out->done_files, total = by_bytes ? out->total_bytes : out->total_files;
     if (done > total) done = total;
     out->percent = total && out->phase != TASK_PHASE_SCAN ? (uint32_t)tc_muldiv(done, 100, total) : 0;

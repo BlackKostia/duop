@@ -3,7 +3,7 @@
 [![CI](https://github.com/BlackKostia/duop/actions/workflows/ci.yml/badge.svg)](https://github.com/BlackKostia/duop/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/BlackKostia/duop?label=release)](https://github.com/BlackKostia/duop/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Static ELF](https://img.shields.io/badge/static_ELF-416_KiB_(x86__64)_%7C_478_KiB_(aarch64)-success)](#benchmarks)
+[![Static ELF](https://img.shields.io/badge/static_ELF-432_KiB_(x86__64)_%7C_494_KiB_(aarch64)-success)](#benchmarks)
 
 **English** | [Українська](README.uk.md)
 
@@ -33,7 +33,7 @@ One static binary — no `libc`, no `ncurses`, no runtime dependencies. Opens a 
 
 ## Why Duop?
 
-- **Drop-in anywhere (Containers, Servers, Rescue environments)**: single static ELF64 (`426,456` B / `416 KiB` on `x86_64`, `489,928` B / `478 KiB` on `aarch64`, NX-safe). Copy it with `scp` or `docker cp` into a minimal container or embedded board and it runs immediately.
+- **Drop-in anywhere (Containers, Servers, Rescue environments)**: single static ELF64 (`442,840` B / `432 KiB` on `x86_64`, `506,768` B / `494 KiB` on `aarch64`, NX-safe). Copy it with `scp` or `docker cp` into a minimal container or embedded board and it runs immediately.
 - **On a server without installing anything**: `duop ssh user@host /var/log` copies this same binary into `~/.cache/duop/` of the server, checks it by SHA-256 and starts it there through your own `ssh` (keys, agent, `~/.ssh/config`, jump hosts). The next visit copies nothing; `--clean` removes it afterwards ([how it works](docs/USER_GUIDE.md)).
 - **Built for extreme directories**:
   - Compact 32-byte `FileEntry` + contiguous `name_pool` + 4-byte `order[]` index sorting (Introsort + LSD Radix Sort).
@@ -96,7 +96,7 @@ source /usr/local/share/duop/duop-cd.sh
 
 | Feature / Metric | **Duop** | `mc` 4.8.30 | `yazi` 26.9.1 | `lf` 31 | `nnn` 4.9 | `far2l` 2.9 |
 | --- | --- | --- | --- | --- | --- | --- |
-| **Binary (`x86_64`)** | **416 KiB**, static | 1.1 MiB + libs | 23 MiB, static | 3.5 MiB | 126 KiB + libs | not measured |
+| **Binary (`x86_64`)** | **432 KiB**, static | 1.1 MiB + libs | 23 MiB, static | 3.5 MiB | 126 KiB + libs | not measured |
 | **Runtime dependencies** | **none** | `glib2`, `slang` / `ncurses` | none; optional helpers for previews and archives | `libc` | `libc`, `ncurses`, `readline` | several, more for the GUI |
 | **Layout** | Two panes, tabs, preview | Two panes | Miller columns, tabs | Miller columns | One pane, contexts | Two panes |
 | **4,798,976 files, first frame** | **30 ms** | > 60 s | > 60 s | > 60 s | > 60 s | not measured |
@@ -108,7 +108,7 @@ source /usr/local/share/duop/duop-cd.sh
 | **Text editor of its own** | no (`$EDITOR`) | **yes** | no (`$EDITOR`) | no (`$EDITOR`) | no (`$EDITOR`) | **yes** |
 | **Archives** | browse, unpack, test, create, change in place; no helper programs | browse and change, by helper programs | by `7z` | by scripts | by helper programs | yes |
 | **Copy checked by SHA-256** | **yes**, on request | no | no | no | no | not checked |
-| **Files on a server (SFTP)** | read only | **read and write** | **read and write** | mount it yourself | `sshfs` | **read and write**, also FTP, SMB, NFS, WebDAV, S3 |
+| **Files on a server (SFTP)** | **read and write** | **read and write** | **read and write** | mount it yourself | `sshfs` | **read and write**, also FTP, SMB, NFS, WebDAV, S3 |
 | **Run on a server where it is not installed** | **one command**: `duop ssh host` | install it there | install it there | install it there | install it there | install it there |
 | **Plugins** | programs in any language, user menu | user menu, scripts | **Lua, a large catalogue** | shell commands | shell scripts | binary plugins |
 | **Systems** | Linux | **Linux, macOS, BSD** | **Linux, macOS, Windows, BSD** | **Linux, macOS, BSD, Windows** | **Linux, macOS, BSD** | **Linux, macOS, BSD** |
@@ -125,7 +125,7 @@ Measured on Linux Mint 22.3 (`Linux 7.0.0-43-generic x86_64`, Intel Core 5 120U,
 
 | Benchmark | Result (`x86_64`) | Notes |
 | --- | ---: | --- |
-| Stripped static ELF size | **426,456 B (416 KiB)** | `aarch64`: **489,928 B (478 KiB)** |
+| Stripped static ELF size | **442,840 B (432 KiB)** | `aarch64`: **506,768 B (494 KiB)** |
 | Cold process spawn (`hyperfine -N './duop --version'`) | **0.5 ms** | Baseline `/bin/true`: `0.7 ms`; Peak RSS: `264 KiB` |
 | 100,000-file directory first frame (PTY) | **30 ms median** | [`scripts/bench_compare.py`](scripts/bench_compare.py) |
 | 4,798,976-file directory first frame (PTY) | **30 ms median** | Peak RSS `3.2 MiB`; the earlier report (15.4 MiB was the measuring script, not Duop): ([`docs/BENCHMARK_20M_2026-11-17.md`](docs/BENCHMARK_20M_2026-11-17.md)) |
@@ -184,7 +184,7 @@ chars = ;ςερτυθιοπασδφγηξκλζχψωβνμ
 
 - **Linux-only for now** (`x86_64` and `aarch64` directly invoke Linux kernel syscalls via the PAL; a FreeBSD PAL backend is an idea for later).
 - **Archives**: browse, view, **unpack** (`F5` in the archive pane, `Alt+F9`), **test** (`Alt+Shift+F9`) and **create** (`Alt+F5`) archives. Reading: `.tar`, `.zip` / ZIP64 (also zip-based files), `.ar` / `.a` / `.deb`, `.cpio` (also compressed) / `.rpm`, `.iso` (Rock Ridge / Joliet), `.7z` (LZMA / LZMA2 / Deflate / BZip2 + BCJ / Delta), `.gz`, `.xz`, `.bz2`, `.zst` and the `.tar.*` forms, by contents rather than by name, of any size (streamed, checksum-verified, symlink-proof, crash-safe). Writing: `.tar.zst` (the default; our own Zstandard compressor), `.tar`, `.tar.gz`, `.zip` (atomic, never overwrites), with a compression level, `tar --exclude`-style patterns to leave out and hard links kept in a tar. The same from a shell or a `FROM scratch` image, without the UI: `duop l|t|x|a ARCHIVE ...` (list, test, unpack - never replacing a file - and pack; Ctrl+C leaves nothing half-done; exit status 0 / 1 / 2 / 64 / 130), also in the `make headless` build. An archive inside an archive (a `.tar.gz` in a `.zip`, `data.tar.xz` of a `.deb`) opens the same way, two levels deep. Changing an archive in place: `F8` deletes, `F6` renames, `F5` from a real folder adds (.tar / .tar.gz / .tar.zst / .zip, rewritten and swapped in atomically). Not yet: `.rar`, zip append in place, writing encrypted archives (encrypted zip and 7z are read, encrypted names too); see [docs/ARCHIVE_ROADMAP_2026-11-24.md](docs/ARCHIVE_ROADMAP_2026-11-24.md).
-- **Network filesystems are read-only**: `sftp://` is built in and needs only the `ssh` program, which asks for a password or a host key itself; `docker://` and `search://` come from packages (`duop-vfs-*.tar.gz` of a release, `duop pkg install FILE`). Copying out of them with `F5` is not there yet.
+- **Servers**: `sftp://` is built in, reads and writes, and needs only the `ssh` program, which asks for a password or a host key itself. `F4` on a file of a server is not there yet, and a server has no trash: `Delete` asks and removes for good. `docker://` and `search://` come from packages (`duop-vfs-*.tar.gz` of a release, `duop pkg install FILE`) and are for reading only.
 
 See [`CHANGELOG.md`](CHANGELOG.md), [`ROADMAP.md`](ROADMAP.md), [`docs/PRODUCT_STRATEGY_2026-11-20.md`](docs/PRODUCT_STRATEGY_2026-11-20.md), and [`docs/DEVELOPMENT_PLAN_2026-11-17.md`](docs/DEVELOPMENT_PLAN_2026-11-17.md). Contributions are welcome — read [`CONTRIBUTING.md`](CONTRIBUTING.md).
 

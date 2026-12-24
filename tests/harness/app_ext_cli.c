@@ -304,3 +304,6 @@ int duop_main(int argc, char **argv, char **envp, const uintptr_t *auxv)
     sc_flush();
     return 0;
 }
+
+/* app_remote.c: no pane of these tests shows a server */
+bool App_remote_refuse(App *app, bool both) { (void)app; (void)both; return false; }

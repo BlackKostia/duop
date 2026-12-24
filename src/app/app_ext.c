@@ -202,6 +202,7 @@ static int handle_ext_alt(App *app, int key, int mods)
     if (lc == 'z') { App_cmd_stack_open(app); return 1; }
     if (lc == 'b') {
         if (App_stack_refuse(app)) return 1;                        /* its entries lie in different folders */
+        if (App_remote_refuse(app, false)) return 1;
         BulkRenameDialog *d = BulkRenameDialog_new(app, (FilePane *)(uintptr_t)app->active_pane);
         if (d) { app->active_dialog = (uint64_t)(uintptr_t)d; app->need_redraw = 1; }
         return 1;

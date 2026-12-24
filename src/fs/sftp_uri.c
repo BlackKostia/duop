@@ -102,8 +102,8 @@ size_t sftp_name_encode(const uint8_t *name, size_t n, char *out, size_t cap)
     if (!n || (name[0] == '.' && (n == 1 || (n == 2 && name[1] == '.')))) return 0;
     for (size_t i = 0; i < n; i++) {
         uint8_t c = name[i];
-        /* a % only where it would be read as one of ours */
-        bool odd = c < 32 || c == 127 || (c == '%' && n - i > 2 && hex((char)name[i + 1]) >= 0 && hex((char)name[i + 2]) >= 0);
+        /* a % only where it would be read as one of ours; a name ~ would be read as the home folder */
+        bool odd = c < 32 || c == 127 || (c == '~' && n == 1) || (c == '%' && n - i > 2 && hex((char)name[i + 1]) >= 0 && hex((char)name[i + 2]) >= 0);
         if (!c || c == '/' || w + (odd ? 3 : 1) >= cap) return 0;
         out[w++] = odd ? '%' : (char)c;
         if (!odd) continue;

@@ -35,7 +35,103 @@ def spoil(rng: random.Random, data: bytes) -> bytes:
     return bytes(b)
 
 
-class Server:
+class Changes:
+    """the requests that change something; a mood may refuse, damage or cut them"""
+
+    def create(self, number: int, path: bytes, rest: bytes) -> None:
+        """only what Duop asks for: a new file, never one that is there"""
+        flags, has, mode = struct.unpack(">III", rest)
+        assert (flags, has, mode) == (0x2A, 4, 0o600), (flags, has, mode)
+        if self.mode == "readonly":
+            raise PermissionError
+        self.handles[b"h%d" % number] = {"fd": os.open(path, os.O_RDWR | os.O_CREAT | os.O_EXCL, mode), "path": path}
+        self.reply(102, number, s(b"h%d" % number))
+
+    def write(self, number: int, handle: dict, rest: bytes) -> None:
+        offset, size = struct.unpack(">QI", rest[:12])
+        data = rest[12:]
+        assert len(data) == size
+        if self.mode == "full" and offset >= 100_000:
+            self.status(number, 4)
+            return
+        if self.mode == "cuts" and offset >= 100_000:
+            sys.exit(0)
+        if self.mode == "damages" and offset <= 40_000 < offset + size:
+            data = data[:40_000 - offset] + bytes([data[40_000 - offset] ^ 1]) + data[40_001 - offset:]
+        os.pwrite(handle["fd"], data, offset)
+        if self.mode == "crawls":
+            time.sleep(0.05)
+        self.status(number, 0)
+
+    def change(self, kind: int, number: int, first: bytes, rest: bytes) -> None:
+        if self.mode == "readonly" and kind not in (4, 16, 19):
+            raise PermissionError
+        if kind == 6:
+            self.write(number, self.handles[first], rest)
+            return
+        if kind == 19:
+            t = os.readlink(self.path(first))
+            self.reply(104, number, struct.pack(">I", 1) + s(t) + s(t) + struct.pack(">I", 0))
+            return
+        if kind == 16:
+            real = os.path.realpath(self.path(first))[len(os.path.realpath(self.root)):] or b"/"
+            self.reply(104, number, struct.pack(">I", 1) + s(real) + s(real) + struct.pack(">I", 0))
+            return
+        if kind == 4:
+            h = self.handles.pop(first)
+            if "fd" in h:
+                os.close(h["fd"])
+        elif kind in (9, 10):
+            self.set_attrs(self.handles[first]["fd"] if kind == 10 else self.path(first), rest)
+        elif kind == 13:
+            os.unlink(self.path(first))
+        elif kind == 14:
+            has, mode = struct.unpack(">II", rest)
+            assert has == 4
+            os.mkdir(self.path(first), mode)
+        elif kind == 15:
+            os.rmdir(self.path(first))
+        elif kind == 18:
+            new = self.path(rest[4:])
+            if os.path.lexists(new):
+                raise FileExistsError
+            os.rename(self.path(first), new)
+        elif kind == 20:
+            os.symlink(first, self.path(rest[4:]))                     # OpenSSH: the target comes first
+        elif kind == 200 and self.mode != "plain":
+            self.extended(first, rest)
+        else:
+            self.status(number, 8)
+            return
+        self.status(number, 0)
+
+    def extended(self, name: bytes, rest: bytes) -> None:
+        n = int.from_bytes(rest[:4], "big")
+        a, b = rest[4:4 + n], rest[8 + n:]
+        with open(os.environ["FAKE_LOG"], "a") as log:
+            log.write(repr([name.decode()]) + "\n")
+        if name == b"posix-rename@openssh.com":
+            os.rename(self.path(a), self.path(b))
+        elif name == b"fsync@openssh.com":
+            os.fsync(self.handles[a]["fd"])
+        else:
+            raise OSError
+
+    def set_attrs(self, what: int | bytes, rest: bytes) -> None:
+        has, at = int.from_bytes(rest[:4], "big"), 4
+        if has & 2:
+            os.chown(what, *struct.unpack(">II", rest[at:at + 8]))
+            at += 8
+        if has & 4:
+            os.chmod(what, int.from_bytes(rest[at:at + 4], "big") & 0o7777)
+            at += 4
+        if has & 8:
+            os.utime(what, struct.unpack(">II", rest[at:at + 8]))
+            at += 8
+        assert at == len(rest) and not has & ~14
+
+
+class Server(Changes):
     def __init__(self, mode: str) -> None:
         self.mode, self.handles, self.root = mode, {}, os.fsencode(os.environ["FAKE_ROOT"])
         self.rng, self.held = random.Random(int(os.environ.get("FAKE_SEED", "0"))), []
@@ -76,6 +172,10 @@ class Server:
             self.status(number, 1) if body is None else self.reply(104, number, body)
         elif kind == 17:
             self.reply(105, number, attrs(os.stat(self.path(first))))
+        elif kind == 7:
+            self.reply(105, number, attrs(os.lstat(self.path(first))))
+        elif kind == 3 and rest[:4] != struct.pack(">I", 1):
+            self.create(number, self.path(first), rest)
         elif kind == 3:
             self.handles[b"h%d" % number] = {"fd": os.open(self.path(first), os.O_RDONLY)}
             self.reply(102, number, s(b"h%d" % number))
@@ -86,7 +186,7 @@ class Server:
             got = os.pread(self.handles[first]["fd"], size, offset)
             self.reply(103, number, s(got)) if got else self.status(number, 1)
         else:
-            self.status(number, 8)
+            self.change(kind, number, first, rest)
 
     def read(self, n: int) -> bytes:
         """n bytes of the client; the answers held back go out in another order once it waits for them"""
@@ -111,7 +211,8 @@ class Server:
             data = read(int.from_bytes(head, "big"))
             number = int.from_bytes(data[1:5], "big")
             if data[0] == 1:
-                sys.stdout.buffer.write(s(struct.pack(">BI", 2, 3)))
+                able = b"" if self.mode == "plain" else s(b"posix-rename@openssh.com") + s(b"1") + s(b"fsync@openssh.com") + s(b"1")
+                sys.stdout.buffer.write(s(struct.pack(">BI", 2, 3) + s(b"limits@openssh.com") + s(b"1") + able))
                 sys.stdout.buffer.flush()
                 continue
             if self.mode == "drops" and data[0] == 5 and number > 5:

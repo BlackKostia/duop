@@ -4,6 +4,7 @@
 #include "duop_app.h"
 #include "duop_classes.h"
 #include "duop_keys.h"
+#include "duop_sftp.h"
 #include "duop_string.h"
 #include "duop_task.h"
 #include "duop_tui.h"
@@ -71,6 +72,14 @@ static void pd_fmt_eta(int64_t sec, char *buf)
 const char *ProgressDialog_title_for(int op)
 {
     const LangStrings *ls = i18n_get();
+    switch (op) {                                                    /* on a server (duop_sftp.h) */
+    case TASK_OP_SFTP + TASK_OP_MOVE: case TASK_OP_SFTP + TASK_OP_DELETE: op -= TASK_OP_SFTP; break;
+    case TASK_OP_SFTP + SFTP_OP_MKDIR: return ls->s[LS_app_title_mkdir];
+    case TASK_OP_SFTP + SFTP_OP_NEWFILE: return ls->s[LS_app_title_newfile];
+    case TASK_OP_SFTP + SFTP_OP_RENAME: return ls->s[LS_app_title_rename];
+    case TASK_OP_SFTP + SFTP_OP_CHMOD: return ls->s[LS_dlg_title_chmod];
+    default: break;
+    }
     if (op == TASK_OP_MOVE) return ls->s[LS_task_title_move];
     if (op == TASK_OP_DELETE) return ls->s[LS_task_title_delete];
     if (op == TASK_OP_UNPACK) return ls->s[LS_task_title_unpack];
@@ -102,7 +111,7 @@ static void pd_format_state(const TaskSnap *s, char *buf)
         pd_cat(buf, "/s");
         return;
     }
-    if (s->op != TASK_OP_DELETE) {
+    if (s->op != TASK_OP_DELETE && s->op != TASK_OP_SFTP + TASK_OP_DELETE) {
         pd_cat_size(buf, (int64_t)s->speed_bps);
         pd_cat(buf, "/s");
         pd_cat(buf, "  ·  ");
@@ -224,7 +233,7 @@ static void pd_draw_counts(ProgressDialog *d, ScreenBuffer *scr, const Theme *th
         (void)ScreenBuffer_draw_text(scr, d->base.base.x + 3, d->base.base.y + 4, line, d->base.base.w - 6);
         return;
     }
-    if (s->op != TASK_OP_DELETE) {
+    if (s->op != TASK_OP_DELETE && s->op != TASK_OP_SFTP + TASK_OP_DELETE) {
         pd_cat_size(line, (int64_t)s->done_bytes);
         if (s->total_bytes) {
             pd_cat(line, " / ");

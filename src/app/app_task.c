@@ -120,7 +120,7 @@ void App_task_start(App *app, int op, const char *dst_input)
     }
     fill_job_names(app, m, job, sel_count, names_len);
     job->names_len = (uint64_t)names_len;
-    App_task_launch(app, job);
+    if (App_remote_adopt(app, job)) App_task_launch(app, job);
     mem_free(job);
 }
 
@@ -132,6 +132,7 @@ void App_task_launch(App *app, const TaskJob *job)
         App_task_enqueue(app, job);
         return;
     }
+    if (!App_remote_ready(app, job)) return;
     g_copy_verify = g_cfg_verify_copy ? fs_verify_same : nullptr;    /* verify_copy: the worker forked below inherits it */
     intptr_t rc = fs_task_start(job);
     if (rc < 0) {
@@ -212,6 +213,10 @@ static void task_finalize(App *app, int64_t result)
         return;
     }
     App_reload_panes(app, nullptr);
+    if (App_remote_done(app, op, result)) {                        /* app_remote.c: the panes of the server are asked for again */
+        app->need_redraw = 1;
+        return;
+    }
     if (op == TASK_OP_UNPACK || op == TASK_OP_ARCTEST || op == TASK_OP_PACK) {
         task_finish_archive(app, op, result);
     } else if (result != 0) {
@@ -232,7 +237,7 @@ void App_task_tick(App *app)
     int64_t res = 0;
     if (fs_task_poll(&res)) {
         task_finalize(app, res);
-        App_task_queue_next(app);
+        if (!App_remote_asking()) App_task_queue_next(app);
         return;
     }
     uint64_t now = (uint64_t)os_clock_ms();

@@ -474,3 +474,9 @@ int duop_main(int argc, char **argv, char **envp, const uintptr_t *auxv)
     sc_flush();
     return 0;
 }
+
+/* app_remote.c: no pane of these tests shows a server */
+bool App_remote_adopt(App *app, TaskJob *job) { (void)app; (void)job; return true; }
+bool App_remote_ready(App *app, const TaskJob *job) { (void)app; (void)job; return true; }
+bool App_remote_done(App *app, uint32_t op, int64_t result) { (void)app; (void)op; (void)result; return false; }
+bool App_remote_asking(void) { return false; }

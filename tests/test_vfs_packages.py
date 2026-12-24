@@ -48,9 +48,9 @@ class Box:
         r = self.call(scheme, "LIST", uri, **env)
         assert r.returncode == 0 and not r.stderr, (uri, r)
         rows = [line.split(b"\t") for line in r.stdout.split(b"\n") if line]
-        assert all(len(x) == 3 or x[3:] == [b"d"] for x in rows), rows
+        assert all(len(x) == 3 or x[3] == b"d" and len(x) == 4 or x[3] in b"df" and 0 <= int(x[4]) <= 0o7777 and len(x) == 5 for x in rows), rows
         assert len({x[0] for x in rows}) == len(rows), rows
-        return {x[0]: (int(x[1]), int(x[2]), len(x) == 4) for x in rows}
+        return {x[0]: (int(x[1]), int(x[2]), x[3:4] == [b"d"]) for x in rows}
 
     def cat(self, uri: str | bytes, **env: str) -> bytes:
         with tempfile.NamedTemporaryFile(dir=self.t) as f:
