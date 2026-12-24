@@ -26,13 +26,13 @@
 ## 1. Hacker News (`Show HN`)
 
 **Title:**
-`Show HN: Duop – A 381 KiB zero-libc dual-pane terminal file manager for Linux (x86_64/ARM64)`
+`Show HN: Duop – A 393 KiB zero-libc dual-pane terminal file manager for Linux (x86_64/ARM64)`
 
 **URL:**
 `https://github.com/BlackKostia/duop`
 
 **First Comment (авторський коментар відразу після публікації):**
-> Hi HN! I built **Duop** (`duop`), a dual-pane terminal file manager for Linux (`x86_64` and `aarch64`) that ships as a single ~381 KiB static ELF binary with zero external dependencies — no `libc`, no `ncurses`, no dynamic linker.
+> Hi HN! I built **Duop** (`duop`), a dual-pane terminal file manager for Linux (`x86_64` and `aarch64`) that ships as a single ~393 KiB static ELF binary with zero external dependencies — no `libc`, no `ncurses`, no dynamic linker.
 >
 > **Why build another TUI file manager?**
 > two reasons:
@@ -56,12 +56,12 @@
 ## 2. Reddit (`r/linux`, `r/commandline`)
 
 **Title:**
-`Duop v3.0.0 – A 381 KiB zero-libc dual-pane TUI file manager for Linux (x86_64 & aarch64) with built-in Kitty/Sixel image preview, fuzzy finder, hex/ELF inspector, and 30 ms open time on 4.8M files`
+`Duop v3.1.0 – A 393 KiB zero-libc dual-pane TUI file manager for Linux (x86_64 & aarch64) with built-in Kitty/Sixel image preview, fuzzy finder, hex/ELF inspector, and 30 ms open time on 4.8M files`
 
 **Body:**
 > **Repository & Screenshots:** https://github.com/BlackKostia/duop
 >
-> **Duop** (`duop`) is an MIT-licensed dual-pane terminal file manager for Linux built with **zero external runtime dependencies** (no `libc`, no `ncurses` — a single static ELF64 binary of **381 KiB** on `x86_64` and **437 KiB** on `aarch64`).
+> **Duop** (`duop`) is an MIT-licensed dual-pane terminal file manager for Linux built with **zero external runtime dependencies** (no `libc`, no `ncurses` — a single static ELF64 binary of **393 KiB** on `x86_64` and **450 KiB** on `aarch64`).
 >
 > ### Highlights
 > - **Drop-in static binary**: works anywhere on Linux (`scp` / `docker cp` into scratch/alpine/distroless containers or embedded ARM64 boards).
@@ -86,15 +86,15 @@
 ## 3. Українська спільнота (DOU / Telegram / Habr)
 
 **Заголовок:**
-`Duop v3.0.0 — двопанельний файловий менеджер для термінала Linux розміром 381 КіБ без libc (x86_64 та ARM64)`
+`Duop v3.1.0 — двопанельний файловий менеджер для термінала Linux розміром 393 КіБ без libc (x86_64 та ARM64)`
 
 **Текст:**
-> Вітаю спільноту! Хочу поділитися власним open-source проєктом **Duop** (`duop`) — ультрашвидким двопанельним файловим менеджером для термінала Linux (`x86_64` та `aarch64`), який постачається як єдиний статичний ELF64-бінарник розміром **381 КіБ** без жодних зовнішніх залежностей (без `libc`, без `ncurses`, лише прямі системні виклики ядра).
+> Вітаю спільноту! Хочу поділитися власним open-source проєктом **Duop** (`duop`) — ультрашвидким двопанельним файловим менеджером для термінала Linux (`x86_64` та `aarch64`), який постачається як єдиний статичний ELF64-бінарник розміром **393 КіБ** без жодних зовнішніх залежностей (без `libc`, без `ncurses`, лише прямі системні виклики ядра).
 >
 > 🔗 **GitHub (MIT License, українська локалізація з коробки):** https://github.com/BlackKostia/duop
 >
 > ### Чим Duop відрізняється від `mc`, `yazi` та `lf`?
-> 1. **Один статичний файл (`381 КіБ` на x86_64 / `437 КіБ` на ARM64)**: можна закинути через `scp` або `docker cp` на будь-який сервер, у мінімальний контейнер чи на одноплатник — нічого встановлювати не потрібно.
+> 1. **Один статичний файл (`393 КіБ` на x86_64 / `450 КіБ` на ARM64)**: можна закинути через `scp` або `docker cp` на будь-який сервер, у мінімальний контейнер чи на одноплатник — нічого встановлювати не потрібно.
 > 2. **Швидкість на мільйонах файлів**: на тестовому каталозі з **4 798 976 файлів** перший інтерактивний кадр з'являється за **30 мс** при споживанні **3,2 МіБ ОЗП** (у цьому ж тесті `mc`, `yazi`, `lf`, `nnn` та `vifm` не вкладаються у 60-секундний таймаут).
 > 3. **Все всередині без сторонніх утиліт**:
 >    - власні декодери зображень (**PNG, JPEG, GIF, BMP, TGA, PNM, QOI**) з виводом піксель-у-піксель через **Kitty graphics**, **Sixel** або Unicode-блоки;

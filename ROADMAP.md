@@ -112,7 +112,7 @@
 
 ### 2.7 Підсвітка синтаксису, ELF64-інспектор та In-place Hex-редактор ✅
 - **Файли**: [syntax.c](src/ui/syntax.c), [elf_inspect.c](src/ui/elf_inspect.c), [hex_edit.c](src/ui/hex_edit.c), [preview_pane.c](src/ui/preview_pane.c), [viewer_dialog.c](src/ui/viewer_dialog.c).
-- **Підсвітка синтаксису**: табличний лексер для C, x86-64 asm, Python, shell, JSON, Markdown (`Makefile`). ✅
+- **Підсвітка синтаксису**: таблиці для 22 мов і форматів (C, C++, Rust, Go, Python, JS/TS, Java, Lua, SQL, shell, asm, JSON, YAML, TOML, INI, HTML, CSS, Dockerfile, Makefile, Markdown, diff, log). ✅
 - **ELF64-інспектор**: показ заголовків, секцій і точки входу для виконуваних файлів та `.o`-модулів. ✅
 - **Hex-редактор**: редагування байтів прямо в Hex-режимі `ViewerDialog` (`e` для редагування hex-пар, запис у файл `Ctrl+S`, `Ctrl+Z` відкат у межах буфера). ✅
 

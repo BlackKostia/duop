@@ -9,6 +9,9 @@ All notable changes of Duop, newest first. Versions follow [SemVer](https://semv
 - `keymap = mc` and `keymap = vim`: built-in profiles; your own go to `~/.config/duop/keymaps/`.
 - Mistakes in `duoprc` are no longer skipped in silence: `duop --check-config` lists them with line and reason, the first one is on the status line after the start.
 
+### Viewer
+- Highlighting has tables for 22 languages instead of one list of words for all: Go, Rust, JavaScript and TypeScript, Java, Kotlin, C++, YAML, TOML, INI, SQL, HTML and XML, CSS, Dockerfile, Lua, diffs and logs are new. Comments in blocks, escaped quotes and letters outside ASCII in strings are drawn right.
+
 ### Corrected
 - The comparison with other file managers: `scripts/bench_compare.py` ran them without a controlling terminal (`lf` quit at once and was counted as "over 60 s") and added the memory of Python to that of Duop. All numbers are measured again.
 
