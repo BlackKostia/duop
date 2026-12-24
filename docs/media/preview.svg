@@ -36,7 +36,7 @@
 <text x="319.2" y="47" fill="#565f89" textLength="134.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">Modified        </text>
 <text x="453.6" y="47" fill="#7aa2f7" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
 <text x="462.0" y="47" fill="#3b4261" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│ </text>
-<text x="478.8" y="47" fill="#565f89" textLength="252.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve">Size: 208 B  Perms: -rw-rw-rw-</text>
+<text x="478.8" y="47" fill="#565f89" textLength="252.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve">Size: 208 B  Perms: -rw-r--r--</text>
 <text x="730.8" y="47" fill="#3b4261" textLength="193.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">                      │</text>
 <text x="0.0" y="64" fill="#7aa2f7" textLength="462.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve">├─────────────────────────────────────────────────────┤</text>
 <text x="462.0" y="64" fill="#3b4261" textLength="462.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve">├─────────────────────────────────────────────────────┤</text>
@@ -134,7 +134,7 @@
 <text x="0.0" y="472" fill="#7aa2f7" textLength="462.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve">╰─────────────────────────────────────────────────────╯</text>
 <text x="462.0" y="472" fill="#3b4261" textLength="462.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve">╰─────────────────────────────────────────────────────╯</text>
 <rect x="0.0" y="476" width="924.0" height="17" fill="#16161e"/>
-<text x="0.0" y="489" fill="#c0caf5" textLength="571.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> main.c  │  208 B  │  -rw-rw-rw-  │  2025-11-20 12:00               </text>
+<text x="0.0" y="489" fill="#c0caf5" textLength="571.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> main.c  │  208 B  │  -rw-r--r--  │  2025-11-20 12:00               </text>
 <text x="571.2" y="489" fill="#565f89" textLength="344.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">Tab:Switch  Space:Mark  /:Filter  Alt+T/L</text>
 <rect x="0.0" y="493" width="8.4" height="17" fill="#7aa2f7"/>
 <rect x="8.4" y="493" width="67.2" height="17" fill="#24283b"/>

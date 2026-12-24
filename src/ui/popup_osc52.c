@@ -4,7 +4,7 @@
 #include "duop_sys.h"
 #include "duop_ui.h"
 
-static const char b64_tab[64] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+static const char b64_tab[64] DUOP_NOT_STR = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
 void osc52_copy_text(const char *str)
 {
@@ -13,7 +13,7 @@ void osc52_copy_text(const char *str)
     if (len > (SIZE_MAX - 64) / 2) return;
     char *buf = mem_alloc(len * 2 + 64);
     if (!buf) return;
-    static const char pfx[7] = "\x1b]52;c;";
+    static const char pfx[7] DUOP_NOT_STR = "\x1b]52;c;";
     size_t pos = 0;
     for (size_t i = 0; i < sizeof pfx; i++) buf[pos++] = pfx[i];
     for (size_t i = 0; i < len; i += 3) {

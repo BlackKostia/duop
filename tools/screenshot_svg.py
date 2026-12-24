@@ -50,6 +50,7 @@ def run_git(cwd, *args):
 
 
 def build_demo(base: Path):
+    os.umask(0o022)  # permissions are on the screen
     for rel, text in DEMO_FILES.items():
         p = base / rel
         p.parent.mkdir(parents=True, exist_ok=True)

@@ -4,7 +4,7 @@
 #include "duop_tui.h"
 #include "duop_ui.h"
 
-typedef struct { uint8_t len; char bytes[4]; } TkSeq;
+typedef struct { uint8_t len; char bytes[4] DUOP_NOT_STR; } TkSeq;
 
 static const TkSeq tk_special[KEY_ESC - KEY_UP + 1] = {
     {3, "\x1b[A"},   /* KEY_UP */

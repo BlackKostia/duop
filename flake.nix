@@ -19,7 +19,7 @@
             ++ pkgs.lib.optional (system == "aarch64-linux") pkgs.clang;
           hardeningDisable = [ "all" ];
           dontStrip = true;
-          buildPhase = "make release ARCH=${archOf system} AS=as LD=ld";
+          buildPhase = "make release ARCH=${archOf system} AS=as LD=ld WERROR=";
           installPhase = ''
             install -Dm755 duop $out/bin/duop
             install -Dm755 scripts/duop-cd.sh $out/share/duop/duop-cd.sh

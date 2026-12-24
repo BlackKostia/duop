@@ -73,7 +73,7 @@ static void cd_format_octal(uint32_t mode, char out[5])
 
 static void cd_draw_bits(const ChmodDialog *d, ScreenBuffer *scr, const Theme *th)
 {
-    static const char rwx[9] = "rwxrwxrwx";
+    static const char rwx[9] DUOP_NOT_STR = "rwxrwxrwx";
     char oct[5];
     cd_format_octal(d->mode, oct);
 

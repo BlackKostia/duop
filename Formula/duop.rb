@@ -2,9 +2,8 @@ class Duop < Formula
   desc "Ultra-fast zero-libc dual-pane TUI file manager (static ~380 KB ELF)"
   homepage "https://github.com/BlackKostia/duop"
   url "https://github.com/BlackKostia/duop/archive/refs/tags/v3.0.0.tar.gz"
-  # Fill in after the v3.0.0 tag is published:
-  #   curl -sL https://github.com/BlackKostia/duop/archive/refs/tags/v3.0.0.tar.gz | sha256sum
-  # sha256 "<sha256>"
+  # url and sha256 are written by scripts/release_checksums.sh once the tag is published
+  sha256 "9d2aac3a24ba7947f5ce44a8694877dbd0e3c1a7a1275b967a75c6fad5e3eac4"
   license "MIT"
   head "https://github.com/BlackKostia/duop.git", branch: "main"
 
@@ -23,10 +22,12 @@ class Duop < Formula
   end
 
   def install
+    # v3.0.0 with gcc >= 15; newer versions do not need it
+    nowarn = "-Wno-unterminated-string-initialization"
     if Hardware::CPU.arm?
-      system "make", "release", "ARCH=aarch64", "AS=as", "LD=ld"
+      system "make", "release", "ARCH=aarch64", "AS=as", "LD=ld", "WERROR=", "CC=clang #{nowarn}"
     else
-      system "make", "release", "ARCH=x86_64"
+      system "make", "release", "ARCH=x86_64", "WERROR=", "CC=gcc #{nowarn}"
     end
     bin.install "duop"
     pkgshare.install "scripts/duop-cd.sh"

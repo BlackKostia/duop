@@ -72,7 +72,7 @@ static void InfoDialog_layout(Widget *self, int x, int y, int w, int h)
 
 static void id_hex32(uint32_t v, char out[9])
 {
-    static const char hex[16] = "0123456789abcdef";
+    static const char hex[16] DUOP_NOT_STR = "0123456789abcdef";
     for (int i = 7; i >= 0; i--) {
         out[i] = hex[v & 0x0FU];
         v >>= 4;

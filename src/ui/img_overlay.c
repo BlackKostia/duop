@@ -7,10 +7,10 @@
 #include "duop_tui.h"
 #include "duop_ui.h"
 
-static const char seq_kitty_del[16] = "\x1b_Ga=d,d=A,q=2\x1b\\";
-static const char seq_kitty_del_p[16] = "\x1b_Ga=d,d=a,q=2\x1b\\";
-static const char seq_ov_sync_on[8] = "\x1b[?2026h";
-static const char seq_ov_sync_off[8] = "\x1b[?2026l";
+static const char seq_kitty_del[16] DUOP_NOT_STR = "\x1b_Ga=d,d=A,q=2\x1b\\";
+static const char seq_kitty_del_p[16] DUOP_NOT_STR = "\x1b_Ga=d,d=a,q=2\x1b\\";
+static const char seq_ov_sync_on[8] DUOP_NOT_STR = "\x1b[?2026h";
+static const char seq_ov_sync_off[8] DUOP_NOT_STR = "\x1b[?2026l";
 
 static ImgPlace ov_cur;
 static ImgPlace ov_last;

@@ -15,6 +15,11 @@
 #define DUOP_RETURNS_TWICE __attribute__((returns_twice))
 #define DUOP_RODATA      __attribute__((section(".rodata")))
 #define DUOP_PACKED      __attribute__((packed))
+#if __has_attribute(nonstring)                  /* a char array filled to the last byte, no NUL: gcc >= 15 and new clang ask to say so */
+#define DUOP_NOT_STR     __attribute__((nonstring))
+#else
+#define DUOP_NOT_STR
+#endif
 
 /* Fixed-width mirror of the `.struct FileStat` in include/pal.inc (56 bytes on every target). */
 typedef struct FileStat {

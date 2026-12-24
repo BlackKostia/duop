@@ -13,6 +13,8 @@ AS      := as
 LD      := ld
 CC      := gcc
 CTARGET :=
+# Packages build with `make release WERROR=`: a warning a newer compiler invents must not stop an installation
+WERROR  := -Werror
 ifeq ($(ARCH),aarch64)
 AS      := aarch64-linux-gnu-as
 LD      := aarch64-linux-gnu-ld
@@ -35,7 +37,7 @@ LDFLAGS := -z noexecstack --gc-sections
 CFLAGS  := $(CTARGET) -std=gnu2x -Os -ffreestanding -fno-pic -fno-pie \
 	-fcf-protection=none -fno-stack-protector -fno-asynchronous-unwind-tables -fno-unwind-tables -fno-ident \
 	-funsigned-char -fno-strict-aliasing -fno-common -ffunction-sections -fdata-sections \
-	-g -Wall -Wextra -Werror -Wframe-larger-than=4608 -I include -I $(BUILD)
+	-g -Wall -Wextra $(WERROR) -Wframe-larger-than=4608 -I include -I $(BUILD)
 ifneq ($(ARCH),aarch64)
 CFLAGS  += -fno-stack-clash-protection
 endif
@@ -698,6 +700,7 @@ test-serial: $(TARGET)
 	python3 tests/test_event_loop.py
 	python3 tests/test_kbd_layout.py
 	python3 tests/test_keymap.py
+	python3 tests/test_packaging.py
 	python3 tests/test_help_instruction.py
 	python3 tests/test_lang_packs.py
 	python3 tests/test_ui_visual.py

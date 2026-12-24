@@ -10,9 +10,9 @@ case "$ARCH" in
     *) echo "Unsupported ARCH: $ARCH" >&2; exit 1 ;;
 esac
 if [[ "$ARCH" == aarch64 && "$(uname -m)" == aarch64 ]]; then
-    make release ARCH=aarch64 AS=as LD=ld
+    make release ARCH=aarch64 AS=as LD=ld WERROR=
 else
-    make release ARCH="$ARCH"
+    make release ARCH="$ARCH" WERROR=
 fi
 STAGE="build/deb/duop_${VER}_${DEB_ARCH}"
 rm -rf "$STAGE"

@@ -3,17 +3,17 @@
 [![CI](https://github.com/BlackKostia/duop/actions/workflows/ci.yml/badge.svg)](https://github.com/BlackKostia/duop/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/BlackKostia/duop?label=release)](https://github.com/BlackKostia/duop/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Static ELF](https://img.shields.io/badge/static_ELF-381_KiB_(x86__64)_%7C_437_KiB_(aarch64)-success)](#benchmarks)
+[![Static ELF](https://img.shields.io/badge/static_ELF-393_KiB_(x86__64)_%7C_450_KiB_(aarch64)-success)](#benchmarks)
 
 **English** | [Українська](README.uk.md)
 
 **A ~380 KiB zero-`libc` dual-pane terminal file manager for Linux (`x86_64` & `aarch64`).**
 One static binary — no `libc`, no `ncurses`, no runtime dependencies. Opens a 4.8-million-file directory in **30 ms** (3.2 MiB of memory) and packs fuzzy search, pixel-exact image preview, git badges, hex/ELF inspection, an archive VFS that unpacks and packs, and an embedded PTY terminal out of the box.
 
-![Duop dual-pane view (Tokyo Night theme)](docs/media/main.svg)
+![Duop in half a minute: preview, viewer, an archive as a folder, command palette, themes, languages](docs/media/demo.svg)
 
 <details>
-<summary><strong>More screenshots: Live Preview, Command Palette, Catppuccin Theme, Ukrainian UI</strong></summary>
+<summary><strong>Screenshots: Live Preview, Command Palette, Catppuccin Theme, Ukrainian UI</strong></summary>
 
 #### Live Code Preview (`F9`)
 ![Duop live preview](docs/media/preview.svg)
@@ -26,7 +26,7 @@ One static binary — no `libc`, no `ncurses`, no runtime dependencies. Opens a 
 | --- | --- |
 | ![Catppuccin](docs/media/theme.svg) | ![Ukrainian UI](docs/media/ukrainian.svg) |
 
-*(All screenshots above are generated deterministically from a real PTY session via [`tools/screenshot_svg.py`](tools/screenshot_svg.py).)*
+*(All screenshots above are generated deterministically from a real PTY session via [`tools/screenshot_svg.py`](tools/screenshot_svg.py) and [`tools/demo_svg.py`](tools/demo_svg.py).)*
 </details>
 
 ---

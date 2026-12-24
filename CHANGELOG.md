@@ -12,6 +12,11 @@ All notable changes of Duop, newest first. Versions follow [SemVer](https://semv
 ### Viewer
 - Highlighting has tables for 22 languages instead of one list of words for all: Go, Rust, JavaScript and TypeScript, Java, Kotlin, C++, YAML, TOML, INI, SQL, HTML and XML, CSS, Dockerfile, Lua, diffs and logs are new. Comments in blocks, escaped quotes and letters outside ASCII in strings are drawn right.
 
+### Installation
+- Duop builds with gcc 15 and 16 again: v3.0.0 stopped with an error there, so on Arch and with Nix it could not be built.
+- The AUR and Homebrew files carry the SHA-256 of the source archive; `scripts/release_checksums.sh` writes it after a release. Packages build with `make release WERROR=`, so a warning new in a compiler does not stop an installation.
+- CI builds, installs and runs the `.deb`, the Arch package and the Nix flake in clean containers.
+
 ### Corrected
 - The comparison with other file managers: `scripts/bench_compare.py` ran them without a controlling terminal (`lf` quit at once and was counted as "over 60 s") and added the memory of Python to that of Duop. All numbers are measured again.
 

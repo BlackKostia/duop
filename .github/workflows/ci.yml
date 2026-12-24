@@ -94,6 +94,25 @@ jobs:
           ./duop pkg vfs-list docker://duop-ci/ | tee /dev/stderr | grep -q '^lang.*d$'
           docker rm duop-ci
 
+  packages:
+    # The .deb, the Arch package and the Nix flake of this tree, each built and run in a clean container of its system
+    if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {image: "debian:13-slim", run: "bash /src/packaging/check/deb.sh"}
+          - {image: "ubuntu:24.04", run: "bash /src/packaging/check/deb.sh"}
+          - {image: "archlinux:base-devel", run: "bash /src/packaging/check/arch.sh"}
+          - {image: "nixos/nix", run: "sh /src/packaging/check/nix.sh"}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build, install and run in ${{ matrix.image }}
+        run: docker run --rm -v "$PWD:/src:ro" ${{ matrix.image }} ${{ matrix.run }}
+
   release:
     # Tag push vX.Y.Z: stripped static binaries + tarballs for x86_64 and aarch64, SHA256SUMS, GitHub Release - no tests here:
     # they were run before the tag was pushed (.githooks/pre-push), and every branch push / pull request still runs the jobs above

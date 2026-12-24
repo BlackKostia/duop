@@ -3,12 +3,14 @@
 [![CI](https://github.com/BlackKostia/duop/actions/workflows/ci.yml/badge.svg)](https://github.com/BlackKostia/duop/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/BlackKostia/duop?label=release)](https://github.com/BlackKostia/duop/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Static ELF](https://img.shields.io/badge/static_ELF-381_KiB_(x86__64)_%7C_437_KiB_(aarch64)-success)](#порівняння-та-бенчмарки)
+[![Static ELF](https://img.shields.io/badge/static_ELF-393_KiB_(x86__64)_%7C_450_KiB_(aarch64)-success)](#порівняння-та-бенчмарки)
 
 [English](README.md) | **Українська**
 
 **Ультрашвидкий двопанельний файловий менеджер для термінала Linux (`x86_64` та `aarch64`) розміром ~380 КіБ без `libc`.**
 Єдиний статичний ELF-бінарник — без `libc`, без `ncurses`, без жодних зовнішніх залежностей. Відкриває каталог на 4,8 мільйона файлів за **26 мс** (15,4 МіБ RSS) і містить нечіткий пошук, піксельне прев'ю зображень, git-статуси, hex-редактор, інспектор ELF64, архівну VFS (розпакування й пакування) та вбудований PTY-термінал прямо з коробки.
+
+![Duop за пів хвилини: прев'ю, переглядач, архів як тека, палітра команд, теми, мови](docs/media/demo.svg)
 
 ![Duop — український інтерфейс (тема Tokyo Night)](docs/media/ukrainian.svg)
 
