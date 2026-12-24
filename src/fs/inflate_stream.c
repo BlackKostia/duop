@@ -1,24 +1,33 @@
 /* src/fs/inflate_stream.c - streaming RFC 1951 DEFLATE (and PKZIP Deflate64) decoder for the archive layer (freestanding C23).
  *
  * The whole compressed stream is in memory (an mmap of the archive); the output leaves through a sink in 64 KiB pieces from a ring
- * window, so the RAM in use is one ~71 KiB block whatever the size of the data - a 500 MiB entry costs the same as a 5 KiB one.
+ * window, so the RAM in use is one ~83 KiB block whatever the size of the data - a 500 MiB entry costs the same as a 5 KiB one.
  * Unlike inflate.c (which pads a short input with zero bits and leaves the verdict to its output cap) this decoder is strict:
  *   - the input ending inside the stream is -EINVAL (zero bits are fed, but a symbol that used them is noticed at once);
  *   - an over-subscribed code, an incomplete one (more than a single code), a dynamic block without an end-of-block code, a distance
  *     before the start of the output or beyond the window, and a reserved block type are -EINVAL;
  *   - the output cap max_out is exact: the sink never receives a byte beyond it, the result is -EFBIG.
- * Huffman codes decode through a 10-bit lookup table (codes up to 15 bits fall back to the canonical bit-by-bit walk). */
+ * Huffman codes decode through an 11-bit lookup table (codes up to 15 bits fall back to the canonical bit-by-bit walk). Away from the
+ * ends of the input and of the ring block_fast handles whole matches from one refill; everything it does not expect - a long code, the
+ * end of the block, a match over the end of the ring, bad data - is left unread to the careful loop of block_huff, which gives the verdicts. */
 #include "duop_inflate.h"
 #include "duop_oop.h"
 #include "duop_pal.h"
 
 #define WSIZE 65536u
 #define WMASK (WSIZE - 1)
-#define FAST_BITS 10
+#define FAST_BITS 11
 #define FAST_SIZE (1u << FAST_BITS)
+/* a table entry: value << 17 | extra bits << 13 | symbol << 4 | code length; value is the base length or distance, 0 for all other symbols */
+#define E_SYM(e) ((e) >> 4 & 511u)
+#define E_EXTRA(e) ((e) >> 13 & 15u)
+#define E_VALUE(e) ((e) >> 17)
+#define E_NOT_LITERAL 0x1000u       /* bit 8 of the symbol; alone (code length 0) it marks bits that start no code of the table */
+#define FAST_IN 16                  /* block_fast: input bytes two refills may read */
+#define FAST_OUT (3 + 258 + 16)     /* and the most it writes in one turn: literals, a match, the rest of its last 16 bytes */
 
 typedef struct {
-    uint16_t fast[FAST_SIZE];       /* (symbol << 4) | length of codes up to FAST_BITS bits, indexed by the next bits; 0 = none */
+    uint32_t fast[FAST_SIZE];       /* the entries of codes up to FAST_BITS bits, indexed by the next bits */
     uint16_t count[16];             /* codes per length */
     uint16_t symbol[320];           /* symbols ordered by (length, value) */
 } Code;
@@ -36,7 +45,7 @@ typedef struct {
     uint64_t flushed, max_out;      /* bytes delivered; flushed <= max_out always */
     const CodecSink *sink;
     Code lit, dist;
-    uint8_t win[WSIZE];             /* ring: the byte at output position p lives at win[p & WMASK] */
+    uint8_t win[WSIZE + 16];        /* ring: the byte at output position p lives at win[p & WMASK]; block_fast may read the 16 bytes behind it */
 } Inf;
 
 static const uint16_t len_base[29] = {3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31,
@@ -92,8 +101,18 @@ static intptr_t flush(Inf *st)
     return 0;
 }
 
+typedef enum { LENGTHS, LITERALS, DISTANCES } Kind;
+
+static uint32_t entry(Kind kind, uint32_t sym, uint32_t len)
+{
+    uint32_t e = sym << 4 | len;
+    if (kind == LITERALS && sym > 256 && sym < 286) e |= (uint32_t)len_base[sym - 257] << 17 | (uint32_t)len_ext[sym - 257] << 13;
+    if (kind == DISTANCES && sym < 30) e |= dist_base[sym] << 17 | (uint32_t)dist_ext[sym] << 13;
+    return e;
+}
+
 /* canonical Huffman code from code lengths (each <= 15): -EINVAL when over-subscribed or incomplete (a single code may be) */
-static int code_build(Code *c, const uint8_t *lens, uint32_t n)
+static int code_build(Code *c, const uint8_t *lens, uint32_t n, Kind kind)
 {
     uint16_t offs[17], next[17];
     for (int i = 0; i < 16; i++) c->count[i] = 0;
@@ -115,7 +134,7 @@ static int code_build(Code *c, const uint8_t *lens, uint32_t n)
         next[len] = (uint16_t)code;
         offs[len + 1] = (uint16_t)(offs[len] + c->count[len]);
     }
-    for (uint32_t i = 0; i < FAST_SIZE; i++) c->fast[i] = 0;
+    for (uint32_t i = 0; i < FAST_SIZE; i++) c->fast[i] = E_NOT_LITERAL;
     for (uint32_t sym = 0; sym < n; sym++) {
         uint32_t len = lens[sym];
         if (!len) continue;
@@ -123,7 +142,8 @@ static int code_build(Code *c, const uint8_t *lens, uint32_t n)
         uint32_t cd = next[len]++, rev = 0;
         if (len > FAST_BITS) continue;
         for (uint32_t b = 0; b < len; b++) rev |= ((cd >> b) & 1u) << (len - 1 - b);   /* codes are packed MSB first */
-        for (uint32_t j = rev; j < FAST_SIZE; j += 1u << len) c->fast[j] = (uint16_t)(sym << 4 | len);
+        uint32_t e = entry(kind, sym, len);
+        for (uint32_t j = rev; j < FAST_SIZE; j += 1u << len) c->fast[j] = e;
     }
     return 0;
 }
@@ -150,10 +170,10 @@ static int decode_slow(Inf *st, const Code *c)
 static inline int decode(Inf *st, const Code *c)
 {
     uint32_t e = c->fast[st->bitbuf & (FAST_SIZE - 1)];
-    if (e) {
+    if (e & 15) {
         st->bitbuf >>= e & 15;
         st->bitcnt -= e & 15;
-        return (int)(e >> 4);
+        return (int)E_SYM(e);
     }
     return decode_slow(st, c);
 }
@@ -175,10 +195,82 @@ static intptr_t copy_match(Inf *st, uint32_t dist, uint32_t len)
     return 0;
 }
 
+static inline void put64(uint8_t *to, uint64_t v)
+{
+    if (__BYTE_ORDER__ != __ORDER_LITTLE_ENDIAN__) v = __builtin_bswap64(v);
+    __builtin_memcpy(to, &v, 8);
+}
+
+/* a match of block_fast: whole words, up to 15 bytes behind its end (positions more than 32 KiB back, which no distance reaches) */
+static inline void copy_words(uint8_t *to, const uint8_t *from, uint32_t dist, uint32_t len)
+{
+    uint8_t *end = to + len;
+    if (dist < 8) {                                             /* the period repeated until it fills a word: then whole periods back */
+        uint64_t v = 0;
+        for (uint32_t i = 0; i < 8; i++) v |= (uint64_t)from[i % dist] << (i * 8);
+        uint32_t step = 8 - 8 % dist;
+        for (; to < end; to += step) put64(to, v);
+        return;
+    }
+    do {
+        put64(to, load_le64(from));
+        put64(to + 8, load_le64(from + 8));
+        to += 16;
+        from += 16;
+    } while (to < end);
+}
+
+/* symbols as long as FAST_IN bytes of input and FAST_OUT bytes of the ring are left (not for Deflate64) */
+#define REFILL() (buf |= load_le64(src) << cnt, src += (63 - cnt) >> 3, cnt |= 56)
+#define NEXT() (e = lit[buf & (FAST_SIZE - 1)])
+#define LITERAL() (win[wpos++] = (uint8_t)(e >> 4), buf >>= e & 15, cnt -= e & 15, NEXT())
+static void block_fast(Inf *st)
+{
+    const uint32_t *lit = st->lit.fast, *dtab = st->dist.fast;
+    const uint8_t *src = st->src, *src_stop = st->src_end - FAST_IN;
+    uint8_t *win = st->win;
+    uint64_t buf = st->bitbuf, before = st->flushed - st->wstart - st->floor;      /* + wpos = the bytes a distance may reach */
+    uint64_t wpos = st->wpos;
+    uint32_t cnt = st->bitcnt, e;
+    REFILL();
+    NEXT();
+    while (src <= src_stop && wpos <= WSIZE - FAST_OUT) {
+        REFILL();                                                                  /* at least 56 bits: e stays what it was */
+        if (!(e & E_NOT_LITERAL)) {
+            LITERAL();
+            if (!(e & E_NOT_LITERAL)) {
+                LITERAL();
+                if (!(e & E_NOT_LITERAL)) {
+                    LITERAL();
+                    continue;
+                }
+            }
+            REFILL();
+        }
+        uint32_t used = (e & 15) + E_EXTRA(e);                                     /* a match takes 11 + 5 + 11 + 13 = 40 bits at most */
+        uint32_t len = E_VALUE(e) + ((uint32_t)(buf >> (e & 15)) & ((1u << E_EXTRA(e)) - 1));
+        uint64_t rest = buf >> used;
+        uint32_t d = dtab[rest & (FAST_SIZE - 1)];
+        uint32_t dist = E_VALUE(d) + ((uint32_t)(rest >> (d & 15)) & ((1u << E_EXTRA(d)) - 1));
+        uint64_t from = (wpos - dist) & WMASK;
+        if (!E_VALUE(e) || !E_VALUE(d) || dist > before + wpos || from + len > WSIZE) break;   /* nothing of this symbol is taken */
+        buf = rest >> ((d & 15) + E_EXTRA(d));
+        cnt -= used + (d & 15) + E_EXTRA(d);
+        NEXT();                                                                    /* 16 bits are left, enough for it */
+        copy_words(win + wpos, win + from, dist, len);
+        wpos += len;
+    }
+    st->src = src;
+    st->bitbuf = buf;
+    st->bitcnt = cnt;
+    st->wpos = (uint32_t)wpos;
+}
+
 static intptr_t block_huff(Inf *st)
 {
     const uint32_t ndist = st->d64 ? 32 : 30;
     for (;;) {
+        if (!st->d64 && st->src_end - st->src >= FAST_IN) block_fast(st);
         refill(st);
         int s = decode(st, &st->lit);
         if (s < 0 || overran(st)) return -EINVAL;
@@ -245,9 +337,9 @@ static intptr_t build_fixed(Inf *st)
     for (; i < 256; i++) l[i] = 9;
     for (; i < 280; i++) l[i] = 7;
     for (; i < 288; i++) l[i] = 8;
-    if (code_build(&st->lit, l, 288) < 0) return -EINVAL;
+    if (code_build(&st->lit, l, 288, LITERALS) < 0) return -EINVAL;
     for (i = 0; i < 32; i++) l[i] = 5;
-    return code_build(&st->dist, l, 32) < 0 ? -EINVAL : 0;
+    return code_build(&st->dist, l, 32, DISTANCES) < 0 ? -EINVAL : 0;
 }
 
 /* the code-length symbols of a dynamic header: total lengths into lens[] */
@@ -290,13 +382,13 @@ static intptr_t load_dynamic(Inf *st)
         refill(st);
         lens[cl_order[i]] = (uint8_t)take(st, 3);
     }
-    if (overran(st) || code_build(&st->lit, lens, 19) < 0) return -EINVAL;
+    if (overran(st) || code_build(&st->lit, lens, 19, LENGTHS) < 0) return -EINVAL;
     uint8_t all[320];
     for (int i = 0; i < 320; i++) all[i] = 0;
     intptr_t r = read_lengths(st, all, hlit + hdist);
     if (r) return r;
     if (!all[256]) return -EINVAL;                                             /* no end-of-block code */
-    if (code_build(&st->lit, all, hlit) < 0 || code_build(&st->dist, all + hlit, hdist) < 0) return -EINVAL;
+    if (code_build(&st->lit, all, hlit, LITERALS) < 0 || code_build(&st->dist, all + hlit, hdist, DISTANCES) < 0) return -EINVAL;
     return 0;
 }
 

@@ -14,6 +14,9 @@ IS8 differential against inflate_raw on 4000 mutated / random streams: whenever 
     same bytes; it must never succeed where the audited decoder fails
 IS9 aarch64 (qemu-user): the same records give the same lines as x86_64
 IS10 mutation check: each mutant of the decoder is noticed
+IS11 the fast loop: every match distance 1..40 and lengths 3..258 around the ring end, long codes, and the stream ending at a page nobody may
+    read: bytes exact, no read behind the input (a fault), on aarch64 too
+IS12 differential against zlib on damaged streams of 20-90 KB: the same verdict, and the same bytes where both accept
 """
 
 import random
@@ -211,6 +214,13 @@ def malformed() -> list[tuple[str, bytes, int]]:
     b.code(0, 5)
     fixed_lit(b, 256)
     out.append(("distance before start", b.bytes(), 0))
+    b = Bits().put(1, 1).put(1, 2)                                  # far before the start, with much more input behind it
+    fixed_lit(b, 65)
+    fixed_lit(b, 257)
+    b.code(20, 5).put(0, 9)
+    for sym in [66] * 40 + [256]:
+        fixed_lit(b, sym)
+    out.append(("distance 1025 after one byte", b.bytes(), 0))
     b = Bits().put(1, 1).put(1, 2)
     fixed_lit(b, 65)
     fixed_lit(b, 257)
@@ -250,7 +260,20 @@ def test_malformed(exe: Path) -> None:
     print(f"[PASS] IS6. {len(cases)} malformed constructs rejected with -EINVAL")
 
 
+def long_match64() -> bytes:
+    """Deflate64: length code 285 has 16 extra bits (here 1024 + 3 bytes), with input left for the fast loop."""
+    b = Bits().put(1, 1).put(1, 2)
+    fixed_lit(b, 65)
+    fixed_lit(b, 285)
+    b.put(1024, 16).code(0, 5)
+    for sym in [66] * 40 + [256]:
+        fixed_lit(b, sym)
+    return b.bytes()
+
+
 def test_deflate64(exe: Path) -> None:
+    r, = run(exe, [record(long_match64(), flags=1)])
+    assert r["rc"] == 0 and r["h"] == crc(b"A" * 1028 + b"B" * 40), r
     if not shutil.which("7z"):
         print("[SKIP] IS7. 7z not installed")
         return
@@ -315,6 +338,17 @@ def test_aarch64(x86: Path, work: Path, smp: list[tuple[bytes, bytes]]) -> None:
 # Equivalent, not listed: dropping "if (!all[256]) return -EINVAL;" - a block without an end-of-block code can only end by running out of
 # input, which is -EINVAL as well; the check is kept for the early, zlib-compatible verdict.
 MUTANTS = [
+    ("fast: input margin", "#define FAST_IN 16 ", "#define FAST_IN 1 "),
+    ("fast: ring margin", "#define FAST_OUT (3 + 258 + 16)", "#define FAST_OUT (1 - 65536)"),
+    ("fast: distance check", "|| dist > before + wpos ||", "||"),
+    ("fast: source over the ring end", "|| from + len > WSIZE) break;", ") break;"),
+    ("fast: short period", "8 - 8 % dist", "8"),
+    ("fast: overlap of 8..15", "        put64(to, load_le64(from));\n        put64(to + 8, load_le64(from + 8));",
+     "        uint64_t b = load_le64(from + 8);\n        put64(to, load_le64(from));\n        put64(to + 8, b);"),
+    ("fast: Deflate64 kept out", "if (!st->d64 && st->src_end", "if (st->src_end"),
+    ("fast: end of block", "if (!E_VALUE(e) || ", "if ("),
+    ("fast: distance extra", "| (uint32_t)dist_ext[sym] << 13;", ";"),
+    ("fast: refill before a match", "            }\n            REFILL();\n", "            }\n"),
     ("distance vs start", "if (dist > st->flushed + st->wpos - st->wstart - st->floor)", "if (dist > st->flushed + st->wpos - st->wstart - st->floor + 1)"),
     ("truncation check", "st->bitcnt < st->virt * 8", "st->bitcnt < st->virt * 8 - 8"),
     ("limit clamp", "n = (uint32_t)(st->max_out - st->flushed);", "n = (uint32_t)(st->max_out - st->flushed + 1);"),
@@ -326,18 +360,102 @@ MUTANTS = [
 ]
 
 
+def widest_stream() -> bytes:
+    """Two 11-bit literals and a match of 11 + 5 + 11 + 13 bits again and again: 62 bits, more than one refill holds."""
+    lit = {i: i + 1 for i in range(9)} | {65: 11, 66: 11, 256: 11, 284: 11}
+    dist = {i: i + 1 for i in range(10)} | {28: 11, 29: 11}
+
+    def codes(lens: dict[int, int]) -> dict[int, tuple[int, int]]:
+        out, code, prev = {}, 0, 0
+        for sym, n in sorted(lens.items(), key=lambda kv: (kv[1], kv[0])):
+            code <<= n - prev
+            out[sym] = (code, n)
+            code, prev = code + 1, n
+        return out
+
+    b = Bits().put(1, 1).put(2, 2).put(285 - 257, 5).put(30 - 1, 5).put(19 - 4, 4)
+    for sym in (16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15):
+        b.put(4 if sym < 16 else 0, 3)                                    # code lengths 0..15 as 4-bit codes
+    for n in [lit.get(i, 0) for i in range(285)] + [dist.get(i, 0) for i in range(30)]:
+        b.code(n, 4)
+    lc, dc, rnd = codes(lit), codes(dist), random.Random(62)
+    for _ in range(33000):
+        b.code(*lc[rnd.randrange(3)])
+    for _ in range(800):
+        b.code(*lc[65]).code(*lc[66]).code(*lc[284]).put(rnd.randrange(31), 5).code(*dc[29]).put(rnd.randrange(8192), 13)
+    return b.code(*lc[256]).bytes()
+
+
+def fast_streams() -> list[tuple[bytes, bytes]]:
+    """Streams for the fast loop: short periods, distances over the end of the 64 KiB ring, and codes longer than its table."""
+    rnd = random.Random(0xFA57)
+    out = []
+    for dist in range(1, 41):
+        plain = b"".join(rnd.randbytes(dist) * (1 + (2 + n) // dist + 1) + rnd.randbytes(9) for n in range(3, 259, 5))
+        out.append((plain, raw_deflate(plain, 9)))
+    parts = [rnd.randbytes(300) for _ in range(90)]                       # matches up to 27 KB back, at every offset of the ring
+    plain = b"".join(p[:rnd.randrange(3, 300)] + rnd.randbytes(rnd.randrange(4)) for p in rnd.choices(parts, k=3000))
+    out += [(plain, raw_deflate(plain, lv)) for lv in (1, 6, 9)]
+    plain = bytes(rnd.choices(range(256), [1.9 ** -i for i in range(18)] + [2e-6] * 238, k=200000))
+    out += [(plain, raw_deflate(plain, 6, zlib.Z_HUFFMAN_ONLY)), (plain, raw_deflate(plain, 9))]
+    wide = widest_stream()
+    out.append((zlib.decompress(wide, -15), wide))
+    return out
+
+
+def test_fast(work: Path, smp: list[tuple[bytes, bytes]]) -> None:
+    cases = fast_streams() + [(p, s) for p, s in smp if len(p) < 300000]
+    recs = [record(s) for _, s in cases] + [record(s[:-k]) for _, s in cases for k in (1, 9, 17) if len(s) > k]
+    guard = ["-I", str(ROOT / "tests/harness"), "-DCLI_GUARD=1"]
+    res = {}
+    for arch in filter(H.available, ("x86_64", "aarch64")):
+        (work / f"g-{arch}").mkdir()
+        res[arch] = run(H.build(arch, work / f"g-{arch}", SRCS, cflags=guard), recs, arch)
+    for arch, got in res.items():
+        for (plain, stream), r in zip(cases, got):
+            assert r["rc"] == 0 and r["out"] == len(plain) and r["h"] == crc(plain) and r["in"] == len(stream), (arch, len(plain), r)
+        assert all(r["rc"] == EINVAL for r in got[len(cases):]), arch
+    print(f"[PASS] IS11. {len(recs)} streams against an unreadable page, on {' and '.join(res)}: exact, nothing read behind the input")
+
+
+def test_zlib_verdict(exe: Path) -> None:
+    rnd = random.Random(0x21B)
+    pool = [s for p, s in fast_streams() if len(s) < 90000]
+    srcs = []
+    for k in range(1200):
+        b = bytearray(pool[k % len(pool)])
+        for _ in range(rnd.randrange(1, 3)):
+            b[rnd.randrange(len(b))] ^= 1 << rnd.randrange(8)
+        srcs.append(bytes(b))
+    ok = 0
+    for s, r in zip(srcs, run(exe, [record(s, max_out=1 << 24) for s in srcs])):
+        d = zlib.decompressobj(-15)
+        try:
+            plain = d.decompress(s, 1 << 25)
+        except zlib.error:
+            plain = b""
+        assert (r["rc"] == 0) == (d.eof and len(plain) <= 1 << 24), (len(s), d.eof, r)
+        if d.eof and r["rc"] == 0:
+            ok += 1
+            assert r["h"] == crc(plain) and r["in"] == len(s) - len(d.unused_data), r
+    assert 50 < ok < len(srcs) - 50, ok
+    print(f"[PASS] IS12. {len(srcs)} damaged streams: zlib's verdict on each, {ok} accepted with the same bytes")
+
+
 def test_mutants(work: Path, smp: list[tuple[bytes, bytes]]) -> None:
     text = (ROOT / SRC).read_text()
     for name, old, _ in MUTANTS:
         assert old in text, f"mutation anchor vanished: {name}"
     rnd = random.Random(0xB1)
     rep = (b"abcdefgh" * 9 + rnd.randbytes(70)) * 2500                  # matches that run across the 64 KiB ring boundary
-    pick = [s for p, s in smp if 0 < len(p) < 70000][:24] + [raw_deflate(rep, 6), raw_deflate(rep, 1), raw_deflate(rnd.randbytes(200000), 0)]
+    pick = [s for p, s in smp if 0 < len(p) < 70000][:24] + [s for _, s in fast_streams()[::-5]] + [raw_deflate(rep, 6), raw_deflate(rep, 1), raw_deflate(rnd.randbytes(200000), 0)]
     recs = ([record(s, max_out=len(s) // 3) for s in pick] + [record(s) for s in pick] + [record(s[:-1]) for s in pick]
-            + [record(s + b"zz") for s in pick] + [record(b, 0) for _, b, _ in malformed()] + [record(s, fail_after=5000) for s in pick])
+            + [record(s + b"zz") for s in pick] + [record(b, 0) for _, b, _ in malformed()] + [record(s, fail_after=5000) for s in pick]
+            + [record(long_match64(), flags=1)])
     base, limit = base_records(build(work / "mbase"), recs)
     memo = H.KillMemo(__file__)
     survivors: list[str] = []
+    assert not (dup := {n for n, _, _ in MUTANTS if sum(n == m for m, _, _ in MUTANTS) > 1}), dup
 
     def job(i: int, name: str, old: str, new: str):
         def go() -> None:
@@ -372,6 +490,8 @@ def main() -> None:
         test_deflate64(exe)
         test_differential(exe, smp)
         test_aarch64(exe, w, smp)
+        test_fast(w, smp)
+        test_zlib_verdict(exe)
         test_mutants(w, smp)
     print("ALL C INFLATE STREAM TESTS PASSED.")
 

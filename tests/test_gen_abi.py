@@ -188,9 +188,11 @@ def test_bad_input(tmp: Path) -> None:
 
 
 def test_make_target(tmp: Path, header: Path) -> None:
-    res = subprocess.run(["make", "-s", "-B", "build/duop_classes.h"], cwd=ROOT, capture_output=True, text=True)
+    build = tmp / "build"                                 # its own: a newer header in the shared one makes every suite that calls make rebuild at once
+    build.mkdir()
+    res = subprocess.run(["make", "-s", "-B", f"BUILD={build}", str(build / "duop_classes.h")], cwd=ROOT, capture_output=True, text=True)
     assert res.returncode == 0, res.stderr
-    assert (ROOT / "build/duop_classes.h").read_bytes() == header.read_bytes(), "make target differs from the direct run"
+    assert (build / "duop_classes.h").read_bytes() == header.read_bytes(), "make target differs from the direct run"
     print("[PASS] G6. `make build/duop_classes.h` equals the direct generator output")
 
 

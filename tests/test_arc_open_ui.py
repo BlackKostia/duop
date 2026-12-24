@@ -13,6 +13,7 @@ import bz2
 import gzip
 import io
 import os
+import random
 import sys
 import tarfile
 import tempfile
@@ -32,17 +33,20 @@ BIG_MIB = 768
 
 
 def big_tar_gz(path: Path, mib: int) -> None:
-    """A tar of one member of `mib` MiB of zeros (and a small one after it), gzip -1: a few hundred KB packed, seconds to unpack."""
-    info = tarfile.TarInfo("zeros.bin")
+    """A tar of one member of `mib` MiB (and a small one after it), as joined gzip members: random 8-byte words, about a second to unpack
+    (zeros would be over before the dialog comes up). Below 100 MiB it is zeros: packed under the 512 KiB from which an open streams, so the limit counts."""
+    rnd = random.Random(1)
+    words = [rnd.randbytes(8) for _ in range(16)]
+    info = tarfile.TarInfo("words.bin")
     info.size = mib << 20
-    with gzip.GzipFile(path, "wb", compresslevel=1, mtime=0) as gz:
-        gz.write(info.tobuf(tarfile.GNU_FORMAT))
-        chunk = bytes(1 << 20)
+    tail = tarfile.TarInfo("after.txt")
+    tail.size = 5
+    with open(path, "wb") as f:
+        f.write(gzip.compress(info.tobuf(tarfile.GNU_FORMAT), 1, mtime=0))
+        chunk = gzip.compress(b"".join(rnd.choices(words, k=1 << 17)) if mib >= 100 else bytes(1 << 20), 6, mtime=0)
         for _ in range(mib):
-            gz.write(chunk)
-        tail = tarfile.TarInfo("after.txt")
-        tail.size = 5
-        gz.write(tail.tobuf(tarfile.GNU_FORMAT) + b"after" + bytes(512 - 5) + bytes(1024))
+            f.write(chunk)
+        f.write(gzip.compress(tail.tobuf(tarfile.GNU_FORMAT) + b"after" + bytes(512 - 5) + bytes(1024), 1, mtime=0))
 
 
 def wait_for(sess, text, timeout=6.0):
@@ -132,11 +136,11 @@ def test_big_cancel():
         c.keys(b"c", wait=0.2)
         wait_for(c.sess, "Operation canceled", timeout=8)
         time.sleep(0.3)
-        assert "big.tar.gz" in c.text() and "zeros.bin" not in c.text(), "the pane must stay in its folder"
+        assert "big.tar.gz" in c.text() and "words.bin" not in c.text(), "the pane must stay in its folder"
         assert not children(c.sess.pid), f"a worker is left: {children(c.sess.pid)}"
         assert not temp_leftovers(), temp_leftovers()
         c.keys(ENTER, wait=0.2)                                           # and again, to the end
-        wait_for(c.sess, "zeros.bin", timeout=40)
+        wait_for(c.sess, "words.bin", timeout=40)
         assert "after.txt" in c.text()
     finally:
         c.close()
