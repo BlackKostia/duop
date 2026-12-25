@@ -43,10 +43,15 @@ jobs:
           python3 tests/test_c_i18n_table.py
       - name: duop ssh against a real sshd
         run: |
+          set -o pipefail
           sudo mkdir -p /run/sshd
-          python3 tests/test_cli_ssh.py
-          python3 tests/ssh_real.py
-          python3 tests/sftp_real.py
+          # a failure shows its last lines in the summary of the run, where they can be read without an account
+          for t in test_cli_ssh ssh_real sftp_real; do
+            python3 "tests/$t.py" 2>&1 | tee "$RUNNER_TEMP/$t.log" || {
+              echo "::error title=$t::$(tail -n 60 "$RUNNER_TEMP/$t.log" | cut -c1-200 | tail -c 3500 | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g')"
+              exit 1
+            }
+          done
 
   headless-arm64-native:
     # Native AArch64: no emulation, real kernel ABI
