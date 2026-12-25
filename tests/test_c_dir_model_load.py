@@ -156,8 +156,8 @@ def test_speed(exe: Path, t: Path) -> None:
         os.close(fd)
     s = f"E 1000000 4096\nT {big} 4096\nT {big} 0\nE 1000 4096\nT {big} 4096\n"
     best = {impl: None for impl in ("ref", "c")}
-    for _ in range(4):
-        for impl in ("ref", "c"):
+    for turn in range(16):                                                # other programs may take the processor for seconds; the first good round ends it
+        for impl in ("ref", "c")[::-1 if turn % 2 else 1]:
             ms = [int(ln.split()[1]) for ln in run(exe, impl, s).splitlines()]
             best[impl] = ms if best[impl] is None else [min(a, b) for a, b in zip(best[impl], ms)]
         if all(c <= r * 1.10 + 3 for r, c in zip(best["ref"], best["c"])):
