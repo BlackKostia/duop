@@ -17,7 +17,6 @@ import hashlib
 import os
 import re
 import shutil
-import statistics
 import subprocess
 import sys
 import tempfile
@@ -88,11 +87,12 @@ def test_folder(p: Place, d: str) -> None:
 
 def versus(mine: list[float], theirs: list[float]) -> str:
     """Here nothing but the processor is the limit, so the share says little about a real line (four cores: about 85 %); the assert finds
-    what a real line would feel as well, such as one request at a time."""
-    me, other = statistics.median(mine), statistics.median(theirs)
+    what a real line would feel as well, such as one request at a time. The best of each: a neighbour on the same machine only adds time."""
+    me, other = min(mine), min(theirs)
     text = f"{SIZE_MB / me:.0f} MB/s, sftp {SIZE_MB / other:.0f} MB/s ({other / me:.0%})"
-    assert other / me > 0.5, f"clearly slower than sftp: {text}"
-    return text
+    every = " / ".join(" ".join(f"{x:.2f}" for x in some) for some in (mine, theirs))
+    assert other / me > 0.5, f"clearly slower than sftp: {text}; seconds: {every}"
+    return f"{text}; seconds: {every}"
 
 
 def test_file(p: Place, d: str) -> None:
