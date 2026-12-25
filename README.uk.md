@@ -63,7 +63,7 @@ curl -fsSL https://raw.githubusercontent.com/BlackKostia/duop/main/scripts/insta
 make                        # Зібрати ./duop для Linux x86-64 (з DWARF debug-інформацією)
 make release                # Зібрати оптимізований stripped-бінарник x86-64 (518 КіБ)
 make ARCH=aarch64 release   # Крос-компіляція статичного бінарника Linux AArch64 (592 КіБ)
-make test                   # Запустити всі 288 тестові сюїти (PTY, диференційні, AArch64, ФС)
+make test                   # Запустити всі 285 тестових сюїт (PTY, диференційні, AArch64, ФС)
 make verify                 # Повна перевірка (модульність + release + debug + аудит ELF + PTY)
 make hooks                  # Активувати Git-хуки з .githooks/
 ```
@@ -97,7 +97,7 @@ make hooks                  # Активувати Git-хуки з .githooks/
 
 ## Чому гібрид (Asm PAL + Freestanding C23)
 
-> **Архітектура та статус платформ:** Поетапну міграцію з чистого x86-64 GNU Assembler на гібрид **Asm PAL + freestanding `no-libc` C23** ([HYBRID_PORTABILITY_PLAN.md](docs/HYBRID_PORTABILITY_PLAN.md)) **завершено** (`v2.6.90+`, поза `src/os/` не лишилося жодного `.s`-файлу). І **Linux x86-64**, і **Linux AArch64** збирають повний статичний ELF64-бінарник `duop` (NX-safe), перевірений **288 тестовими сюїтами** включно з реальними PTY-сесіями на x86-64 та під `qemu-aarch64`.
+> **Архітектура та статус платформ:** Поетапну міграцію з чистого x86-64 GNU Assembler на гібрид **Asm PAL + freestanding `no-libc` C23** ([HYBRID_PORTABILITY_PLAN.md](docs/HYBRID_PORTABILITY_PLAN.md)) **завершено** (`v2.6.90+`, поза `src/os/` не лишилося жодного `.s`-файлу). І **Linux x86-64**, і **Linux AArch64** збирають повний статичний ELF64-бінарник `duop` (NX-safe), перевірений **285 тестовими сюїтами** включно з реальними PTY-сесіями на x86-64 та під `qemu-aarch64`.
 
 - **Мінімальний статичний ELF64 без `libc`**: у C23 використовується режим `-ffreestanding -nostdlib` (лише компіляторні заголовки `stdint.h`/`stddef.h` та `include/duop_abi.h`), без динамічних чи сторонніх бібліотек.
 - **Низькорівнева швидкість там, де вона критична**: прямі системні виклики, `io_uring`, обробники сигналів (`SIGBUS`), PTY та SSE2/NEON SIMD залишаються на чистому асемблері у `src/os/<os>/<arch>/` (`30` файлів `.s` під `329` файлами `.c`).
