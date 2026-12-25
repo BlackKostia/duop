@@ -60,6 +60,11 @@
 | :--- | :--- |
 | **`Ctrl+T`** | Відкрити нову вкладку в активній панелі |
 | **`Ctrl+W`** | Закрити поточну вкладку |
+| **`Ctrl+PgDn`** / **`Ctrl+PgUp`** | Перемкнути на наступну / попередню вкладку активної панелі (по колу) |
+| **`Ctrl+S`** | Сортування: перебрати колонку (`Назва` → `Розмір` → `Змінено` → `Права`) |
+| **`Alt+R`** | Змінити напрямок сортування (за зростанням ↔ за спаданням) |
+| **`Ctrl+Y`** | Скопіювати повний шлях елемента під курсором у буфер обміну (OSC 52) |
+| **`Alt+↑`** / **`Alt+↓`** | Прокрутити панель перегляду (`Preview`, `F9`) вгору / вниз |
 | **`Ctrl+G`** | Перейти за вказаним шляхом (`Go to path`) |
 | **`Ctrl+D`** | Закладки каталогів (`Bookmarks`) |
 | **`Ctrl+N`** | Створити новий порожній файл |
@@ -171,7 +176,8 @@ bind Q        none        # вимкнути клавішу
 | :--- | :--- |
 | Файли | `view` `edit` `copy` `move` `rename` `mkdir` `newfile` `delete` `trash` `undo` `chmod` `info` `symlink` `hardlink` `bulk_rename` `locks` |
 | Позначення | `select` `select_all` `stack` `stack_show` `stack_clear` |
-| Рух | `up` `down` `page_up` `page_down` `top` `bottom` `enter` `parent` `home` `back` `forward` `goto` `bookmarks` `frecency` `other_pane` `tab_new` `tab_close` |
+| Рух | `up` `down` `page_up` `page_down` `top` `bottom` `enter` `parent` `home` `back` `forward` `goto` `bookmarks` `frecency` `other_pane` `tab_new` `tab_close` `tab_next` `tab_prev` `preview_up` `preview_down` |
+| Вигляд панелі | `sort` `sort_rev` `copy_path` |
 | Пошук і порівняння | `filter` `search` `finder` `compare_dirs` `compare_files` `sync_dirs` `disk_usage` |
 | Архіви | `pack` `unpack` `archive_test` |
 | Інтерфейс | `help` `palette` `usermenu` `packages` `tasks` `preview` `view_mode` `hidden` `theme` `lang` `refresh` `shell` `terminal` `cancel` `quit` `none` |

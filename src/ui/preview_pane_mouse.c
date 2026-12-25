@@ -24,3 +24,15 @@ int PreviewPane_on_mouse(Widget *self, void *evt)
     ((App *)(uintptr_t)p->app)->need_redraw = 1;
     return 1;
 }
+
+/* keyboard scroll (Alt+Up / Alt+Down); clamps both ends, unlike the wheel which clamps per direction */
+void PreviewPane_scroll(PreviewPane *p, int delta)
+{
+    int scroll = (int)p->scroll + delta;
+    if (scroll < 0) scroll = 0;
+    int cap = p->is_binary ? (int)(p->buf_len >> 3) : (int)p->total_lines;
+    cap--;
+    if (cap < 0) cap = 0;
+    if (scroll > cap) scroll = cap;
+    p->scroll = (uint32_t)scroll;
+}

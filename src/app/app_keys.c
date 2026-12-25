@@ -68,6 +68,10 @@ static int handle_ctrl_key(App *app, int key)
         App_sync_preview(app);
         app->need_redraw = 1;
         return 1;
+    case KEY_PGDN: App_dispatch_action(app, ACT_TAB_NEXT); return 1;
+    case KEY_PGUP: App_dispatch_action(app, ACT_TAB_PREV); return 1;
+    case 's': App_dispatch_action(app, ACT_SORT); return 1;
+    case 'y': App_dispatch_action(app, ACT_COPY_PATH); return 1;
     case 'd': open_bookmarks(app, 0); return 1;
     default: return 0;
     }
@@ -80,6 +84,9 @@ static int handle_alt_key(App *app, int key)
     case 'l': App_cmd_toggle_lang(app); return 1;
     case 'j': App_task_show(app); return 1;
     case 'u': App_cmd_usermenu(app); return 1;
+    case 'r': App_dispatch_action(app, ACT_SORT_REV); return 1;
+    case KEY_UP | 0x20: App_dispatch_action(app, ACT_PREVIEW_UP); return 1;     /* Alt+Up */
+    case KEY_DOWN | 0x20: App_dispatch_action(app, ACT_PREVIEW_DOWN); return 1; /* Alt+Down */
     default: return 0;
     }
 }

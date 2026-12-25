@@ -65,6 +65,7 @@ def test_check() -> None:
 
 def test_names() -> None:
     assert len(NAMES) > 55 and len(set(NAMES)) == len(NAMES), NAMES
+    assert "tab_next" in NAMES and "tab_prev" in NAMES, "tab switch commands must be bindable"
     keys = [f"{m}{c}" for m in ("Alt+", "Alt+Shift+", "") for c in "abcdefghijklmnopqrstuvwxyz"]
     with tempfile.TemporaryDirectory(prefix="duop_km_") as tmp:
         text = "".join(f"bind {k} {n}\n" for k, n in zip(keys, NAMES))

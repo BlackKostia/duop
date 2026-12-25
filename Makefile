@@ -358,6 +358,8 @@ C_SRCS := \
 	src/app/app_undo.c \
 	src/app/app_edit.c \
 	src/app/app_menu.c \
+	src/app/app_tabs.c \
+	src/app/app_pane_cmds.c \
 	src/app/app_open.c \
 	src/app/app_vfs.c \
 	src/app/app_remote.c \
@@ -724,6 +726,8 @@ test-serial: $(TARGET)
 	python3 tests/test_c_app_close_dialog.py
 	python3 tests/test_c_app_layout.py
 	python3 tests/test_c_app_keys.py
+	python3 tests/test_c_app_tabs.py
+	python3 tests/test_c_app_pane_cmds.py
 	python3 tests/test_c_app_events.py
 	python3 tests/test_c_app_loop.py
 	python3 tests/test_c_app.py

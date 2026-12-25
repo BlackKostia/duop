@@ -90,6 +90,13 @@ STUB_CMD(App_cmd_shell)
 STUB_CMD(App_cmd_locks)
 STUB_CMD(App_cmd_sync)
 STUB_CMD(App_cmd_diff_files)      /* C only: the frozen asm has no such action */
+STUB_CMD(App_cmd_tab_next)        /* C only */
+STUB_CMD(App_cmd_tab_prev)        /* C only */
+STUB_CMD(App_cmd_sort)            /* C only */
+STUB_CMD(App_cmd_sort_rev)        /* C only */
+STUB_CMD(App_cmd_copy_path)       /* C only */
+STUB_CMD(App_cmd_preview_up)      /* C only */
+STUB_CMD(App_cmd_preview_down)    /* C only */
 
 void App_sync_preview(App *app) { sc_put("call App_sync_preview "); sc_num(app != nullptr); sc_nl(); }
 

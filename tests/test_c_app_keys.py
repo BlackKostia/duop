@@ -58,6 +58,7 @@ def build(arch: str, t: Path, src_ovr: Path | None = None) -> Path:
 MOD_ALT, MOD_CTRL = 2, 4
 KEY_DELETE, KEY_TAB, KEY_BTAB, KEY_ESC = 0x10000A, 0x10000C, 0x10000D, 0x10000F
 KEY_F1, KEY_F10 = 0x100011, 0x10001A
+KEY_PGUP, KEY_PGDN = 0x100007, 0x100008
 
 
 def k(lat: int, mods: int = 0, dlg: int = 0, bind: int = -1, term: int = 0, ext: int = 0,
@@ -103,6 +104,27 @@ def test_differential(exe: Path) -> str:
         assert needle in out, f"coverage missing: {needle}"
     print(f"[PASS] AK1. app_keys matches frozen asm byte for byte ({len(out.splitlines())} lines)")
     return out
+
+
+KEY_UP, KEY_DOWN = 0x100001, 0x100002
+
+
+def test_nomouse_keys(exe: Path) -> None:
+    """New keyboard paths for actions that used to need the mouse (C only: the frozen
+    asm oracle has none of these keys): tab switch, sort, reverse, copy path, preview scroll."""
+    seq = [
+        (k(KEY_PGDN, MOD_CTRL), 23),   # Ctrl+PgDn  -> ACT_TAB_NEXT
+        (k(KEY_PGUP, MOD_CTRL), 24),   # Ctrl+PgUp  -> ACT_TAB_PREV
+        (k(ord("s"), MOD_CTRL), 25),   # Ctrl+S     -> ACT_SORT
+        (k(ord("r"), MOD_ALT), 26),    # Alt+R      -> ACT_SORT_REV
+        (k(ord("y"), MOD_CTRL), 27),   # Ctrl+Y     -> ACT_COPY_PATH
+        (k(KEY_UP, MOD_ALT), 28),      # Alt+Up     -> ACT_PREVIEW_UP
+        (k(KEY_DOWN, MOD_ALT), 29),    # Alt+Down   -> ACT_PREVIEW_DOWN
+    ]
+    out = H.run_impl("x86_64", exe, "c", stdin=("".join(s + "\n" for s, _ in seq)).encode()).stdout.decode()
+    for _, act in seq:
+        assert f"call App_dispatch_action 1 a={act}" in out, (act, out)
+    print("[PASS] AK1b. tab switch, sort, reverse, copy-path and preview scroll have keys")
 
 
 def test_mutations(t: Path, baseline: str) -> None:
@@ -158,6 +180,7 @@ def main() -> None:
         t = Path(wd)
         exe = build("x86_64", t / "x86")
         out = test_differential(exe)
+        test_nomouse_keys(exe)
         if H.available("aarch64"):
             exe_arm = build("aarch64", t / "arm64")
             r = H.run_impl("aarch64", exe_arm, "c", stdin=SCRIPT.encode())

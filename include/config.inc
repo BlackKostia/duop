@@ -213,6 +213,13 @@
 .equ ACT_DIFF_FILES,      20
 .equ ACT_LOCKS,           21
 .equ ACT_SYNC,            22
+.equ ACT_TAB_NEXT,        23
+.equ ACT_TAB_PREV,        24
+.equ ACT_SORT,            25
+.equ ACT_SORT_REV,        26
+.equ ACT_COPY_PATH,       27
+.equ ACT_PREVIEW_UP,      28
+.equ ACT_PREVIEW_DOWN,    29
 
 # --- Unicode Codepoints for Modern UI ---
 .equ CH_BOX_TL,           0x256D   # ╭

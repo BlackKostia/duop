@@ -58,6 +58,7 @@ FileEntry *FilePane_get_selected_entry(FilePane *self);
 typedef struct ScreenBuffer ScreenBuffer;
 typedef struct Theme Theme;
 typedef struct PreviewPane PreviewPane;
+void PreviewPane_scroll(PreviewPane *p, int delta);            /* keyboard scroll (Alt+Up/Down), clamped like the wheel */
 int syntax_detect(const char *path);
 void syntax_draw_line(ScreenBuffer *scr, int x, int y, const char *line, int max_w,
                       const char *path, const Theme *theme, uint32_t bg);
@@ -221,6 +222,8 @@ enum {
     ACT_MOVE = 7, ACT_MKDIR = 8, ACT_DELETE = 9, ACT_PREVIEW = 10, ACT_HIDDEN = 11,
     ACT_THEME = 12, ACT_LANG = 13, ACT_FILTER = 14, ACT_GOTO = 15, ACT_NEWFILE = 16,
     ACT_SHELL = 17, ACT_REFRESH = 18, ACT_USERMENU = 19, ACT_DIFF_FILES = 20, ACT_LOCKS = 21, ACT_SYNC = 22,
+    ACT_TAB_NEXT = 23, ACT_TAB_PREV = 24, ACT_SORT = 25, ACT_SORT_REV = 26, ACT_COPY_PATH = 27,
+    ACT_PREVIEW_UP = 28, ACT_PREVIEW_DOWN = 29,
 };
 
 extern const DialogVtbl ConfirmDialog_vtbl;

@@ -7,7 +7,7 @@
 - **Structs (`.struct`)**: 16
 - **OOP Classes (`CLASS_BEGIN`)**: 25
 - **Vtable Contracts (`VTBL_*`)**: 3
-- **Exported `.global` Symbols**: 1187
+- **Exported `.global` Symbols**: 1191
 
 ## Structs (`include/*.inc`)
 
@@ -1316,6 +1316,7 @@
   - `pv_copy_line_strip_ansi` — `const char *pv_copy_line_strip_ansi(const char *p, const char *end, char *dst)`
 - **`src/ui/preview_pane_mouse.c`**
   - `PreviewPane_on_mouse` — `int PreviewPane_on_mouse(Widget *self, void *evt)`
+  - `PreviewPane_scroll` — `void PreviewPane_scroll(PreviewPane *p, int delta)`
 - **`src/ui/preview_pane_render.c`**
   - `PreviewPane_render` — `void PreviewPane_render(Widget *self, void *screen, void *theme)`
 - **`src/ui/progress_dialog.c`**
@@ -1495,6 +1496,10 @@
 - **`src/app/app_pack_cmds.c`**
   - `App_cmd_pack` — `void App_cmd_pack(App *app)`
   - `App_pack_confirm` — `void App_pack_confirm(App *app, const char *text)`
+- **`src/app/app_pane_cmds.c`**
+  - `App_cmd_sort` — `void App_cmd_sort(App *app)`
+  - `App_cmd_sort_rev` — `void App_cmd_sort_rev(App *app)`
+  - `App_cmd_copy_path` — `void App_cmd_copy_path(App *app)`
 - **`src/app/app_remote.c`**
   - `App_remote_adopt` — `bool App_remote_adopt(App *app, TaskJob *job)`
   - `App_remote_ready` — `bool App_remote_ready(App *app, const TaskJob *job)`

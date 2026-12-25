@@ -2,6 +2,18 @@
 
 All notable changes of Duop, newest first. Versions follow [SemVer](https://semver.org); every version is a Git tag. The published releases are `v2.7.0`, `v2.11.0`, `v3.0.0`, `v3.1.0` and `v3.9.0`: the versions between them were steps of development.
 
+## 3.10.0 - unreleased
+
+### Every feature is reachable without the mouse
+- Switching tabs no longer needs the mouse: `Ctrl+PgDn` / `Ctrl+PgUp` move to the next / previous tab of the active pane, wrapping around (`Ctrl+T` / `Ctrl+W` still open and close them).
+- Sorting from the keyboard: `Ctrl+S` cycles the sort column (Name → Size → Modified → Permissions) and `Alt+R` reverses the order — the same as clicking a column header.
+- `Ctrl+Y` copies the full path of the entry under the cursor to the clipboard (OSC 52) — the context-menu "Copy path" without the mouse.
+- `Alt+↑` / `Alt+↓` scroll the Preview pane, which only the mouse wheel did before.
+- All of these are also commands you can rebind in `duoprc`: `tab_next`, `tab_prev`, `sort`, `sort_rev`, `copy_path`, `preview_up`, `preview_down`.
+
+### Documentation
+- A full user manual as a PDF, in English (`docs/duop-manual-en.pdf`) and Ukrainian (`docs/duop-manual-uk.pdf`).
+
 ## 3.9.0 - 2026-12-25
 
 ### Background jobs

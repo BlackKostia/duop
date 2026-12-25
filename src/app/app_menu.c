@@ -53,6 +53,13 @@ void App_dispatch_action(App *app, int act_id)
     case ACT_LOCKS: App_cmd_locks(app); break;
     case ACT_SYNC: App_cmd_sync(app); break;
     case ACT_DIFF_FILES: App_cmd_diff_files(app); break;
+    case ACT_TAB_NEXT: App_cmd_tab_next(app); break;
+    case ACT_TAB_PREV: App_cmd_tab_prev(app); break;
+    case ACT_SORT: App_cmd_sort(app); break;
+    case ACT_SORT_REV: App_cmd_sort_rev(app); break;
+    case ACT_COPY_PATH: App_cmd_copy_path(app); break;
+    case ACT_PREVIEW_UP: App_cmd_preview_up(app); break;
+    case ACT_PREVIEW_DOWN: App_cmd_preview_down(app); break;
     default: break;
     }
 }

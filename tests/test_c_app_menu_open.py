@@ -85,7 +85,7 @@ def build_script(work: Path) -> str:
     return "\n".join([
         # app_menu
         "M 0",
-        *[f"M 1 {i}" for i in (*range(20), 23)],
+        *[f"M 1 {i}" for i in (*range(20), 40)],
         "M 2 0 0 foo.txt echo:%f",         # NULL entry
         "M 2 1 0 foo.txt echo:%f",         # normal entry
         "M 2 1 1 longname.txt echo:%f",    # path_join overflow -> skip
@@ -203,10 +203,15 @@ def test_archive_first(exe: Path) -> None:
 
 
 def test_compare(exe: Path) -> None:
-    """Actions 20 (compare two files), 21 (who uses the file) and 22 (synchronise) exist only in the C version"""
-    out = H.run_impl("x86_64", exe, "c", stdin=b"M 1 20\nM 1 21\nM 1 22\n").stdout.decode()
-    assert "call App_cmd_diff_files 1" in out and "call App_cmd_locks 1" in out and "call App_cmd_sync 1" in out, out
-    print("[PASS] AM1c. the actions 20, 21 and 22 reach App_cmd_diff_files, App_cmd_locks and App_cmd_sync")
+    """Actions 20-29 (compare, who-uses, sync, next/prev tab, sort, reverse sort,
+    copy path, preview up/down) exist only in the C version"""
+    ids = "".join(f"M 1 {i}\n" for i in range(20, 30))
+    out = H.run_impl("x86_64", exe, "c", stdin=ids.encode()).stdout.decode()
+    for cmd in ("App_cmd_diff_files", "App_cmd_locks", "App_cmd_sync", "App_cmd_tab_next",
+                "App_cmd_tab_prev", "App_cmd_sort", "App_cmd_sort_rev", "App_cmd_copy_path",
+                "App_cmd_preview_up", "App_cmd_preview_down"):
+        assert f"call {cmd} 1" in out, (cmd, out)
+    print("[PASS] AM1c. actions 20-29 reach their App_cmd_* handlers")
 
 
 def main() -> None:

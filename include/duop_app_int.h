@@ -101,6 +101,15 @@ void App_sync_tick(App *app);                                 /* opens the windo
 
 /* app_diff.c */
 void App_cmd_diff_files(App *app);                            /* the files under the cursors of the two panes, side by side */
+void App_cmd_tab_next(App *app);                              /* Ctrl+PgDn: switch the active pane to the next tab (wraps) */
+void App_cmd_tab_prev(App *app);                              /* Ctrl+PgUp: switch the active pane to the previous tab (wraps) */
+
+/* app_pane_cmds.c - pane commands that had no key before */
+void App_cmd_sort(App *app);                                  /* Ctrl+S: cycle the sort column (Name/Size/Modified/Perms) */
+void App_cmd_sort_rev(App *app);                              /* Alt+R: reverse the sort order of the active pane */
+void App_cmd_copy_path(App *app);                             /* Ctrl+Y: copy the current entry's full path (OSC 52) */
+void App_cmd_preview_up(App *app);                            /* Alt+Up: scroll the Preview pane up */
+void App_cmd_preview_down(App *app);                          /* Alt+Down: scroll the Preview pane down */
 
 /* app_toggles.c / app_cmds.s / app_layout.s / app_task_tick.s */
 void App_layout(App *app);
