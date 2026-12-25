@@ -1,6 +1,6 @@
 pkgbase = duop
-	pkgdesc = Ultra-fast zero-libc dual-pane TUI file manager (static ~380 KB ELF, C23 + assembly PAL)
-	pkgver = 3.1.0
+	pkgdesc = Ultra-fast zero-libc dual-pane TUI file manager (static ~520 KB ELF, C23 + assembly PAL)
+	pkgver = 3.9.0
 	pkgrel = 1
 	url = https://github.com/BlackKostia/duop
 	arch = x86_64
@@ -12,8 +12,8 @@ pkgbase = duop
 	options = !buildflags
 	options = !lto
 	options = !debug
-	source = duop-3.1.0.tar.gz::https://github.com/BlackKostia/duop/archive/v3.1.0.tar.gz
-	sha256sums = df32ef795fd1b5a5f3d70202a3ae6a278f3ce6fad3469d9d11c34806d5e7ec61
+	source = duop-3.9.0.tar.gz::https://github.com/BlackKostia/duop/archive/v3.9.0.tar.gz
+	sha256sums = 69244ce543f8442b3ff32c3899440c1f1b5b152ad9ed4b016207c452b5354900
 	makedepends_x86_64 = gcc>=13
 	makedepends_aarch64 = clang
 
