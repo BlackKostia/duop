@@ -1,28 +1,25 @@
-# Duop v3.9.0
+# Duop v3.10.0
 
 **Duop** (`duop`) is a dual-pane terminal file manager for Linux, one static binary without `libc`, `ncurses` or any shared library: `518 KiB` on `x86_64`, `592 KiB` on `aarch64`.
 
-## What is new since `v3.1.0`
+## What is new since `v3.9.0`
 
-- **Servers in a pane**: `sftp://` is built in, over the system's `ssh` with its settings and keys. Copying, moving, deleting, renaming, rights and editing work there, with progress, the queue and questions about conflicts. Passwords never pass through Duop.
-- **`duop ssh [user@]host`** starts Duop on a server where it is not installed: the binary is copied, checked by SHA-256 and started there.
-- **Folder sync** (`Alt+Y`): the folders of both panes made alike, also with a server. Duop shows every step first and lets you change it. Broken transfers go on where they ended.
-- **S3, WebDAV, SMB, FTP and clouds** through `rclone`, with the package `duop-vfs-rclone`. Provider packages can change files now; the one for Docker does.
-- **Once as root**: what ends with "Permission denied" can be repeated through `sudo` or `doas`, this one operation only.
-- **Logs in the viewer** (`F3`): only the lines that match an expression, levels in colour, packed files read as they are.
-- **Undo** (`Ctrl+Z`) for moves, copies, renames and new folders, not only for the trash.
-- **An editor** on `F4`, with undo, finding and replacing, and highlighting. `$EDITOR` still comes first when it is set.
-- **Several jobs at once** when they need different disks or servers, three by default (`parallel_jobs` in `duoprc`).
+**Every feature is now reachable without the mouse.** A few actions were click-only; they all have keys now (and are rebindable in `duoprc`):
+
+- **Switch tabs**: `Ctrl+PgDn` / `Ctrl+PgUp` move to the next / previous tab of the active pane, wrapping around (`Ctrl+T` / `Ctrl+W` still open and close them). Commands: `tab_next`, `tab_prev`.
+- **Sort**: `Ctrl+S` cycles the sort column (Name → Size → Modified → Permissions) and `Alt+R` reverses the order — the same as clicking a column header. Commands: `sort`, `sort_rev`.
+- **Copy path**: `Ctrl+Y` copies the full path of the entry under the cursor to the clipboard (OSC 52). Command: `copy_path`.
+- **Scroll the Preview pane**: `Alt+↑` / `Alt+↓`, which only the mouse wheel did before. Commands: `preview_up`, `preview_down`.
+- **A full user manual as a PDF**, in English and Ukrainian (`docs/duop-manual-en.pdf`, `docs/duop-manual-uk.pdf`).
 
 ## Before you update
 
-- Settings, languages and packages of `3.1` keep working.
-- `F4` opens the built-in editor when `$EDITOR` is not set; `editor = external` brings back `vi`.
-- For one job after the other, as before, set `parallel_jobs = 1`.
+- Settings, languages, layouts and packages of `3.9` keep working.
+- The new keys use combinations that were free before; a custom `keymap` or `bind` still wins over them.
 
 ## Known limits
 
-Linux only. The help (`F1`) and the bottom bar show the default keys, not your own. `.rar` is not supported, encrypted archives are read but not written. The editor does not save as root and does not highlight comments over several lines. Real SMB and FTP servers, real cloud storages, the password prompt of a real `sudo` and editing on a real server were not tried: the tests use stand-ins there.
+Linux only. `.rar` is not supported, encrypted archives are read but not written. Real SMB and FTP servers, real cloud storages, the password prompt of a real `sudo` and editing on a real server were not tried: the tests use stand-ins there.
 
 ## Install
 
