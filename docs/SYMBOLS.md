@@ -7,7 +7,7 @@
 - **Structs (`.struct`)**: 16
 - **OOP Classes (`CLASS_BEGIN`)**: 25
 - **Vtable Contracts (`VTBL_*`)**: 3
-- **Exported `.global` Symbols**: 1191
+- **Exported `.global` Symbols**: 1192
 
 ## Structs (`include/*.inc`)
 
@@ -923,6 +923,8 @@
   - `hold_job_poll` — `bool hold_job_poll(HoldJob *j)`
 - **`src/fs/proc_stray.c`**
   - `proc_reap_later` — `void proc_reap_later(int pid)`
+- **`src/fs/seu_guard.c`**
+  - `seu_fingerprint` — `uint64_t seu_fingerprint(const char *s)`
 - **`src/fs/sftp_client.c`**
   - `sftp_fail` — `SftpWhy sftp_fail(intptr_t err)`
   - `sftp_status` — `SftpWhy sftp_status(SftpConn *c, SftpIn *in, bool *end)`

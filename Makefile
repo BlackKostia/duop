@@ -216,6 +216,7 @@ C_SRCS := \
 	src/fs/copy_meta.c \
 	src/fs/copy_links.c \
 	src/fs/file_verify.c \
+	src/fs/seu_guard.c \
 	src/fs/file_ops_delete.c \
 	src/fs/task.c \
 	src/fs/task_worker.c \
@@ -632,6 +633,7 @@ test-serial: $(TARGET)
 	python3 tests/test_c_file_ops_copy.py
 	python3 tests/test_copy_metadata.py
 	python3 tests/test_c_file_ops_delete.py
+	python3 tests/test_c_seu_guard.py
 	python3 tests/test_c_task.py
 	python3 tests/test_c_task_control.py
 	python3 tests/test_c_task_lane.py

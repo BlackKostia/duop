@@ -7,6 +7,7 @@
 #include "duop_undo.h"
 #include "duop_pal.h"
 #include "duop_sys.h"
+#include "duop_seu.h"
 
 #define MAX_DIR_DEPTH 512
 #define DENTS_CAP 32752
@@ -67,6 +68,7 @@ static intptr_t ddf_entry(int dfd, const char *name, uint8_t type, int depth)
 
 intptr_t fs_delete_recursive(const char *path)
 {
+    uint64_t fp = seu_fingerprint(path);                              /* the target the caller handed us */
     FileStat st;
     intptr_t r = os_statat(AT_FDCWD, path, &st, 0);
     if (r < 0) return r;
@@ -82,6 +84,8 @@ intptr_t fs_delete_recursive(const char *path)
         r = os_unlinkat(AT_FDCWD, path, AT_REMOVEDIR);
     }
     if (r < 0) return r;
+    if (seu_fingerprint(path) != fp) return -EIO;                     /* the path must not have changed under the traversal, or the
+                                                                          check below would confirm a delete against the wrong name (SEU) */
     intptr_t g = os_statat(AT_FDCWD, path, &st, 1);                    /* the target must be gone: a flipped traversal or return value
                                                                           can report a delete that did not remove everything (SEU) */
     if (g != -ENOENT) return g < 0 ? g : -EIO;
@@ -95,6 +99,7 @@ intptr_t fs_move_recursive(const char *src_path, const char *dst_path)
 {
     char renamed[PATH_MAX];
     const char *dst = dst_path;
+    uint64_t src_fp = seu_fingerprint(src_path);                      /* both paths digested before the conflict stats; a bit flipped */
     if (g_fs_progress) {
         intptr_t act = fo_move_check_conflict(src_path, dst_path, renamed);
         if (act < 0) return act;
@@ -104,8 +109,10 @@ intptr_t fs_move_recursive(const char *src_path, const char *dst_path)
         }
         if ((int)act == CONFLICT_ACT_RENAME) dst = renamed;
     }
+    uint64_t dst_fp = seu_fingerprint(dst);                           /* in either around the rename is caught before it misdirects */
     FileStat st;
     bool over = g_copy_notes && os_statat(AT_FDCWD, dst, &st, 0) >= 0;
+    if (seu_fingerprint(src_path) != src_fp || seu_fingerprint(dst) != dst_fp) return -EIO;
     intptr_t r = fs_rename(src_path, dst);
     if (r >= 0 && over) g_copy_notes->over();
     if (r >= 0 && g_copy_notes) g_copy_notes->renamed(src_path, dst);
