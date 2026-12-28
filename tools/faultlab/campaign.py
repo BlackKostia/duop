@@ -103,10 +103,17 @@ def quit_app(s: flab.Session, notes: list):
     s.send(K_F10, 0.05)
     if s.wait_exit(2.5):
         return True
-    notes.append("needed_extra_keys")                              # a dialog swallowed F10?
-    for keys in (b"\r", K_ESC, K_ESC, K_F10, b"\r", K_ESC + K_F10, b"q", b"\x11"):
-        s.send(keys, 0.2)
-        if s.wait_exit(0.5):
+    # A background op still running (its progress never completed, or the quit-confirm is up) legitimately answers F10 with a
+    # task/quit modal rather than exiting at once -- that is responsive, and cancelling it takes extra keys by design. An idle UI
+    # that needs extra keys, by contrast, swallowed F10 and is scored UNRESPONSIVE.
+    busy = "no_completion_message" in notes or s.on_screen("Cancel it and quit")
+    if not busy:
+        notes.append("needed_extra_keys")
+    for keys in (K_ESC, K_F10, b"\r", K_ESC, K_ESC, K_F10, b"\r", K_ESC + K_F10, b"q", b"\x11"):
+        s.send(keys, 0.25)
+        if s.wait_exit(0.6):
+            if busy:
+                notes.append("quit_confirmed")                     # cancelled a running op via its modal: a responsive exit
             return True
     return False
 
@@ -197,7 +204,9 @@ def run_one(job):
             elif "killed" not in rep:
                 verdicts.append(("RECOVERED_FAULT", f"signal {f['sig']} in the UI (TRY/CATCH or patched)"))
         refused = early and "no_initial_render" in notes            # the operation never began: judge the start, and that no file changed
-        verdicts += [v for v in integrity(kind, fx, s.seen) if not (refused and v[0] == "SILENT_FAILURE")]
+        cancelled = "quit_confirmed" in notes                        # the user cancelled a still-running op: incompleteness is explained,
+        verdicts += [v for v in integrity(kind, fx, s.seen)          # but real damage (SILENT_CORRUPTION/DATA_LOSS/WRONG_TARGET) still counts
+                     if not ((refused or cancelled) and v[0] == "SILENT_FAILURE")]
         if (kind == "start" or refused) and not dead_tty:
             verdicts += start_verdict(s, early, rep.get("exit"))
         if kind == "ui" and exited and rep.get("exit", 0) != 0:          # an honest end names itself on stderr (same bar as a start); a
