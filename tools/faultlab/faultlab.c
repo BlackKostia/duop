@@ -7,6 +7,8 @@
 //         s  short I/O         -- the byte count (rdx) of the k-th read/write is clamped to val
 //         f  bit flip (SEU)    -- after the k-th matching syscall returns, one bit is flipped;
 //                                 val = seed, fdsel field = target: reg|stack|bss|heap|text
+//         k  crash (power loss) -- the matching process is SIGKILLed at the entry of the k-th
+//                                 matching syscall, before it runs (crash-consistency testing)
 //   scope u  UI process (the program started by faultlab, threads included)
 //         c  forked copies of the program (background workers, helpers before exec)
 //         a  both
@@ -210,6 +212,13 @@ static void on_syscall(struct task *t) {
             long c = ++t->p->rc[i];
             if (c < r->k || (r->n && c >= r->k + r->n)) continue;
             if (r->kind == 'f') { if (!r->hits) t->flip = i; continue; }
+            if (r->kind == 'k') {                                  // power loss: kill the process at this boundary
+                if (r->hits++ < 4)
+                    fprintf(rep, "hit=k role=%d sys=%ld occ=%ld\n", role, nr, c);
+                fflush(rep);
+                kill(t->p->tgid, SIGKILL);
+                continue;
+            }
             if (ptrace(PTRACE_GETREGS, t->tid, 0, &g)) continue;
             if (r->kind == 'e') {
                 g.orig_rax = (unsigned long long)-1;
@@ -268,7 +277,7 @@ static int parse_rule(const char *s, struct rule *r) {
     memset(r, 0, sizeof *r);
     int n = sscanf(s, "%c:%c:%d:%ld:%ld:%ld:%15s", &r->kind, &r->scope, &r->sys, &r->k, &r->n,
                    &r->val, sel);
-    if (n < 6 || !strchr("esf", r->kind) || !strchr("uca", r->scope)) return -1;
+    if (n < 6 || !strchr("esfk", r->kind) || !strchr("uca", r->scope)) return -1;
     snprintf(r->sel, sizeof r->sel, "%s", sel);
     return 0;
 }

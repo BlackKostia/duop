@@ -662,6 +662,7 @@ test-serial: $(TARGET)
 	python3 tests/test_start_faults.py
 	python3 tests/test_copy_seu.py
 	python3 tests/test_short_cancel.py
+	python3 tests/test_crash_consistency.py
 	python3 tests/test_c_pkg_archive.py
 	python3 tests/test_c_pkg_unpack.py
 	python3 tests/test_c_pkg_manager.py
