@@ -155,6 +155,12 @@ static bool cra_linked(const FileStat *st, int sdir, const char *sname, int ddir
     r = cra_fill((int)sfd, (int)dfd, sname, &st);
     if (r >= 0 && g_copy_verify && type == S_IFREG) r = g_copy_verify(sdir, sname, ddir, made ? created : dname);
     if (r >= 0) r = cra_finish(made, sdir, sname, ddir, dname, created);
+    if (r >= 0 && made) {                                              /* the committed name must be reachable: a flipped `made` or a
+                                                                          lost rename can leave the data under the temp name, so a copy
+                                                                          never reports success while its destination is absent (SEU) */
+        FileStat chk;
+        if (os_statat(ddir, dname, &chk, 1) < 0) r = -EIO;
+    }
     if (r < 0) {
         if (made) (void)os_unlinkat(ddir, created, 0);                 /* fault-checked: the partial target / temp file */
         return r;

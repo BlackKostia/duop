@@ -42,9 +42,13 @@ def ensure_faultlab():
 
 K_DOWN, K_ESC, K_F3, K_F5, K_F6, K_F8, K_F10 = b"\x1b[B", b"\x1b", b"\x1b[13~", b"\x1b[15~", b"\x1b[17~", b"\x1b[19~", b"\x1b[21~"
 OK_MARKS = ("Copied successfully", "Moved successfully", "Deleted successfully")
+# Every user-visible error string fs_errno_message() (src/fs/file_ops.c) can show; keep in step with it,
+# or an honest error reads as a SILENT_FAILURE. Matched as substrings of the status line.
 ERR_MARKS = ("Filesystem operation failed", "Permission denied", "Destination already exists",
              "File or directory not found", "Directory not empty", "Target is a directory",
-             "Not a directory", "Operation canceled", "Another background operation")
+             "Not a directory", "Operation canceled", "Another background operation",
+             "Busy: in use", "Special file", "Verification failed",
+             "Source and destination are the same", "It is encrypted", "Wrong password")
 SEV = ["OK", "RECOVERED_FAULT", "PARTIAL_LEFT", "SILENT_FAILURE", "WORKER_CRASH", "TTY_DIRTY",
        "UNRESPONSIVE", "SILENT_CORRUPTION", "DATA_LOSS", "WRONG_TARGET", "HANG", "CRASH_UI"]
 

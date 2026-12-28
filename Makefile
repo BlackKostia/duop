@@ -658,6 +658,7 @@ test-serial: $(TARGET)
 	python3 tests/test_c_sftp_proto.py
 	python3 tests/test_oci_image.py
 	python3 tests/test_start_faults.py
+	python3 tests/test_copy_seu.py
 	python3 tests/test_c_pkg_archive.py
 	python3 tests/test_c_pkg_unpack.py
 	python3 tests/test_c_pkg_manager.py

@@ -200,8 +200,11 @@ def run_one(job):
         verdicts += [v for v in integrity(kind, fx, s.seen) if not (refused and v[0] == "SILENT_FAILURE")]
         if (kind == "start" or refused) and not dead_tty:
             verdicts += start_verdict(s, early, rep.get("exit"))
-        if kind == "ui" and exited and rep.get("exit", 0) != 0:
-            verdicts.append(("UNRESPONSIVE", f"exit code {rep.get('exit')}"))
+        if kind == "ui" and exited and rep.get("exit", 0) != 0:          # an honest end names itself on stderr (same bar as a start); a
+            raw = bytes(s.raw)                                           # bare non-zero exit with the terminal restored but nothing said is a real failure
+            said = raw[raw.rfind(b"\x1b[?1049l") + 8 if b"\x1b[?1049l" in raw else 0:]
+            if b"duop: " not in said:
+                verdicts.append(("UNRESPONSIVE", f"exit code {rep.get('exit')}"))
         cls = max((v[0] for v in verdicts), key=SEV.index, default="OK")
         res.update(cls=cls, verdicts=verdicts, notes=notes, seen=sorted(s.seen), faults=rep["faults"],
                    hits=rep["hits"], rule_hits=rep.get("rule_hits", []), seu=rep["seu"],

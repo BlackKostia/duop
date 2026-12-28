@@ -116,7 +116,7 @@ MUTANTS = [
     ("cancel ignored", "r = fs_progress_cancelled() ? -ECANCELED : ddf_entry(dfd, name, type, depth);", "r = ddf_entry(dfd, name, type, depth);"),
     ("error ignored", "        if (r < 0) return r;\n        r = os_unlinkat(dfd, name, AT_REMOVEDIR);", "        r = os_unlinkat(dfd, name, AT_REMOVEDIR);"),
     ("entry not counted", "    fs_progress_begin(name);\n    fs_progress_item();\n    return 0;", "    fs_progress_begin(name);\n    return 0;"),
-    ("top not counted", "    if (r < 0) return r;\n    fs_progress_item();\n    return 0;\n}\n\n/* Moves", "    if (r < 0) return r;\n    return 0;\n}\n\n/* Moves"),
+    ("top not counted", "    if (g != -ENOENT) return g < 0 ? g : -EIO;\n    fs_progress_item();\n    return 0;\n}\n\n/* Moves", "    if (g != -ENOENT) return g < 0 ? g : -EIO;\n    return 0;\n}\n\n/* Moves"),
     ("rmdir kept", "        r = os_unlinkat(AT_FDCWD, path, AT_REMOVEDIR);", "        r = 0;"),
     ("skip moves", "        if ((int)act == CONFLICT_ACT_SKIP) {", "        if (false) {"),
     ("rename ignored", "if ((int)act == CONFLICT_ACT_RENAME) dst = renamed;", ""),

@@ -82,6 +82,9 @@ intptr_t fs_delete_recursive(const char *path)
         r = os_unlinkat(AT_FDCWD, path, AT_REMOVEDIR);
     }
     if (r < 0) return r;
+    intptr_t g = os_statat(AT_FDCWD, path, &st, 1);                    /* the target must be gone: a flipped traversal or return value
+                                                                          can report a delete that did not remove everything (SEU) */
+    if (g != -ENOENT) return g < 0 ? g : -EIO;
     fs_progress_item();
     return 0;
 }
