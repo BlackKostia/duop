@@ -666,6 +666,7 @@ test-serial: $(TARGET)
 	python3 tests/test_oom.py
 	python3 tests/test_state_crash.py
 	python3 tests/test_delete_crash.py
+	python3 tests/test_archive_crash.py
 	python3 tests/test_c_pkg_archive.py
 	python3 tests/test_c_pkg_unpack.py
 	python3 tests/test_c_pkg_manager.py
