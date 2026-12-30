@@ -74,10 +74,10 @@ intptr_t arc_temp_open(const char *archive, uint64_t need)
     Cand c[3];
     int n = 0;
     const char *t = env_tmpdir();
-    if (t && t[0] == '/') c[n++] = (Cand){t, true};
+    if (t && t[0] == '/') { c[n].dir = t; c[n].allow_named = true; n++; }
     path_dirname(archive, adir, sizeof adir);
-    c[n++] = (Cand){adir, false};
-    if (tmp_ensure_dir(priv, sizeof priv) == 0) c[n++] = (Cand){priv, true};
+    c[n].dir = adir; c[n].allow_named = false; n++;
+    if (tmp_ensure_dir(priv, sizeof priv) == 0) { c[n].dir = priv; c[n].allow_named = true; n++; }
     const Cand *best = nullptr;
     uint64_t best_have = 0;
     intptr_t last = -ENOSPC_;

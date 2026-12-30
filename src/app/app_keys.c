@@ -79,6 +79,10 @@ static int handle_ctrl_key(App *app, int key)
 
 static int handle_alt_key(App *app, int key)
 {
+    if (key >= '0' && key <= '9') {                 /* Esc+digit = Fn, for terminals that steal the F-keys */
+        App_dispatch_f_action(app, key == '0' ? 9 : key - '1');
+        return 1;
+    }
     switch (key | 0x20) {
     case 't': App_cmd_cycle_theme(app); return 1;
     case 'l': App_cmd_toggle_lang(app); return 1;

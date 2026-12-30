@@ -127,6 +127,17 @@ def test_nomouse_keys(exe: Path) -> None:
     print("[PASS] AK1b. tab switch, sort, reverse, copy-path and preview scroll have keys")
 
 
+def test_fkey_alias(exe: Path) -> None:
+    """Esc+digit (arrives as Alt+digit) is a function-key alias, so F1..F10 keep
+    working in terminals that steal the real F-keys (e.g. Velocitty: F2/F3/F4/F10).
+    Esc 1..9 -> F1..F9, Esc 0 -> F10. C only (not in the frozen asm oracle)."""
+    seq = [(k(ord(d), MOD_ALT), (ord(d) - ord("1")) % 10) for d in "1234567890"]
+    out = H.run_impl("x86_64", exe, "c", stdin=("".join(s + "\n" for s, _ in seq)).encode()).stdout.decode()
+    for _, idx in seq:
+        assert f"call App_dispatch_f_action 1 i={idx}" in out, (idx, out)
+    print("[PASS] AK1c. Esc+digit works as F1..F10 (terminals that steal the F-keys)")
+
+
 def test_mutations(t: Path, baseline: str) -> None:
     src = (ROOT / SRC).read_text()
     muts = [
@@ -181,6 +192,7 @@ def main() -> None:
         exe = build("x86_64", t / "x86")
         out = test_differential(exe)
         test_nomouse_keys(exe)
+        test_fkey_alias(exe)
         if H.available("aarch64"):
             exe_arm = build("aarch64", t / "arm64")
             r = H.run_impl("aarch64", exe_arm, "c", stdin=SCRIPT.encode())

@@ -144,15 +144,15 @@ def norm(lines: list[str]) -> list[tuple]:
 
 MUTANTS = [
     ("tmpdir not read", '"TMPDIR="', '"XTMPDIR="'),
-    ("tmpdir relative", "if (t && t[0] == '/') c[n++]", "if (t) c[n++]"),
+    ("tmpdir relative", "if (t && t[0] == '/') { c[n].dir = t;", "if (t) { c[n].dir = t;"),
     ("preflight skipped", "*have < need ? -ENOSPC_", "false ? -ENOSPC_"),
     ("roomiest not kept", "(!best || have > best_have)", "(!best)"),
-    ("archive folder named file", "(Cand){adir, false}", "(Cand){adir, true}"),
+    ("archive folder named file", "c[n].dir = adir; c[n].allow_named = false;", "c[n].dir = adir; c[n].allow_named = true;"),
     ("name kept", "if (os_is_err(os_unlinkat(dfd, name, 0))) {", "if (false && os_is_err(os_unlinkat(dfd, name, 0))) {"),
     ("no cloexec", "O_TMPFILE | O_RDWR | O_CLOEXEC", "O_TMPFILE | O_RDWR"),
     ("named no cloexec", "O_RDWR | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC", "O_RDWR | O_CREAT | O_EXCL | O_NOFOLLOW"),
     ("private folder missing", "tmp_ensure_dir(priv, sizeof priv) == 0", "false"),
-    ("archive folder missing", "c[n++] = (Cand){adir, false};", ""),
+    ("archive folder missing", "c[n].dir = adir; c[n].allow_named = false; n++;", ""),
     ("nobody has room: gives up", "if (best) last = open_in(best->dir, 0, best->allow_named, &have);", ""),
     ("unknown space blocks", "? a : UINT64_MAX;", "? a : 0;"),
 ]
