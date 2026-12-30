@@ -69,10 +69,7 @@ static uint32_t pick_offset(ZstdCtx *c, uint64_t ofv, uint32_t ll)
     uint32_t idx = (uint32_t)ofv - 1 + (ll == 0);                 /* with no literals the codes shift: 1 is the second repeat offset */
     if (idx == 0) return rep[0];
     offset = idx == 3 ? rep[0] - 1 : rep[idx];
-    if (!offset) {
-        if (ZSTD_STRICT) return 0;                                 /* the format calls it corruption; libzstd takes it as offset 1 */
-        offset = 1;
-    }
+    if (!offset) return 0;                                         /* a repeat offset that resolves to zero is corruption (zstd >= 1.5 rejects it too) */
     if (idx >= 2) rep[2] = rep[1];
     rep[1] = rep[0];
     rep[0] = offset;
@@ -131,7 +128,7 @@ int zstd_sequences(ZstdCtx *c, const uint8_t *src, size_t n)
     if (nseq) {
         if (pos >= n) return -EINVAL;
         uint32_t modes = src[pos++];
-        if (ZSTD_STRICT && (modes & 3)) return -EINVAL;           /* reserved bits */
+        if (modes & 3) return -EINVAL;                            /* reserved bits (zstd >= 1.5 rejects these too) */
         int r = table_for(c, &c->ll, ZSTD_HAVE_LL, modes >> 6, 0, src, n, &pos);
         if (!r) r = table_for(c, &c->of, ZSTD_HAVE_OF, (modes >> 4) & 3, 1, src, n, &pos);
         if (!r) r = table_for(c, &c->ml, ZSTD_HAVE_ML, (modes >> 2) & 3, 2, src, n, &pos);

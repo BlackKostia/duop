@@ -111,8 +111,8 @@ def frame(blocks: bytes, window_desc: int = 0x58) -> bytes:
 
 
 def model(literals: bytes, seqs: list[tuple[int, int, int]], lax: bool = False) -> bytes:
-    """What a conforming decoder produces; ValueError when a sequence is invalid (the decoder must refuse the stream). lax: a repeat offset
-    that works out as zero becomes 1, as libzstd does."""
+    """What a conforming decoder produces; ValueError when a sequence is invalid (the decoder must refuse the stream). The `lax`
+    flag is kept for the caller's API but no longer changes the result: zstd >= 1.5 rejects the leniencies it used to model."""
     out, lp, rep = bytearray(), 0, [1, 4, 8]
     for ll, ml, ov in seqs:
         if ll > len(literals) - lp:
@@ -126,9 +126,7 @@ def model(literals: bytes, seqs: list[tuple[int, int, int]], lax: bool = False) 
             idx = ov - 1 + (ll == 0)
             off = rep[0] - 1 if idx == 3 else rep[idx]
             if off == 0:
-                if not lax:
-                    raise ValueError("zero offset")
-                off = 1
+                raise ValueError("zero offset")                    # corruption; zstd >= 1.5 rejects it (lax no longer differs here)
             if idx:
                 rep = [off, rep[0], rep[1]] if idx >= 2 else [off, rep[0], rep[2]]
         if off > len(out):

@@ -105,9 +105,9 @@ def test_crafted(exe: Path, lax: Path) -> None:
     got, got_lax = run_records(exe, recs), run_records(lax, recs)
     q = Z.sequences_section([(3, 3, 6)])
     reserved = Z.frame(Z.block(Z.literals_section("raw", b"abc") + q[:1] + bytes([q[1] | 1]) + q[2:]))
-    assert zstd_d(reserved) == b"abcabc", "the reference must accept reserved bits it ignores"
+    assert zstd_d(reserved) is None, "zstd (>= 1.5) rejects nonzero reserved bits in the sequence modes byte"
     strict, loose = run_records(exe, [record(reserved)]), run_records(lax, [record(reserved)])
-    assert strict[0]["rc"] == EINVAL and loose[0]["rc"] == 0 and loose[0]["h"] == crc(b"abcabc"), (strict, loose)
+    assert strict[0]["rc"] == EINVAL and loose[0]["rc"] == EINVAL, (strict, loose)
     bw = run_records(exe, [record(beyond_window())])[0], run_records(lax, [record(beyond_window())])[0]
     assert bw[0]["rc"] == EINVAL and bw[1]["rc"] == EINVAL, f"an offset beyond the window must be refused: {bw}"
     valid = stricter = 0

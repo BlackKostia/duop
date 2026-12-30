@@ -9,9 +9,10 @@
 #include "duop_pal.h"
 #include "duop_zstd.h"
 
-/* ZSTD_STRICT: reject what the format forbids but libzstd lets through (reserved bits of the sequence modes byte, a repeat offset that works out
- * as zero - libzstd makes it 1 -, bits left over at the front of a Huffman stream - its fast path never looks). Real encoders never produce either. The test build of tests/test_c_zstd_dec.py defines
- * ZSTD_LAX to compare with `zstd -d` bit for bit; the product is always strict. */
+/* ZSTD_STRICT: reject what the format forbids but libzstd's fast path lets through: bits left over at the front of a Huffman
+ * stream - its fast path never looks. Real encoders never produce them. (Nonzero reserved bits of the sequence modes byte and a
+ * repeat offset that resolves to zero are now rejected unconditionally: zstd >= 1.5 rejects those too.) The test build of
+ * tests/test_c_zstd_dec.py defines ZSTD_LAX to compare with `zstd -d` bit for bit; the product is always strict. */
 #ifdef ZSTD_LAX
 #define ZSTD_STRICT 0
 #else

@@ -47,7 +47,7 @@ MUTANTS: list[tuple[str, str | tuple[str, ...], str | tuple[str, ...]]] = [
     ("seq count", "+ 0x7F00;", "+ 0x7F01;"),
     ("seq repeat mode", "} else if (!(c->have & flag)) {", "} else if (0) {"),
     ("seq end", "return rev_finished(b) ? 0 : -EINVAL;", "return 0;"),
-    ("seq reserved", "if (ZSTD_STRICT && (modes & 3)) return -EINVAL;", ""),
+    ("seq reserved", "if (modes & 3) return -EINVAL;                            /* reserved bits", "if (0) return -EINVAL;                            /* reserved bits"),
     ("seq rest", "size_t rest = c->lit_len - lpos;", "size_t rest = 0;"),
     ("seq no sequences", "} else if (pos != n) {", "} else if (0) {"),
     ("dec reserved bit", "if (d & 0x08) return -EINVAL;", ""),
