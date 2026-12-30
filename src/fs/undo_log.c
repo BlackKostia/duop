@@ -99,6 +99,7 @@ static void put(UndoRec rec, int sdir, const char *sname, int ddir, const char *
 {
     static char orig[PATH_MAX], cur[PATH_MAX];
     orig[0] = cur[0] = 0;
+    if (dname) rec.born = sys_birth(ddir, dname);
     bool ok = (!sname || whole(sdir, sname, orig)) && (!dname || whole(ddir, dname, cur));
     if (!ok || !undo_log_put(g_fd, &rec, orig, cur)) undo_log_use(-1, false);
 }

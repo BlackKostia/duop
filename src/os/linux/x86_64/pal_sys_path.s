@@ -19,6 +19,7 @@ PAL_SYS os_renameat2, OS_SYS_renameat2
 PAL_SYS os_symlinkat, OS_SYS_symlinkat
 PAL_SYS os_readlinkat, OS_SYS_readlinkat
 PAL_SYS os_linkat, OS_SYS_linkat
+PAL_SYS os_statx, OS_SYS_statx
 PAL_SYS os_fchmodat, OS_SYS_fchmodat
 PAL_SYS os_fchownat, OS_SYS_fchownat
 PAL_SYS os_utimensat, OS_SYS_utimensat

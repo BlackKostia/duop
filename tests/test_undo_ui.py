@@ -8,12 +8,14 @@ UN4 a move of several entries goes back; what is in the way stays, and the rest 
 UN5 a move to another disk comes back with everything done to it since, also out of folders that were there; the emptied folders are made again
 UN6 a job that failed, was canceled or whose worker was killed: what it did can be undone, and nothing is lost
 UN7 a rename, a new folder, a new file, many new names; a folder or file in use stays
+UN9 a new file that got the inode of the deleted one (ext4 does this, tmpfs and btrfs never) is not taken for it: after a move, a new file
 UN8 not while a job runs; a canceled undo goes on with the next Ctrl+Z; old entries leave no open files
 """
 
 import os
 import shutil
 import signal
+import subprocess
 import sys
 import tempfile
 import time
@@ -23,6 +25,9 @@ from test_bg_tasks import wait_for_gone, wait_for_text, wait_until  # noqa: E402
 from fs_reliability_support import BINARY, NO_SUDO, PtySession, clear_filter, copy_focused, find_exdev_base, focus_by_filter, make_writable_recursive, move_focused  # noqa: E402
 
 UNDO, F2, F7, CTRL_N, CTRL_U = b"\x1a", b"\x1b[12~", b"\x1b[18~", b"\x0e", b"\x15"
+
+
+STATE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".test-state")          # on the disk of the sources: seldom a tmpfs
 
 
 def snap(root: str) -> dict:
@@ -203,6 +208,54 @@ def test_move(tmp: str, other: str) -> None:
     print("[PASS] UN4. moved entries come back; nothing is overwritten, and what was in the way can be tried again")
 
 
+def replace_same_inode(path: str, data: str) -> bool:
+    """Deletes path and puts another file there with the inode number of the old one: False where the file system never gives it out again."""
+    ino, spare = os.stat(path).st_ino, []
+    os.unlink(path)
+    try:
+        for i in range(64):
+            p = f"{path}.{i}"
+            write(p, data)
+            if os.stat(p).st_ino == ino:
+                os.rename(p, path)
+                return True
+            spare.append(p)
+        return False
+    finally:
+        for p in spare:
+            os.unlink(p)
+
+
+def reusing_base(*bases: str) -> str | None:
+    """A folder on a file system that gives inode numbers out again and knows when a file was created."""
+    for b in bases:
+        with tempfile.TemporaryDirectory(prefix="duop_un_", dir=b) as d:
+            born = subprocess.run(["stat", "-c", "%W", d], capture_output=True, text=True).stdout.strip()
+            if born not in ("", "0", "-") and replace_same_inode(write(f"{d}/probe"), "y"):
+                return b
+    return None
+
+
+def test_reuse(tmp: str, other: str) -> None:
+    os.makedirs(STATE, exist_ok=True)
+    base = reusing_base(tmp, other, STATE)
+    if not base:
+        print("[SKIP] UN9. no file system here gives inode numbers out again (ext4 does)")
+        return
+    with tempfile.TemporaryDirectory(prefix="duop_un_", dir=base) as here, Duop(here) as d:
+        write(f"{d.l}/m.txt", "mine")
+        d.do(move_focused, "m.txt")
+        assert replace_same_inode(f"{d.r}/m.txt", "somebody else's")
+        d.undo("Changed since then")
+        assert os.listdir(d.l) == [] and open(f"{d.r}/m.txt").read() == "somebody else's"
+        d.s.send(CTRL_N, wait=0.1)
+        d.s.send(b"empty.txt\r", wait=0.2)
+        assert replace_same_inode(f"{d.l}/empty.txt", "")
+        d.undo("not found")
+        assert os.listdir(d.l) == ["empty.txt"]
+    print("[PASS] UN9. another file with the inode of the old one stays where it is")
+
+
 def test_far(tmp: str, other: str) -> None:
     with tempfile.TemporaryDirectory(prefix="duop_un_", dir=other) as far, Duop(tmp, right=f"{far}/r") as d:
         tree(f"{d.l}/tree")
@@ -376,7 +429,7 @@ def test_busy(tmp: str, other: str) -> None:
     print("[PASS] UN8. refused while a job runs, goes on after a cancel, sixteen steps and no open files left")
 
 
-TESTS = [test_copy, test_changed, test_merge, test_move, test_far, test_broken, test_steps, test_bulk, test_busy]
+TESTS = [test_copy, test_changed, test_merge, test_move, test_reuse, test_far, test_broken, test_steps, test_bulk, test_busy]
 
 
 def main() -> None:

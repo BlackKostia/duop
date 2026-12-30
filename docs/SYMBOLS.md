@@ -7,7 +7,7 @@
 - **Structs (`.struct`)**: 16
 - **OOP Classes (`CLASS_BEGIN`)**: 25
 - **Vtable Contracts (`VTBL_*`)**: 3
-- **Exported `.global` Symbols**: 1196
+- **Exported `.global` Symbols**: 1197
 
 ## Structs (`include/*.inc`)
 
@@ -387,6 +387,7 @@
   - `sys_exec_argv_io` — `int sys_exec_argv_io(const char *exe, char **argv, char **envp, const SysIo *io)`
   - `sys_exec_argv_bg` — `int sys_exec_argv_bg(const char *exe, char **argv, char **envp)`
   - `sys_open_external` — `int sys_open_external(const char *path, char **envp)`
+  - `sys_birth` — `uint64_t sys_birth(int dirfd, const char *path)`
 - **`src/core/tmpfile.c`**
   - `tmp_ensure_dir` — `int tmp_ensure_dir(char *out_dir, int cap)`
   - `tmp_cleanup_dir` — `void tmp_cleanup_dir(void)`

@@ -2,6 +2,11 @@
 
 All notable changes of Duop, newest first. Versions follow [SemVer](https://semver.org); every version is a Git tag. The published releases are `v2.7.0`, `v2.11.0`, `v3.0.0`, `v3.1.0` and `v3.9.0`: the versions between them were steps of development.
 
+## 3.10.9 - 2026-12-30
+
+### Fixes
+- `Ctrl+Z` after a move no longer takes a different file that has the same name and, as ext4 does, the inode number of the deleted one: the time of creation is compared too, and such a file stays where it is ("Changed since then"). The same check guards undoing a new file or folder. Regression: `tests/test_undo_ui.py` (UN9), which looks for a disk that reuses inode numbers.
+
 ## 3.10.8 - 2026-12-30
 
 ### Reliability

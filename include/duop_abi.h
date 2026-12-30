@@ -70,6 +70,7 @@ DUOP_NODISCARD intptr_t os_renameat2(int olddir, const char *old, int newdir, co
 DUOP_NODISCARD intptr_t os_symlinkat(const char *target, int newdirfd, const char *linkpath);
 DUOP_NODISCARD intptr_t os_readlinkat(int dirfd, const char *path, char *buf, size_t n);
 DUOP_NODISCARD intptr_t os_linkat(int olddir, const char *old, int newdir, const char *new_, int flags);
+DUOP_NODISCARD intptr_t os_statx(int dirfd, const char *path, int flags, unsigned mask, void *statx_buf);   /* struct statx: 256 bytes on every target */
 DUOP_NODISCARD intptr_t os_fchmodat(int dirfd, const char *path, unsigned mode);
 DUOP_NODISCARD intptr_t os_utimensat(int dirfd, const char *path, const int64_t ts[4], int flags);   /* ts = {atime s, ns, mtime s, ns}, NULL = now; path NULL: the file of dirfd (futimens) */
 DUOP_NODISCARD intptr_t os_fchmod(int fd, unsigned mode);

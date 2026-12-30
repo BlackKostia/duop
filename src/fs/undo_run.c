@@ -101,6 +101,7 @@ static intptr_t undo_one(const UndoRec *rec)
     if (rec->kind == UR_OVER || (!moved && rec->mode && g_state != UM_KEPT)) return -ESTALE;    /* the last: a move that was cut short, both may be needed */
     intptr_t r = os_statat(AT_FDCWD, g_cur, &st, 0);
     if (r == -ENOENT || r == -ENOTDIR || (r >= 0 && (st.dev != rec->dev || st.ino != rec->ino))) return -ESTALE;
+    if (r >= 0 && sys_birth(AT_FDCWD, g_cur) != rec->born) return -ESTALE;                     /* another entry with the inode of the old one */
     if (r >= 0 && !moved) r = untouched(rec, &st);
     if (r < 0) return r;
     fs_progress_begin(g_cur);

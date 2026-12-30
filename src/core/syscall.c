@@ -180,3 +180,12 @@ int sys_open_external(const char *path, char **envp)
     (void)wait_status(pid);
     return 0;
 }
+
+uint64_t sys_birth(int dirfd, const char *path)
+{
+    enum { STATX_BTIME = 0x800, NOFOLLOW = 0x100, MASK_AT = 0, BTIME_AT = 80 };
+    uint64_t x[32] = {0};                                              /* struct statx */
+    const uint8_t *b = (const uint8_t *)x;
+    if (os_statx(dirfd, path, NOFOLLOW, STATX_BTIME, x) < 0 || !(load_le32(b + MASK_AT) & STATX_BTIME)) return 0;
+    return load_le64(b + BTIME_AT) * 1000000000u + load_le32(b + BTIME_AT + 8);
+}

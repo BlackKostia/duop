@@ -66,6 +66,9 @@ static void test_files(void)
     FileStat st = {0};
     check(os_statat(AT_FDCWD_, p, &st, 1) == 0 && st.size == 5, "statat size==5", (int64_t)st.size);
     check((st.mode & 0170000) == 0100000, "statat mode is regular file", st.mode);
+    uint64_t sx[32] = {0};
+    check(os_statx(AT_FDCWD_, p, 0x100, 0x7ff, sx) == 0 && sx[5] == 5, "statx size==5", (int64_t)sx[5]);
+    check(os_statx(AT_FDCWD_, "/nonexistent/duop", 0x100, 0x7ff, sx) == -2, "statx missing -> -ENOENT", 0);
     check(st.nlink == 1 && st.ino != 0 && st.mtime > 1000000000, "statat nlink/ino/mtime", (int64_t)st.nlink);
     check(os_statat(AT_FDCWD_, "/nonexistent/duop", &st, 1) == -2, "statat missing -> -ENOENT", 0);
     path_cat(q, g_dir, "ln");

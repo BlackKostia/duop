@@ -4,7 +4,8 @@
  * When the job has ended, however it ended, the file becomes one entry of the undo stack. Undoing runs in the worker too, from the last record to the
  * first, and cuts each record off the file once it is done: what is left when it is canceled can be undone later.
  *
- * Nothing is deleted: a copy goes to the trash, and only while it is what the copy left (device, inode, sizes and times of the whole tree). */
+ * Nothing is deleted: a copy goes to the trash, and only while it is what the copy left (device, inode, sizes and times of the whole tree).
+ * What was moved comes back only while it is the same entry (device, inode, time of creation), whatever was written into it since. */
 #pragma once
 #include "duop_task.h"
 
@@ -21,11 +22,12 @@
 
 typedef struct UndoRec {
     uint64_t dev, ino, sum;
+    uint64_t born;                      /* when cur was created (sys_birth): ext4 gives the inode of a deleted file to the next new one */
     uint32_t kind, mode;
     uint32_t orig_n, cur_n;             /* bytes with the NUL */
     uint32_t magic, pad;
 } UndoRec;
-_Static_assert(sizeof(UndoRec) == 48, "UndoRec has no padding");
+_Static_assert(sizeof(UndoRec) == 56, "UndoRec has no padding");
 
 intptr_t undo_log_open(void);                                  /* the empty unnamed file: its descriptor or -errno */
 void undo_log_use(int fd, bool move);                          /* the copy engine reports into it from now on; -1: nowhere */

@@ -7,11 +7,12 @@
 #include "duop_task.h"
 #include "duop_pal.h"
 #include "duop_string.h"
+#include "duop_sys.h"
 
 typedef struct {
     int32_t kind, fd;                                       /* fd: of UNDO_GROUP */
     uint32_t op, count;
-    uint64_t dev, ino;                                      /* of UNDO_MKDIR, UNDO_NEWFILE */
+    uint64_t dev, ino, born;                                /* of UNDO_MKDIR, UNDO_NEWFILE: which entry cur was */
     char orig[PATH_MAX], cur[PATH_MAX], info[PATH_MAX];
 } UndoSlot;
 
@@ -104,6 +105,7 @@ void undo_push(int kind, const char *orig_path, const char *cur_path, const char
     bool have = (kind == UNDO_MKDIR || kind == UNDO_NEWFILE) && os_statat(AT_FDCWD, s->cur, &st, 0) >= 0;
     s->dev = have ? st.dev : 0;
     s->ino = have ? st.ino : 0;
+    s->born = have ? sys_birth(AT_FDCWD, s->cur) : 0;
 }
 
 void undo_push_group(const UndoGroup *g)
@@ -123,13 +125,19 @@ UndoGroup undo_take_group(void)
     return g;
 }
 
+/* st, found at cur, is the entry that was put on the stack: a deleted one can leave its inode to a new one, but not the time of creation */
+static bool same_entry(const UndoSlot *s, const FileStat *st)
+{
+    return st->dev == s->dev && st->ino == s->ino && sys_birth(AT_FDCWD, s->cur) == s->born;
+}
+
 /* a new folder or file goes while it is the same one and nothing is in it */
 static int unmake(const UndoSlot *s)
 {
     FileStat st;
     int r = os_statat(AT_FDCWD, s->cur, &st, 0);
     if (r < 0) return r;
-    if (st.dev != s->dev || st.ino != s->ino) return -ENOENT;
+    if (!same_entry(s, &st)) return -ENOENT;
     if (s->kind == UNDO_NEWFILE && ((st.mode & S_IFMT) != S_IFREG || st.size)) return -ENOTEMPTY;
     r = (int)os_unlinkat(AT_FDCWD, s->cur, s->kind == UNDO_MKDIR ? AT_REMOVEDIR : 0);
     return r < 0 ? r : 1;
