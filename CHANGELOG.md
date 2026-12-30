@@ -2,6 +2,16 @@
 
 All notable changes of Duop, newest first. Versions follow [SemVer](https://semver.org); every version is a Git tag. The published releases are `v2.7.0`, `v2.11.0`, `v3.0.0`, `v3.1.0` and `v3.9.0`: the versions between them were steps of development.
 
+## 3.10.5 - 2026-12-30
+
+### Reliability
+- A copy can no longer report success while the destination is missing: the destination name is fingerprinted before the data is written and re-checked before the file is given its name, so a single-bit memory upset that corrupts the path is surfaced as an error instead of silently writing the file under the wrong name (the move and delete engines already did this).
+- The Zstandard decoder refuses two malformed inputs it previously let through — a repeat offset that resolves to zero, and nonzero reserved bits in a sequence header — matching `zstd` 1.5 and the RFC.
+- The Docker browser keeps filenames exactly as they are on the container, including names that are not valid UTF-8.
+
+### Build
+- Builds cleanly with GCC 15.
+
 ## 3.10.4 - 2026-12-30
 
 ### Function keys in terminals that steal them
