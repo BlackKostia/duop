@@ -48,26 +48,29 @@ def containers(tool: str) -> list[kit.Entry]:
 
 
 def records(out: bytes, folder: bytes) -> list[tuple[int, kit.Entry]]:
-    """the lines of stat; one that does not begin a record goes on with a name that holds a line feed"""
-    found: list[list] = []
-    for line in out.split(b"\n")[:-1]:
-        m = re.match(rb"([0-9a-f]{1,8}) (\d{1,19}) (\d{1,19}) " + re.escape(folder), line)
-        if m:
-            found.append([int(m[1], 16), int(m[2]), int(m[3]), line[m.end():]])
-        elif found:
-            found[-1][3] += b"\n" + line
-    return [(mode, kit.Entry(name, size, mtime, stat.S_ISDIR(mode), stat.S_IMODE(mode), stat.S_ISLNK(mode))) for mode, size, mtime, name in found]
+    """one record per entry: stat's "mode size mtime" line, then find's raw -print0 path (NUL-terminated). The name comes
+    from -print0, not stat's %n, so a byte that is no valid UTF-8 survives instead of being rendered to U+FFFD by the locale."""
+    recs: list[tuple[int, kit.Entry]] = []
+    for rec in out.split(b"\0")[:-1]:
+        meta, _, full = rec.partition(b"\n")                            # the name may itself hold a line feed: split on the first only
+        parts = meta.split()
+        if len(parts) != 3:
+            continue
+        mode, size, mtime = int(parts[0], 16), int(parts[1]), int(parts[2])
+        name = full[len(folder):]                                       # strip the "<path>/./" prefix by byte length, raw-byte exact
+        recs.append((mode, kit.Entry(name, size, mtime, stat.S_ISDIR(mode), stat.S_IMODE(mode), stat.S_ISLNK(mode))))
+    return recs
 
 
 def by_tools(tool: str, name: str, path: bytes) -> tuple[bool, list[kit.Entry]]:
     """(complete, entries) of a folder, by the find and stat of GNU or busybox"""
     folder = path.rstrip(b"/") + b"/./"                                 # "/./": also where path is a link to a folder
     call = [tool, "exec", name, "find", folder, "-mindepth", "1", "-maxdepth", "1"]
-    show = ["-c", "%f %s %Y %n", "{}", "+"]
-    rc, out = kit.output([*call, "-exec", "stat", *show])
+    show = ["-exec", "stat", "-c", "%f %s %Y", "{}", ";", "-print0"]    # metadata from stat, the raw name from -print0 (not %n)
+    rc, out = kit.output([*call, *show])
     found = records(out, folder)
     if any(stat.S_ISLNK(mode) for mode, _ in found):                    # a link shows as what it leads to; one that leads nowhere stays
-        _, out = kit.output([*call, "-type", "l", "-exec", "stat", "-L", *show])
+        _, out = kit.output([*call, "-type", "l", "-exec", "stat", "-L", "-c", "%f %s %Y", "{}", ";", "-print0"])
         led = {e.name: e._replace(link=True) for _, e in records(out, folder)}
         found = [(mode, led.get(e.name, e)) for mode, e in found]
     return rc == 0, [e for _, e in found]
