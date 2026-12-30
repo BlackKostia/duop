@@ -86,6 +86,14 @@ def test_baseline_discipline(tmp: str) -> None:
     write_baseline(path, {"caller -> callee r10": "UNREVIEWED"})
     res = run(elf, path)
     assert res.returncode == 1 and "UNREVIEWED" in res.stdout, "UNREVIEWED reasons must fail the gate"
+    write_baseline(path, {"* -> callee r10": "returns r10 by contract", "* -> away rcx": "a callee this compiler inlined"})
+    assert run(elf, path).returncode == 0, "a callee accepted for any caller passes, and is not stale without a finding"
+    write_baseline(path, {"* -> callee r11": "another register", "* -> other r10": "another callee"})
+    res = run(elf, path)
+    assert res.returncode == 1 and "LIVEREG: caller -> callee r10" in res.stdout, "any caller, but only that callee and register"
+    write_baseline(path, {"* -> callee r10": "UNREVIEWED"})
+    assert run(elf, path).returncode == 1, "a reason is needed for any caller too"
+    write_baseline(path, {"caller -> callee r10": "UNREVIEWED"})
     assert run(elf, path, "--update").returncode == 0
     with open(path) as fh:
         assert json.load(fh)["accepted"] == {"caller -> callee r10": "UNREVIEWED"}

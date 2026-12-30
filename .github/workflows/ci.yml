@@ -9,7 +9,7 @@ on:
 
 jobs:
   build-and-verify:
-    # the tests run locally before a release (pre-push hook: the full suite + faultlab); the tag push only builds and publishes
+    # the full suite is the job full-suite, and the pre-push hook runs it with faultlab; the tag push only builds and publishes
     if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
     runs-on: ubuntu-24.04
     steps:
@@ -27,6 +27,41 @@ jobs:
           python3 ./.agents/skills/duop-reliability-audit/scripts/audit_live_regs.py build/duop.sym
           ./duop --version
           ./duop -L | cmp - LICENSE
+
+  full-suite:
+    # Every script of `make test`, in three parts on three machines, as an ordinary user (many tests need EACCES)
+    if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install toolchain and the programs the tests compare with
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends binutils binutils-aarch64-linux-gnu gcc clang make python3 python3-pil python3-numpy \
+            qemu-user strace gdb git openssl openssh-client xz-utils zip unzip 7zip cpio rpm xorriso genisoimage file
+      - name: Install zstd 1.5.7 (Ubuntu 24.04 has 1.5.5, which accepts frames that Duop and the RFC refuse)
+        env:
+          ZSTD_SHA256: eb33e51f49a15e023950cd7825ca74a4a2b43db8354825ac24fc1b7ee09e6fa3
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -sSfLO --retry 3 https://github.com/facebook/zstd/releases/download/v1.5.7/zstd-1.5.7.tar.gz
+          echo "$ZSTD_SHA256  zstd-1.5.7.tar.gz" | sha256sum -c -
+          tar xzf zstd-1.5.7.tar.gz
+          make -C zstd-1.5.7/programs -j4 zstd
+          sudo install -m 755 zstd-1.5.7/programs/zstd /usr/bin/zstd
+      - name: Set a time zone with summer time (dates are checked in local time)
+        run: sudo timedatectl set-timezone Europe/Kyiv
+      - name: Build
+        run: make -j4
+      - name: Run part ${{ matrix.shard }} of 3
+        run: scripts/ci_say.sh "full suite ${{ matrix.shard }}/3" python3 tests/run_tests.py -j 3 --pty-jobs 2 --shard ${{ matrix.shard }}/3
 
   headless-x86-qemu:
     # Portable C23 layers + PAL on both ISAs; aarch64 runs under qemu-user

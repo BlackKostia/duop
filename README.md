@@ -8,7 +8,7 @@
 **English** | [Українська](README.uk.md)
 
 **A ~520 KiB zero-`libc` dual-pane terminal file manager for Linux (`x86_64` & `aarch64`).**
-One static binary — no `libc`, no `ncurses`, no runtime dependencies. Opens a 4.8-million-file directory in **30 ms** (3.2 MiB of memory) and packs fuzzy search, pixel-exact image preview, git badges, hex/ELF inspection, a text editor, an archive VFS that unpacks and packs, `sftp://` panes with folder sync, and an embedded PTY terminal out of the box.
+One static binary — no `libc`, no `ncurses`, no runtime dependencies. Opens a 4.8-million-file directory in **30 ms** (3.2 MiB of memory at the first frame) and packs fuzzy search, pixel-exact image preview, git badges, hex/ELF inspection, a text editor, an archive VFS that unpacks and packs, `sftp://` panes with folder sync, and an embedded PTY terminal out of the box.
 
 ![Duop in half a minute: preview, viewer, an archive as a folder, command palette, themes, languages](docs/media/demo.svg)
 
@@ -104,7 +104,7 @@ source /usr/local/share/duop/duop-cd.sh
 | **4,798,976 files, first frame** | **30 ms** | > 60 s | > 60 s | > 60 s | > 60 s | not measured |
 | **100,000 files, first frame** | **30 ms** | 302 ms | 39 ms | 44 ms | 356 ms | not measured |
 | **10 files, first frame** | **3 ms** | 15 ms | 44 ms | 49 ms | 5 ms | not measured |
-| **Peak memory, 100,000 files** | **3.2 MiB** | 49 MiB | 111 MiB | 11 MiB | 12 MiB | not measured |
+| **Memory at the first frame, 100,000 files** | **3.2 MiB** | 49 MiB | 111 MiB | 11 MiB | 12 MiB | not measured |
 | **Images without helper programs** | Kitty, Sixel, Unicode blocks | no | Kitty, iTerm2, Sixel | no | no | in the GUI, by plugin |
 | **Hex editor, ELF inspector** | both, with undo | hex editor | no | no | no | hex editor |
 | **Text editor of its own** | **yes**, or `$EDITOR` | **yes** | no (`$EDITOR`) | no (`$EDITOR`) | no (`$EDITOR`) | **yes** |
@@ -115,7 +115,7 @@ source /usr/local/share/duop/duop-cd.sh
 | **Plugins** | programs in any language, user menu | user menu, scripts | **Lua, a large catalogue** | shell commands | shell scripts | binary plugins |
 | **Systems** | Linux | **Linux, macOS, BSD** | **Linux, macOS, Windows, BSD** | **Linux, macOS, BSD, Windows** | **Linux, macOS, BSD** | **Linux, macOS, BSD** |
 
-The times and the memory were measured on 2026-12-24 with [`scripts/bench_compare.py`](scripts/bench_compare.py): the median of five starts in a 120x40 terminal until the first file name is on the screen (one attempt of 60 s for the others at 4.8 million files, cached). `mc`, `lf` and `nnn` are the packages of Linux Mint 22.3, `yazi` is its official build. Up to v3.0.0 this table gave `mc`, `yazi` and `lf` worse numbers for 100,000 files than they have, and called SFTP in `yazi` a plugin: both are corrected.
+The times and the memory were measured on 2026-12-24 with [`scripts/bench_compare.py`](scripts/bench_compare.py): the median of five starts in a 120x40 terminal until the first file name is on the screen (one attempt of 60 s for the others at 4.8 million files, cached). The memory is the peak of a program that was closed right after its first frame, the same for all of them; Duop then reads the rest of the list in the background and keeps about 50 bytes a file (v3.10.8, one pane: 6.6 MiB with 100,000 files loaded, 25 MiB with 500,000). `mc`, `lf` and `nnn` are the packages of Linux Mint 22.3, `yazi` is its official build. Up to v3.0.0 this table gave `mc`, `yazi` and `lf` worse numbers for 100,000 files than they have, and called SFTP in `yazi` a plugin: both are corrected.
 
 ### Reproducible Benchmark Numbers
 
@@ -130,7 +130,7 @@ Measured on Linux Mint 22.3 (`Linux 7.0.0-43-generic x86_64`, Intel Core 5 120U,
 | Stripped static ELF size | **530,000 B (518 KiB)** | `aarch64`: **606,688 B (592 KiB)** |
 | Cold process spawn (`hyperfine -N './duop --version'`) | **0.5 ms** | Baseline `/bin/true`: `0.7 ms`; Peak RSS: `264 KiB` |
 | 100,000-file directory first frame (PTY) | **30 ms median** | [`scripts/bench_compare.py`](scripts/bench_compare.py) |
-| 4,798,976-file directory first frame (PTY) | **30 ms median** | Peak RSS `3.2 MiB`; the earlier report (15.4 MiB was the measuring script, not Duop): ([`docs/BENCHMARK_20M_2026-11-17.md`](docs/BENCHMARK_20M_2026-11-17.md)) |
+| 4,798,976-file directory first frame (PTY) | **30 ms median** | RSS at the first frame `3.2 MiB`, before the whole list is read; the earlier report (15.4 MiB was the measuring script, not Duop): ([`docs/BENCHMARK_20M_2026-11-17.md`](docs/BENCHMARK_20M_2026-11-17.md)) |
 | Idle CPU wake-ups | **0 / sec** | Infinite `ppoll` timeout + `inotify` kernel events |
 
 ---

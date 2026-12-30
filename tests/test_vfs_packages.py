@@ -169,7 +169,10 @@ def test_docker(b: Box) -> None:
     b.fails("docker://web/cut.bin", "docker: ", "READ")
     for bad in ("-v", "a:b", "a b", "../x"):
         b.fails(f"docker://{bad}/x", "not the name of a container")
-    b.fails("docker://web/", "neither docker nor podman", PATH="/usr/bin:/bin")
+    bare = b.t / "bare_bin"                                              # only python3: the machine may have a real docker in /usr/bin
+    bare.mkdir()
+    (bare / "python3").symlink_to(sys.executable)
+    b.fails("docker://web/", "neither docker nor podman", PATH=str(bare))
     print("[PASS] VP5. docker: containers, folders with and without tools in them, files; a cut stream is no file")
 
 

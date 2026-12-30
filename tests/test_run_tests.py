@@ -27,6 +27,12 @@ def test_registry_matches_makefile() -> None:
                  "tests/test_memcheck.py"}                                                                                # make memcheck
     unregistered = sorted(on_disk - set(tests) - elsewhere)
     assert not unregistered, f"tests/test_*.py not registered in the Makefile test-serial recipe: {unregistered}"
+    parts = [subprocess.run([sys.executable, str(ROOT / "tests/run_tests.py"), "--list", "--shard", f"{k}/3"], capture_output=True, text=True, check=True).stdout.split() for k in (1, 2, 3)]
+    assert sorted(sum(parts, [])) == sorted(tests) and max(map(len, parts)) - min(map(len, parts)) <= 1, "three parts are the whole suite, each test once"
+    for bad in ("0/3", "4/3", "1/0", "x"):
+        assert subprocess.run([sys.executable, str(ROOT / "tests/run_tests.py"), "--list", "--shard", bad], capture_output=True).returncode == 2, bad
+    ci = (ROOT / ".github/workflows/ci.yml").read_text()
+    assert "shard: [1, 2, 3]" in ci and "--shard ${{ matrix.shard }}/3" in ci, "CI runs every part"
     print(f"[PASS] RT1. the Makefile registry lists {len(tests)} existing, unique scripts and every tests/test_*.py is registered")
 
 

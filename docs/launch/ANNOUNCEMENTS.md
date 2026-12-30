@@ -41,7 +41,7 @@
 > **Why build another TUI file manager?**
 > Two reasons:
 > 1. **Production servers, minimal containers, and rescue environments**: I wanted a single tiny binary I could `scp` or `docker cp` onto any Linux box (x86_64 or ARM64) without worrying about glibc/musl mismatches, terminfo databases, or external helper tools for image/hex/archive inspection. `duop ssh user@host` does the copying for you: the binary goes to `~/.cache/duop/` of the server through your own `ssh`, is checked by SHA-256 and starts there; `--clean` removes it afterwards.
-> 2. **Extreme directory sizes**: on a test directory with 4.8 million files (`4,798,976` entries), `mc`, `yazi`, `lf`, `nnn` and `vifm` did not show a file within 60 seconds (at 100,000 files `yazi` and `lf` are close to Duop: 39 and 44 ms against 30). Duop renders its first interactive frame in **30 ms** using **3.2 MiB of memory** by streaming `getdents64` into a compact 32-byte `FileEntry` + contiguous `name_pool` arena, lazy `d_type` rendering, and rolling `io_uring` (`IORING_OP_STATX`) batch statting.
+> 2. **Extreme directory sizes**: on a test directory with 4.8 million files (`4,798,976` entries), `mc`, `yazi`, `lf`, `nnn` and `vifm` did not show a file within 60 seconds (at 100,000 files `yazi` and `lf` are close to Duop: 39 and 44 ms against 30). Duop renders its first interactive frame in **30 ms** using **3.2 MiB of memory at that moment** by streaming `getdents64` into a compact 32-byte `FileEntry` + contiguous `name_pool` arena, lazy `d_type` rendering, and rolling `io_uring` (`IORING_OP_STATX`) batch statting.
 >
 > **How it's built:**
 > - **Architecture**: Duop started in pure x86-64 GNU Assembler and was migrated module-by-module (using differential tests against frozen assembly oracles) to **100% portable freestanding C23** (`-ffreestanding -nostdlib`, 329 `.c` files) over a thin compile-time **assembly PAL + SIMD layer** (30 `.s` files across `linux/x86_64` and `linux/aarch64`).
@@ -75,7 +75,7 @@
 > - **Drop-in static binary**: works anywhere on Linux (`scp` / `docker cp` into scratch/alpine/distroless containers or embedded ARM64 boards).
 > - **On a server without installing it**: `duop ssh user@host` copies the binary there through your `ssh`, checks it by SHA-256 and starts it; `--clean` removes it afterwards.
 > - **Servers in a pane**: built-in `sftp://` over the system's `ssh`: copy both ways, edit, sync folders (`Alt+Y`, every step shown first), continue broken transfers. S3, WebDAV, SMB, FTP and clouds through `rclone` (a separate package).
-> - **Fast on huge directories**: opens a 100,000-file directory in **30 ms** and renders the first frame on a **4,798,976-file directory in 30 ms** (3.2 MiB of memory) via streaming `getdents64`, 32-byte `FileEntry` arenas, and rolling `io_uring` `STATX`.
+> - **Fast on huge directories**: opens a 100,000-file directory in **30 ms** and renders the first frame on a **4,798,976-file directory in 30 ms** (3.2 MiB of memory at that moment) via streaming `getdents64`, 32-byte `FileEntry` arenas, and rolling `io_uring` `STATX`.
 > - **0 wake-ups when idle**: `ppoll` event loop + `inotify` automatic directory refresh.
 > - **Batteries included (no external CLI dependencies needed)**:
 >   - Built-in decoders for **PNG, JPEG, GIF, BMP, TGA, PNM, QOI** rendered via **Kitty graphics (`f=32`)**, **Sixel**, or 2×2 Unicode blocks.
@@ -108,7 +108,7 @@
 >
 > ### Чим Duop відрізняється від `mc`, `yazi` та `lf`?
 > 1. **Один статичний файл (`518 КіБ` на x86_64 / `592 КіБ` на ARM64)**: можна закинути через `scp` або `docker cp` на будь-який сервер, у мінімальний контейнер чи на одноплатник — нічого встановлювати не потрібно. `duop ssh user@host` зробить це сам: скопіює бінарник через ваш `ssh`, звірить SHA-256 і запустить; `--clean` прибере його після роботи.
-> 2. **Швидкість на мільйонах файлів**: на тестовому каталозі з **4 798 976 файлів** перший інтерактивний кадр з'являється за **30 мс** при споживанні **3,2 МіБ ОЗП** (у цьому ж тесті `mc`, `yazi`, `lf`, `nnn` та `vifm` не вкладаються у 60-секундний таймаут).
+> 2. **Швидкість на мільйонах файлів**: на тестовому каталозі з **4 798 976 файлів** перший інтерактивний кадр з'являється за **30 мс** при споживанні **3,2 МіБ ОЗП** на цей момент (у цьому ж тесті `mc`, `yazi`, `lf`, `nnn` та `vifm` не вкладаються у 60-секундний таймаут).
 > 3. **Все всередині без сторонніх утиліт**:
 >    - власні декодери зображень (**PNG, JPEG, GIF, BMP, TGA, PNM, QOI**) з виводом піксель-у-піксель через **Kitty graphics**, **Sixel** або Unicode-блоки;
 >    - **Command Palette** (`Ctrl+K`), рекурсивний **Fuzzy Finder** (`Alt+P`), рекурсивний **Grep** у віртуальну панель (`Ctrl+F`), вкладки, закладки, frecency;

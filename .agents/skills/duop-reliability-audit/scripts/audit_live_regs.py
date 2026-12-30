@@ -304,6 +304,10 @@ def key_of(finding) -> str:
     return f"{finding[0]} -> {finding[1]} {finding[2]}"
 
 
+def any_caller(key: str) -> str:
+    return "* -> " + key.split(" -> ", 1)[1]
+
+
 def load_baseline(path: str) -> dict:
     if not os.path.exists(path):
         return {}
@@ -321,14 +325,16 @@ def main() -> int:
     findings = scan(Binary(args.elf))
     keys = {key_of(f) for f in findings}
     accepted = load_baseline(args.baseline)
-    new = sorted(keys - set(accepted))
-    stale = sorted(set(accepted) - keys)
-    unreviewed = sorted(k for k, why in accepted.items() if why.strip() in ("", UNREVIEWED) and k in keys)
+    # "* -> callee reg" accepts a register return for every caller: which callers inline differs between compilers, the callee's ABI does not
+    new = sorted(k for k in keys - set(accepted) if any_caller(k) not in accepted)
+    stale = sorted(k for k in set(accepted) - keys if not k.startswith("* -> "))
+    unreviewed = sorted(k for k, why in accepted.items() if why.strip() in ("", UNREVIEWED) and (k in keys or k.startswith("* -> ")))
     if args.list:
         for f in sorted(findings):
             print(f"  {key_of(f)}  (call@{f[6]}: def {f[3]} insn before, read {f[4]} after: {f[5]})")
     if args.update:
-        merged = {k: accepted.get(k, UNREVIEWED) for k in sorted(keys)}
+        merged = {k: why for k, why in accepted.items() if k.startswith("* -> ")}
+        merged = dict(sorted({**merged, **{k: accepted.get(k, UNREVIEWED) for k in keys if any_caller(k) not in merged}}.items()))
         with open(args.baseline, "w", encoding="utf-8") as fh:
             json.dump({"accepted": merged}, fh, indent=2, ensure_ascii=False)
             fh.write("\n")

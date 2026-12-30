@@ -18,6 +18,7 @@ FC4 (C only: a deliberate change from the asm, which created a new target in pla
 """
 
 import os
+import resource
 import socket
 import subprocess
 from pathlib import Path
@@ -260,6 +261,8 @@ def test_verify(exe: Path, t: Path) -> dict[str, tuple[str, list]]:
 
 
 def main() -> None:
+    hard = resource.getrlimit(resource.RLIMIT_NOFILE)[1]               # two fds per level: 512 levels need more than the usual soft limit of 1024
+    resource.setrlimit(resource.RLIMIT_NOFILE, (4096 if hard == resource.RLIM_INFINITY else min(4096, hard), hard))
     with H.workdir() as d:
         t = Path(d).resolve()
         try:

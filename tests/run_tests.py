@@ -10,7 +10,7 @@ Scratch files go to a tmpfs when one is available (TMPDIR for every child): many
 shared disk the parallel tests starve each other (a copy that takes 1 s alone takes minutes). A test that fails in the parallel phase is run once
 more on its own; passing on that retry is reported as FLAKY (the suite stays green, the warning names the test), failing twice is a real failure.
 
-usage: run_tests.py [-j N] [--pty-jobs M] [--only SUBSTR ...] [--serial] [--no-tmpfs] [--no-retry] [--list]   exit 0 only when every test passes"""
+usage: run_tests.py [-j N] [--pty-jobs M] [--only SUBSTR ...] [--serial] [--no-tmpfs] [--no-retry] [--shard K/N] [--list]   exit 0 only when every test passes"""
 
 import argparse
 import atexit
@@ -121,6 +121,13 @@ def run_one(rel: str) -> tuple[str, int, float, str]:
     return rel, rc, time.monotonic() - t0, out
 
 
+def parse_shard(text: str) -> tuple[int, int]:
+    m = re.fullmatch(r"(\d+)/(\d+)", text)
+    if not m or not 1 <= int(m[1]) <= int(m[2]):
+        raise argparse.ArgumentTypeError("K/N with 1 <= K <= N")
+    return int(m[1]), int(m[2])
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     cpus = os.cpu_count() or 4
@@ -131,11 +138,13 @@ def main() -> int:
     ap.add_argument("--serial", action="store_true", help="one test at a time (the old behaviour)")
     ap.add_argument("--no-tmpfs", action="store_true", help="keep the default TMPDIR (a disk)")
     ap.add_argument("--no-retry", action="store_true", help="a failure in the parallel phase is final")
+    ap.add_argument("--shard", type=parse_shard, default=(1, 1), metavar="K/N", help="run the K-th of N parts of the suite (CI: one machine per part)")
     ap.add_argument("--list", action="store_true")
     args = ap.parse_args()
     tests = [t for t in registry() if not args.only or any(s in t for s in args.only)]
     if args.binary_only:
         tests = [t for t in tests if not t.startswith(HARNESS_PREFIXES)]
+    tests = tests[args.shard[0] - 1::args.shard[1]]                               # every test is in exactly one part, whatever the machine
     if args.list:
         print("\n".join(tests))
         return 0
@@ -193,7 +202,7 @@ def main() -> int:
                 if os.environ.get("GITHUB_ACTIONS"):
                     msg = " | ".join(ln.strip() for ln in tail[-6:] if ln.strip())
                     print(f"::error title={rel}::{msg}", flush=True)
-    if not args.only:
+    if not args.only and args.shard[1] == 1:
         TIMES.parent.mkdir(exist_ok=True)
         TIMES.write_text(json.dumps({**history, **durations}, indent=0))
     wall = time.monotonic() - t_start
