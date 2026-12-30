@@ -35,6 +35,9 @@ void App_arc_limits_init(void);                                             /* a
 void App_open_viewer(App *app, const char *path);
 void App_view_as_done(App *app, ViewAsDialog *dlg);
 int App_cmd_view_mode(App *app);
+void App_view_temp_adopt(App *app, const char *path);   /* the just-opened viewer owns this temp file; removed when it (or its handoff) closes */
+void App_view_temp_handoff(uint64_t from_dlg, uint64_t to_dlg);   /* move temp ownership on "View as" -> viewer */
+void App_view_temp_on_close(uint64_t dlg);              /* called from App_close_dialog after a dialog is freed */
 
 /* app_secret.c: the password of an encrypted archive */
 bool App_secret_wanted(App *app, int64_t rc, void (*again)(App *app));   /* true when rc asks for a password: the dialog is open, `again` runs once it is given */

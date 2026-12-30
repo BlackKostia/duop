@@ -79,6 +79,7 @@ void App_open_viewer(App *app, const char *path)
 {
     sc_put("call App_open_viewer "); sc_num(app != nullptr); sc_put(" p=|"); sc_put(path ? path : ""); sc_put("|\n");
 }
+void App_view_temp_adopt(App *app, const char *path) { (void)app; (void)path; }   /* silent: temp-file ownership, no asm counterpart */
 
 InputDialog *InputDialog_new(App *app, const char *title, const char *prompt, const char *init, uint32_t tag)
 {

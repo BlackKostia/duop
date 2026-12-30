@@ -2,6 +2,14 @@
 
 All notable changes of Duop, newest first. Versions follow [SemVer](https://semver.org); every version is a Git tag. The published releases are `v2.7.0`, `v2.11.0`, `v3.0.0`, `v3.1.0` and `v3.9.0`: the versions between them were steps of development.
 
+## 3.10.7 - 2026-12-30
+
+### Fixes
+- Viewing a file inside an archive with `F3` no longer leaves the extracted copy behind in the private temp directory: the viewer (and the "View as" dialog it may hand off to) now removes the member when it closes.
+
+### Reliability
+- Added a fault-injection regression (`tests/test_delete_ebusy.py`) pinning that a delete which hits `EBUSY` on `unlinkat` always reports an honest error ("Busy: in use"), never a silent failure.
+
 ## 3.10.6 - 2026-12-30
 
 ### Fixes

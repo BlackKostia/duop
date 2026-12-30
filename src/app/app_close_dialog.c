@@ -143,6 +143,7 @@ void App_close_dialog(App *app, int result)
         }
     }
     Object_free((Object *)dlg);
+    App_view_temp_on_close((uint64_t)(uintptr_t)dlg);                 /* a viewer that owned an extracted archive member: remove it now */
 }
 
 void App_cmd_help(App *app)

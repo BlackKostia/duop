@@ -71,6 +71,7 @@ void reload_both_panes(App *app, const char *focus)
 }
 
 void App_sync_preview(App *app) { sc_put("call App_sync_preview "); sc_num(app != nullptr); sc_nl(); }
+void App_view_temp_on_close(uint64_t dlg) { (void)dlg; }   /* silent: temp-file ownership, no asm counterpart */
 
 void App_task_start(App *app, int op, const char *dst)
 {

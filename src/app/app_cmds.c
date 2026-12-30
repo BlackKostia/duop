@@ -89,6 +89,7 @@ void App_cmd_view(App *app)
         }
     }
     App_open_viewer(app, full);
+    if (m->virtual_mode == 2) App_view_temp_adopt(app, full);          /* `full` is an extracted temp member: the viewer owns it now */
 }
 
 static void edited(App *app) { reload_both_panes(app, nullptr); }

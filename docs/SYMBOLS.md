@@ -7,7 +7,7 @@
 - **Structs (`.struct`)**: 16
 - **OOP Classes (`CLASS_BEGIN`)**: 25
 - **Vtable Contracts (`VTBL_*`)**: 3
-- **Exported `.global` Symbols**: 1193
+- **Exported `.global` Symbols**: 1196
 
 ## Structs (`include/*.inc`)
 
@@ -1602,6 +1602,9 @@
   - `App_vfs_timeout` — `int App_vfs_timeout(App *app, int timeout_ms)`
   - `App_vfs_shutdown` — `void App_vfs_shutdown(void)`
 - **`src/app/app_view.c`**
+  - `App_view_temp_adopt` — `void App_view_temp_adopt(App *app, const char *path)`
+  - `App_view_temp_handoff` — `void App_view_temp_handoff(uint64_t from_dlg, uint64_t to_dlg)`
+  - `App_view_temp_on_close` — `void App_view_temp_on_close(uint64_t dlg)`
   - `App_open_viewer` — `void App_open_viewer(App *app, const char *path)`
   - `App_view_as_done` — `void App_view_as_done(App *app, ViewAsDialog *dlg)`
   - `App_cmd_view_mode` — `int App_cmd_view_mode(App *app)`

@@ -578,6 +578,7 @@ test-serial: $(TARGET)
 	python3 tests/test_arc_pack_ui.py
 	python3 tests/test_arc_enter_ui.py
 	python3 tests/test_arc_goto_exit_ui.py
+	python3 tests/test_arc_view_temp.py
 	python3 tests/test_c_arc_open_bg.py
 	python3 tests/test_c_arc_preview.py
 	python3 tests/test_c_arc_temp.py
@@ -804,6 +805,7 @@ test-serial: $(TARGET)
 	python3 tests/test_pkg_improvements.py
 	python3 tests/test_reliability_audit.py
 	python3 tests/test_fault_injection.py
+	python3 tests/test_delete_ebusy.py
 	python3 tests/test_smart_runner.py
 	python3 tests/test_try_using_and_security.py
 	python3 tests/test_security_fixes.py
