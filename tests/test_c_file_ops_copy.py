@@ -27,7 +27,7 @@ import c_harness as H
 ROOT = H.ROOT
 SRC = "src/fs/file_ops_copy.c"
 REFS = ["tests/harness/file_ops_copy_reference.s", "tests/harness/file_ops_copy_at_reference.s"]
-MODS = ["src/fs/copy_meta.c", "src/fs/copy_links.c", "src/core/string_path.c", "src/fs/file_ops.c", "src/fs/file_ops_read.c", "src/fs/file_ops_overwrite.c", "src/fs/file_verify.c", "src/core/hash.c", "build/i18n_en.c"]
+MODS = ["src/fs/copy_meta.c", "src/fs/copy_links.c", "src/core/string_path.c", "src/fs/file_ops.c", "src/fs/file_ops_read.c", "src/fs/file_ops_overwrite.c", "src/fs/file_verify.c", "src/fs/seu_guard.c", "src/core/hash.c", "build/i18n_en.c"]
 CORE = ["src/core/string.c", "src/core/utf8.c", "src/core/memory.c", "src/core/syscall.c", "src/core/try_rt.c", "src/core/mem_prims.c"]
 
 

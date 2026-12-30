@@ -13,6 +13,7 @@
 #include "duop_task.h"
 #include "duop_fs.h"
 #include "duop_pal.h"
+#include "duop_seu.h"
 #include "duop_string.h"
 
 #define MAX_DIR_DEPTH 512
@@ -114,6 +115,7 @@ static bool cra_linked(const FileStat *st, int sdir, const char *sname, int ddir
 [[gnu::noinline]] intptr_t copy_reg_at(int sdir, const char *sname, int ddir, const char *dname)
 {
     char created[PATH_MAX];                                            /* the name to remove on failure ("" = none) */
+    uint64_t dname_fp = seu_fingerprint(dname);                        /* the destination name we were handed, digested before any I/O */
     FileStat st;
     int oflags = O_RDONLY | O_CLOEXEC | O_NOFOLLOW | (fifo_streamed() ? 0 : O_NONBLOCK);   /* UI: a FIFO / device must never block */
     intptr_t sfd = os_openat(sdir, sname, oflags, 0);
@@ -154,6 +156,9 @@ static bool cra_linked(const FileStat *st, int sdir, const char *sname, int ddir
     }
     r = cra_fill((int)sfd, (int)dfd, sname, &st);
     if (r >= 0 && g_copy_verify && type == S_IFREG) r = g_copy_verify(sdir, sname, ddir, made ? created : dname);
+    if (r >= 0 && seu_fingerprint(dname) != dname_fp) r = -EIO;        /* the dest name must still be the one digested at entry: a bit
+                                                                          flipped in the path buffer between open and the rename would
+                                                                          otherwise commit the data under a corrupted name (SEU) */
     if (r >= 0) r = cra_finish(made, sdir, sname, ddir, dname, created);
     if (r >= 0 && made) {                                              /* the committed name must be reachable: a flipped `made` or a
                                                                           lost rename can leave the data under the temp name, so a copy
