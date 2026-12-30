@@ -2,6 +2,14 @@
 
 All notable changes of Duop, newest first. Versions follow [SemVer](https://semver.org); every version is a Git tag. The published releases are `v2.7.0`, `v2.11.0`, `v3.0.0`, `v3.1.0` and `v3.9.0`: the versions between them were steps of development.
 
+## 3.10.4 - 2026-12-30
+
+### Function keys in terminals that steal them
+- Some terminal emulators (Velocitty, GNOME Console and other GTK/libadwaita ones) keep `F2`, `F3`, `F4` and `F10` for their own menus, so those keys never reach Duop — exactly the Rename / View / Edit / Quit of the function bar. `Esc` followed by a digit is now an alias for the matching function key: `Esc 1`…`Esc 9` = `F1`…`F9`, `Esc 0` = `F10`. Typed as two keystrokes it passes through any terminal. Documented in [`docs/HOTKEYS.md`](docs/HOTKEYS.md).
+
+### Fixes
+- `arc_temp_open` (the scratch file of an archive opened for browsing) no longer stores to an SSE-aligned stack slot, which a PAL caller entering with the stack 8 bytes off the 16-byte boundary could have faulted on.
+
 ## 3.10.0 - unreleased
 
 ### Every feature is reachable without the mouse
