@@ -532,6 +532,7 @@ test-serial: $(TARGET)
 	python3 tests/test_abi_cross.py
 	python3 tests/test_pal_parity.py
 	python3 tests/test_pal_selftest.py
+	python3 tests/test_aarch64_parity.py
 	python3 tests/test_c_utf8.py
 	python3 tests/test_c_hash.py
 	python3 tests/test_c_crypto.py
