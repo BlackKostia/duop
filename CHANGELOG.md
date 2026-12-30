@@ -2,6 +2,11 @@
 
 All notable changes of Duop, newest first. Versions follow [SemVer](https://semver.org); every version is a Git tag. The published releases are `v2.7.0`, `v2.11.0`, `v3.0.0`, `v3.1.0` and `v3.9.0`: the versions between them were steps of development.
 
+## 3.10.8 - 2026-12-30
+
+### Reliability
+- A move (same-filesystem rename) no longer loses data under a single-event upset: a stack bit-flip at the operation's `stat` sites could redirect a spilled copy of the destination-path pointer from `g_tw_dst` to another global (`g_task_pipe`), so `renameat` moved the source to a garbage name while reporting "Moved successfully". The rename target is now pinned into the operation's own stack frame, so a one-bit pointer flip can only yield junk the fingerprint re-check or the kernel rejects — an honest error, never silent data loss. Regression: `tests/test_move_seu.py`. (A rarer non-destructive mis-report — "moved" when nothing moved, source left intact — from a separate pointer vector remains; it loses no data.)
+
 ## 3.10.7 - 2026-12-30
 
 ### Fixes

@@ -806,6 +806,7 @@ test-serial: $(TARGET)
 	python3 tests/test_reliability_audit.py
 	python3 tests/test_fault_injection.py
 	python3 tests/test_delete_ebusy.py
+	python3 tests/test_move_seu.py
 	python3 tests/test_smart_runner.py
 	python3 tests/test_try_using_and_security.py
 	python3 tests/test_security_fixes.py

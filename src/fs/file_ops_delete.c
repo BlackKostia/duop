@@ -6,6 +6,7 @@
 #include "duop_task.h"
 #include "duop_undo.h"
 #include "duop_pal.h"
+#include "duop_string.h"
 #include "duop_sys.h"
 #include "duop_seu.h"
 
@@ -109,6 +110,11 @@ intptr_t fs_move_recursive(const char *src_path, const char *dst_path)
         }
         if ((int)act == CONFLICT_ACT_RENAME) dst = renamed;
     }
+    if (dst != renamed) (void)str_copy(renamed, dst, sizeof renamed);   /* pin the target into our own frame: a one-bit flip of a
+                                                                           spilled dst pointer cannot redirect renameat to another global
+                                                                           buffer (observed: &g_tw_dst -> &g_task_pipe), only to junk that
+                                                                           the fingerprint recheck or the kernel rejects */
+    dst = renamed;
     uint64_t dst_fp = seu_fingerprint(dst);                           /* in either around the rename is caught before it misdirects */
     FileStat st;
     bool over = g_copy_notes && os_statat(AT_FDCWD, dst, &st, 0) >= 0;
