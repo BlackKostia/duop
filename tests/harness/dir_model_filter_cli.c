@@ -31,6 +31,7 @@ void *dmf_alloc(size_t n)
 
 int git_refresh(DirModel *m) { (void)m; g_gits++; return 0; }
 void git_free_ctx(DirModel *m) { m->git_ctx = nullptr; }
+void arc_free_ctx(DirModel *m) { m->arc_ctx = nullptr; }   /* chdir frees an archive context; the differential never enters one */
 
 static void add_entry(DirModel *m, const char *name, uint32_t flags)
 {

@@ -23,6 +23,7 @@ CORE = ["src/core/string.c", "src/core/string_path.c", "src/core/utf8.c", "src/c
 STUB = """#include "duop_fs.h"
 int git_refresh(DirModel *m) { (void)m; return 0; }
 void git_free_ctx(DirModel *m) { (void)m; }
+void arc_free_ctx(DirModel *m) { m->arc_ctx = nullptr; }
 """
 EINVAL, ENOSPC, ENOMEM = -22, -28, -12
 

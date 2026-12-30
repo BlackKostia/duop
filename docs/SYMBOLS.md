@@ -7,7 +7,7 @@
 - **Structs (`.struct`)**: 16
 - **OOP Classes (`CLASS_BEGIN`)**: 25
 - **Vtable Contracts (`VTBL_*`)**: 3
-- **Exported `.global` Symbols**: 1192
+- **Exported `.global` Symbols**: 1193
 
 ## Structs (`include/*.inc`)
 
@@ -389,6 +389,7 @@
   - `sys_open_external` — `int sys_open_external(const char *path, char **envp)`
 - **`src/core/tmpfile.c`**
   - `tmp_ensure_dir` — `int tmp_ensure_dir(char *out_dir, int cap)`
+  - `tmp_cleanup_dir` — `void tmp_cleanup_dir(void)`
   - `tmp_open_unique` — `intptr_t tmp_open_unique(const char *prefix, const char *suffix, char *out_path, int cap)`
   - `tmp_make_path` — `int tmp_make_path(const char *prefix, const char *suffix, char *out_path, int cap)`
   - `tmp_open_atomic` — `intptr_t tmp_open_atomic(const char *final_path, char *tmp_buf, int mode)`

@@ -32,6 +32,7 @@ void        os_fault_guard_install(void);
 bool        proc_find(char **envp, const char *name, char *out);          /* fs/proc_find.c: the program `name` of $PATH as out (PATH_MAX bytes) */
 void        proc_reap_later(int pid);                                  /* fs/proc_stray.c: a killed child, reaped now or by a later call; 0: only look again */
 int         tmp_ensure_dir(char *out_dir, int cap);                     /* the private temp directory: 0 / -1 */
+void        tmp_cleanup_dir(void);                                      /* rmdir the private temp directory on clean exit (best effort) */
 DUOP_NODISCARD int         tmp_make_path(const char *prefix, const char *suffix, char *out_path, int cap);   /* created and closed: 0 / -1 */
 DUOP_NODISCARD intptr_t    tmp_open_unique(const char *prefix, const char *suffix, char *out_path, int cap);   /* $TMPDIR/duop-<uid>/<prefix>XXXX<suffix>: fd or -errno */
 /* crash-safe writes (src/core/tmpfile.c): open <final>.tmp.<hex> exclusively, then fsync + rename it over final */

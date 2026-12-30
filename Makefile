@@ -577,6 +577,7 @@ test-serial: $(TARGET)
 	python3 tests/test_arc_unpack_ui.py
 	python3 tests/test_arc_pack_ui.py
 	python3 tests/test_arc_enter_ui.py
+	python3 tests/test_arc_goto_exit_ui.py
 	python3 tests/test_c_arc_open_bg.py
 	python3 tests/test_c_arc_preview.py
 	python3 tests/test_c_arc_temp.py
@@ -748,6 +749,7 @@ test-serial: $(TARGET)
 	python3 tests/test_gen_abi.py
 	python3 tests/test_c_ui_oop.py
 	python3 tests/test_pty.py
+	python3 tests/test_tmpdir_cleanup.py
 	python3 tests/test_fs_reliability.py
 	python3 tests/test_performance_dir.py
 	python3 tests/test_bg_tasks.py

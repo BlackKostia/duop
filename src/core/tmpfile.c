@@ -55,6 +55,15 @@ int tmp_ensure_dir(char *out_dir, int cap)
     return 0;
 }
 
+/* Removes the private temp directory on a clean exit. Only rmdir: a stray file (e.g. a still-live ssh ControlPersist
+ * socket) leaves it in place rather than being destroyed. Safe to call when the directory was never made. */
+void tmp_cleanup_dir(void)
+{
+    if (g_tmp_dir_ok != 1) return;
+    (void)os_unlinkat(AT_FDCWD, g_tmp_dir, AT_REMOVEDIR);
+    g_tmp_dir_ok = 0;
+}
+
 /* Opens <tmpdir>/<prefix>_<8 hex>[suffix] exclusively (0600); returns the fd or -1 (full-width: asm callers compare rax). */
 intptr_t tmp_open_unique(const char *prefix, const char *suffix, char *out_path, int cap)
 {

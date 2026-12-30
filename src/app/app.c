@@ -131,4 +131,5 @@ void App_dtor(App *app)
     nav_state_cleanup();
     du_cache_cleanup();
     du_links_cleanup();
+    tmp_cleanup_dir();
 }

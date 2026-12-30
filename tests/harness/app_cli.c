@@ -207,6 +207,7 @@ void dirwatch_cleanup(void) { sc_put("dirwatch_cleanup\n"); }
 void nav_state_cleanup(void) { sc_put("nav_state_cleanup\n"); }
 void du_cache_cleanup(void) { sc_put("du_cache_cleanup\n"); }
 void du_links_cleanup(void) { sc_put("du_links_cleanup\n"); }
+void tmp_cleanup_dir(void) { }   /* silent: the frozen App_dtor oracle has no such call, the real one is covered by test_tmpdir_cleanup.py */
 
 /* Include the C implementation under test directly (allows mutant injection). */
 #include APP_SRC

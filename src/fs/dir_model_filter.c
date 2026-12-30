@@ -5,6 +5,7 @@
  * The filter is a case-insensitive substring of the name (lower-cased once into flt_lc for the SIMD scan); hidden entries follow
  * show_hidden, ".." always stays. A filter that only extends the one that produced order[] narrows order[] in place and keeps its
  * sorted order; anything else rebuilds order[] from the raw entries and sorts it. */
+#include "duop_arc.h"
 #include "duop_fs.h"
 #include "duop_pal.h"
 #include "duop_stack.h"
@@ -94,7 +95,10 @@ intptr_t DirModel_chdir(DirModel *m, const char *target)
     (void)os_close((int)fd);
     if (r < 0) return r;
     close_stream_resources(m);
-    if (m->virtual_mode == 3) {                                          /* out of a provider's pane by another way than ".." */
+    if (m->virtual_mode == 2) {                                          /* out of an archive pane by another way than ".." (goto) */
+        arc_free_ctx(m);
+        m->virtual_mode = 0;
+    } else if (m->virtual_mode == 3) {                                   /* out of a provider's pane by another way than ".." */
         mem_free(m->arc_ctx);
         m->arc_ctx = nullptr;
         m->virtual_mode = 0;

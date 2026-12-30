@@ -2,6 +2,12 @@
 
 All notable changes of Duop, newest first. Versions follow [SemVer](https://semver.org); every version is a Git tag. The published releases are `v2.7.0`, `v2.11.0`, `v3.0.0`, `v3.1.0` and `v3.9.0`: the versions between them were steps of development.
 
+## 3.10.6 - 2026-12-30
+
+### Fixes
+- Leaving an open archive with `Ctrl+G` (go to a path) now really leaves it: the pane dropped the archive's listing but kept its virtual mode, so a following `Ctrl+R` (reload) brought the archive back instead of re-reading the real folder. The archive context is now freed and the mode cleared on any way out, not only `..`.
+- Duop no longer leaves an empty `/tmp/duop-<uid>-<pid>` directory behind: the private temp directory is removed on a clean exit (a `rmdir`, so a directory still holding a live file — e.g. an `ssh` `ControlPersist` socket — is left in place).
+
 ## 3.10.5 - 2026-12-30
 
 ### Reliability
