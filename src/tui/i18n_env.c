@@ -9,7 +9,7 @@ static const LangStrings *g_lang_tbl[I18N_MAX];
 static char g_lang_id[I18N_MAX][I18N_ID_LEN];          /* pack file name without .lang */
 static int32_t g_lang_n;                               /* 0 until i18n_lang_reset: English only */
 static int32_t g_cur_lang_idx;
-static const LangStrings *g_cur_lang;
+static const LangStrings *g_cur_lang = &lang_en_table;  /* always a valid table: keeps i18n_get a rax-only leaf (asm callers rely on it) */
 
 void i18n_lang_reset(void)
 {
@@ -17,7 +17,7 @@ void i18n_lang_reset(void)
     str_copy(g_lang_id[0], "en", I18N_ID_LEN);
     g_lang_n = 1;
     g_cur_lang_idx = 0;
-    g_cur_lang = nullptr;
+    g_cur_lang = &lang_en_table;
 }
 
 int i18n_count(void) { return g_lang_n ? g_lang_n : 1; }
@@ -97,7 +97,7 @@ int i18n_detect_env(char **envp)
     return 0;
 }
 
-const LangStrings *i18n_get(void) { return g_cur_lang ? g_cur_lang : &lang_en_table; }
+const LangStrings *i18n_get(void) { return g_cur_lang; }
 
 const LangStrings *i18n_set_lang(int idx)
 {

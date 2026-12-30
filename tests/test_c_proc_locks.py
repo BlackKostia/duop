@@ -9,7 +9,6 @@ PL5 SIGTERM reaches exactly the process of the scan: not one with another start 
 """
 
 import os
-import shutil
 import signal
 import subprocess
 import sys
@@ -94,7 +93,10 @@ def check_kinds(exe: Path, d: Path, arch: str = "x86_64") -> None:
     f.write_bytes(b"x" * 8192)
     os.link(f, other)
     prog = d / "prog"
-    shutil.copy("/bin/cat", prog)
+    csrc = d / "prog.c"                                     # a standalone ELF that blocks on stdin (not /bin/cat:
+    csrc.write_text("#include <unistd.h>\n"                 # a multi-call coreutils binary errors when run as 'prog')
+                    "int main(void){char b[64];while(read(0,b,sizeof b)>0){}return 0;}\n")
+    subprocess.run(["cc", "-O0", "-o", str(prog), str(csrc)], check=True)
     with Holders() as h:
         want = {h.hold("r", "read", f): READ, h.hold("w", "write", f): WRITE, h.hold("b", "both", other): READ | WRITE, h.hold("l", "lock", f): READ | LOCK,
                 h.hold("p", "private", f): MAP, h.hold("s", "shared", other): MAP | WRITE, h.hold("n", "name", f): READ}
