@@ -101,6 +101,7 @@ static const WidgetVtbl g_fp_vtbl = {
 void App_events_init(App *a) { sc_put("call App_events_init "); sc_num(a != nullptr); sc_nl(); }
 void App_events_shutdown(App *a) { sc_put("call App_events_shutdown "); sc_num(a != nullptr); sc_nl(); }
 void App_task_shutdown(App *a) { sc_put("call App_task_shutdown "); sc_num(a != nullptr); sc_nl(); }
+void App_pin_tick(App *app) { (void)app; }
 void App_task_tick(App *a) { sc_put("call App_task_tick "); sc_num(a != nullptr); sc_nl(); }
 void App_events_tick(App *a) { sc_put("call App_events_tick "); sc_num(a != nullptr); sc_nl(); }
 void App_task_show(App *a) { sc_put("call App_task_show "); sc_num(a != nullptr); sc_nl(); }

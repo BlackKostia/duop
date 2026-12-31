@@ -120,7 +120,7 @@ class VirtualTerminal(VtScreen):
                         break
                     params = text[i + 2 : j]
                     fin = text[j]
-                    if fin == "H":
+                    if fin == "H" and all(p.isdecimal() for p in params.split(";") if p):   # else noise: a fault run may write a file here
                         parts = params.split(";") if params else ["1", "1"]
                         r = int(parts[0]) - 1 if len(parts) >= 1 and parts[0] else 0
                         c = int(parts[1]) - 1 if len(parts) >= 2 and parts[1] else 0

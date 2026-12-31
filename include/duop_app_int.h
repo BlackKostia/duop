@@ -124,6 +124,11 @@ void App_cmd_mkdir(App *app);
 /* app_du.c & app_cmdline.c & app_layout.s / app_cmds.s */
 void App_render(App *app);
 void App_reload_panes(App *app, const char *focus_name);
+/* app_pin.c: a question about files and the panes under it */
+void App_pin_tick(App *app);                                   /* before anything can change the panes: notes what a new question is about */
+bool App_pin_holds(const App *app);                            /* such a question is open: the panes stay as they are */
+bool App_pin_later(const App *app);                            /* the same; the panes are read again once it is closed */
+bool App_pin_answer(App *app, const Dialog *dlg);              /* dlg is being closed: false when the files are not the same any more */
 void reload_both_panes(App *app, const char *focus_name);
 FilePane *get_inactive_pane(App *app);
 void App_du_init(App *app);

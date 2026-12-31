@@ -130,5 +130,6 @@ void ViewerDialog_render(Widget *self, void *screen, void *theme)
     }
     viewer_follow_draw(v, scr, th);
     viewer_unpack_draw(v, scr, th);
+    hex_edit_draw(v, scr, th);
     if (!viewer_filter_on(v)) vw_draw_text_scrollbar(v, scr, th, end_off);
 }

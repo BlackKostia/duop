@@ -17,7 +17,6 @@
 #define SEEK_SET 0
 #define SEEK_DATA 3
 #define SEEK_HOLE 4
-#define FS_ERR_SAME 9999           /* -9999: source and target are the same */
 
 static uint8_t *g_copy_buf;       /* lazily allocated, reused for every file */
 
@@ -33,6 +32,7 @@ const char *fs_errno_message(int neg_errno)
     case EISDIR: return l->s[LS_err_isdir];
     case ENOTDIR: return l->s[LS_err_notdir];
     case FS_ERR_SAME: return l->s[LS_err_same];
+    case FS_ERR_LEFT: return l->s[LS_err_left];
     case ECANCELED: return l->s[LS_err_canceled];
     case EBUSY: case ETXTBSY: return l->s[LS_err_in_use];
     case EOPNOTSUPP: return l->s[LS_err_special];

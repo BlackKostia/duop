@@ -172,6 +172,15 @@ intptr_t copy_dir_fd(int sfd, int dfd, int depth);             /* every entry of
 intptr_t copy_subdir(int sdir, const char *name, int ddir, int depth);
 intptr_t fs_delete_recursive(const char *path);               /* file / symlink (not followed) / tree: 0, or -errno */
 intptr_t fs_move_recursive(const char *src_path, const char *dst_path);     /* rename, or copy + delete across file systems */
+/* what a copy has copied, for the move that removes it afterwards (move_copied.c) */
+#define FS_ERR_SAME 9999                                       /* -9999: source and target are the same, or the target is inside the source */
+#define FS_ERR_LEFT 9998                                       /* -9998: entries that came or changed during a move stay at the source */
+typedef struct CopiedAt { uint64_t up, mark; } CopiedAt;
+[[nodiscard]] intptr_t copied_begin(const char *src, const char *dst);   /* the copy of src to dst follows: 0, or -errno (-FS_ERR_SAME: it would lie in src) */
+CopiedAt copied_enter(int dfd, const char *name);              /* name in dfd is about to be copied */
+void copied_leave(CopiedAt c, bool copied);
+intptr_t copied_remove(const char *src);                       /* 0 all is gone, -FS_ERR_LEFT, or -errno */
+void copied_end(void);
 /* told of what a copy or a move does (undo_log.c); NULL: nobody asks */
 typedef struct CopyNotes {
     void (*file)(const FileStat *made, int sdir, const char *sname, int ddir, const char *dname);    /* a new file or link; made: as it was finished */

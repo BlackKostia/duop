@@ -7,7 +7,7 @@
 - **Structs (`.struct`)**: 16
 - **OOP Classes (`CLASS_BEGIN`)**: 25
 - **Vtable Contracts (`VTBL_*`)**: 3
-- **Exported `.global` Symbols**: 1197
+- **Exported `.global` Symbols**: 1209
 
 ## Structs (`include/*.inc`)
 
@@ -829,6 +829,12 @@
   - `lzma_rc_init` — `int lzma_rc_init(Lzma *z, const uint8_t *in, size_t n)`
   - `lzma_run` — `int lzma_run(Lzma *z, size_t limit)`
   - `lzma_end_marker` — `int lzma_end_marker(Lzma *z)`
+- **`src/fs/move_copied.c`**
+  - `copied_begin` — `intptr_t copied_begin(const char *src, const char *dst)`
+  - `copied_end` — `void copied_end(void)`
+  - `copied_enter` — `CopiedAt copied_enter(int dfd, const char *name)`
+  - `copied_leave` — `void copied_leave(CopiedAt c, bool copied)`
+  - `copied_remove` — `intptr_t copied_remove(const char *src)`
 - **`src/fs/nav_persist.c`**
   - `nav_bookmarks_remove` — `void nav_bookmarks_remove(int idx)`
 - **`src/fs/nav_state.c`**
@@ -1268,6 +1274,9 @@
   - `hdr_draw_mode_and_git` — `void hdr_draw_mode_and_git(void *hdr, void *scr, const void *theme, const void *ls)`
 - **`src/ui/hex_edit.c`**
   - `hex_edit_free` — `void hex_edit_free(ViewerDialog *vd)`
+  - `hex_edit_keeps` — `bool hex_edit_keeps(ViewerDialog *vd)`
+  - `hex_edit_answer` — `bool hex_edit_answer(ViewerDialog *vd, const Event *ev)`
+  - `hex_edit_draw` — `void hex_edit_draw(const ViewerDialog *vd, ScreenBuffer *scr, const Theme *th)`
   - `hex_edit_on_key` — `int hex_edit_on_key(ViewerDialog *vd, Event *ev)`
 - **`src/ui/img_braille.c`**
   - `img_draw_braille` — `void img_draw_braille(ScreenBuffer *scr, int bx, int by, int bw, int bh, const ImgView *v)`
@@ -1504,6 +1513,11 @@
   - `App_cmd_sort` — `void App_cmd_sort(App *app)`
   - `App_cmd_sort_rev` — `void App_cmd_sort_rev(App *app)`
   - `App_cmd_copy_path` — `void App_cmd_copy_path(App *app)`
+- **`src/app/app_pin.c`**
+  - `App_pin_tick` — `void App_pin_tick(App *app)`
+  - `App_pin_holds` — `bool App_pin_holds(const App *app)`
+  - `App_pin_later` — `bool App_pin_later(const App *app)`
+  - `App_pin_answer` — `bool App_pin_answer(App *app, const Dialog *dlg)`
 - **`src/app/app_remote.c`**
   - `App_remote_adopt` — `bool App_remote_adopt(App *app, TaskJob *job)`
   - `App_remote_ready` — `bool App_remote_ready(App *app, const TaskJob *job)`

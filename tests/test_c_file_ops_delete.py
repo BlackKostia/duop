@@ -8,6 +8,7 @@ FD1 differential on two identical trees (x86_64): deleting files, symlinks (to f
     (overwrite, skip, rename, error), and across file systems (renameat2 -> EXDEV under seccomp): copy + delete, a copy that
     skipped an item keeps its source, the delete step neither cancels nor counts; reading file heads (0 .. 64 KiB, a FIFO,
     a directory, a missing file, no out pointer); results, counters and the trees afterwards
+FD4 (C only: the asm lost both) a move across file systems into a folder of the source, reached by a symlink, is refused and nothing changes
 FD2 qemu-aarch64: the C module gives the x86_64 results (without the seccomp scenarios); FD3 mutation check
 """
 
@@ -20,7 +21,7 @@ import c_harness as H
 ROOT = H.ROOT
 SRC = "src/fs/file_ops_delete.c"
 REF = "tests/harness/file_ops_delete_reference.s"
-MODS = ["src/fs/file_ops.c", "src/fs/file_ops_copy.c", "src/fs/copy_meta.c", "src/fs/copy_links.c", "src/core/string_path.c", "src/fs/file_ops_read.c", "src/fs/file_ops_overwrite.c", "src/fs/seu_guard.c", "build/i18n_en.c"]
+MODS = ["src/fs/file_ops.c", "src/fs/file_ops_copy.c", "src/fs/copy_meta.c", "src/fs/copy_links.c", "src/fs/move_copied.c", "src/core/string_path.c", "src/fs/file_ops_read.c", "src/fs/file_ops_overwrite.c", "src/fs/seu_guard.c", "build/i18n_en.c"]
 CORE = ["src/core/string.c", "src/core/utf8.c", "src/core/memory.c", "src/core/syscall.c", "src/core/try_rt.c", "src/core/mem_prims.c"]
 
 
@@ -111,18 +112,29 @@ def test_differential(exe: Path, t: Path) -> dict[str, tuple[str, list]]:
     return got
 
 
+def test_inside(exe: Path, t: Path) -> None:
+    base = tree(t / "inside")
+    os.symlink("t/a/b", base / "way")
+    unlock(base)
+    before = H.snapshot(base)
+    out = run(exe, "c", base, "S 316 18 0\nM @/t @/way/t\nM @/t @/way\n")
+    assert out.count("r=-9999") == 2, out
+    assert H.snapshot(base) == before, "nothing was touched"
+    print("[PASS] FD4. a folder is not moved into itself by way of a symlink and another file system")
+
+
 MUTANTS = [
     ("depth", "#define MAX_DIR_DEPTH 512", "#define MAX_DIR_DEPTH 513"),
     ("cancel ignored", "r = fs_progress_cancelled() ? -ECANCELED : ddf_entry(dfd, name, type, depth);", "r = ddf_entry(dfd, name, type, depth);"),
     ("error ignored", "        if (r < 0) return r;\n        r = os_unlinkat(dfd, name, AT_REMOVEDIR);", "        r = os_unlinkat(dfd, name, AT_REMOVEDIR);"),
     ("entry not counted", "    fs_progress_begin(name);\n    fs_progress_item();\n    return 0;", "    fs_progress_begin(name);\n    return 0;"),
-    ("top not counted", "    if (g != -ENOENT) return g < 0 ? g : -EIO;\n    fs_progress_item();\n    return 0;\n}\n\n/* Moves", "    if (g != -ENOENT) return g < 0 ? g : -EIO;\n    return 0;\n}\n\n/* Moves"),
+    ("top not counted", "    if (g != -ENOENT) return g < 0 ? g : -EIO;\n    fs_progress_item();\n    return 0;\n}", "    if (g != -ENOENT) return g < 0 ? g : -EIO;\n    return 0;\n}"),
     ("rmdir kept", "        r = os_unlinkat(AT_FDCWD, path, AT_REMOVEDIR);", "        r = 0;"),
     ("skip moves", "        if ((int)act == CONFLICT_ACT_SKIP) {", "        if (false) {"),
     ("rename ignored", "if ((int)act == CONFLICT_ACT_RENAME) dst = renamed;", ""),
     ("no copy fallback", "    if (r != -EXDEV) return r;", "    return r;"),
     ("skip deletes source", "if (r < 0 || g_copy_had_skip) {", "if (r < 0) {"),
-    ("delete cancelable", "    g_fs_progress = nullptr;\n", ""),
+    ("nothing is noted", "r = copied_begin(src_path, dst);", "r = 0;"),
     ("head blocks", "O_RDONLY | O_NONBLOCK | O_CLOEXEC, 0);\n    if (fd < 0) return fd;\n    size_t got", "O_RDONLY | O_CLOEXEC, 0);\n    if (fd < 0) return fd;\n    size_t got"),
 ]
 
@@ -167,6 +179,7 @@ def main() -> None:
                 print("[PASS] FD2. qemu-aarch64: the C module gives the x86_64 results")
             else:
                 print("[SKIP] FD2: aarch64 toolchain/qemu not installed")
+            test_inside(exe, t)
             test_mutants(t, expect)
         finally:
             for p in t.rglob("inner"):

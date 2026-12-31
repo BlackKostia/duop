@@ -18,6 +18,9 @@ intptr_t (*g_task_remote_hook)(const TaskJob *job, TaskShared *shm);
 int g_task_wake_fd, g_task_op, g_task_parent_pid;
 intptr_t (*g_task_log)(uint32_t op, intptr_t result, uint64_t bytes, const char *src, const char *dst) = ops_log_item;
 static int g_task_pipe[2];
+static const TaskJob *volatile g_tw_job;                              /* the job as it was given: a bit flipped in the pointer the worker holds makes it
+                                                                          an empty job that "succeeds" (SEU) */
+static volatile uint32_t g_tw_left;                                   /* its items that are not finished yet, for the same reason */
 
 /* worker-private (one process per job): the paths of the current item */
 static char g_tw_src[PATH_MAX], g_tw_dst[PATH_MAX];
@@ -77,6 +80,7 @@ static intptr_t tw_scan(const TaskJob *job, TaskShared *shm, TwCum *cum)
 
 static intptr_t tw_item(const TaskJob *job, const char *name)
 {
+    if (!*name) return -EIO;                                          /* a flipped pointer to the names: that would be all of src_dir (SEU) */
     int64_t r = path_join(g_tw_src, job->src_dir, name, PATH_MAX);  /* path-checked */
     if (r < 0) return r;
     if (g_tw_join) {
@@ -86,14 +90,18 @@ static intptr_t tw_item(const TaskJob *job, const char *name)
     }
     fs_progress_begin(g_tw_src);
     g_copy_meta_err = 0;
-    if (job->op == TASK_OP_COPY) return fs_copy_recursive(g_tw_src, g_tw_dst);
-    if (job->op == TASK_OP_TRASH) return trash_copy_move(g_tw_src, g_tw_dst);   /* the trash on another filesystem: dst is its free name */
-    if (job->op == TASK_OP_MOVE) return fs_move_recursive(g_tw_src, g_tw_dst);
-    return fs_delete_recursive(g_tw_src);
+    if (job->op == TASK_OP_DELETE) return fs_delete_recursive(g_tw_src);
+    if (job->op == TASK_OP_COPY) r = fs_copy_recursive(g_tw_src, g_tw_dst);
+    else if (job->op == TASK_OP_TRASH) r = trash_copy_move(g_tw_src, g_tw_dst);   /* the trash on another filesystem: dst is its free name */
+    else r = fs_move_recursive(g_tw_src, g_tw_dst);
+    FileStat st;                                                      /* whatever was done, also a skip, something has the name now: a flipped pointer */
+    return r >= 0 && os_statat(AT_FDCWD, g_tw_dst, &st, 0) == -ENOENT ? -EIO : r;   /* gives a copy another one, a flipped answer is a skip (SEU) */
 }
 
 intptr_t task_run_items(const TaskJob *job, TaskShared *shm)
 {
+    g_tw_job = job;
+    g_tw_left = job->count;
     intptr_t r = tw_join(job);
     if (r < 0) return r;
     TwCum *cum = mem_alloc((size_t)job->count * sizeof(TwCum) + 16);   /* freed by the end of the worker */
@@ -104,14 +112,16 @@ intptr_t task_run_items(const TaskJob *job, TaskShared *shm)
     const char *name = job->names;
     for (uint32_t i = 0; i < job->count; i++, name += str_len(name) + 1) {
         if (fs_progress_cancelled()) return -ECANCELED;
+        if (job != g_tw_job) return -EIO;
         shm->item = i;
         r = tw_item(job, name);
         (void)g_task_log(job->op, r == 0 ? g_copy_meta_err : r, cum[i].bytes - (i ? cum[i - 1].bytes : 0), g_tw_src, job->op == TASK_OP_DELETE ? nullptr : g_tw_dst);   /* best effort */
         if (r < 0) return r;
         shm->done_bytes = cum[i].bytes;                               /* exact resync after each item */
         shm->done_files = cum[i].files;
+        g_tw_left--;
     }
-    return 0;
+    return job != g_tw_job || g_tw_left ? -EIO : 0;
 }
 
 [[noreturn]] static void task_worker_main(const TaskJob *job, TaskShared *shm)
@@ -122,6 +132,7 @@ intptr_t task_run_items(const TaskJob *job, TaskShared *shm)
     os_signals_worker_mode();
     (void)os_set_pdeathsig(g_task_parent_pid, SIGTERM);
     os_raise_nofile(4096);
+    if (job != g_tw_job) task_worker_exit(shm, -EIO);
     g_measure_bytes = job->op != TASK_OP_DELETE;
     if (fs_progress_cancelled()) task_worker_exit(shm, -ECANCELED);
     if (job->op > TASK_OP_DELETE && job->op != TASK_OP_TRASH) {      /* archive unpack / test / pack / open */
@@ -139,6 +150,7 @@ static intptr_t tw_fork(uint32_t op, const TaskJob *job, TaskShared *shm, int li
     intptr_t r = os_pipe_cloexec(g_task_pipe);
     if (r < 0) return r;
     g_task_op = (int)op;
+    g_tw_job = job;
     g_task_paused = 0;
     g_task_pause_ms = g_task_cancel_at = 0;
     g_task_start_ms = os_clock_ms();

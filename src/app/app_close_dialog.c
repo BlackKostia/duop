@@ -135,7 +135,9 @@ void App_close_dialog(App *app, int result)
     app->active_dialog = 0;
     app->need_redraw = 1;
 
-    if (result == DLG_OK) {
+    if (!App_pin_answer(app, dlg) && result == DLG_OK) {
+        App_set_status(app, i18n_get()->s[LS_sel_changed], MSG_WARN);
+    } else if (result == DLG_OK) {
         intptr_t err = cd_dispatch_ok(app, dlg, result);
         if (err < 0) {
             reload_both_panes(app, nullptr);

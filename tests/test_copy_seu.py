@@ -17,6 +17,8 @@ not by this silent-data-loss contract, so they are out of scope here by design r
 
 CS1 the exact reproduced copy flip (copy_file_range occurrence 3) is no longer a silent corruption but a surfaced error
 CS2 a seeded .bss/heap SEU sweep over the copy path has no SILENT_CORRUPTION / SILENT_FAILURE / DATA_LOSS / WRONG_TARGET
+CS4 the upsets of a register found by trying every bit after the calls of one copy, all of which data can show: the number of the new
+    file turned into that of the terminal (the file stayed empty), and the pointer to the job (nothing was copied). None is silent
 CS3 a seeded .bss/heap SEU sweep over the recursive delete path has none of the same
 (crashes, recovered faults and an unresponsive UI are acceptable here: they are not a false report of success)
 """
@@ -39,6 +41,10 @@ KNOWN = "f:c:326:3:1:476822039:stack"   # the reproduced finding: bit 1 of a sta
 # syscalls whose result/data the copy & delete engines consume and then re-verify
 DATA_SYS = (0, 1, 271, 217, 262, 257, 326, 263)
 RUNS, SEED = 500, 1
+REGISTER = {"f:c:257:2:1:2933:reg": "the new fd, bit 3 of rax, as openat returns it", "f:c:16:1:1:1429:reg": "bit 3 of r12 after FICLONE",
+            "f:c:5:2:1:1429:reg": "the same after fstat", "f:c:8:1:1:1429:reg": "after SEEK_HOLE", "f:c:8:2:1:1429:reg": "after SEEK_SET",
+            "f:c:3:1:1:1429:reg": "the job, bit 3 of r12 after the first close", "f:c:3:1:1:54:reg": "the same, bit 4",
+            "f:c:3:1:1:585:reg": "bit 3 of rbx, where newer builds keep it", "f:c:3:1:1:2101:reg": "the same, bit 4"}
 
 
 def job(tpl: str, tag: str, rules: list[str]) -> dict:
@@ -88,6 +94,15 @@ def main() -> int:
         r = job(tpl, "known", [KNOWN])
         assert r["cls"] not in SILENT, (r["cls"], r["verdicts"])
         print(f"[PASS] CS1. the reproduced flip ends as {r['cls']}, not silent data loss")
+
+        small = str(Path(tpl) / "small")                               # what lands on the terminal is parsed: keep it short
+        flab.build_template(Path(small), 1)
+        for rule, what in REGISTER.items():
+            r = job(small, what, [rule])
+            assert r["cls"] not in SILENT, (what, r["cls"], r["verdicts"], r["seen"])
+            assert "rax" not in what or "Copied successfully" not in r["seen"], (what, r["seen"])   # r12 is the choice of the compiler
+        shutil.rmtree(small)
+        print(f"[PASS] CS4. {len(REGISTER)} flips of a register that emptied or skipped the copy: none is silent")
 
         sweep("copy", tpl, base["counts"], "CS2", "copies", "the file is lost or wrong")
         dbase = job2("delete", tpl, "baseline", [])

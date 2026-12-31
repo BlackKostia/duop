@@ -234,6 +234,7 @@ def test_fifo_nonblocking_and_hex_symlink_safety() -> None:
             sess.send(b"he58", wait=0.10)
             sess.send(b"\x13", wait=0.15)     # Ctrl+S save on symlink
             sess.send(b"\x1b", wait=0.10)
+            sess.send(b"n", wait=0.10)        # the save was refused, so the edits are asked about: drop them
             sess.send(b"\x1b[21~", wait=0.15)
             assert sess.wait_exit(3.0) == 0
         finally:

@@ -215,6 +215,7 @@ C_SRCS := \
 	src/fs/file_ops_copy.c \
 	src/fs/copy_meta.c \
 	src/fs/copy_links.c \
+	src/fs/move_copied.c \
 	src/fs/file_verify.c \
 	src/fs/seu_guard.c \
 	src/fs/file_ops_delete.c \
@@ -362,6 +363,7 @@ C_SRCS := \
 	src/app/app_tabs.c \
 	src/app/app_pane_cmds.c \
 	src/app/app_open.c \
+	src/app/app_pin.c \
 	src/app/app_vfs.c \
 	src/app/app_remote.c \
 	src/app/app_root.c \
@@ -617,6 +619,8 @@ test-serial: $(TARGET)
 	python3 tests/test_c_trash.py
 	python3 tests/test_undo_ui.py
 	python3 tests/test_undo_rename_ui.py
+	python3 tests/test_move_same_ui.py
+	python3 tests/test_no_loss_ui.py
 	python3 tests/test_edit_ui.py
 	python3 tests/test_c_nav_state.py
 	python3 tests/test_c_git_trust.py

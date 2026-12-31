@@ -282,6 +282,7 @@ void App_vfs_list(App *app, FilePane *pane, const char *uri, const char *focus)
 #define app_jump_virtual_entry fake_app_jump_virtual_entry
 #define config_lookup_open fake_config_lookup_open
 /* the Drop Stack (C side only; tests/test_drop_stack_ui.py covers it) */
+bool App_pin_later(const App *app) { (void)app; return false; }
 void drop_stack_settle(void) {}
 #include OPEN_SRC
 #include MENU_SRC

@@ -62,6 +62,10 @@ intptr_t fs_delete_recursive(const char *path)
 {
     return g_force_delete ? g_force_delete : fs_delete_recursive_real(path);
 }
+/* move_copied.c: the removal after a copy (tests/test_c_file_ops_delete.py, tests/test_no_loss_ui.py cover it) */
+intptr_t copied_begin(const char *src, const char *dst) { (void)src; (void)dst; return 0; }
+void copied_end(void) {}
+intptr_t copied_remove(const char *src) { return fs_delete_recursive(src); }
 
 static char g_out[1 << 16];
 static size_t g_n;

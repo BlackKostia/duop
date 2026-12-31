@@ -1,5 +1,5 @@
 /* src/ui/hex_edit.c - In-place Hex editor inside ViewerDialog (E to toggle, 0-9a-f nibbles,
- * Ctrl+Z undo ring, Ctrl+S atomic save via fs_write_file; freestanding C23; replaces
+ * Ctrl+Z undo ring, Ctrl+S atomic save via fs_write_file; asks before it drops edits or replaces what another program wrote; freestanding C23; replaces
  * src/ui/hex_edit.s, kept as tests/harness/hex_edit_reference.s). */
 #include "duop_app.h"
 #include "duop_classes.h"
@@ -9,6 +9,8 @@
 #include "duop_string.h"
 #include "duop_tui.h"
 #include "duop_ui.h"
+#include "duop_viewer.h"
+#include "i18n_slots.h"
 
 #define HEX_UNDO_MAX 64
 
@@ -25,8 +27,13 @@ typedef struct HexEditCtx {
     uint32_t undo_cnt;
     uint64_t cursor;
     HexUndo undo_ring[HEX_UNDO_MAX];
+    FileStat disk;                                                     /* the file as it was when its bytes were taken over */
+    bool known;                                                        /* there was one to look at */
+    bool closing;                                                      /* a save closes the viewer */
+    uint8_t ask;
 } HexEditCtx;
-_Static_assert(sizeof(HexEditCtx) == 1048 && offsetof(HexEditCtx, cursor) == 16 &&
+enum { ASK_NOTHING, ASK_CLOSE, ASK_STALE };
+_Static_assert(offsetof(HexEditCtx, disk) == 1048 && offsetof(HexEditCtx, cursor) == 16 &&
                offsetof(HexEditCtx, undo_ring) == 24 && sizeof(HexUndo) == 16,
                "HexEditCtx layout differs from the assembler");
 
@@ -46,6 +53,7 @@ static HexEditCtx *hex_edit_ensure_writable(ViewerDialog *vd)
         if (!ctx) return nullptr;
         mem_zero(ctx, sizeof *ctx);
         vd->hex_edit_ctx = (uint64_t)(uintptr_t)ctx;
+        ctx->known = os_statat(AT_FDCWD, (const char *)vd->path, &ctx->disk, 1) >= 0;
     }
     if (vd->map_len != 0 && vd->data_len != 0) {
         void *buf = mem_alloc(vd->data_len);
@@ -66,6 +74,72 @@ static int hex_parse_nibble(uint32_t ch)
     return -1;
 }
 
+/* another program wrote to the file, or not all of it is here */
+static bool hex_stale(const ViewerDialog *vd, const HexEditCtx *ctx)
+{
+    FileStat now;
+    if (!ctx->known || os_statat(AT_FDCWD, (const char *)vd->path, &now, 1) < 0) return false;
+    return now.size != ctx->disk.size || now.mtime != ctx->disk.mtime || now.mtime_nsec != ctx->disk.mtime_nsec || (uint64_t)now.size != vd->data_len;
+}
+
+/* true when the bytes are in the file */
+static bool hex_save(ViewerDialog *vd, HexEditCtx *ctx, bool replace)
+{
+    ctx->ask = !replace && hex_stale(vd, ctx) ? ASK_STALE : ASK_NOTHING;
+    if (ctx->ask) return false;
+    if (fs_write_file((const char *)vd->path, (const void *)(uintptr_t)vd->data, vd->data_len) == 0) {
+        ctx->dirty = 0;
+        ctx->known = os_statat(AT_FDCWD, (const char *)vd->path, &ctx->disk, 1) >= 0;
+        return true;
+    }
+    const char *msg = fs_errno_message(-EIO);
+    App *app = (App *)(uintptr_t)vd->base.app;
+    if (app) App_set_status(app, msg, MSG_ERR);
+    return false;
+}
+
+bool hex_edit_keeps(ViewerDialog *vd)
+{
+    HexEditCtx *ctx = (HexEditCtx *)(uintptr_t)vd->hex_edit_ctx;
+    if (!ctx || !ctx->dirty) return false;
+    ctx->ask = ASK_CLOSE;
+    ((App *)(uintptr_t)vd->base.app)->need_redraw = 1;
+    return true;
+}
+
+bool hex_edit_answer(ViewerDialog *vd, const Event *ev)
+{
+    HexEditCtx *ctx = (HexEditCtx *)(uintptr_t)vd->hex_edit_ctx;
+    if (!ctx || !ctx->ask) return false;
+    bool stale = ctx->ask == ASK_STALE, close = false;
+    int key = ev->lat;
+    if (key == KEY_ENTER) {
+        ctx->closing = ctx->closing || !stale;
+        close = hex_save(vd, ctx, stale) && ctx->closing;
+        if (!ctx->ask) ctx->closing = false;
+    } else if (!stale && (key == 'n' || key == 'N')) {
+        close = true;
+    } else if (key == KEY_ESC) {
+        ctx->ask = ASK_NOTHING;
+        ctx->closing = false;
+    }
+    ((App *)(uintptr_t)vd->base.app)->need_redraw = 1;
+    uintptr_t addr = (uintptr_t)vd;
+    if (close) Dialog_on_cancel((Dialog *)addr);                            /* vd is gone */
+    return true;
+}
+
+void hex_edit_draw(const ViewerDialog *vd, ScreenBuffer *scr, const Theme *th)
+{
+    const HexEditCtx *ctx = (const HexEditCtx *)(uintptr_t)vd->hex_edit_ctx;
+    if (!ctx || !ctx->ask) return;
+    uintptr_t addr = (uintptr_t)vd;
+    const Widget *w = (const Widget *)addr;
+    ScreenBuffer_set_pen(scr, th->warn_fg, th->dialog_bg, ATTR_BOLD);
+    ScreenBuffer_draw_hline(scr, w->x + 1, w->y + 1, w->w - 2, ' ');
+    (void)ScreenBuffer_draw_text(scr, w->x + 2, w->y + 1, i18n_get()->s[ctx->ask == ASK_STALE ? LS_ed_stale : LS_ed_close], w->w - 4);
+}
+
 static int hex_edit_ctrl(ViewerDialog *vd, HexEditCtx *ctx, uint32_t key)
 {
     if (key == 'z') {
@@ -79,13 +153,7 @@ static int hex_edit_ctrl(ViewerDialog *vd, HexEditCtx *ctx, uint32_t key)
         return 1;
     }
     if (key == 's') {
-        if (fs_write_file((const char *)vd->path, (const void *)(uintptr_t)vd->data, vd->data_len) == 0) {
-            ctx->dirty = 0;
-        } else {
-            const char *msg = fs_errno_message(-EIO);
-            App *app = (App *)(uintptr_t)vd->base.app;
-            if (app) App_set_status(app, msg, MSG_ERR);
-        }
+        (void)hex_save(vd, ctx, false);
         return 1;
     }
     return 0;

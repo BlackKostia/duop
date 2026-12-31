@@ -69,7 +69,7 @@ static void ev_refresh_pane(App *app, int slot, uint64_t now)
 {
     FilePane *pane = (FilePane *)(uintptr_t)(slot == 0 ? app->left_pane : app->right_pane);
     DirModel *m = (DirModel *)(uintptr_t)pane->model;
-    if (m->is_loading) { watch_due(app)[slot] = now + WATCH_DEBOUNCE_MS; return; }
+    if (m->is_loading || App_pin_holds(app)) { watch_due(app)[slot] = now + WATCH_DEBOUNCE_MS; return; }
     watch_due(app)[slot] = 0;
     watch_last(app)[slot] = now;
     uint32_t kind = watch_kind(app)[slot];

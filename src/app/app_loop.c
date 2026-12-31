@@ -81,6 +81,7 @@ static void drain_queued_events(App *app)
 
 static void stream_step(App *app, uint64_t *last_ms)
 {
+    App_pin_tick(app);
     App_task_tick(app);
     App_events_tick(app);
     viewer_follow_tick();

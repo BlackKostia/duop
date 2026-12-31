@@ -89,6 +89,7 @@ void App_open_selected_entry(App *app, FilePane *pane)
 
 void App_reload_panes(App *app, const char *focus_name)
 {
+    if (App_pin_later(app)) return;
     drop_stack_settle();                                               /* what a move or a delete took away leaves the stack */
     FilePane *act = (FilePane *)(uintptr_t)app->active_pane;
     FilePane_reload_keep_cursor(act, focus_name);

@@ -30,8 +30,20 @@ int g_copy_no_fifo;                                                    /* 1: ref
 /* a FIFO is streamed only by the background worker, and not while it moves something to the trash */
 static bool fifo_streamed(void) { return g_fs_progress && !g_copy_no_fifo; }
 
-/* data, metadata of a regular source, fsync (EINVAL: not syncable, fine) and close of a fresh destination; the first error wins */
-static intptr_t cra_fill(int sfd, int dfd, const char *sname, const FileStat *st)
+/* true when fd still is the new file under that name and holds all of a regular source: a bit flipped in the number (7 -> 15, the terminal)
+ * sends the data elsewhere and leaves the file empty, with no error from any call (SEU). Shorter than st said is fine where the source
+ * ends there too: it was cut meanwhile, or is a file of /sys */
+static bool cra_whole(int sfd, int fd, const FileStat *st, int ddir, const char *name)
+{
+    FileStat f, n;
+    char next;
+    if (os_fstat(fd, &f) < 0 || os_statat(ddir, name, &n, 0) < 0 || f.dev != n.dev || f.ino != n.ino) return false;
+    return (st->mode & S_IFMT) != S_IFREG || f.size >= st->size || os_lseek(sfd, f.size, 0) /* SEEK_SET */ < 0 || os_read(sfd, &next, 1) <= 0;
+}
+
+/* data, metadata of a regular source, fsync (EINVAL: not syncable, fine) and close of a fresh destination, the file created ("": one that
+ * was there, opened in place); the first error wins */
+static intptr_t cra_fill(int sfd, int dfd, const char *sname, const FileStat *st, int ddir, const char *created)
 {
     bool reg = (st->mode & S_IFMT) == S_IFREG;
     fs_progress_begin(sname);
@@ -42,6 +54,7 @@ static intptr_t cra_fill(int sfd, int dfd, const char *sname, const FileStat *st
         while ((s = os_fsync(dfd)) == -EINTR) {}
         if (s < 0 && s != -EINVAL) rc = s;
     }
+    if (rc >= 0 && created[0] && !cra_whole(sfd, dfd, st, ddir, created)) rc = -EIO;
     intptr_t c = os_close(dfd);
     if (c < 0 && rc >= 0) rc = c;
     (void)os_close(sfd);                                               /* fault-checked: source fd read-only cleanup */
@@ -154,7 +167,7 @@ static bool cra_linked(const FileStat *st, int sdir, const char *sname, int ddir
         (void)os_close((int)sfd);
         return dfd;
     }
-    r = cra_fill((int)sfd, (int)dfd, sname, &st);
+    r = cra_fill((int)sfd, (int)dfd, sname, &st, ddir, created);
     if (r >= 0 && g_copy_verify && type == S_IFREG) r = g_copy_verify(sdir, sname, ddir, made ? created : dname);
     if (r >= 0 && seu_fingerprint(dname) != dname_fp) r = -EIO;        /* the dest name must still be the one digested at entry: a bit
                                                                           flipped in the path buffer between open and the rename would
@@ -196,9 +209,11 @@ static intptr_t cdf_entry(int sfd, int dfd, const char *name, uint8_t type, int 
             else if ((st.mode & S_IFMT) == S_IFLNK) type = PAL_DT_LNK;
         }
     }
-    if (type == PAL_DT_DIR) return copy_subdir(sfd, name, dfd, depth + 1);
-    if (type == PAL_DT_LNK) return copy_symlink(sfd, name, dfd, name);
-    return copy_reg_at(sfd, name, dfd, name);
+    CopiedAt at = copied_enter(sfd, name);
+    intptr_t r = type == PAL_DT_DIR ? copy_subdir(sfd, name, dfd, depth + 1)
+               : type == PAL_DT_LNK ? copy_symlink(sfd, name, dfd, name) : copy_reg_at(sfd, name, dfd, name);
+    copied_leave(at, r >= 0);
+    return r;
 }
 
 /* every entry of sfd into dfd: 0, -errno, -ECANCELED, -ENAMETOOLONG beyond MAX_DIR_DEPTH */

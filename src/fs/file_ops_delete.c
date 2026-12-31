@@ -12,6 +12,7 @@
 
 #define MAX_DIR_DEPTH 512
 #define DENTS_CAP 32752
+#define FO_SAME_FILE (-9999)
 
 
 /* one entry of dfd: a directory is emptied first, then removed */
@@ -94,6 +95,42 @@ intptr_t fs_delete_recursive(const char *path)
     return 0;
 }
 
+/* what a rename that reported success did: 0, or -EIO when nothing has the new name (one flipped bit sent it elsewhere, SEU), or
+ * FO_SAME_FILE when both paths lead to one file (hard links, a directory reached through a symlink): rename(2) then does nothing.
+ * The old name also leads to the file when only its case changed, where the file system ignores case: that is a move */
+static intptr_t rename_done(const char *src, const char *dst)
+{
+    FileStat s, d;
+    intptr_t r = os_statat(AT_FDCWD, dst, &d, 0);
+    if (r < 0) return r == -ENOENT ? -EIO : 0;                        /* another error: it cannot be looked at, the rename has the word */
+    if (os_statat(AT_FDCWD, src, &s, 0) < 0 || s.dev != d.dev || s.ino != d.ino || !str_cmp(src, dst)) return 0;
+    const char *from = path_basename(src), *to = path_basename(dst);
+    bool one_name = (s.mode & S_IFMT) == S_IFDIR || s.nlink == 1;
+    return str_cmp(from, to) && (one_name || !str_casecmp(from, to)) ? 0 : FO_SAME_FILE;
+}
+
+/* a move to another file system: the copy, then the removal of what was copied */
+[[gnu::noinline]] static intptr_t move_across(const char *src_path, const char *dst)
+{
+    g_copy_had_skip = 0;
+    g_copy_keep_owner = 1;
+    intptr_t r = copied_begin(src_path, dst);
+    if (r >= 0) r = fs_copy_recursive(src_path, dst);
+    g_copy_keep_owner = 0;
+    if (r < 0 || g_copy_had_skip) {
+        copied_end();
+        if (g_copy_notes) g_copy_notes->moved(UM_KEPT);
+        return r;
+    }
+    TaskShared *progress = g_fs_progress;
+    g_fs_progress = nullptr;
+    r = copied_remove(src_path);                                       /* not what came or changed meanwhile */
+    g_fs_progress = progress;
+    copied_end();
+    if (r >= 0 && g_copy_notes) g_copy_notes->moved(UM_MOVED);         /* half gone: no word, so an undo leaves both */
+    return r;
+}
+
 /* Moves by rename; across file systems (EXDEV) by copy, and only a copy that skipped nothing removes the source - as one step
  * (no cancel, no double counting), so a move never ends half-deleted. The background worker applies the conflict policy first. */
 intptr_t fs_move_recursive(const char *src_path, const char *dst_path)
@@ -101,6 +138,7 @@ intptr_t fs_move_recursive(const char *src_path, const char *dst_path)
     char renamed[PATH_MAX];
     const char *dst = dst_path;
     uint64_t src_fp = seu_fingerprint(src_path);                      /* both paths digested before the conflict stats; a bit flipped */
+    uint64_t dst_fp = seu_fingerprint(dst_path);                      /* in either (or in a spilled pointer: &g_tw_dst -> &g_tw_src) */
     if (g_fs_progress) {
         intptr_t act = fo_move_check_conflict(src_path, dst_path, renamed);
         if (act < 0) return act;
@@ -110,33 +148,21 @@ intptr_t fs_move_recursive(const char *src_path, const char *dst_path)
         }
         if ((int)act == CONFLICT_ACT_RENAME) dst = renamed;
     }
-    if (dst != renamed) (void)str_copy(renamed, dst, sizeof renamed);   /* pin the target into our own frame: a one-bit flip of a
+    if (dst == renamed) dst_fp = seu_fingerprint(renamed);            /* is caught before it misdirects the rename */
+    else (void)str_copy(renamed, dst, sizeof renamed);                /* pin the target into our own frame: a one-bit flip of a
                                                                            spilled dst pointer cannot redirect renameat to another global
                                                                            buffer (observed: &g_tw_dst -> &g_task_pipe), only to junk that
                                                                            the fingerprint recheck or the kernel rejects */
     dst = renamed;
-    uint64_t dst_fp = seu_fingerprint(dst);                           /* in either around the rename is caught before it misdirects */
     FileStat st;
     bool over = g_copy_notes && os_statat(AT_FDCWD, dst, &st, 0) >= 0;
     if (seu_fingerprint(src_path) != src_fp || seu_fingerprint(dst) != dst_fp) return -EIO;
     intptr_t r = fs_rename(src_path, dst);
+    if (r >= 0 && (r = rename_done(src_path, dst)) < 0) return r;
     if (r >= 0 && over) g_copy_notes->over();
     if (r >= 0 && g_copy_notes) g_copy_notes->renamed(src_path, dst);
     if (r != -EXDEV) return r;
-    g_copy_had_skip = 0;
-    g_copy_keep_owner = 1;
-    r = fs_copy_recursive(src_path, dst);
-    g_copy_keep_owner = 0;
-    if (r < 0 || g_copy_had_skip) {
-        if (g_copy_notes) g_copy_notes->moved(UM_KEPT);
-        return r;
-    }
-    TaskShared *progress = g_fs_progress;
-    g_fs_progress = nullptr;
-    r = fs_delete_recursive(src_path);
-    g_fs_progress = progress;
-    if (r >= 0 && g_copy_notes) g_copy_notes->moved(UM_MOVED);         /* half gone: no word, so an undo leaves both */
-    return r;
+    return move_across(src_path, dst);
 }
 
 /* up to max_bytes of the start of path into buf (O_NONBLOCK: a FIFO cannot hang the caller); a read error ends the head early.

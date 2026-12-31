@@ -189,6 +189,9 @@ int viewer_mode_key(ViewerDialog *v, Event *e);
 void viewer_img_free(ViewerDialog *v);
 void hex_edit_free(ViewerDialog *vd);
 int hex_edit_on_key(ViewerDialog *vd, Event *ev);
+bool hex_edit_keeps(ViewerDialog *vd);                         /* true: there are unsaved edits, and the question about them is open now */
+bool hex_edit_answer(ViewerDialog *vd, const Event *ev);       /* true: the key was for an open question (the viewer can be gone) */
+void hex_edit_draw(const ViewerDialog *vd, ScreenBuffer *scr, const Theme *th);
 
 typedef struct Dialog Dialog;
 

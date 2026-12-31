@@ -527,3 +527,5 @@ ed_binary           = This is not a text file: F3 shows it, H and E edit its byt
 ed_big              = Too large for the built-in editor (more than 256 MiB)
 task_switch         = "↑↓ other tasks: "
 task_count          = "Tasks: "
+sel_changed         = "The files in the pane have changed since the question: nothing was done"
+err_left            = "Not all was moved: what was added or changed meanwhile is still at the source"

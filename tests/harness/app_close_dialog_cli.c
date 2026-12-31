@@ -70,6 +70,7 @@ void reload_both_panes(App *app, const char *focus)
     sc_put(" f=|"); sc_put(focus ? focus : "-"); sc_put("|\n");
 }
 
+bool App_pin_answer(App *app, const Dialog *dlg) { (void)app; (void)dlg; return true; }   /* tests/test_no_loss_ui.py covers it */
 void App_sync_preview(App *app) { sc_put("call App_sync_preview "); sc_num(app != nullptr); sc_nl(); }
 void App_view_temp_on_close(uint64_t dlg) { (void)dlg; }   /* silent: temp-file ownership, no asm counterpart */
 

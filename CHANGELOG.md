@@ -5,8 +5,17 @@ All notable changes of Duop, newest first. Versions follow [SemVer](https://semv
 ## 3.10.9 - 2026-12-30
 
 ### Fixes
+- `F2`, `F5`, `F6`, `F8`, links and archive commands act on the files their dialog was opened for. A folder that was read again under the open dialog moved the cursor to a neighbour or dropped the marks, and Enter then deleted, moved or renamed another file. The panes now wait until the dialog is closed, and if the choice has changed all the same, nothing is done. Regression: `tests/test_no_loss_ui.py` (NL1).
+- `F6` to another disk (and a move to a trash on another disk) removes from the source only what it has copied. Files that were added or written to while the copy ran were deleted with the source; they now stay there, and Duop says "Not all was moved". Regression: NL2.
+- `F6` of a folder to a disk mounted inside that folder, reached by a symlink, is refused; it deleted both copies. Regression: `tests/test_c_file_ops_delete.py` (FD4).
+- The hex editor asks before `Ctrl+S` replaces a file that another program has changed, and before the viewer closes with unsaved edits. Regression: NL3.
 - `Ctrl+Z` after a move no longer takes a different file that has the same name and, as ext4 does, the inode number of the deleted one: the time of creation is compared too, and such a file stays where it is ("Changed since then"). The same check guards undoing a new file or folder. Regression: `tests/test_undo_ui.py` (UN9), which looks for a disk that reuses inode numbers.
 - `Ctrl+Z` after a single rename (`F2`) no longer gives the old name to whatever file has the new one by now. When the file was replaced since, Duop says so and leaves it; `Ctrl+Z` once more renames it all the same, because editors that save into a new file replace it too. Regression: `tests/test_undo_rename_ui.py` (UN10).
+- `F6` onto another name of the same file (a hard link) no longer says "Moved successfully" while the file stays: `rename` does nothing there. Duop now says "Source and destination are the same" and leaves both names. Regression: `tests/test_move_same_ui.py`.
+
+### Reliability
+- A copy no longer says "Copied successfully" over an empty file when a single-event upset flips one bit of the number of the new file and the data goes to the terminal instead. Before the file gets its name, Duop checks that the number still leads to it and that it is not shorter than the source; the worker also checks that it still holds the job it was given. Such a copy ends as an error and leaves nothing behind. Regression: `tests/test_copy_seu.py` (CS4).
+- A move no longer says "Moved successfully" when nothing was moved, or was moved to a wrong name, after such an upset: both paths are digested before anything is looked at, the worker counts the items it finished, and the new name is looked at after the rename. Regression: `tests/test_move_seu.py`.
 
 ## 3.10.8 - 2026-12-30
 

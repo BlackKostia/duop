@@ -52,6 +52,9 @@ void *fake_object_alloc(const ObjectVtbl *vtbl, size_t size)
     return Object_alloc(vtbl, size);
 }
 
+bool hex_edit_keeps(ViewerDialog *v) { (void)v; return false; }
+bool hex_edit_answer(ViewerDialog *v, const Event *e) { (void)v; (void)e; return false; }
+void hex_edit_draw(const ViewerDialog *v, ScreenBuffer *scr, const Theme *th) { (void)v; (void)scr; (void)th; }
 /* following a file (tests/test_c_viewer_follow.py covers it) */
 void viewer_follow_toggle(ViewerDialog *v) { (void)v; }
 void viewer_follow_stop(const ViewerDialog *v) { (void)v; }

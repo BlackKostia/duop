@@ -20,11 +20,16 @@ static int ViewerDialog_on_mouse(Widget *self, void *event);
 
 static void vw_on_btn0_dlg(Dialog *self) { ViewerDialog_on_btn0((ViewerDialog *)(void *)self); }
 
+static void vw_on_cancel(Dialog *self)
+{
+    if (!hex_edit_keeps((ViewerDialog *)(void *)self)) Dialog_on_cancel(self);
+}
+
 DIALOG_VTBL(ViewerDialog_vtbl, "ViewerDialog", Dialog_vtbl, sizeof(ViewerDialog),
             .base.base.dtor = ViewerDialog_dtor, .base.layout = ViewerDialog_layout,
             .base.render = ViewerDialog_render, .base.on_key = ViewerDialog_on_key,
             .base.on_mouse = ViewerDialog_on_mouse, .on_confirm = vw_on_btn0_dlg,
-            .on_cancel = Dialog_on_cancel);
+            .on_cancel = vw_on_cancel);
 
 static void vw_load_file(ViewerDialog *v, const char *path)
 {
@@ -217,6 +222,7 @@ static int ViewerDialog_on_key(Widget *self, void *event)
 {
     ViewerDialog *v = (ViewerDialog *)(void *)self;
     Event *ev = event;
+    if (hex_edit_answer(v, ev)) return 1;
     if (viewer_filter_key(v, ev) || viewer_unpack_key(v, ev)) return 1;
     if (hex_edit_on_key(v, ev)) return 1;
     if (viewer_mode_key(v, ev)) return 1;

@@ -51,6 +51,7 @@ int fake_term_caps_changed(void) { return g_caps_chg; }
 int fake_dirwatch_init(void) { sc_put("call dirwatch_init\n"); return 0; }
 int fake_dirwatch_fd(void) { return g_dw_fd; }
 void fake_dirwatch_set(int slot, const char *p) { sc_put("call dirwatch_set "); sc_num(slot); sc_put(" |"); sc_put(p); sc_put("|\n"); }
+bool App_pin_holds(const App *app) { (void)app; return false; }
 uint32_t fake_dirwatch_poll(void) { return g_dw_events; }
 void fake_input_set_aux_fd(int slot, int fd) { sc_put("call input_set_aux_fd "); sc_num(slot); sc_put(" "); sc_num(fd); sc_nl(); }
 void fake_term_shutdown(void) { sc_put("call term_shutdown\n"); }
