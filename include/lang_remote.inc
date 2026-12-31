@@ -93,6 +93,7 @@ LangStrings.vw_cut:             .space 8
 LangStrings.undo_title:         .space 8
 LangStrings.undo_part:          .space 8
 LangStrings.undo_stale:         .space 8
+LangStrings.undo_replaced:      .space 8
 LangStrings.ed_find:            .space 8
 LangStrings.ed_with:            .space 8
 LangStrings.ed_each:            .space 8

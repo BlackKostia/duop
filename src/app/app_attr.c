@@ -113,6 +113,10 @@ void App_cmd_undo(App *app)
         App_undo_group(app);
         return;
     }
+    if (rc == UNDO_REPLACED) {
+        App_set_status(app, i18n_get()->s[LS_undo_replaced], MSG_WARN);
+        return;
+    }
     if (rc < 0) {
         aa_err_status(app, rc);
         return;

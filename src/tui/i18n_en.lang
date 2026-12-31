@@ -505,6 +505,7 @@ vw_cut              = "NO ROOM: only the beginning"
 undo_title          = Undoing
 undo_part           = "Undone in part, left as they are: "
 undo_stale          = Changed since then: left as it is
+undo_replaced       = Replaced since then. Ctrl+Z again: rename it back all the same
 ed_find             = "Find: "
 ed_with             = "Replace with: "
 ed_each             = Replace? Enter: yes  N: next  A: all to the end  Esc: stop

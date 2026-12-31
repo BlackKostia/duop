@@ -616,6 +616,7 @@ test-serial: $(TARGET)
 	python3 tests/test_c_du_populate.py
 	python3 tests/test_c_trash.py
 	python3 tests/test_undo_ui.py
+	python3 tests/test_undo_rename_ui.py
 	python3 tests/test_edit_ui.py
 	python3 tests/test_c_nav_state.py
 	python3 tests/test_c_git_trust.py

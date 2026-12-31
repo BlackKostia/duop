@@ -6,6 +6,7 @@ All notable changes of Duop, newest first. Versions follow [SemVer](https://semv
 
 ### Fixes
 - `Ctrl+Z` after a move no longer takes a different file that has the same name and, as ext4 does, the inode number of the deleted one: the time of creation is compared too, and such a file stays where it is ("Changed since then"). The same check guards undoing a new file or folder. Regression: `tests/test_undo_ui.py` (UN9), which looks for a disk that reuses inode numbers.
+- `Ctrl+Z` after a single rename (`F2`) no longer gives the old name to whatever file has the new one by now. When the file was replaced since, Duop says so and leaves it; `Ctrl+Z` once more renames it all the same, because editors that save into a new file replace it too. Regression: `tests/test_undo_rename_ui.py` (UN10).
 
 ## 3.10.8 - 2026-12-30
 

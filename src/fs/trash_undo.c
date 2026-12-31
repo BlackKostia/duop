@@ -12,7 +12,7 @@
 typedef struct {
     int32_t kind, fd;                                       /* fd: of UNDO_GROUP */
     uint32_t op, count;
-    uint64_t dev, ino, born;                                /* of UNDO_MKDIR, UNDO_NEWFILE: which entry cur was */
+    uint64_t dev, ino, born;                                /* which entry cur was; ino 0: not known */
     char orig[PATH_MAX], cur[PATH_MAX], info[PATH_MAX];
 } UndoSlot;
 
@@ -86,6 +86,13 @@ int trash_move_file(const char *src_path, const char *const *envp, char *out_tra
     return cm.rc;
 }
 
+static void remember(UndoSlot *s, const FileStat *st)
+{
+    s->dev = st->dev;
+    s->ino = st->ino;
+    s->born = sys_birth(AT_FDCWD, s->cur);
+}
+
 void undo_push(int kind, const char *orig_path, const char *cur_path, const char *info_path)
 {
     uint32_t top = (uint32_t)g_undo_top;
@@ -102,10 +109,8 @@ void undo_push(int kind, const char *orig_path, const char *cur_path, const char
     s->info[0] = 0;
     if (info_path) str_copy(s->info, info_path, PATH_MAX);
     FileStat st;
-    bool have = (kind == UNDO_MKDIR || kind == UNDO_NEWFILE) && os_statat(AT_FDCWD, s->cur, &st, 0) >= 0;
-    s->dev = have ? st.dev : 0;
-    s->ino = have ? st.ino : 0;
-    s->born = have ? sys_birth(AT_FDCWD, s->cur) : 0;
+    s->ino = 0;
+    if ((kind == UNDO_RENAME || kind == UNDO_MKDIR || kind == UNDO_NEWFILE) && os_statat(AT_FDCWD, s->cur, &st, 0) >= 0) remember(s, &st);
 }
 
 void undo_push_group(const UndoGroup *g)
@@ -143,6 +148,16 @@ static int unmake(const UndoSlot *s)
     return r < 0 ? r : 1;
 }
 
+/* Another file has the new name now. It can be somebody else's, or the user's own: editors save into a new file. So this is said once, and the next try
+ * takes that file for the right one. */
+static bool replaced(UndoSlot *s)
+{
+    FileStat st;
+    if (s->kind != UNDO_RENAME || !s->ino || os_statat(AT_FDCWD, s->cur, &st, 0) < 0 || same_entry(s, &st)) return false;
+    remember(s, &st);
+    return true;
+}
+
 int undo_pop_and_apply(void)
 {
     if (g_undo_top <= 0) return 0;
@@ -152,6 +167,7 @@ int undo_pop_and_apply(void)
         g_undo_top--;
         return unmake(s);
     }
+    if (replaced(s)) return UNDO_REPLACED;
     intptr_t r = fs_rename_noreplace(s->cur, s->orig);      /* never replaces a file that appeared at the original place meanwhile */
     if (r < 0) {
         if ((int)r == -EEXIST) return -EEXIST;              /* something is in the way: keep the entry so Ctrl+Z can be retried */

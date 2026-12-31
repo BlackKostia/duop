@@ -515,6 +515,7 @@ i18n_keys:
     LK undo_title, LangStrings.undo_title
     LK undo_part, LangStrings.undo_part
     LK undo_stale, LangStrings.undo_stale
+    LK undo_replaced, LangStrings.undo_replaced
     LK ed_find, LangStrings.ed_find
     LK ed_with, LangStrings.ed_with
     LK ed_each, LangStrings.ed_each

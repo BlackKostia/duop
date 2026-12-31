@@ -1,21 +1,29 @@
-# Duop v3.10.0
+# Duop v3.10.9
 
-**Duop** (`duop`) is a dual-pane terminal file manager for Linux, one static binary without `libc`, `ncurses` or any shared library: `518 KiB` on `x86_64`, `592 KiB` on `aarch64`.
+**Duop** (`duop`) is a dual-pane terminal file manager for Linux, one static binary without `libc`, `ncurses` or any shared library: `518 KiB` on `x86_64`, `596 KiB` on `aarch64`.
 
-## What is new since `v3.9.0`
+A release of fixes. **Please update if you use `Ctrl+Z` to undo moves or renames.**
 
-**Every feature is now reachable without the mouse.** A few actions were click-only; they all have keys now (and are rebindable in `duoprc`):
+## What is new since `v3.10.5`
 
-- **Switch tabs**: `Ctrl+PgDn` / `Ctrl+PgUp` move to the next / previous tab of the active pane, wrapping around (`Ctrl+T` / `Ctrl+W` still open and close them). Commands: `tab_next`, `tab_prev`.
-- **Sort**: `Ctrl+S` cycles the sort column (Name → Size → Modified → Permissions) and `Alt+R` reverses the order — the same as clicking a column header. Commands: `sort`, `sort_rev`.
-- **Copy path**: `Ctrl+Y` copies the full path of the entry under the cursor to the clipboard (OSC 52). Command: `copy_path`.
-- **Scroll the Preview pane**: `Alt+↑` / `Alt+↓`, which only the mouse wheel did before. Commands: `preview_up`, `preview_down`.
-- **A full user manual as a PDF**, in English and Ukrainian (`docs/duop-manual-en.pdf`, `docs/duop-manual-uk.pdf`).
+- **`Ctrl+Z` no longer moves somebody else's file.** After a move, another program could delete the moved file and create a different one with the same name. File systems such as ext4 can give the new file the inode number of the old one, and undo then took it for the moved file. Duop now compares the time of creation too: such a file stays where it is, and the status line says "Changed since then". Undoing a new file or folder is guarded in the same way.
+- **`Ctrl+Z` after a rename (`F2`) checks the file too.** If another file has taken the new name since, Duop says "Replaced since then" and leaves it. `Ctrl+Z` once more gives it the old name all the same, because many editors save into a new file and so replace it as well.
+- **A move is safer when memory fails.** One flipped bit could make a move within a file system give the file a garbage name and still report success. It now ends in an error instead.
+- **`Ctrl+G` really leaves an open archive.** Before, `Ctrl+R` afterwards brought the archive back instead of reading the folder.
+- **No files left behind in `/tmp`.** Viewing a file inside an archive with `F3` removes the unpacked copy when the viewer closes, and Duop removes its private folder in `/tmp` on a clean exit.
+
+## Also new since `v3.10.0`
+
+The pages of `v3.10.2`, `v3.10.3` and `v3.10.5` showed the notes of `v3.10.0`, so here is what those versions brought:
+
+- **Function keys in terminals that keep them** (GNOME Console and others): `Esc` and then a digit is the function key, `Esc 1` to `Esc 9` for `F1` to `F9` and `Esc 0` for `F10`.
+- **Copying and deleting report an error** instead of success when a flipped bit in memory damages the path.
+- **The Zstandard decoder refuses** two kinds of malformed data that it let through before.
+- **The Docker browser keeps file names** exactly as they are in the container, also when they are not valid UTF-8.
 
 ## Before you update
 
-- Settings, languages, layouts and packages of `3.9` keep working.
-- The new keys use combinations that were free before; a custom `keymap` or `bind` still wins over them.
+Settings, languages, layouts and packages of `3.10` keep working.
 
 ## Known limits
 

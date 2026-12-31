@@ -548,6 +548,7 @@ en_vw_cut: .asciz "NO ROOM: only the beginning"
 en_undo_title: .asciz "Undoing"
 en_undo_part: .asciz "Undone in part, left as they are: "
 en_undo_stale: .asciz "Changed since then: left as it is"
+en_undo_replaced: .asciz "Replaced since then. Ctrl+Z again: rename it back all the same"
 en_ed_find: .asciz "Find: "
 en_ed_with: .asciz "Replace with: "
 en_ed_each: .asciz "Replace? Enter: yes  N: next  A: all to the end  Esc: stop"
@@ -656,7 +657,7 @@ lang_en_table:
     .quad en_sftp_e_replace, en_sftp_noflush, en_sftp_left, en_remote_ro
     .quad en_edit_title, en_edit_other, en_edit_owner, en_edit_ask, en_edit_saved, en_edit_same, en_edit_failed, en_edit_kept
     .quad en_sync_title, en_sync_compare, en_sync_need, en_sync_alike, en_sync_m0, en_sync_m1, en_sync_m2, en_sync_m3, en_sync_m4, en_sync_by_time, en_sync_by_bytes, en_sync_files, en_sync_link, en_sync_kind, en_sync_unread, en_sync_copy, en_sync_replace, en_sync_delete, en_sync_none, en_sync_same, en_sync_odd, en_sync_ask_del, en_sync_ask, en_sync_hint, en_sync_start, en_sync_cannot, en_sync_done, en_sync_stopped, en_sync_deleted, en_sync_changed, en_sync_failed, en_pal_sync, en_sftp_e_part, en_remote_mixed, en_root_title, en_root_ask, en_root_bye, en_root_failed, en_root_done
-    .quad en_vw_filter, en_vw_filter_none, en_vw_filter_plain, en_vw_level_warn, en_vw_level_err, en_vw_unpacking, en_vw_unpacked, en_vw_packed, en_vw_unpack_ro, en_vw_damaged, en_vw_cut, en_undo_title, en_undo_part, en_undo_stale
+    .quad en_vw_filter, en_vw_filter_none, en_vw_filter_plain, en_vw_level_warn, en_vw_level_err, en_vw_unpacking, en_vw_unpacked, en_vw_packed, en_vw_unpack_ro, en_vw_damaged, en_vw_cut, en_undo_title, en_undo_part, en_undo_stale, en_undo_replaced
     .quad en_ed_find, en_ed_with, en_ed_each, en_ed_line, en_ed_close, en_ed_stale, en_ed_hint, en_ed_saved, en_ed_failed, en_ed_kept, en_ed_none, en_ed_wrapped, en_ed_replaced, en_ed_copied, en_ed_no_undo, en_ed_no_redo, en_ed_readonly, en_ed_binary, en_ed_big
     .quad en_task_switch, en_task_count
 .if (. - lang_en_table) != LangStrings._size

@@ -137,6 +137,7 @@ void radix_sort_u32(uint32_t *arr, size_t len, const FileEntry *entries, const c
 #define UNDO_MKDIR 4                    /* cur is a new folder: removed while it is empty */
 #define UNDO_NEWFILE 5                  /* cur is a new file: removed while it is empty */
 #define UNDO_GROUP 6                    /* a whole job (duop_undo.h): undo_pop_and_apply only says so, the worker does it */
+#define UNDO_REPLACED 7                 /* only from undo_pop_and_apply: the renamed file was replaced since; the entry stays, the next try renames it */
 typedef struct UndoGroup { int fd; uint32_t op, count; char name[256]; } UndoGroup;   /* the file of the job, TASK_OP_* of its title, how many entries, the first */
 void undo_push_group(const UndoGroup *g);                               /* takes over the descriptor */
 UndoGroup undo_take_group(void);                                        /* the group on top, which is no longer there */
@@ -148,7 +149,7 @@ int trash_move_file(const char *src_path, const char *const *envp, char *out_tra
 int trash_begin(const char *src_path, const char *const *envp, char *out_trash_path, char *out_info_path);   /* 0 done, -EXDEV: copy needed */
 int trash_copy_move(const char *src_path, const char *trash_path);    /* the copy half of a move to the trash on another filesystem */
 void undo_push(int kind, const char *orig_path, const char *cur_path, const char *info_path);   /* info_path may be NULL */
-int undo_pop_and_apply(void);                                           /* 1 undone, UNDO_GROUP, 0 nothing to undo, -errno (-EEXIST keeps the entry) */
+int undo_pop_and_apply(void);                                           /* 1 undone, UNDO_GROUP, UNDO_REPLACED, 0 nothing to undo, -errno (-EEXIST keeps the entry) */
 
 /* ---- file operations still in assembly (file_ops*.s) ---- */
 /* ---- small file operations and the copy data path (file_ops.c) ---- */

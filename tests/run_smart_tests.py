@@ -226,7 +226,7 @@ PATH_TEST_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("src/ui/popup_menu*", ("tests/test_c_popup_menu.py", "tests/test_diff_menu_clip.py", "tests/test_pkg_extensions.py")),
     ("src/fs/undo_*", ("tests/test_undo_ui.py",)),
     ("src/app/app_undo*", ("tests/test_undo_ui.py",)),
-    ("src/fs/trash_*", ("tests/test_undo_ui.py", "tests/test_trash_undo_attr.py", "tests/test_trash_spec.py", "tests/test_c_trash.py", "tests/test_trash_worker_ui.py")),
+    ("src/fs/trash_*", ("tests/test_undo_ui.py", "tests/test_undo_rename_ui.py", "tests/test_trash_undo_attr.py", "tests/test_trash_spec.py", "tests/test_c_trash.py", "tests/test_trash_worker_ui.py")),
     ("src/app/app_attr*", ("tests/test_c_app_attr.py", "tests/test_trash_undo_attr.py")),
     ("src/ui/attr_dialogs*", ("tests/test_trash_undo_attr.py",)),
     ("src/ui/info_dialog*", ("tests/test_trash_undo_attr.py",)),
