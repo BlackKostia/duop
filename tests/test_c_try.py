@@ -3,6 +3,7 @@
 resumes at os_try_begin with the signal number, callee-saved registers and sp restored, frames unlinked, nesting, forked children,
 x86_64 assembly TRY_BEGIN frames sharing the chain with C frames, and a fault outside any TRY staying fatal. aarch64 runs under qemu-user."""
 
+import resource
 import subprocess
 from pathlib import Path
 
@@ -86,6 +87,7 @@ def test_mutations(arch: str, t: Path) -> None:
 
 
 def main() -> None:
+    resource.setrlimit(resource.RLIMIT_CORE, (0, resource.getrlimit(resource.RLIMIT_CORE)[1]))    # faults are wanted here: qemu writes its core dumps into the current folder
     for arch in ("x86_64", "aarch64"):
         if not H.available(arch):
             print(f"[SKIP] TRY-{arch}: toolchain/qemu unavailable")

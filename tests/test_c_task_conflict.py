@@ -147,6 +147,7 @@ def test_mutants(t: Path, expect: dict[str, tuple[str, list]]) -> None:
 
 
 def main() -> None:
+    os.umask(0o002)                                                    # with 022 a new file gets 0644 whatever mode was asked for
     with H.workdir() as d:
         t = Path(d).resolve()
         exe = build("x86_64", t / "x86")

@@ -153,6 +153,7 @@ def main() -> int:
     if not args.no_tmpfs:
         setup_scratch()
     prune_obj_cache()
+    os.environ.pop("XDG_CONFIG_HOME", None)                                      # tests write $HOME/.config/duop; GitHub's runners set this to another folder
     CHILD_ENV["DUOP_TEST_JOBS"] = "2"                                             # unified cap: total workers * 2 <= host threads
     state = Path(tempfile.mkdtemp(prefix="duop-test-state-"))                    # the journal of operations of the tests (src/fs/ops_log.c) stays
     CHILD_ENV["XDG_STATE_HOME"] = str(state)                                      # out of the user's ~/.local/state/duop/ops.log

@@ -111,12 +111,13 @@ def test_file(p: Place, d: str) -> None:
                        check=True, capture_output=True)
         theirs.append(time.monotonic() - t0)
 
-    for i in range(6):                                                 # each is the first in turn: what comes before a run changes its time
-        for get in (duop, sftp)[::1 if i % 2 else -1]:
-            get(p.t / get.__name__)
-        assert hashlib.file_digest((p.t / "duop").open("rb"), "sha256").hexdigest() == want
-        (p.t / "duop").unlink()
-        (p.t / "sftp").unlink()
+    with tempfile.TemporaryDirectory(prefix="sr_", dir="/dev/shm") as m:       # Duop flushes the file, sftp does not: a slow disk is not what is measured
+        for i in range(6):                                             # each is the first in turn: what comes before a run changes its time
+            for get in (duop, sftp)[::1 if i % 2 else -1]:
+                get(Path(m) / get.__name__)
+            assert hashlib.file_digest((Path(m) / "duop").open("rb"), "sha256").hexdigest() == want
+            for get in (duop, sftp):
+                (Path(m) / get.__name__).unlink()
     print(f"[PASS] SR2. {SIZE_MB} MB with the right SHA-256: {versus(mine, theirs)}")
 
 
