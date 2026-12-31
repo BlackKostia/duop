@@ -95,6 +95,8 @@ class Duop:
         if expect:
             wait_for_text(self.s, expect, timeout=10)
         clear_filter(self.s)
+        if expect == "successfully":                                   # otherwise a dialog can be open, and the Esc is for that
+            wait_for_gone(self.s, "filter:")                           # a key that is read together with the Esc would be Alt + that key
 
     def seen(self, name: str) -> None:
         self.s.send(b"\x12", wait=0.05)
@@ -213,7 +215,7 @@ def replace_same_inode(path: str, data: str) -> bool:
     ino, spare = os.stat(path).st_ino, []
     os.unlink(path)
     try:
-        for i in range(64):
+        for i in range(2000):                                          # lower numbers that are free come first
             p = f"{path}.{i}"
             write(p, data)
             if os.stat(p).st_ino == ino:
@@ -243,14 +245,26 @@ def test_reuse(tmp: str, other: str) -> None:
         print("[SKIP] UN9. no file system here gives inode numbers out again (ext4 does)")
         return
     with tempfile.TemporaryDirectory(prefix="duop_un_", dir=base) as here, Duop(here) as d:
-        write(f"{d.l}/m.txt", "mine")
-        d.do(move_focused, "m.txt")
-        assert replace_same_inode(f"{d.r}/m.txt", "somebody else's")
+        def moved() -> bool:
+            write(f"{d.l}/m.txt", "mine")
+            d.do(move_focused, "m.txt")
+            return replace_same_inode(f"{d.r}/m.txt", "somebody else's")
+
+        def created() -> bool:
+            d.s.send(CTRL_N, wait=0.1)
+            d.s.send(b"empty.txt\r", wait=0.2)
+            wait_until(lambda: os.path.exists(f"{d.l}/empty.txt"), "the new file", sess=d.s)
+            return replace_same_inode(f"{d.l}/empty.txt", "")
+
+        # another program on this disk can take the number first: then once more
+        if not any(moved() for _ in range(10)):
+            print("[SKIP] UN9. others on this disk take every inode number that gets free")
+            return
         d.undo("Changed since then")
         assert os.listdir(d.l) == [] and open(f"{d.r}/m.txt").read() == "somebody else's"
-        d.s.send(CTRL_N, wait=0.1)
-        d.s.send(b"empty.txt\r", wait=0.2)
-        assert replace_same_inode(f"{d.l}/empty.txt", "")
+        if not any(created() for _ in range(10)):
+            print("[SKIP] UN9. (second half) others on this disk take every inode number that gets free")
+            return
         d.undo("not found")
         assert os.listdir(d.l) == ["empty.txt"]
     print("[PASS] UN9. another file with the inode of the old one stays where it is")
