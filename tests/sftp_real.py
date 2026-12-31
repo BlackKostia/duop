@@ -183,6 +183,8 @@ def copies(p: Place, d: str, back: Path) -> None:
     with (here / "big").open("wb") as f:
         f.writelines(os.urandom(1_000_000) for _ in range(SIZE_MB))
     want, url = W.tree(here), f"{p.uri}{d}/w"
+    with (here / "big").open("rb") as f:
+        whole = hashlib.file_digest(f, "sha256").hexdigest()
     p.sh(f"mkdir -p {d}/w")
     up = job("COPY", str(here), url, "small")
     down = job("COPY", url, str(back), "small")
@@ -212,11 +214,14 @@ def copies(p: Place, d: str, back: Path) -> None:
     job("DELETE", url, "", "new", "theirs", "conf", "by_link")
     for i in range(4):
         run = subprocess.Popen([str(exe), "none", "0", "COPY", str(here), url, "big"], env=p.env, stdout=subprocess.DEVNULL, start_new_session=True)
-        time.sleep(0.1 + 0.1 * i)
+        time.sleep(min(mine) * (0.2 + 0.2 * i))                        # in the middle of it, however fast this machine is
         os.killpg(run.pid, 9)
         run.wait()
         time.sleep(0.2)
         left = p.sh(f"cd {d}/w; ls -A").split()
+        if "big" in left:                                              # it was done before the signal: then all of it is there
+            assert p.sh(f"sha256sum < {d}/w/big").split()[0] == whole and p.sh(f"rm {d}/w/big") == ""
+            left.remove("big")
         assert all(x.startswith(".duop-ovw.") for x in left), left
     print("[PASS] SR7. trees and a large file there and back, a move, names and rights; a kill leaves nothing under the real name")
 
