@@ -1,28 +1,24 @@
-# Duop v3.10.10
+# Duop v3.11.0
 
-**Duop** (`duop`) is a dual-pane terminal file manager for Linux, one static binary without `libc`, `ncurses` or any shared library: `526 KiB` on `x86_64`, `604 KiB` on `aarch64`.
+**Duop** (`duop`) is a dual-pane terminal file manager for Linux, one static binary without `libc`, `ncurses` or any shared library: `593 KiB` on `x86_64`, `705 KiB` on `aarch64`.
 
-A release of ten fixes. If you come from a version older than [`v3.10.9`](https://github.com/BlackKostia/duop/releases/tag/v3.10.9), please update: that one prevents the loss of files, and this one includes it.
+A security release: pictures and archives are now read by processes without rights, so a crafted file that breaks such a reader gets almost nothing. If you come from a version older than [`v3.10.9`](https://github.com/BlackKostia/duop/releases/tag/v3.10.9), please update: that one prevents the loss of files, and this one includes it.
 
-## What is new since `v3.10.9`
+## What is new since `v3.10.10`
 
-- **`F6` merges folders.** Moving a folder onto a folder of the same name on the same disk failed with "Directory not empty"; after "Overwrite" the two now become one. `Ctrl+Z` takes the merge back, except what was overwritten.
-- **Links that are already there are asked about.** A copy stopped with "File exists" at a symbolic link in the target folder. Now you can overwrite, skip or rename, as with a file.
-- **Nothing half done stays after a cancel.** A canceled `Ctrl+Z` or delete that has to copy to another disk removes its incomplete copy.
-- **Changing a tar keeps the owners and groups** of its members; they became `0:0`.
-- **A name without `/` means the folder of the pane** in `F5`, `F6` and for links, not the folder Duop was started in.
-- **A bulk rename tells you what it skipped** because the new name is taken, and finishes chains such as 1 to 2, 2 to 3.
-- **Two running Duops** no longer overwrite each other's bookmarks and frequent folders.
-- **The hex editor takes the digit `E`.** `H` leaves the hex mode.
-- **setuid and setgid** that are set together with a new owner stay set, and `verify_copy` no longer reports an error for a good copy in a folder without write permission.
+- **Pictures and compressed text are decoded without rights.** The `F9` preview, `F3` and Properties use a separate process that can read that one file and answer. It cannot open another file, change the disk, start a program, or reach the network or the terminal (seccomp, and Landlock from Linux 5.13).
+- **Archives too:** entering, viewing, unpacking, testing and changing them, `duop x|t|l` and packages of extensions. The process that writes your files only copies bytes and checks what it is told.
+- **A decoder that crashes costs one member** of the archive, and the rest is unpacked.
+- **`Esc` stops the unpacking of a large compressed tar** while it is still being decompressed.
+- **A hardened binary.** It is loaded at a random address (static PIE), its tables are read-only after the start (RELRO), and an overflown buffer on the stack ends the program instead of letting it go on.
 
 ## Before you update
 
-Settings, languages, layouts and packages of `3.10` keep working.
+Settings, languages, layouts and packages of `3.10` keep working. The binary is about 13 % larger on `x86_64` and 17 % on `aarch64`. A zip of very many small files unpacks about a third slower; other archives are about as fast as before.
 
 ## Known limits
 
-Linux only. `.rar` is not supported, encrypted archives are read but not written. Real SMB and FTP servers, real cloud storages, the password prompt of a real `sudo` and editing on a real server were not tried: the tests use stand-ins there.
+Linux only. `.rar` is not supported, encrypted archives are read but not written. Real SMB and FTP servers, real cloud storages, the password prompt of a real `sudo` and editing on a real server were not tried: the tests use stand-ins there. Preview programs that you install yourself run with your rights. On a kernel without seccomp and Landlock the decoder is a separate process, but not a locked one.
 
 ## Install
 
