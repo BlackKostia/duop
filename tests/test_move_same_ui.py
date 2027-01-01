@@ -35,6 +35,7 @@ def test_same(tmp: str) -> None:
         wait_until(lambda: not os.listdir(d.l), "the move", sess=d.s)
         assert sorted(os.listdir(d.r)) == ["linked.txt", "second.txt"], os.listdir(d.r)
         clear_filter(d.s)
+        wait_for_gone(d.s, "filter:")
         os.makedirs(f"{d.l}/folder/in")
         move(d, "folder")
         wait_until(lambda: os.path.isdir(f"{d.r}/folder/in"), "the move of a folder", sess=d.s)

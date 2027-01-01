@@ -61,6 +61,9 @@ def tree(root: str) -> None:
     os.chmod(f"{root}/sub", 0o700)
 
 
+FILTER = {"en": "filter:", "uk": "фільтр:"}
+
+
 class Duop:
     def __init__(self, tmp: str, right: str | None = None, lang: str = "en"):
         self.l, self.r, self.home = f"{tmp}/l", right or f"{tmp}/r", f"{tmp}/home"
@@ -87,16 +90,20 @@ class Duop:
     def do(self, how, *names: str, dst: str | None = None, expect: str | None = "successfully") -> None:
         for n in names:
             self.seen(n)                                               # reads the folder again, which drops the marks
+        mark = len(names) > 1 or expect in (None, "File Conflict")      # a window is open then, and an Esc would be for that
         for n in names:
-            focus_by_filter(self.s, n, mark=len(names) > 1)
-            if len(names) > 1:
-                clear_filter(self.s)
+            focus_by_filter(self.s, n, mark=mark)
+            if mark:
+                self.unfilter()
         how(self.s, custom_dst=dst)
         if expect:
             wait_for_text(self.s, expect, timeout=10)
+        if not mark:
+            self.unfilter()
+
+    def unfilter(self) -> None:                                        # only with a filter on: the wait has to see it go
         clear_filter(self.s)
-        if expect == "successfully":                                   # otherwise a dialog can be open, and the Esc is for that
-            wait_for_gone(self.s, "filter:")                           # a key that is read together with the Esc would be Alt + that key
+        wait_for_gone(self.s, FILTER[self.lang])                       # a key that is read together with the Esc would be Alt + that key
 
     def seen(self, name: str) -> None:
         self.s.send(b"\x12", wait=0.05)
@@ -329,11 +336,10 @@ def test_broken(tmp: str, other: str) -> None:
         for how in (copy_focused, move_focused):
             for end in ("cancel", "kill"):
                 d.do(how, "w0", "w1", "w2", expect=None)
-                wait_until(lambda: os.path.exists(f"{d.r}/w0") and workers(d.s.pid), "the first is there", sess=d.s)
+                wait_for_text(d.s, "Files: 1 / 3", timeout=10)          # w0 is there before its record is: only now it is done
                 if end == "kill":
                     os.kill(workers(d.s.pid)[0], signal.SIGKILL)
                 else:
-                    wait_for_text(d.s, "Cancel")
                     d.s.send(b"c", wait=0.1)
                 wait_until(lambda: not workers(d.s.pid), "it ended", sess=d.s)
                 d.s.drain(0.2)
@@ -390,7 +396,7 @@ def test_bulk(tmp: str, other: str) -> None:
             d.seen(f"{n}.txt")
         for n in "abc":
             focus_by_filter(d.s, f"{n}.txt", mark=True)
-            clear_filter(d.s)
+            d.unfilter()
         d.s.send(b"\x1bb", wait=0.2)
         wait_for_text(d.s, "->")
         d.s.send(b"\x7f" * 20 + b"n{n}.{ext}\r", wait=0.3)
@@ -411,6 +417,7 @@ def test_busy(tmp: str, other: str) -> None:
         wait_until(lambda: workers(d.s.pid), "it waits for the pipe", sess=d.s)
         wait_for_text(d.s, "Пауза")
         d.s.send(b"\x1b", wait=0.1)                                    # the window goes to the background
+        wait_for_gone(d.s, "Пауза")
         d.undo("Уже виконується")
         d.s.send(b"\x1bj", wait=0.3)
         wait_for_text(d.s, "Пауза")
