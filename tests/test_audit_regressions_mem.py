@@ -11,6 +11,7 @@ import tempfile
 from PIL import Image
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from c_harness import GUARD_START  # noqa: E402
 from test_pty import PtySession  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
@@ -78,7 +79,7 @@ def link_asm_harness(work_dir: str, asm_src: str) -> str:
     s_path = os.path.join(work_dir, "mem_h.s")
     o_path = os.path.join(work_dir, "mem_h.o")
     b_path = os.path.join(work_dir, "mem_h")
-    open(s_path, "w").write(asm_src)
+    open(s_path, "w").write(asm_src.replace("_start:\n", GUARD_START))
     subprocess.check_call([
         "as", "-I", os.path.join(ROOT, "include/os/linux/x86_64"),
         "-I", os.path.join(ROOT, "include"), s_path, "-o", o_path,

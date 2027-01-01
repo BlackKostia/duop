@@ -222,11 +222,11 @@ static void owner_name(char *out, const uint8_t *s, uint64_t n)
 
 void arc_tar_owner(const uint8_t *data, const ArcItem *it, ArcOwner *o)
 {
-    const uint8_t *h = data + it->off - 512;
+    const uint8_t *h = data + it->off - 512;                               /* the member was indexed: its headers are there */
     Ext ext = {0};
     uint64_t v;
     for (const uint8_t *p = h - (uint64_t)it->pad * 512; p < h;) {
-        if (!tar_num(p + 124, 12, &v) || tar_meta(&ext, (char)p[156], p + 512, v) < 0) break;
+        if (!tar_num(p + 124, 12, &v) || v > (uint64_t)(h - p) - 512 || tar_meta(&ext, (char)p[156], p + 512, v) < 0) break;
         p += 512 + ((v + 511) & ~(uint64_t)511);
     }
     o->uid = (uint32_t)(ext.has_uid ? ext.uid : tar_num(h + 108, 8, &v) ? v : 0);

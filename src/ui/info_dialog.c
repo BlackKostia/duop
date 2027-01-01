@@ -2,6 +2,7 @@
  * (freestanding C23; replaces src/ui/info_dialog.s, kept as tests/harness/info_dialog_reference.s). */
 #include "duop_classes.h"
 #include "duop_hash.h"
+#include "duop_isolate.h"
 #include "duop_pal.h"
 #include "duop_preview.h"
 #include "duop_string.h"
@@ -9,7 +10,7 @@
 #include "duop_ui.h"
 #include "i18n_slots.h"
 
-/* the Properties of an archive: its info line, facts and zip comment (arc_summary_try), kept for the one dialog that is open; empty for any other file */
+/* the Properties of an archive: its info line, facts and zip comment (arc_summary_isolated), kept for the one dialog that is open; empty for any other file */
 static ArcSummary g_arc;
 
 static void InfoDialog_layout(Widget *self, int x, int y, int w, int h);
@@ -35,7 +36,7 @@ InfoDialog *InfoDialog_new(App *app, const char *path)
     if (os_statat(AT_FDCWD, path, &st, 0) >= 0) {
         mem_copy(d->st, &st, sizeof st);
         if ((st.mode & S_IFMT) == S_IFREG) {
-            (void)arc_summary_try(path, &g_arc);   /* an archive: what is in it */
+            (void)arc_summary_isolated(path, &g_arc);   /* an archive: what is in it */
             uint32_t crc = 0;
             char sha[68];
             if (hash_file(path, &crc, sha) == 0) {

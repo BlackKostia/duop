@@ -91,6 +91,16 @@ def test_baseline_discipline(tmp: str) -> None:
     write_baseline(path, {"* -> callee r11": "another register", "* -> other r10": "another callee"})
     res = run(elf, path)
     assert res.returncode == 1 and "LIVEREG: caller -> callee r10" in res.stdout, "any caller, but only that callee and register"
+    write_baseline(path, {"? caller -> callee r10": "only some compilers", "? gone -> away rcx": "only some compilers"})
+    assert run(elf, path).returncode == 0, "a site that only some compilers report passes, and is not stale without a finding"
+    assert run(elf, path, "--update").returncode == 0
+    with open(path) as fh:
+        assert set(json.load(fh)["accepted"]) == {"? caller -> callee r10", "? gone -> away rcx"}, "--update keeps them"
+    write_baseline(path, {"? other -> callee r10": "another caller", "? caller -> callee r11": "another register"})
+    res = run(elf, path)
+    assert res.returncode == 1 and "LIVEREG: caller -> callee r10" in res.stdout, "only that caller, callee and register"
+    write_baseline(path, {"? caller -> callee r10": "UNREVIEWED"})
+    assert run(elf, path).returncode == 1, "a reason is needed there too"
     write_baseline(path, {"* -> callee r10": "UNREVIEWED"})
     assert run(elf, path).returncode == 1, "a reason is needed for any caller too"
     write_baseline(path, {"caller -> callee r10": "UNREVIEWED"})

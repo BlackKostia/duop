@@ -2,8 +2,8 @@
 
 **Duop** is a fast dual-pane terminal file manager (TUI) written in freestanding C23 over a
 compile-time assembly PAL layer (Linux `x86_64` and `aarch64`), with **no `libc` and no
-third-party libraries**. It ships as a single static ELF binary (≈526 KiB on `x86_64`,
-≈604 KiB on `aarch64`) with zero runtime dependencies.
+third-party libraries**. It ships as a single static ELF binary (≈593 KiB on `x86_64`,
+≈705 KiB on `aarch64`) with zero runtime dependencies.
 
 The full key reference is in [HOTKEYS.md](HOTKEYS.md) or inside the program via
 **`F1` → `Instruction`**. Everything in Duop is reachable from the keyboard; the mouse is optional.

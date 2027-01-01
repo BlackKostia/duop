@@ -7,7 +7,7 @@
 - **Structs (`.struct`)**: 16
 - **OOP Classes (`CLASS_BEGIN`)**: 25
 - **Vtable Contracts (`VTBL_*`)**: 3
-- **Exported `.global` Symbols**: 1214
+- **Exported `.global` Symbols**: 1242
 
 ## Structs (`include/*.inc`)
 
@@ -92,6 +92,7 @@
   - `os_set_pdeathsig`
   - `os_raise_nofile`
   - `os_mark_child_forked`
+  - `__stack_chk_fail`
 - **`src/os/linux/aarch64/pal_file.s`**
   - `os_copy_file_range`
   - `os_mmap_file_ro`
@@ -128,6 +129,8 @@
   - `os_pty_close`
   - `os_get_winsize_px`
   - `os_poll_out`
+- **`src/os/linux/aarch64/pal_sandbox.s`**
+  - `os_sandbox_enter`
 - **`src/os/linux/aarch64/pal_simd.s`**
   - `os_mem_copy_fast`
   - `os_mem_move_fast`
@@ -140,6 +143,7 @@
   - `os_mem_count_byte`
 - **`src/os/linux/aarch64/pal_start.s`**
   - `g_pal_auxv`
+  - `__stack_chk_guard`
   - `_start`
 - **`src/os/linux/aarch64/pal_sys_fd.s`**
   - `os_dup2`
@@ -174,6 +178,7 @@
   - `os_set_pdeathsig` — int os_set_pdeathsig(int expected_ppid, int sig) -> 1 alive, 0 if parent died in race
   - `os_raise_nofile` — int os_raise_nofile(uint64_t want) -> 0 on success or -errno
   - `os_mark_child_forked` — void os_mark_child_forked(void) - reset child TRY owner and clear inherited slot
+  - `__stack_chk_fail` — void __stack_chk_fail(void) -- restores the terminal and dies of SIGABRT
 - **`src/os/linux/x86_64/pal_file.s`**
   - `os_copy_file_range` — ssize_t os_copy_file_range(int src_fd, int dst_fd, size_t len) -- in-kernel copy at file offsets
   - `os_mmap_file_ro` — void *os_mmap_file_ro(int fd, size_t len) -> mapping or 0
@@ -210,6 +215,8 @@
   - `os_pty_write` — long os_pty_write(int fd, const void *buf, long len)
   - `os_pty_close` — void os_pty_close(int fd)
   - `os_get_winsize_px` — void os_get_winsize_px(int *xpix, int *ypix) -- terminal size in pixels (0, 0 when not reported)
+- **`src/os/linux/x86_64/pal_sandbox.s`**
+  - `os_sandbox_enter` — int os_sandbox_enter(int file_fd, int out1, int out2, int out3) -> bit 0 = Landlock holds, bit 1 = seccomp holds (0: an old kernel, or qemu-user)
 - **`src/os/linux/x86_64/pal_simd.s`**
   - `os_mem_copy_fast` — void os_mem_copy_fast(void *dst, const void *src, size_t len) -- non-overlapping
   - `os_mem_move_fast` — void os_mem_move_fast(void *dst, const void *src, size_t len) -- overlap-safe, no `std`
@@ -487,6 +494,11 @@
 - **`src/fs/arc_ar.c`**
   - `arc_ar_parse` — `int arc_ar_parse(ArcIndex *x, const uint8_t *data, uint64_t len, ArcParseInfo *info)`
   - `arc_ar_plausible` — `bool arc_ar_plausible(const uint8_t *h, size_t n)`
+- **`src/fs/arc_box.c`**
+  - `arc_box_end` — `void arc_box_end(const ArcSource *s)`
+  - `arc_box_extract` — `intptr_t arc_box_extract(const ArcSource *s, const ArcItem *it, int fd, ArcXfer *x)`
+  - `arc_box_password` — `intptr_t arc_box_password(const ArcSource *s, const ArcItem *it)`
+  - `arc_box_owner` — `bool arc_box_owner(const ArcSource *s, const ArcItem *it, ArcOwner *o)`
 - **`src/fs/arc_cache.c`**
   - `arc_lazy_budget` — `uint64_t arc_lazy_budget(int type)`
   - `arc_cache_key` — `int arc_cache_key(const char *path, ArcCacheKey *h, void **map, uint64_t *len)`
@@ -518,7 +530,9 @@
 - **`src/fs/arc_edit.c`**
   - `arc_edit` — `intptr_t arc_edit(const char *archive, const ArcEditOpts *o, ArcEditReport *r)`
 - **`src/fs/arc_extract.c`**
+  - `arc_xfer_put` — `intptr_t arc_xfer_put(ArcXfer *x, int fd, const uint8_t *buf, size_t len)`
   - `arc_extract_to` — `intptr_t arc_extract_to(const ArcSource *s, const ArcItem *it, int fd, ArcXfer *x)`
+  - `arc_extract_here` — `intptr_t arc_extract_here(const ArcSource *s, const ArcItem *it, int fd, ArcXfer *x)`
   - `arc_zip_packed` — `intptr_t arc_zip_packed(const ArcSource *s, const ArcItem *it, const uint8_t **p)`
 - **`src/fs/arc_flow.c`**
   - `arc_flow_start` — `int arc_flow_start(ArcFlow *f, const char *path)`
@@ -533,6 +547,7 @@
   - `arc_idx_find_raw` — `const ArcItem *arc_idx_find_raw(const ArcIndex *x, const char *raw, size_t len)`
   - `arc_idx_find` — `const ArcItem *arc_idx_find(const ArcIndex *x, const char *path)`
   - `arc_idx_list` — `int arc_idx_list(const ArcIndex *x, const char *prefix, ArcListFn fn, void *ctx)`
+  - `arc_idx_replay` — `int arc_idx_replay(ArcIndex *x, const uint8_t *items, uint32_t count, const char *names, uint64_t names_len)`
 - **`src/fs/arc_iso.c`**
   - `arc_iso_parse` — `int arc_iso_parse(ArcIndex *x, const uint8_t *data, uint64_t len, ArcParseInfo *info)`
   - `arc_iso_plausible` — `bool arc_iso_plausible(const uint8_t *vd, size_t n)`
@@ -543,6 +558,8 @@
 - **`src/fs/arc_iso_rr.c`**
   - `iso_rr_has_sp` — `bool iso_rr_has_sp(const uint8_t *su, size_t n, unsigned *skip)`
   - `iso_rr_scan` — `void iso_rr_scan(const uint8_t *data, uint64_t len, uint64_t bs, const uint8_t *su, size_t n, IsoRr *rr)`
+- **`src/fs/arc_job.c`**
+  - `arc_job_run` — `intptr_t arc_job_run(ArcJob *j)`
 - **`src/fs/arc_limits.c`**
   - `arc_limits_set` — `void arc_limits_set(uint32_t open_max_mb, uint32_t mem_limit_mb, uint32_t bomb_ratio)`
 - **`src/fs/arc_oci.c`**
@@ -573,6 +590,10 @@
   - `arc_dest_parent` — `intptr_t arc_dest_parent(int root, const char *rel, bool create, const char **leaf)`
   - `arc_link_safe` — `bool arc_link_safe(const char *rel, const char *target)`
 - **`src/fs/arc_points.c`**
+  - `arc_points_room` — `bool arc_points_room(ArcPoints *c, bool history)`
+  - `arc_points_free` — `void arc_points_free(ArcPoints *c)`
+  - `arc_points_collect` — `intptr_t arc_points_collect(const void *src, uint64_t len, uint64_t max_out, const CodecSink *sink, CodecResult *res, ArcPoints *c)`
+  - `arc_points_store` — `void arc_points_store(const char *path, const void *src, uint64_t len, ArcPoints *c)`
   - `arc_points_decode` — `intptr_t arc_points_decode(const char *path, const void *src, uint64_t len, uint64_t max_out, const CodecSink *sink, CodecResult *res)`
 - **`src/fs/arc_preview.c`**
   - `arc_preview_try` — `int arc_preview_try(const char *path, char *out, int max_len)`
@@ -586,6 +607,7 @@
   - `arc_map_file` — `void *arc_map_file(const char *path, uint64_t *len, int *err)`
   - `arc_source_open_max` — `int arc_source_open_max(ArcSource *s, const char *path, int type, uint64_t max_unpacked)`
   - `arc_source_close` — `void arc_source_close(ArcSource *s)`
+  - `arc_parse_here` — `int arc_parse_here(const ArcSource *s, const char *path, ArcIndex *x, ArcParseInfo *info)`
   - `arc_parse_source` — `int arc_parse_source(const ArcSource *s, const char *path, ArcIndex *x, ArcParseInfo *info)`
 - **`src/fs/arc_tar.c`**
   - `arc_tar_checksum_ok` — `bool arc_tar_checksum_ok(const uint8_t *h)`
@@ -815,6 +837,18 @@
   - `inflate_stream` — `intptr_t inflate_stream(const void *src, uint64_t src_len, uint32_t flags, uint64_t max_out, const CodecSink *sink, CodecResult *res)`
   - `inflate_stream_points` — `intptr_t inflate_stream_points(const void *src, uint64_t src_len, uint64_t max_out, const CodecSink *sink, CodecResult *res, const CodecPoints *pts)`
   - `inflate_resume` — `intptr_t inflate_resume(const void *src, uint64_t src_len, const CodecAt *at, uint64_t max_out, const CodecSink *sink, CodecResult *res)`
+- **`src/fs/isolate.c`**
+  - `isolate_self` — `void isolate_self(const IsolateKeep *k)`
+  - `isolated_start_keep` — `int isolated_start_keep(Isolated *p, const IsolateKeep *keep, IsolatedFn fn, void *ctx)`
+  - `isolated_start` — `int isolated_start(Isolated *p, const char *path, IsolatedFn fn, void *ctx)`
+  - `isolated_read` — `bool isolated_read(const Isolated *p, void *buf, size_t n)`
+  - `isolated_end` — `void isolated_end(Isolated *p)`
+  - `isolated_end_wait` — `void isolated_end_wait(Isolated *p)`
+- **`src/fs/isolate_view.c`**
+  - `img_decode_isolated` — `int img_decode_isolated(const uint8_t *d, size_t n, int fmt, Image *out)`
+  - `arc_preview_isolated` — `int arc_preview_isolated(const char *path, char *out, int max_len)`
+  - `arc_summary_isolated` — `int arc_summary_isolated(const char *path, ArcSummary *s)`
+  - `arc_detect_isolated` — `int arc_detect_isolated(const char *path)`
 - **`src/fs/lzma2_dec.c`**
   - `xz_out_deliver` — `int xz_out_deliver(XzOut *o, const uint8_t *p, size_t n)`
   - `lzma_ring_flush` — `int lzma_ring_flush(Lzma *z, XzOut *o)`

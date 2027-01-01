@@ -1,6 +1,6 @@
 /* src/fs/arc_points.c - access points of compressed streams beside the archive index cache (freestanding C23; include/duop_arccache.h has the contract).
  *
- * The background open (arc_open_task.c) decodes a .tar.gz / .gz, .tar.xz / .xz, .tar.bz2 / .bz2 or .tar.zst / .zst through arc_points_decode: the decoder's *_points
+ * The background open (arc_job.c) decodes a .tar.gz / .gz, .tar.xz / .xz, .tar.bz2 / .bz2 or .tar.zst / .zst through arc_points_collect, without rights: the decoder's *_points
  * variant reports every place where decoding can start again (DEFLATE block boundaries with their 32 KiB history, xz block headers, bzip2 block magics, zstd frames)
  * and a point is kept every step unpacked bytes.
  * When ARC_POINTS_MAX are kept every other one goes and the step doubles, so a huge archive keeps 16 MiB of history at most. After a complete decode
@@ -19,15 +19,26 @@
 
 uint64_t g_arc_point_step;
 
-enum { HIST = 32768 };
+enum { HIST = ARC_POINT_HISTORY };
+typedef ArcPoints Collect;
 
-typedef struct {
-    ArcPoint *pt;                    /* ARC_POINTS_MAX entries once the first point comes */
-    uint8_t *hist;                   /* ARC_POINTS_MAX histories of HIST bytes */
-    uint32_t n;
-    uint64_t step, next;
-    bool off;                        /* no memory: decoding goes on without points */
-} Collect;
+bool arc_points_room(ArcPoints *c, bool history)
+{
+    c->pt = mem_alloc(ARC_POINTS_MAX * sizeof(ArcPoint));
+    c->hist = history ? mem_alloc((size_t)ARC_POINTS_MAX * HIST) : nullptr;
+    c->off = !c->pt || (history && !c->hist);
+    return !c->off;
+}
+
+uint8_t *arc_points_history(const ArcPoints *c, uint32_t i) { return c->hist + (uint64_t)i * HIST; }
+
+void arc_points_free(ArcPoints *c)
+{
+    mem_free(c->pt);
+    mem_free(c->hist);
+    c->pt = nullptr;
+    c->hist = nullptr;
+}
 
 static uint32_t crc_of(const void *p, size_t n) { return ~crc32_update(0xFFFFFFFFu, p, n); }
 
@@ -47,14 +58,7 @@ static void on_point(void *ctx, const CodecPoint *cp)
 {
     Collect *c = ctx;
     if (c->off || cp->out < c->next) return;
-    if (!c->pt) {
-        c->pt = mem_alloc(ARC_POINTS_MAX * sizeof(ArcPoint));
-        c->hist = cp->ring ? mem_alloc((size_t)ARC_POINTS_MAX * HIST) : nullptr;   /* only DEFLATE needs history */
-        if (!c->pt || (cp->ring && !c->hist)) {
-            c->off = true;
-            return;
-        }
-    }
+    if (!c->pt && !arc_points_room(c, cp->ring != nullptr)) return;     /* only DEFLATE needs history */
     if (c->n == ARC_POINTS_MAX) thin(c);
     ArcPoint *p = &c->pt[c->n];
     uint32_t valid = cp->ring ? cp->valid : 0;
@@ -132,26 +136,33 @@ static int codec_of(const uint8_t *p, uint64_t len)
     return len >= 3 && p[0] == 'B' && p[1] == 'Z' && p[2] == 'h' ? ARC_PTS_BZIP2 : 0;
 }
 
-intptr_t arc_points_decode(const char *path, const void *src, uint64_t len, uint64_t max_out, const CodecSink *sink, CodecResult *res)
+intptr_t arc_points_collect(const void *src, uint64_t len, uint64_t max_out, const CodecSink *sink, CodecResult *res, ArcPoints *c)
 {
     int codec = codec_of(src, len);
     if (!codec) return -EINVAL;
-    Collect c = {nullptr, nullptr, 0, g_arc_point_step ? g_arc_point_step : 1u << 20, 0, false};
-    c.next = c.step;
-    CodecPoints pts = {on_point, &c};
-    intptr_t r = codec == ARC_PTS_GZIP ? gzip_decode_points(src, len, max_out, sink, res, &pts)
-               : codec == ARC_PTS_XZ ? xz_decode_points(src, len, max_out, sink, res, &pts) 
-               : codec == ARC_PTS_ZSTD ? zstd_decode_points(src, len, max_out, sink, res, &pts) : bzip2_decode_points(src, len, max_out, sink, res, &pts);
-    if (r == 0 && c.n && !c.off) {
-        ArcCacheKey k;
-        void *m;
-        uint64_t mlen;
-        if (arc_cache_key(path, &k, &m, &mlen) == 0) {                    /* the file as it is now: a change since the decode would be another key */
-            os_munmap(m, (size_t)mlen);
-            (void)store(&k, &c, codec);                                   /* best effort: without points a lazy member decodes from the start */
-        }
-    }
-    mem_free(c.pt);
-    mem_free(c.hist);
+    *c = (ArcPoints){nullptr, nullptr, 0, g_arc_point_step ? g_arc_point_step : 1u << 20, 0, false};
+    c->next = c->step;
+    CodecPoints pts = {on_point, c};
+    return codec == ARC_PTS_GZIP ? gzip_decode_points(src, len, max_out, sink, res, &pts)
+         : codec == ARC_PTS_XZ ? xz_decode_points(src, len, max_out, sink, res, &pts)
+         : codec == ARC_PTS_ZSTD ? zstd_decode_points(src, len, max_out, sink, res, &pts) : bzip2_decode_points(src, len, max_out, sink, res, &pts);
+}
+
+void arc_points_store(const char *path, const void *src, uint64_t len, ArcPoints *c)
+{
+    ArcCacheKey k;
+    void *m;
+    uint64_t mlen;
+    if (!c->n || c->off || arc_cache_key(path, &k, &m, &mlen)) return;    /* the file as it is now: a change since the decode would be another key */
+    os_munmap(m, (size_t)mlen);
+    (void)store(&k, c, codec_of(src, len));                               /* best effort: without points a lazy member decodes from the start */
+}
+
+intptr_t arc_points_decode(const char *path, const void *src, uint64_t len, uint64_t max_out, const CodecSink *sink, CodecResult *res)
+{
+    ArcPoints c = {0};
+    intptr_t r = arc_points_collect(src, len, max_out, sink, res, &c);
+    if (r == 0) arc_points_store(path, src, len, &c);
+    arc_points_free(&c);
     return r;
 }

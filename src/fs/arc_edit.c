@@ -6,6 +6,7 @@
  * member is then copied as it was packed, whatever its method, and the comment of the zip follows), then the files to add are walked as arc_pack walks them, and
  * arc_pack_out.c puts the result in place of the old file only while that is still the file that was read. A hard link whose target leaves the
  * archive becomes a file with the target's data; one whose target is renamed follows it. */
+#include "duop_arcbox.h"
 #include "duop_arcedit.h"
 #include "duop_arcpack_int.h"
 #include "duop_arcunpack_int.h"
@@ -115,7 +116,7 @@ static int put_member(Edit *ed, Pack *p, const ArcItem *it, const char *name)
     uint16_t f = it->flags;
     PackEntry e = {.name = name, .size = it->size, .mtime = it->mtime, .mode = it->mode & 07777, .type = '0'};
     if (ed->src.type != ARC_ZIP) {                                     /* a zip does not know whose its members are */
-        arc_tar_owner(ed->src.data, it, &ed->owner);
+        if (!arc_box_owner(&ed->src, it, &ed->owner)) return -EIO;
         e.uid = ed->owner.uid;
         e.gid = ed->owner.gid;
         e.uname = ed->owner.uname;

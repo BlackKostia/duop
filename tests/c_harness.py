@@ -21,8 +21,16 @@ COMMON = ["-std=gnu2x", "-Os", "-ffreestanding", "-fno-pic", "-fno-pie", "-fcf-p
           "-fno-asynchronous-unwind-tables", "-fno-unwind-tables", "-fno-ident", "-funsigned-char", "-fno-strict-aliasing",
           "-fno-common", "-ffunction-sections", "-Wall", "-Wextra", "-Werror", "-I", str(ROOT / "include")]
 PAL_FILES = ["pal_start", "pal_sys_fd", "pal_sys_path", "pal_sys_proc", "pal_sys_mem", "pal_simd", "pal_crc", "pal_os", "pal_file",
-             "pal_fault", "pal_time", "pal_pty"]
+             "pal_fault", "pal_time", "pal_pty", "pal_sandbox"]
 SHIMS = "tests/harness/pal_shims.c"
+# For x86_64 programs with their own _start, linked with the product's objects: what pal_start does for the stack guard at %fs:0x28.
+GUARD_START = """_start:
+    mov eax, 158                      # arch_prctl
+    mov edi, 0x1002                   # ARCH_SET_FS
+    lea rsi, [rip + h_guard_tls]
+    syscall
+    .lcomm h_guard_tls, 64
+"""
 ARCHS = {
     "x86_64": dict(cc=["gcc"], extra=["-fno-stack-clash-protection"], as_=["as"], ld=["ld"], run=[]),
     "aarch64": dict(cc=["clang", "--target=aarch64-linux-gnu", "-mno-outline-atomics"], extra=[],
@@ -71,7 +79,7 @@ OBJ_CACHE = _obj_cache_dir()
 def _header_stamp(arch: str) -> str:
     """Fast fingerprint of all headers under include/ and build/ so cached objects invalidate immediately on any header edit."""
     parts: list[str] = []
-    for base in (ROOT / "include", ROOT / f"include/os/linux/{arch}", ROOT / "build"):
+    for base in (ROOT / "include", ROOT / "include/os/linux", ROOT / f"include/os/linux/{arch}", ROOT / "build"):
         if not base.is_dir():
             continue
         for p in sorted(base.iterdir()):
@@ -192,7 +200,7 @@ def build(arch: str, work: Path, c_files: list[str], extra_objs: list[Path] | No
             objs.append(str(o))
     cc_base = [*t["cc"], *COMMON, *t["extra"], *(cflags or []), "-c"]
     cc_cached_base = [*t["cc"], *COMMON, *t["extra"], *_strip_harness_src_defs(cflags), "-c"]
-    for i, c in enumerate([*c_files, SHIMS]):
+    for i, c in enumerate(dict.fromkeys([*map(str, c_files), SHIMS])):
         src = Path(c) if Path(c).is_absolute() else ROOT / c
         o = work / f"c{i}_{src.stem}.o"
         if _can_cache_c(src):

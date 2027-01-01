@@ -9,6 +9,7 @@
 #include "duop_arcvfs.h"
 #include "duop_bzip2.h"
 #include "duop_inflate.h"
+#include "duop_isolate.h"
 #include "duop_pal.h"
 #include "duop_string.h"
 #include "duop_sys.h"
@@ -61,6 +62,28 @@ static bool all_zero(const uint8_t *p, size_t n)
 
 typedef intptr_t (*DecodeFn)(const void *src, uint64_t len, uint64_t max_out, const CodecSink *sink, CodecResult *res);
 
+typedef struct { const uint8_t *buf; size_t n; DecodeFn decode; Peek pk; } Look;
+
+static void look_here(void *ctx, int out)
+{
+    Look *l = ctx;
+    CodecSink sink = {peek_write, &l->pk};
+    CodecResult res;
+    (void)l->decode(l->buf, l->n, 512, &sink, &res);                /* -EFBIG once the 512 bytes are out: that is the intended stop */
+    if (out >= 0) (void)sys_write_all(out, &l->pk, sizeof l->pk);
+}
+
+/* the first bytes of the unpacked data, decoded without rights: none when the child dies */
+static void look(Look *l)
+{
+    Isolated p;
+    if (g_isolated) look_here(l, -1);
+    else if (isolated_start(&p, nullptr, look_here, l) == 0) {
+        if (!isolated_read(&p, &l->pk, sizeof l->pk) || l->pk.n > 512) l->pk.n = 0;
+        isolated_end(&p);
+    }
+}
+
 /* a gzip / zstd file: a tar.* when its first 512 output bytes are a tar header (a zero block counts when the name says so), else one member */
 static int classify_packed(int fd, const uint8_t *head, size_t have, size_t cap, DecodeFn decode, int tar_type, int single_type, int by_ext)
 {
@@ -73,10 +96,9 @@ static int classify_packed(int fd, const uint8_t *head, size_t have, size_t cap,
         if (r <= 0) break;
         n += (size_t)r;
     }
-    Peek pk = {{0}, 0};
-    CodecSink sink = {peek_write, &pk};
-    CodecResult res;
-    (void)decode(buf, n, 512, &sink, &res);                         /* -EFBIG once the 512 bytes are out: that is the intended stop */
+    Look l = {buf, n, decode, {{0}, 0}};
+    look(&l);
+    Peek pk = l.pk;
     mem_free(buf);
     if (pk.n == 512 && (arc_tar_checksum_ok(pk.blk) || (by_ext == tar_type && all_zero(pk.blk, 512)))) return tar_type;
     if (pk.n >= 26 && arc_cpio_plausible(pk.blk, pk.n)) return ARC_CPIOZ;                        /* a cpio of any size (an empty one is a trailer: 124 bytes) */

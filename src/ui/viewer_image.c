@@ -3,6 +3,7 @@
  * (freestanding C23; replaces src/ui/viewer_image.s, kept as tests/harness/viewer_image_reference.s). */
 #include "duop_classes.h"
 #include "duop_img.h"
+#include "duop_isolate.h"
 #include "duop_string.h"
 #include "duop_tui.h"
 #include "duop_ui.h"
@@ -17,7 +18,7 @@ static void viewer_img_enter(ViewerDialog *v)
         if (fmt != 0) {
             Image im;
             mem_copy(&im, v->img, sizeof im);
-            int rc = img_decode((const uint8_t *)(uintptr_t)v->data, (size_t)v->data_len, fmt, &im);
+            int rc = img_decode_isolated((const uint8_t *)(uintptr_t)v->data, (size_t)v->data_len, fmt, &im);
             mem_copy(v->img, &im, sizeof im);
             if (rc != 0) st = rc;
             else if (im.w <= 0 || im.h <= 0 || !im.px) st = IMG_E_CORRUPT;

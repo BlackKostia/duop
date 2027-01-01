@@ -78,7 +78,7 @@ void fake_vw_draw_img_scrollbars(ViewerDialog *v, ScreenBuffer *scr, const Theme
 }
 
 #define img_detect fake_img_detect
-#define img_decode fake_img_decode
+#define img_decode_isolated fake_img_decode
 #define img_free fake_img_free
 #define ViewerDialog_on_btn0 fake_ViewerDialog_on_btn0
 #define vim_draw_picture fake_vim_draw_picture
@@ -91,7 +91,7 @@ void viewer_follow_stop(const ViewerDialog *v) { (void)v; }
 #undef vim_draw_picture
 #undef ViewerDialog_on_btn0
 #undef img_free
-#undef img_decode
+#undef img_decode_isolated
 #undef img_detect
 
 #ifdef __x86_64__

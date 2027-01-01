@@ -3,7 +3,8 @@
  * tar members are copied in place; zip members are stored or inflated (inflate_stream: 64 KiB window, so a member of any size costs
  * the same RAM) with the CRC-32 and the length compared against the central directory. A failed check is -EBADMSG and the caller
  * discards what was written. Encrypted zip members are decrypted on the way (arc_crypt.c). Methods other than 0 / 8 / 9 / 12 / 14 / 93 / 95
- * are refused, never guessed. */
+ * are refused, never guessed. What only has to be copied is copied here, everything else is decoded by a process without rights (arc_box.c). */
+#include "duop_arcbox.h"
 #include "duop_arccrypt.h"
 #include "duop_arcvfs.h"
 #include "duop_bzip2.h"
@@ -28,9 +29,13 @@ typedef struct {
 static intptr_t tee_write(void *ctx, const uint8_t *buf, size_t len)
 {
     FdTee *t = ctx;
-    ArcXfer *x = t->x;
     t->crc = crc32_update(t->crc, buf, len);
     t->n += len;
+    return t->err = arc_xfer_put(t->x, t->fd, buf, len);
+}
+
+intptr_t arc_xfer_put(ArcXfer *x, int fd, const uint8_t *buf, size_t len)
+{
     intptr_t r = 0;
     if (x && x->buf) {                                                         /* into memory */
         if (len > x->cap - x->len) r = -EFBIG;
@@ -41,12 +46,11 @@ static intptr_t tee_write(void *ctx, const uint8_t *buf, size_t len)
     } else if (x && x->out) {                                                  /* into another stream */
         r = x->out->write(x->out->ctx, buf, len);
     } else {
-        r = sys_write_all(t->fd, buf, len);
+        r = sys_write_all(fd, buf, len);
         if (r > 0) r = 0;
     }
     if (r == 0 && x && x->progress) r = x->progress(x->ctx, len);
     if (r >= 0) return 0;
-    t->err = r;
     if (x) x->sink_err = r;
     return r;
 }
@@ -96,6 +100,9 @@ static intptr_t lazy_write(void *ctx, const uint8_t *buf, size_t len)
         uint64_t from = a < c->lo ? c->lo - a : 0, to = c->pos > c->hi ? c->hi - a : len;
         intptr_t r = tee_write(c->t, buf + from, (size_t)(to - from));
         if (r) return r;
+    } else if (c->t->x && c->t->x->progress) {
+        intptr_t r = c->t->x->progress(c->t->x->ctx, 0);                        /* still on the way */
+        if (r < 0) return c->t->err = c->t->x->sink_err = r;
     }
     return c->pos >= c->hi ? -EALREADY_ : 0;
 }
@@ -209,6 +216,12 @@ intptr_t arc_extract_to(const ArcSource *s, const ArcItem *it, int fd, ArcXfer *
     }
     if (it->flags & ARC_F_TRUNCATED) return -EBADMSG;                          /* the archive ends inside this member */
     if ((it->flags & (ARC_F_SYMLINK | ARC_F_HARDLINK)) && !(x && x->buf)) return -EOPNOTSUPP;
+    bool plain = s->type == ARC_ZIP ? !it->method && !(it->flags & ARC_F_ENCRYPTED) : it->method || !s->lazy_max;
+    return plain || g_isolated ? arc_extract_here(s, it, fd, x) : arc_box_extract(s, it, fd, x);   /* bytes to copy, or to decode */
+}
+
+intptr_t arc_extract_here(const ArcSource *s, const ArcItem *it, int fd, ArcXfer *x)
+{
     FdTee t = {fd, 0xFFFFFFFFu, 0, x, 0};
     if (s->type != ARC_ZIP) {                                                  /* tar: the bytes in place */
         if (it->method) return -EOPNOTSUPP;                                    /* 7z: a folder that could not be decoded */

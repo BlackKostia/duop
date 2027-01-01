@@ -34,7 +34,8 @@ One static binary — no `libc`, no `ncurses`, no runtime dependencies. Opens a 
 ## Why Duop?
 
 - **Undo that is safe**: `Ctrl+Z` takes back a move, a copy, a rename, a new folder or the trash; a copy goes to the trash and only while nobody changed it, and nothing is ever overwritten.
-- **Drop-in anywhere (Containers, Servers, Rescue environments)**: single static ELF64 (`538,872` B / `526 KiB` on `x86_64`, `618,984` B / `604 KiB` on `aarch64`, NX-safe). Copy it with `scp` or `docker cp` into a minimal container or embedded board and it runs immediately.
+- **Drop-in anywhere (Containers, Servers, Rescue environments)**: single static ELF64 (`607,216` B / `593 KiB` on `x86_64`, `721,976` B / `705 KiB` on `aarch64`, NX-safe). Copy it with `scp` or `docker cp` into a minimal container or embedded board and it runs immediately.
+- **Careful with other people's files**: previews and the viewer decode pictures, archive lists and compressed text in a process that may only read that one file (seccomp + Landlock); the binary is a static PIE with RELRO and stack guards.
 - **On a server without installing anything**: `duop ssh user@host /var/log` copies this same binary into `~/.cache/duop/` of the server, checks it by SHA-256 and starts it there through your own `ssh` (keys, agent, `~/.ssh/config`, jump hosts). The next visit copies nothing; `--clean` removes it afterwards ([how it works](docs/USER_GUIDE.md)).
 - **Built for extreme directories**:
   - Compact 32-byte `FileEntry` + contiguous `name_pool` + 4-byte `order[]` index sorting (Introsort + LSD Radix Sort).
@@ -98,7 +99,7 @@ source /usr/local/share/duop/duop-cd.sh
 
 | Feature / Metric | **Duop** | `mc` 4.8.30 | `yazi` 26.9.1 | `lf` 31 | `nnn` 4.9 | `far2l` 2.9 |
 | --- | --- | --- | --- | --- | --- | --- |
-| **Binary (`x86_64`)** | **526 KiB**, static | 1.1 MiB + libs | 23 MiB, static | 3.5 MiB | 126 KiB + libs | not measured |
+| **Binary (`x86_64`)** | **593 KiB**, static | 1.1 MiB + libs | 23 MiB, static | 3.5 MiB | 126 KiB + libs | not measured |
 | **Runtime dependencies** | **none** | `glib2`, `slang` / `ncurses` | none; optional helpers for previews and archives | `libc` | `libc`, `ncurses`, `readline` | several, more for the GUI |
 | **Layout** | Two panes, tabs, preview | Two panes | Miller columns, tabs | Miller columns | One pane, contexts | Two panes |
 | **4,798,976 files, first frame** | **30 ms** | > 60 s | > 60 s | > 60 s | > 60 s | not measured |
@@ -127,7 +128,7 @@ Measured on Linux Mint 22.3 (`Linux 7.0.0-43-generic x86_64`, Intel Core 5 120U,
 
 | Benchmark | Result (`x86_64`) | Notes |
 | --- | ---: | --- |
-| Stripped static ELF size | **538,872 B (526 KiB)** | `aarch64`: **618,984 B (604 KiB)** |
+| Stripped static ELF size | **607,216 B (593 KiB)** | `aarch64`: **721,976 B (705 KiB)** |
 | Cold process spawn (`hyperfine -N './duop --version'`) | **0.5 ms** | Baseline `/bin/true`: `0.7 ms`; Peak RSS: `264 KiB` |
 | 100,000-file directory first frame (PTY) | **30 ms median** | [`scripts/bench_compare.py`](scripts/bench_compare.py) |
 | 4,798,976-file directory first frame (PTY) | **30 ms median** | RSS at the first frame `3.2 MiB`, before the whole list is read; the earlier report (15.4 MiB was the measuring script, not Duop): ([`docs/BENCHMARK_20M_2026-11-17.md`](docs/BENCHMARK_20M_2026-11-17.md)) |

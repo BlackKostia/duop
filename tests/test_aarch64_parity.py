@@ -49,7 +49,7 @@ def _check_elf() -> None:
     hdr = subprocess.run(["readelf", "-h", str(BIN)], capture_output=True, text=True).stdout
     assert "ELF64" in hdr and "AArch64" in hdr, hdr
     seg = subprocess.run(["readelf", "-lW", str(BIN)], capture_output=True, text=True).stdout
-    assert "INTERP" not in seg and "DYNAMIC" not in seg, "aarch64 duop must be a static, libc-free ELF"
+    assert "INTERP" not in seg and "GNU_RELRO" in seg and "file type is DYN" in seg, "aarch64 duop must be a static PIE"
     assert "NEEDED" not in subprocess.run(["readelf", "-d", str(BIN)], capture_output=True, text=True).stdout
     print("[PASS] PA1. aarch64 duop is a static, dependency-free AArch64 ELF")
 

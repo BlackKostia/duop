@@ -27,7 +27,7 @@ def check_static_elf(arch: str, klass: str, machine: str) -> None:
     hdr = subprocess.run(["readelf", "-h", str(exe)], capture_output=True, text=True).stdout
     assert klass in hdr and machine in hdr, hdr
     segs = subprocess.run(["readelf", "-lW", str(exe)], capture_output=True, text=True).stdout
-    assert "INTERP" not in segs and "DYNAMIC" not in segs, f"{arch}: selftest must be a static, libc-free ELF"
+    assert "INTERP" not in segs and "GNU_RELRO" in segs and "file type is DYN" in segs, f"{arch}: selftest must be a static PIE"
     assert "NEEDED" not in subprocess.run(["readelf", "-d", str(exe)], capture_output=True, text=True).stdout, \
         f"{arch}: selftest must not depend on shared libraries"   # initialised .data is allowed
 

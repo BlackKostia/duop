@@ -13,6 +13,7 @@
  * The index of a compressed archive is kept in the cache (arc_cache.c) after it was entered; entering it again with the cache intact maps only the packed file
  * (a lazy source) and lists at once. A member of a lazy archive that lies past arc_lazy_budget answers ARC_ENTER_NEED_DATA (nested) or -EFBIG (extraction):
  * the app then unpacks the archive in the worker (arc_materialize_begin, arc_open_bg.c). */
+#include "duop_arcbox.h"
 #include "duop_arccache.h"
 #include "duop_arcvfs.h"
 #include "duop_pal.h"
@@ -310,6 +311,7 @@ static int nest_extract(const ArcVfs *v, const ArcItem *it, const char *name, ch
         rc = arc_extract_item(&v->src, it, (int)fd);
         os_try_end(&f);
     }
+    arc_box_end(nullptr);                                               /* a password given later has to reach the next one */
     if (fd >= 0 && os_close((int)fd) < 0 && !rc) rc = -EIO;
     if (rc) nest_unlink(path, dir);
     return !rc ? 0 : rc == -EFBIG ? (arc_source_grows(&v->src) ? ARC_ENTER_NEED_DATA : 4) : arc_open_code(rc);   /* a lazy outer archive: unpack it first */
@@ -403,6 +405,7 @@ intptr_t arc_extract_entry(DirModel *m, const FileEntry *ent, char *out_tmp_path
         rc = arc_extract_item(&v->src, it, (int)fd);
         os_try_end(&f);
     }
+    arc_box_end(nullptr);                                               /* a password given later has to reach the next one */
     (void)os_close((int)fd);
     if (rc != 0) (void)os_unlinkat(AT_FDCWD, out_tmp_path, 0);
     return rc;

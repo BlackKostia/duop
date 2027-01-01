@@ -7,6 +7,12 @@
 
 .equ OS_SYS_getppid,         110
 .equ OS_SYS_lseek,           8
+.equ OS_SYS_mprotect,        10
+.equ OS_SYS_arch_prctl,      158
+.equ OS_SYS_close_range,     436
+.equ OS_SYS_landlock_create_ruleset, 444
+.equ OS_SYS_landlock_add_rule, 445
+.equ OS_SYS_landlock_restrict_self, 446
 .equ OS_SYS_ftruncate,       77
 .equ OS_SYS_fchmod,          91
 .equ OS_SYS_fsetxattr,      190

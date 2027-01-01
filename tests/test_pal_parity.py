@@ -8,7 +8,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PAL_FILES = ["pal_os", "pal_file", "pal_fault", "pal_simd", "pal_crc", "pal_uring", "pal_pty", "pal_thread", "pal_du", "pal_time",
-             "pal_sys_fd", "pal_sys_path", "pal_sys_proc", "pal_sys_mem"]
+             "pal_sys_fd", "pal_sys_path", "pal_sys_proc", "pal_sys_mem", "pal_sandbox"]
 
 
 def globals_of(arch: str, as_bin: str, nm_bin: str) -> set[str]:

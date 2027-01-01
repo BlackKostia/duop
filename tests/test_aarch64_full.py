@@ -3,7 +3,7 @@
 
 AF1. Zero non-PAL assembly files remain in src/ (every src/**/*.s is under src/os/)
 AF2. `make ARCH=aarch64` links the full `duop` binary cleanly (using build_aarch64 headers)
-AF3. ELF64 AArch64 hardening: static, no INTERP/.dynamic/TEXTREL, no W+X, NX stack
+AF3. ELF64 AArch64 hardening: static, PIE, no INTERP/NEEDED/TEXTREL, no W+X, NX stack
 AF4. CLI under qemu-aarch64: --version, --help, -L == LICENSE, --lang uk, pkg, stdin EOF
 AF5. Interactive PTY TUI session under qemu-aarch64: dual-pane render, navigation,
      F3 file viewer, F1 help dialog, F7 mkdir, --choosedir, F10 clean exit & TTY restore
@@ -52,9 +52,9 @@ def test_elf_hardening(binary: Path) -> None:
     hdr = subprocess.run(["readelf", "-hlSdW", str(binary)], capture_output=True, text=True, check=True).stdout
     assert re.search(r"Machine:\s+AArch64", hdr), hdr[:400]
     assert "Class:                             ELF64" in hdr
-    assert "INTERP" not in hdr and "There is no dynamic section" in hdr
+    assert "INTERP" not in hdr and "NEEDED" not in hdr and "GNU_RELRO" in hdr
     assert "RWE" not in hdr
-    print("[PASS] AF3. AArch64 ELF64 hardening passed (static, zero-libc, no INTERP/.dynamic, no W+X)")
+    print("[PASS] AF3. AArch64 ELF64 hardening passed (static, zero-libc, PIE, no INTERP/NEEDED, no W+X)")
 
 
 def run_a64(binary: Path, args: list[str], env: dict[str, str] | None = None,

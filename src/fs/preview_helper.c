@@ -4,9 +4,11 @@
  * pv_helper_main serves {seq, path, thumb request} messages from fs_preview_request: it reads the file head without ever blocking
  * (O_NONBLOCK: a FIFO under the cursor cannot hang it) and, for images, decodes the whole file and puts the thumbnail payload
  * (IMG_THUMB_HDR + RGBA pixels for block output, a ready Sixel / Kitty stream for pixel protocols) into the shared slot of the
- * request. pv_make_thumb is also called by the UI itself when no helper is available. The head of an archive is its listing (arc_preview.c). */
-#include "duop_preview.h"
+ * request. pv_make_thumb is also called by the UI itself when no helper is available. The head of an archive is its listing (arc_preview.c).
+ * The decoders of both run in a process without rights (isolate.c). */
+#include "duop_isolate.h"
 #include "duop_pal.h"
+#include "duop_preview.h"
 #include "duop_string.h"
 #include "duop_sys.h"
 
@@ -22,7 +24,8 @@ static uint8_t g_ph_msg[PV_HDR + PREVIEW_BUF_SIZE];   /* reply header + head byt
 static void put16(uint8_t *p, uint32_t v) { p[0] = (uint8_t)v; p[1] = (uint8_t)(v >> 8); }
 static void put32(uint8_t *p, uint32_t v) { put16(p, v); put16(p + 2, v >> 16); }
 
-/* mmap + decode a regular file of at most PV_MAX_IMG bytes: 0 or IMG_E_* */
+/* mmap + decode a regular file of at most PV_MAX_IMG bytes: 0 or IMG_E_*. The decoder runs in a process without rights; the scaling and the
+ * escape stream for the terminal are made here, from pixels of a checked size */
 static int pv_load_image(const char *path, int fmt, Image *img)
 {
     intptr_t fd = os_openat(AT_FDCWD, path, O_RDONLY | O_NONBLOCK | O_CLOEXEC, 0);   /* the file may have become a FIFO since the head read */
@@ -32,7 +35,7 @@ static int pv_load_image(const char *path, int fmt, Image *img)
     if (os_fstat((int)fd, &st) == 0 && (st.mode & S_IFMT) == S_IFREG && st.size > 0 && (uint64_t)st.size <= PV_MAX_IMG) {
         void *map = os_mmap_file_ro((int)fd, (size_t)st.size);
         if (map) {
-            rc = img_decode(map, (size_t)st.size, fmt, img);
+            rc = img_decode_isolated(map, (size_t)st.size, fmt, img);
             os_munmap(map, (size_t)st.size);
         }
     }
@@ -104,7 +107,7 @@ static void pv_read_head(uint8_t *head, int32_t *err, uint32_t *len)
 {
     *len = 0;
     int n = pkg_preview_try(g_envp, g_ph_path, (char *)head, PREVIEW_BUF_SIZE);
-    if (n < 0) n = arc_preview_try(g_ph_path, (char *)head, PREVIEW_BUF_SIZE);          /* an installed previewer wins over the built-in archive listing */
+    if (n < 0) n = arc_preview_isolated(g_ph_path, (char *)head, PREVIEW_BUF_SIZE);          /* an installed previewer wins over the built-in archive listing */
     if (n >= 0) { *err = 0; *len = (uint32_t)n; return; }
     intptr_t fd = os_openat(AT_FDCWD, g_ph_path, O_RDONLY | O_NONBLOCK | O_CLOEXEC, 0);
     *err = (int32_t)fd;

@@ -3,13 +3,15 @@
  * The parameters come from the member's local header: general purpose bit 0 (the traditional PKWARE cipher: a 12-byte header whose last byte
  * is known) or method 99 with the extra field 0x9901 (WinZip AES: salt, two check bytes, the data in counter mode, 10 bytes of HMAC-SHA1 over
  * the encrypted data; the keys are 1000 rounds of PBKDF2). PKWARE's own "strong encryption" (bit 6) is not supported. */
+#include "duop_arcbox.h"
 #include "duop_arccrypt.h"
 #include "duop_oop.h"
 #include "duop_pal.h"
 #include "duop_secret.h"
 #include "duop_sys.h"
 
-enum { STEP = 1 << 16, MAC_LEN = 10, MEM_MAX = 64 << 20 };
+enum { STEP = 1 << 16, MAC_LEN = 10 };
+int g_zip_scratch = -1;
 
 /* ---- the traditional cipher ---- */
 static uint32_t g_crc[256];
@@ -169,9 +171,10 @@ intptr_t zip_plain_open(ZipPlain *z, uint64_t n)
 {
     *z = (ZipPlain){nullptr, 0, -1};
     uint64_t room = n ? n : 1;
-    if (room > MEM_MAX) {
-        intptr_t fd = arc_temp_open("/", room);
+    if (room > ZIP_PLAIN_MEM) {
+        intptr_t fd = g_zip_scratch >= 0 ? g_zip_scratch : arc_temp_open("/", room);
         if (fd < 0) return fd;
+        if (fd == g_zip_scratch) (void)os_lseek((int)fd, 0, 0);                 /* over what the member before left there */
         z->fd = (int)fd;
         return 0;
     }
@@ -208,7 +211,7 @@ void zip_plain_free(ZipPlain *z)
     size_t room = z->n ? z->n : 1;
     if (z->p && z->fd < 0) secret_wipe(z->p, room);
     if (z->p) (void)os_munmap(z->p, room);
-    if (z->fd >= 0) (void)os_close(z->fd);
+    if (z->fd >= 0 && z->fd != g_zip_scratch) (void)os_close(z->fd);
     *z = (ZipPlain){nullptr, 0, -1};
 }
 
@@ -218,9 +221,7 @@ intptr_t arc_check_password(const ArcSource *s, const ArcIndex *x, const uint32_
     for (uint32_t i = 0; i < n; i++) {
         const ArcItem *it = &x->items[sel[i]];
         if (!(it->flags & ARC_F_ENCRYPTED) || (it->flags & (ARC_F_DIR | ARC_F_UNSAFE | ARC_F_SPECIAL | ARC_F_TRUNCATED))) continue;
-        ZipLock l;
-        intptr_t r = zip_lock_open(s, it, &l);
-        zip_lock_close(&l);
+        intptr_t r = arc_box_password(s, it);
         return r == -ENOKEY || r == -EKEYREJECTED ? r : 0;                     /* any other trouble is this member's own */
     }
     return 0;

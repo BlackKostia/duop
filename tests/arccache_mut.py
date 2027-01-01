@@ -11,6 +11,7 @@ from arccache_support import SRCS, build
 
 ROOT = H.ROOT
 CACHE, EXTRACT, POINTS, INDEX = "src/fs/arc_cache.c", "src/fs/arc_extract.c", "src/fs/arc_points.c", "src/fs/arc_open_index.c"
+JOB, TABLE = "src/fs/arc_job.c", "src/fs/arc_index.c"
 MUTANTS = [
     (CACHE, "zstd budget", "ARC_TZST || type == ARC_ZST ? 512ull << 20", "ARC_TZST || type == ARC_ZST ? 256ull << 20"),
     (CACHE, "cap ignored", "return g_arc_lazy_cap && g_arc_lazy_cap < b ? g_arc_lazy_cap : b;", "return b;"),
@@ -22,9 +23,9 @@ MUTANTS = [
     (CACHE, "payload crc", "return h->payload_crc == crc_of(buf + sizeof *h, (size_t)(n - sizeof *h));", "return true;"),
     (CACHE, "header crc", "h->version != CACHE_VERSION || h->header_crc != crc_of(h, offsetof(CacheHdr, header_crc))) return false;",
      "h->version != CACHE_VERSION) return false;"),
-    (CACHE, "empty name", "ok = nl > 0 && ll >= 0", "ok = nl >= 0 && ll >= 0"),
-    (CACHE, "skipped member", "             && x->count == i + 1;", "             ;"),
-    (CACHE, "arena end", "    if (off >= len) return -1;\n", ""),
+    (TABLE, "empty name", "ok = nl > 0 && ll >= 0", "ok = nl >= 0 && ll >= 0"),
+    (TABLE, "skipped member", "             && x->count == i + 1;", "             ;"),
+    (TABLE, "arena end", "    if (off >= len) return -1;\n", ""),
     (CACHE, "no rename", "    if (r >= 0) r = os_renameat2(AT_FDCWD, tmp, AT_FDCWD, slot, 0);", "    r = r;"),
     (CACHE, "info lost", "    info->damaged = h.damaged;\n", ""),
     (CACHE, "ulen lost", "    s->len = h.ulen;\n", "    s->len = h.ulen / 2;\n"),
@@ -43,10 +44,10 @@ MUTANTS = [
     (POINTS, "zstd by its magic", "load_le32(p) == ZSTD_MAGIC ||", "false ||"),
     (CACHE, "zstd points not loaded", "type == ARC_TZST || type == ARC_ZST ? ARC_PTS_ZSTD : 0;", "0;"),
     (CACHE, "points of another codec", "    ok = ok && h.codec == (uint32_t)codec;\n", ""),
-    (INDEX, "tar not fed", "        int r = arc_tar_stream_feed(s->ts, buf, len);", "        int r = 0;"),
-    (INDEX, "single length", "    one.len = s->n;\n", "    one.len = s->n / 2;\n"),
-    (INDEX, "index not handed over", "        int st = arc_cache_put(path, type, s.n, &x, &info);", "        int st = 1;"),
-    (INDEX, "cancel ignored", "    if (fs_progress_cancelled()) return -ECANCELED;", "    (void)0;"),
+    (JOB, "tar not fed", "e = arc_tar_stream_feed(r->ts, buf, len);", "e = 0;"),
+    (JOB, "single length", "    one.len = r->n;\n", "    one.len = r->n / 2;\n"),
+    (INDEX, "index not handed over", "        int st = arc_cache_put(path, type, s.produced, &x, &info);", "        int st = 1;"),
+    (JOB, "cancel ignored", "        if (fs_progress_cancelled()) return -ECANCELED;", "        (void)0;"),
     (CACHE, "points table unchecked", "    if (h->table_crc != crc_of(pt, (size_t)h->count * sizeof(ArcPoint))) return false;\n", ""),
 ]
 # Not listed: the size and count bounds of header_ok (the payload CRC and the size sum refuse the same files), the -EALREADY_ stop of lazy_write (without it
@@ -66,7 +67,7 @@ def check(exe: Path, arcs: dict[str, Path], work: Path, name: str) -> bool:
 
 
 def test_mutants(work: Path, arcs: dict[str, Path]) -> None:
-    texts = {f: (ROOT / f).read_text() for f in (CACHE, EXTRACT, POINTS, INDEX)}
+    texts = {f: (ROOT / f).read_text() for f in (CACHE, EXTRACT, POINTS, INDEX, JOB, TABLE)}
     for f, name, old, _ in MUTANTS:
         assert texts[f].count(old) == 1, f"mutation anchor vanished or not unique: {name}"
     memo, survivors = H.KillMemo(__file__), []

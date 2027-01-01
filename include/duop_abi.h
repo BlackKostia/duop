@@ -56,6 +56,7 @@ static inline uint64_t load_le64(const void *p) { uint64_t v; __builtin_memcpy(&
 DUOP_NODISCARD intptr_t os_read(int fd, void *buf, size_t n);
 DUOP_NODISCARD intptr_t os_write(int fd, const void *buf, size_t n);
 intptr_t os_close(int fd);
+int       os_close_range(unsigned first, unsigned last, unsigned flags);   /* 0 or -errno (-ENOSYS before Linux 5.9) */
 DUOP_NODISCARD intptr_t os_fsync(int fd);
 DUOP_NODISCARD intptr_t os_ftruncate(int fd, int64_t len);
 intptr_t os_lseek(int fd, int64_t off, int whence);
@@ -154,6 +155,8 @@ int       os_watch_next(const void *buf, size_t len, size_t *pos, int *wd, uint3
 
 int       os_poll_out(int fd, int timeout_ms);     /* >0 writable, 0 timeout, -errno */
 void      os_sig_reset_pipe(void);                  /* SIG_DFL for SIGPIPE in a forked child */
+int       os_sandbox_enter(int file_fd, int out1, int out2, int out3);   /* gives up every right for good (pal_sandbox.s): bit 0 Landlock holds, bit 1 seccomp holds */
+DUOP_NORETURN void __stack_chk_fail(void);           /* a broken -fstack-protector guard: restores the terminal and ends the process by SIGABRT */
 void      os_mark_child_forked(void);               /* reset the child's TRY owner and inherited slot */
 int       os_set_pdeathsig(int expected_ppid, int sig);   /* 1 parent alive, 0 it died in the race (the child then exits) */
 int       os_parent_alive(int expected_ppid);       /* 1 while getppid() == expected_ppid */

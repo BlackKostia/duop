@@ -4,7 +4,8 @@
 Verifies via `size` and `readelf`:
   1. `.data` is reported but NOT gated (initialised writable globals are allowed; `.rodata`/`.bss` stay preferred).
   2. `PT_GNU_STACK` is present and non-executable (an absent header means READ_IMPLIES_EXEC on kernels < 5.8).
-  3. No `PT_INTERP`, no `.dynamic`, no `TEXTREL`: the ELF stays static and free of libc / third-party libraries.
+  3. No `PT_INTERP`, no `NEEDED`, no `TEXTREL`: the ELF stays static and free of libc / third-party libraries.
+     It is a static PIE (`ET_DYN`, its `.dynamic` only leads `pal_start.s` to the relocations) with `PT_GNU_RELRO`.
   4. No `LOAD` segment is writable and executable at once.
 """
 
@@ -40,6 +41,10 @@ def main() -> int:
     else:
         if not any("GNU_STACK" in line for line in re_ph.stdout.splitlines()):
             failures.append("missing `PT_GNU_STACK` (link with `-z noexecstack`): heap/.bss/stack become executable on kernels < 5.8")
+        if "Elf file type is DYN" not in re_ph.stdout:
+            failures.append("not a PIE (link with `-pie --no-dynamic-linker`): always loaded at the same address")
+        if "GNU_RELRO" not in re_ph.stdout:
+            failures.append("missing `PT_GNU_RELRO` (link with `-z relro`): vtables and string tables stay writable")
         for line in re_ph.stdout.splitlines():
             if "GNU_STACK" in line and "RWE" in line:
                 failures.append(f"Executable stack detected (`GNU_STACK` has `RWE`): {line.strip()}")
@@ -60,7 +65,7 @@ def main() -> int:
             print(f"  - {f}")
         return 1
 
-    print(f"ELF HARDENING AUDIT PASSED ({bin_path.name}: .data={data_bytes} (allowed), static, NX-safe)")
+    print(f"ELF HARDENING AUDIT PASSED ({bin_path.name}: .data={data_bytes} (allowed), static PIE, RELRO, NX-safe)")
     return 0
 
 

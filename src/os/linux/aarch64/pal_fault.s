@@ -36,6 +36,7 @@ g_sig_altstack:  .space SIGSTKSZ_BUFSZ
 .global os_set_pdeathsig
 .global os_raise_nofile
 .global os_mark_child_forked
+.global __stack_chk_fail
 .extern os_term_restore
 
 pf_sig_restorer:
@@ -291,6 +292,15 @@ pf_install_sig_table:
     ldp x19, x20, [sp, #16]
     ldp x29, x30, [sp], #32
     ret
+
+// void __stack_chk_fail(void): a function guarded by -fstack-protector found its guard changed. The stack is not to be trusted, so no TRY
+// frame is resumed: the terminal is restored and the process dies of SIGABRT
+__stack_chk_fail:
+    mov w0, #SIGABRT
+    bl pf_fatal_default
+    mov w0, #134
+    OS_SYSCALL OS_SYS_exit_group
+    udf #0
 
 os_fault_guard_install_slot:
     stp x29, x30, [sp, #-64]!

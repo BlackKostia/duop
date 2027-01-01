@@ -1,7 +1,8 @@
 /* src/fs/arc_source.c - opening an archive for the virtual folder: a read-only mapping of the file (tar, zip), or of the unpacked data
  * (.tar.gz / .tar.zst / .tar.xz / .tar.bz2 and a plain .gz / .zst / .xz / .bz2: decompressed once into an unlinked temporary file, so a crash can never leave it behind).
- * The decompression runs here (arc_source_open) or in the TaskWorker (arc_open_task.c); arc_source_adopt takes the file the worker filled.
- * A plain .gz / .zst / .xz / .bz2 is an archive of one member, the file it unpacks to. Freestanding C23. */
+ * The decompression is waited for here (arc_source_open) or in the TaskWorker (arc_open_task.c); arc_source_adopt takes the file the worker filled.
+ * A plain .gz / .zst / .xz / .bz2 is an archive of one member, the file it unpacks to. Decoders and parsers run without rights (arc_job.c). Freestanding C23. */
+#include "duop_arcbox.h"
 #include "duop_arcvfs.h"
 #include "duop_bzip2.h"
 #include "duop_inflate.h"
@@ -11,12 +12,6 @@
 #include "duop_sys.h"
 #include "duop_xz.h"
 #include "duop_zstd.h"
-
-static intptr_t temp_write(void *ctx, const uint8_t *buf, size_t len)
-{
-    intptr_t r = sys_write_all(*(int *)ctx, buf, len);
-    return r < 0 ? r : 0;
-}
 
 /* the decompressor of a compressed type, NULL for tar and zip */
 ArcDecodeFn arc_decoder_of(int type)
@@ -51,21 +46,19 @@ static int map_unpacked(ArcSource *s, int ifd, uint64_t produced)
     return 0;
 }
 
-static int map_decoded(ArcSource *s, ArcDecodeFn decode, const uint8_t *gz, uint64_t gz_len, uint64_t max)
+static int map_decoded(ArcSource *s, const char *archive, ArcDecodeFn decode, const uint8_t *gz, uint64_t gz_len, uint64_t max)
 {
     char path[PATH_MAX];
     intptr_t fd = tmp_open_unique("arc_tar", ".tmp", path, sizeof path);
     if (os_is_err(fd)) return (int)fd;
     (void)os_unlinkat(AT_FDCWD, path, 0);                                     /* it lives as long as its descriptor and mapping */
-    int ifd = (int)fd;
-    CodecSink sink = {temp_write, &ifd};
-    CodecResult res;
-    intptr_t r = decode(gz, gz_len, max, &sink, &res);
-    if (r < 0 || (!res.produced && !may_be_empty(s->type))) {                    /* an empty tar is damaged, an empty file is a file */
-        (void)os_close(ifd);
+    ArcJob j = {.path = archive, .type = s->type, .decode = decode, .m = gz, .len = gz_len, .max = max, .fd = (int)fd};
+    intptr_t r = arc_job_run(&j);
+    if (r < 0 || (!j.produced && !may_be_empty(s->type))) {                      /* an empty tar is damaged, an empty file is a file */
+        (void)os_close((int)fd);
         return r < 0 ? (int)r : -EINVAL;
     }
-    return map_unpacked(s, ifd, res.produced);
+    return arc_source_adopt(s, (int)fd, s->type, s->mtime);                   /* as long as the file is, whatever the child said */
 }
 
 int arc_source_adopt(ArcSource *s, int fd, int type, int64_t mtime)
@@ -133,7 +126,7 @@ int arc_source_open_max(ArcSource *s, const char *path, int type, uint64_t max_u
     volatile int rc = -EIO;
     if (os_try_begin(&f) == 0) {                                              /* the file may be cut short under the mapping */
         if (type == ARC_GZ && len >= 10) s->mtime = load_le32((const uint8_t *)m + 4);   /* the gzip header time */
-        rc = map_decoded(s, decode, m, len, max_unpacked);
+        rc = map_decoded(s, path, decode, m, len, max_unpacked);
         os_try_end(&f);
     }
     os_munmap(m, (size_t)len);
@@ -142,6 +135,7 @@ int arc_source_open_max(ArcSource *s, const char *path, int type, uint64_t max_u
 
 void arc_source_close(ArcSource *s)
 {
+    arc_box_end(s);
     if (s->map) os_munmap(s->map, (size_t)s->map_len);
     if (s->points) {
         mem_free(s->points);
@@ -176,7 +170,7 @@ static int single_member(ArcIndex *x, const ArcSource *s, const char *path)
     return arc_idx_add(x, name, str_len(name), nullptr, 0, &proto);
 }
 
-int arc_parse_source(const ArcSource *s, const char *path, ArcIndex *x, ArcParseInfo *info)
+int arc_parse_here(const ArcSource *s, const char *path, ArcIndex *x, ArcParseInfo *info)
 {
     if (s->type == ARC_ZIP) return arc_zip_parse(x, s->data, s->len, info);
     if (s->type == ARC_AR) return arc_ar_parse(x, s->data, s->len, info);
@@ -187,4 +181,12 @@ int arc_parse_source(const ArcSource *s, const char *path, ArcIndex *x, ArcParse
     int r = arc_tar_parse(x, s->data, s->len, info);
     if (r == 0) arc_oci_mark(x);                                                  /* the whiteouts of an image layer */
     return r;
+}
+
+int arc_parse_source(const ArcSource *s, const char *path, ArcIndex *x, ArcParseInfo *info)
+{
+    if (g_isolated) return arc_parse_here(s, path, x, info);
+    mem_zero(info, sizeof *info);
+    ArcJob j = {.path = path, .type = s->type, .fd = -1, .src = s, .x = x, .info = info};
+    return (int)arc_job_run(&j);
 }

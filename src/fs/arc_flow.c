@@ -2,10 +2,12 @@
  * (freestanding C23; ArcFlow in include/duop_arcflow.h).
  *
  * The text goes to a file without a name (arc_temp.c), so nothing is left behind whatever happens. The process says through a pipe how much there is, at
- * once and then every FLOW_GAP_MS, and at the end how it ended; when nobody reads the pipe any more, it ends too. */
+ * once and then every FLOW_GAP_MS, and at the end how it ended; when nobody reads the pipe any more, it ends too. It has no rights but
+ * to write into the two (isolate.c). */
 #include "duop_arcflow.h"
 #include "duop_arclimits.h"
 #include "duop_arcvfs.h"
+#include "duop_isolate.h"
 #include "duop_oop.h"
 #include "duop_pal.h"
 #include "duop_sys.h"
@@ -34,9 +36,9 @@ static intptr_t put(void *ctx, const uint8_t *buf, size_t len)
 
 [[noreturn]] static void child(ArcDecodeFn decode, const void *m, uint64_t len, int ui, int fd, int out)
 {
-    os_mark_child_forked();
-    os_sig_reset_pipe();
     (void)os_set_pdeathsig(ui, SIGKILL);
+    IsolateKeep k = {nullptr, {out, fd, -1}, {-1, -1}};
+    isolate_self(&k);                                                  /* the packed bytes are mapped already: no file may be opened */
     Out o = {fd, out, 0, 0};
     CodecSink sink = {put, &o};
     CodecResult res;
@@ -84,7 +86,7 @@ static int launch(ArcFlow *f, int type)
 int arc_flow_start(ArcFlow *f, const char *path)
 {
     *f = (ArcFlow){.src = -1, .fd = -1, .pipe = -1};
-    int type = arc_detect_file(path);
+    int type = arc_detect_isolated(path);
     if (!single(type)) return 0;
     intptr_t fd = os_openat(AT_FDCWD, path, O_RDONLY | O_NONBLOCK | O_CLOEXEC, 0);
     if (fd < 0) return (int)fd;

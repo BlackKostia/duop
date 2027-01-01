@@ -245,13 +245,16 @@ class Symbols:
 
 def parse_report(path: Path):
     rep = {"faults": [], "hits": [], "blocked": [], "counts": {"ui": {}, "child": {}}, "seu": None}
+    base = 0                                          # the load address of a PIE: fault addresses are given as `nm` knows them
     if not path.exists():
         return rep
     for line in path.read_text(errors="replace").splitlines():
         key, _, val = line.partition("=")
         if key == "fault":
             f = dict(kv.split("=") for kv in ("sig=" + val).split())
-            rep["faults"].append({"sig": int(f["sig"]), "role": int(f["role"]), "rip": int(f["rip"], 16), "addr": int(f["addr"], 16)})
+            rep["faults"].append({"sig": int(f["sig"]), "role": int(f["role"]), "rip": int(f["rip"], 16) - base, "addr": int(f["addr"], 16)})
+        elif key == "base":
+            base = int(val, 16)
         elif key == "hit":
             rep["hits"].append(val)
         elif key == "blocked":

@@ -32,10 +32,19 @@ BUILD   := build_mc
 endif
 
 ASFLAGS := -I $(PAL_INC) -I include -I $(BUILD) -g --strip-local-absolute
-LDFLAGS := -z noexecstack --gc-sections
-# Freestanding C23 (docs/HYBRID_PORTABILITY_PLAN.md "ABI-прапорці збірки"); no libc, no PIE/CET/unwind tables
-CFLAGS  := $(CTARGET) -std=gnu2x -Os -ffreestanding -fno-pic -fno-pie \
-	-fcf-protection=none -fno-stack-protector -fno-asynchronous-unwind-tables -fno-unwind-tables -fno-ident \
+# A static position-independent ELF: the kernel loads it at a random address and pal_start.s relocates it; no interpreter, no libraries.
+# The pointers that need relocating are read-only after the start (RELRO). -z text refuses relocations in code.
+LDHARD  := -z noexecstack --gc-sections -pie --no-dynamic-linker -z relro -z text --hash-style=gnu
+PIE     := -fpie
+ifeq ($(MEMCHECK),1)
+# the leak report names callers by their link-time address
+LDHARD  := -z noexecstack --gc-sections
+PIE     := -fno-pic -fno-pie
+endif
+LDFLAGS := $(LDHARD)
+# Freestanding C23 (docs/HYBRID_PORTABILITY_PLAN.md "ABI-прапорці збірки"); no libc, no CET/unwind tables
+CFLAGS  := $(CTARGET) -std=gnu2x -Os -ffreestanding $(PIE) \
+	-fcf-protection=none -fstack-protector-strong -fno-asynchronous-unwind-tables -fno-unwind-tables -fno-ident \
 	-funsigned-char -fno-strict-aliasing -fno-common -ffunction-sections -fdata-sections \
 	-g -Wall -Wextra $(WERROR) -Wframe-larger-than=4608 -I include -I $(BUILD)
 ifneq ($(ARCH),aarch64)
@@ -150,6 +159,10 @@ C_SRCS := \
 	src/fs/arc_temp.c \
 	src/fs/arc_flow.c \
 	src/fs/arc_preview.c \
+	src/fs/isolate.c \
+	src/fs/arc_job.c \
+	src/fs/arc_box.c \
+	src/fs/isolate_view.c \
 	src/tui/theme.c \
 	src/tui/kbd_map.c \
 	src/tui/kbd_layout.c \
@@ -403,7 +416,8 @@ PAL_SRCS := \
 	src/os/$(OS)/$(ARCH)/pal_sys_fd.s \
 	src/os/$(OS)/$(ARCH)/pal_sys_path.s \
 	src/os/$(OS)/$(ARCH)/pal_sys_proc.s \
-	src/os/$(OS)/$(ARCH)/pal_sys_mem.s
+	src/os/$(OS)/$(ARCH)/pal_sys_mem.s \
+	src/os/$(OS)/$(ARCH)/pal_sandbox.s
 
 # Process entry (_start -> duop_main -> os_exit) for full, headless, and PAL selftest builds
 PAL_START_SRCS := \
@@ -413,7 +427,7 @@ PAL_START_SRCS := \
 GEN_OBJS := $(BUILD)/i18n_en.o $(BUILD)/keymaps.o
 
 OBJS := $(patsubst src/%.s,$(BUILD)/%.o,$(SRCS) $(PAL_SRCS) $(PAL_START_SRCS)) $(patsubst src/%.c,$(BUILD)/%.o,$(C_SRCS)) $(GEN_OBJS)
-INCS := $(wildcard include/*.inc) $(wildcard $(PAL_INC)/*.inc)
+INCS := $(wildcard include/*.inc) $(wildcard $(PAL_INC)/*.inc) $(wildcard $(PAL_INC)/../*.inc)
 
 .PHONY: all release run test test-serial memcheck verify hooks symbols symbols-check clean pal-selftest check-toolchain headless
 
@@ -422,14 +436,14 @@ all: $(TARGET)
 # Stripped release build: a clean tree first, then a parallel build (a plain `release: clean $(TARGET)` cannot be run with -j: clean would race the compiler)
 release:
 	@$(MAKE) --no-print-directory clean
-	@$(MAKE) --no-print-directory -j$(JOBS) ASFLAGS="-I $(PAL_INC) -I include -I $(BUILD)" LDFLAGS="-s -z noexecstack --gc-sections" $(TARGET)
+	@$(MAKE) --no-print-directory -j$(JOBS) ASFLAGS="-I $(PAL_INC) -I include -I $(BUILD)" LDFLAGS="-s $(LDHARD)" $(TARGET)
 
 $(TARGET): $(OBJS)
 	$(LD) $(LDFLAGS) $(OBJS) -o $@
 
 # Unstripped link of the same objects: the binary-level audits (audit_live_regs.py) need the symbol table
 $(BUILD)/duop.sym: $(OBJS)
-	$(LD) -z noexecstack --gc-sections $(OBJS) -o $@
+	$(LD) $(LDHARD) $(OBJS) -o $@
 
 $(VER_INC): VERSION
 	@mkdir -p $(BUILD)
@@ -834,6 +848,8 @@ test-serial: $(TARGET)
 	python3 tests/test_config_limits.py
 	python3 tests/test_decoder_bounds.py
 	python3 tests/test_elf_hardening.py
+	python3 tests/test_isolate.py
+	python3 tests/test_arc_isolate.py
 	python3 tests/test_pane_scrollbar.py
 	python3 tests/test_audit_live_regs.py
 

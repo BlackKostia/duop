@@ -16,6 +16,7 @@
 PAL_SYS os_read, OS_SYS_read
 PAL_SYS os_write, OS_SYS_write
 PAL_SYS os_close, OS_SYS_close
+PAL_SYS os_close_range, OS_SYS_close_range
 PAL_SYS os_fsync, OS_SYS_fsync
 PAL_SYS os_lseek, OS_SYS_lseek
 PAL_SYS os_ioctl, OS_SYS_ioctl

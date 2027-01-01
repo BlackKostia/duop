@@ -70,6 +70,11 @@
 .equ OS_SYS_statx,            291
 .equ OS_SYS_io_uring_setup,   425
 .equ OS_SYS_io_uring_enter,   426
+.equ OS_SYS_mprotect,      226
+.equ OS_SYS_landlock_create_ruleset, 444
+.equ OS_SYS_landlock_add_rule, 445
+.equ OS_SYS_landlock_restrict_self, 446
+.equ OS_SYS_close_range,   436
 
 // --- Open/At/Mmap/Poll/Signal Constants ---
 .equ AT_FDCWD,                -100

@@ -29,7 +29,8 @@ ROOT = H.ROOT
 SRCS = ["src/fs/preview_io.c", "src/fs/preview_helper.c"]
 REFS = ["tests/harness/preview_io_reference.s", "tests/harness/preview_helper_reference.s"]
 IMG = [f"src/fs/img_{m}.c" for m in ("core", "bmp", "tga", "pnm", "gif", "png", "jpeg", "kitty", "quant", "sixel")] + ["src/fs/inflate.c"]
-CORE = ["src/core/string.c", "src/core/utf8.c", "src/core/memory.c", "src/core/syscall.c", "src/core/try_rt.c", "src/core/mem_prims.c"]
+CORE = ["src/core/string.c", "src/core/utf8.c", "src/core/memory.c", "src/core/syscall.c", "src/core/try_rt.c", "src/core/mem_prims.c",
+        "src/fs/isolate.c", "src/fs/isolate_view.c", "src/fs/proc_stray.c"]
 PATH_MAX, CAP_BIG = 4096, 16 + 160 * 100 * 4 + 2048
 
 

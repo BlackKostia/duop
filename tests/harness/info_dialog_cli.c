@@ -14,7 +14,8 @@
 #include "ui_event.h"
 
 /* the archive rows of Properties (arc_preview.c) are tested on their own (tests/test_c_arc_preview.py, tests/test_arc_preview_ui.py): no file here is an archive */
-int arc_summary_try(const char *path, ArcSummary *s) { (void)path; (void)s; return 0; }
+int arc_summary_isolated(const char *path, ArcSummary *s);
+int arc_summary_isolated(const char *path, ArcSummary *s) { (void)path; (void)s; return 0; }
 
 static App g_app;
 static int g_fail_alloc;

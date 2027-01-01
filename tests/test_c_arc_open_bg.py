@@ -156,10 +156,10 @@ MUT_EXTRA = ("N {d}\nT 0 0 0\nB a.tar.gz\nD\nW\nF\nB plain.tar\nU\nB x.rar\nT 50
 
 # (name, source file, anchor, replacement): each must change what the script of script_all (or the checks above) prints
 MUTANTS = [
-    ("cancel ignored", "arc_open_task.c", "if (fs_progress_cancelled()) return -ECANCELED;", ""),
-    ("progress not counted", "arc_open_task.c", "s->shm->done_bytes += len;", ""),
-    ("cap ignored", "arc_open_task.c", "uint64_t cap = g_arc_open_max;", "uint64_t cap = CODEC_UNLIMITED;"),
-    ("write error swallowed", "arc_open_task.c", "if (r < 0) return r;", "if (r < 0) return 0;"),
+    ("cancel ignored", "arc_job.c", "if (fs_progress_cancelled()) return -ECANCELED;", ""),
+    ("progress not counted", "arc_job.c", "if (j->shm) j->shm->done_bytes = base + w.len;", ""),
+    ("cap ignored", "arc_open_task.c", ".max = g_arc_open_max,", ".max = CODEC_UNLIMITED,"),
+    ("write error swallowed", "arc_job.c", "if (e < 0) return e;\n    r->n", "if (e < 0) return 0;\n    r->n"),
     ("phase not RUN", "arc_open_task.c", "shm->phase = TASK_PHASE_RUN;", ""),
     ("archive not named", "arc_open_task.c", "fs_progress_begin(job->src_dir);", ""),
     ("stale pane entered", "arc_open_bg.c", "if (m->virtual_mode != 0 || str_cmp(m->path, o->dir) != 0) {", "if (false) {"),

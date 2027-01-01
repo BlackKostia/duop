@@ -247,3 +247,29 @@ int arc_idx_list(const ArcIndex *x, const char *prefix, ArcListFn fn, void *ctx)
     }
     return 0;
 }
+
+/* the length of the NUL-terminated string at off of the arena, or -1 when off is outside or no NUL follows */
+static int64_t arena_str(const char *names, uint64_t len, uint32_t off)
+{
+    if (off >= len) return -1;
+    for (uint64_t i = off; i < len; i++)
+        if (!names[i]) return (int64_t)(i - off);
+    return -1;
+}
+
+int arc_idx_replay(ArcIndex *x, const uint8_t *items, uint32_t count, const char *names, uint64_t names_len)
+{
+    bool ok = true;
+    for (uint32_t i = 0; ok && i < count; i++) {
+        ArcItem it;
+        mem_copy(&it, items + (uint64_t)i * sizeof(ArcItem), sizeof it);
+        int64_t nl = arena_str(names, names_len, it.name_off);
+        int64_t ll = it.link_off == UINT32_MAX ? 0 : arena_str(names, names_len, it.link_off);
+        if (nl < 0 || ll < 0) return -EINVAL;
+        int r = arc_idx_add(x, names + it.name_off, (size_t)nl, it.link_off == UINT32_MAX ? nullptr : names + it.link_off, (size_t)ll, &it);
+        if (r == -ENOMEM) return r;
+        ok = nl > 0 && ll >= 0 && r == 0
+             && x->count == i + 1;                                         /* a name that normalises to nothing was never stored */
+    }
+    return ok ? 0 : -EINVAL;
+}

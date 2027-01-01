@@ -24,7 +24,9 @@ intptr_t zip_lock_open(const ArcSource *s, const ArcItem *it, ZipLock *l);
 intptr_t zip_lock_read(ZipLock *l, const CodecSink *sink, ArcXfer *x);
 void zip_lock_close(ZipLock *l);               /* wipes the keys */
 
-/* the decrypted, still packed bytes in one piece: memory up to 64 MiB, an unlinked temporary file above */
+#define ZIP_PLAIN_MEM (64u << 20)
+extern int g_zip_scratch;                      /* in a child that can open no file: the nameless one it uses (-1: none) */
+/* the decrypted, still packed bytes in one piece: memory up to ZIP_PLAIN_MEM, an unlinked temporary file above */
 typedef struct ZipPlain { uint8_t *p; uint64_t n; int fd; } ZipPlain;
 intptr_t zip_plain_read(ZipLock *l, ArcXfer *x, ZipPlain *out);        /* 0 or an error with nothing left behind */
 /* the same for other formats: room for n bytes; the sink that fills it; then sealed for reading (r: how the writing went, returned) */

@@ -42,6 +42,10 @@ int arc_preview_try(const char *path, char *out, int max_len)       /* the archi
     return -1;
 }
 
+int arc_summary_try(const char *path, ArcSummary *s) { (void)path; (void)s; return 0; }   /* isolate_view.c names them too */
+int arc_detect_file(const char *path);
+int arc_detect_file(const char *path) { (void)path; return 0; }
+
 static uint64_t fnv(const uint8_t *p, size_t n)
 {
     uint64_t h = 1469598103934665603ull;

@@ -38,6 +38,7 @@ g_sig_altstack:  .space SIGSTKSZ_BUFSZ
 .global os_set_pdeathsig
 .global os_raise_nofile
 .global os_mark_child_forked
+.global __stack_chk_fail
 .extern os_term_restore
 
 # SA_RESTORER trampoline (must invoke rt_sigreturn directly with untouched rsp)
@@ -265,6 +266,17 @@ pf_fatal_default:
 
     add rsp, KSIGACTION_SIZE + 24
     ret
+
+# A function guarded by -fstack-protector found its guard changed. The stack is not to be trusted, so no TRY frame is resumed
+# void __stack_chk_fail(void) -- restores the terminal and dies of SIGABRT
+__stack_chk_fail:
+    and rsp, -16
+    mov edi, SIGABRT
+    call pf_fatal_default
+    mov edi, 134
+    mov eax, OS_SYS_exit_group
+    syscall
+    ud2
 
 # void os_fault_guard_install_slot(TryFrame **slot_ptr)
 os_fault_guard_install_slot:

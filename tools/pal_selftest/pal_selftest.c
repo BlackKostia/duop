@@ -138,6 +138,45 @@ static void test_pipe_poll_fork(void)
     (void)os_close(fds[0]); (void)os_close(fds[1]);
 }
 
+/* A sandboxed child: what is allowed works, everything else is EPERM / EACCES; 0 when all is well, else the number of the broken promise */
+static int sandboxed(int out, const char *file, const char *other, int held)
+{
+    char c;
+    intptr_t fd = os_openat(AT_FDCWD_, file, O_RDONLY_, 0);
+    if (fd < 0 || os_read((int)fd, &c, 1) != 1) return 1;
+    if (os_write(out, &c, 1) != 1) return 2;
+    if (os_is_err(os_mmap(nullptr, 4096, 3, 0x22, -1, 0))) return 3;
+    if ((held & 1) && os_openat(AT_FDCWD_, other, O_RDONLY_, 0) != -13) return 4;
+    if (!(held & 2)) return 0;
+    if (os_openat(AT_FDCWD_, file, O_RDWR_, 0) != -1 || os_openat(AT_FDCWD_, other, O_RDWR_ | O_CREAT_, 0600) != -1) return 5;
+    if (os_write(1, "", 0) != -1 || os_fork() != -1 || os_kill((int)os_getppid(), 0) != -1 || os_unlinkat(AT_FDCWD_, file, 0) != -1) return 6;
+    if (os_mmap(nullptr, 4096, 5, 0x22, -1, 0) != -1) return 7;
+    return os_tgkill((int)os_getpid(), (int)os_gettid(), 0) == 0 ? 0 : 8;
+}
+
+static void test_sandbox(void)
+{
+    char a[128], b[128], c = 0;
+    path_cat(a, g_dir, "a.txt");
+    path_cat(b, g_dir, "b.txt");
+    (void)write_file("a.txt", "A", 1);
+    (void)write_file("b.txt", "B", 1);
+    int fds[2], status = 0;
+    check(os_pipe_cloexec(fds) == 0, "pipe of the sandbox", 0);
+    intptr_t pid = os_fork();
+    if (pid == 0) {
+        int held = os_sandbox_enter((int)os_openat(AT_FDCWD_, a, 0x200000 /* O_PATH */, 0), fds[1], fds[1], fds[1]);
+        os_exit(held << 4 | sandboxed(fds[1], a, b, held));
+    }
+    (void)os_wait4((int)pid, &status, 0, nullptr);
+    int code = status >> 8 & 0xFF;
+    check(pid > 0 && !(status & 0x7F) && !(code & 15), "sandbox: allowed works, the rest is refused", status);
+    check(os_read(fds[0], &c, 1) == 1 && c, "sandbox: the answer arrives", 0);
+    out(code >> 4 == 3 ? "sandbox: Landlock and seccomp\n" : code >> 4 == 2 ? "sandbox: seccomp only\n" : "sandbox: not available here\n");
+    (void)os_close(fds[0]);
+    (void)os_close(fds[1]);
+}
+
 static void test_mem_time(void)
 {
     intptr_t m = os_mmap(nullptr, 8192, 3, 0x22, -1, 0);
@@ -245,6 +284,7 @@ int duop_main(int argc, char **argv, char **envp, const uintptr_t *auxv)
     test_files();
     test_dir();
     test_pipe_poll_fork();
+    test_sandbox();
     test_mem_time();
     test_simd();
     test_signals_term();

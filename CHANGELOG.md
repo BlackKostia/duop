@@ -2,6 +2,14 @@
 
 All notable changes of Duop, newest first. Versions follow [SemVer](https://semver.org); every version is a Git tag. The published releases are `v2.7.0`, `v2.11.0`, `v3.0.0`, `v3.1.0` and `v3.9.0`: the versions between them were steps of development.
 
+## 3.11.0 - 2027-01-01
+
+### Security
+- Pictures, archive lists and compressed text are decoded in a process without rights: the `F9` preview, `F3` on a picture or a compressed file, and the archive lines of Properties. Such a process can read that one file and answer; it cannot open another file, change anything on the disk, start a program, reach the network, the terminal or a running copy (seccomp, and Landlock from Linux 5.13). A crafted file that takes a decoder over gets no further than a wrong picture. New `src/fs/isolate.c`, `src/fs/isolate_view.c`, `pal_sandbox.s`. Regression: `tests/test_isolate.py`.
+- The same holds for everything else that reads an archive: entering it, `F3` and `F5` inside it, unpacking, testing and changing it, `duop x|t|l` and packages of extensions. The names and the data are taken apart without rights; the process that writes your files only copies bytes, checks their number and keeps its rules for names and links. A decoder that crashes costs its one member, and the rest is unpacked. Unpacking a large compressed tar can now be stopped with `Esc` while it is decompressed. Archives of many small compressed files unpack about a third slower, other kinds about as fast as before. New `src/fs/arc_job.c`, `src/fs/arc_box.c`. Regression: `tests/test_arc_isolate.py`.
+- The binary is a static PIE: it is loaded at a random address, and its tables of functions and texts are read-only after the start (RELRO). It still is one static file without an interpreter or libraries. Regression: `tests/test_elf_hardening.py` (EH3).
+- An overflown buffer on the stack ends the program by SIGABRT with the terminal restored instead of going on with a changed return address (`-fstack-protector-strong`, a random guard for every start). Regression: EH4.
+
 ## 3.10.10 - 2027-01-01
 
 ### Fixes

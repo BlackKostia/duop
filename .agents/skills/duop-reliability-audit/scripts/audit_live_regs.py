@@ -12,6 +12,8 @@ This audit works on the linked, symbolized binary (objdump, macros already expan
 
 Registers a routine deliberately returns in (utf8_decode -> rdx, parse_uint -> rdi, ...) or private helper
 conventions look the same to a static scan: those are listed with a reason in audit_live_regs_baseline.json.
+"* -> callee reg" accepts any caller; "? caller -> callee reg" is one call site that only some compilers report, so it is
+never stale.
 
 Usage: audit_live_regs.py ELF [--baseline FILE] [--update] [--list]
 """
@@ -27,6 +29,8 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_BASELINE = os.path.join(HERE, "audit_live_regs_baseline.json")
 UNREVIEWED = "UNREVIEWED"
+WILD = ("* -> ", "? ")                        # baseline entries that need no finding in this build
+NEVER_RETURNS = "__stack_chk_fail"            # a broken stack guard ends the process: the code behind that call belongs to other paths
 CALLER = {"rcx", "rdx", "rsi", "rdi", "r8", "r9", "r10", "r11"}
 ARGREG = ["rdi", "rsi", "rdx", "r10", "r8", "r9"]
 SYS_ARGC = {0: 3, 1: 3, 2: 3, 3: 1, 4: 2, 5: 2, 8: 3, 9: 6, 10: 3, 11: 2, 12: 1, 13: 4, 14: 4, 16: 3, 17: 4, 20: 3, 21: 2,
@@ -230,7 +234,7 @@ def build_cfg(body):
         elif mn in JCC:
             succ.append(nxt + ([tgt] if tgt is not None else []))
         else:
-            succ.append([] if mn in ("ret", "ud2", "hlt") else nxt)
+            succ.append([] if mn in ("ret", "ud2", "hlt") or (mn == "call" and f"<{NEVER_RETURNS}>" in ops) else nxt)
     return succ
 
 
@@ -286,6 +290,8 @@ def scan(binary: Binary) -> list:
             if mn != "call" or ci + 1 >= len(body):
                 continue
             callee = binary.callee(mn, ops)
+            if callee == NEVER_RETURNS:
+                continue
             if callee in binary.funcs and callee not in live_cache:
                 live_cache[callee] = live_in(binary, callee)
             for reg in sorted(binary.clobber_of(mn, ops) & CALLER):
@@ -308,6 +314,10 @@ def any_caller(key: str) -> str:
     return "* -> " + key.split(" -> ", 1)[1]
 
 
+def some_compilers(key: str) -> str:
+    return "? " + key
+
+
 def load_baseline(path: str) -> dict:
     if not os.path.exists(path):
         return {}
@@ -326,15 +336,16 @@ def main() -> int:
     keys = {key_of(f) for f in findings}
     accepted = load_baseline(args.baseline)
     # "* -> callee reg" accepts a register return for every caller: which callers inline differs between compilers, the callee's ABI does not
-    new = sorted(k for k in keys - set(accepted) if any_caller(k) not in accepted)
-    stale = sorted(k for k in set(accepted) - keys if not k.startswith("* -> "))
-    unreviewed = sorted(k for k, why in accepted.items() if why.strip() in ("", UNREVIEWED) and (k in keys or k.startswith("* -> ")))
+    new = sorted(k for k in keys - set(accepted) if any_caller(k) not in accepted and some_compilers(k) not in accepted)
+    stale = sorted(k for k in set(accepted) - keys if not k.startswith(WILD))
+    unreviewed = sorted(k for k, why in accepted.items() if why.strip() in ("", UNREVIEWED) and (k in keys or k.startswith(WILD)))
     if args.list:
         for f in sorted(findings):
             print(f"  {key_of(f)}  (call@{f[6]}: def {f[3]} insn before, read {f[4]} after: {f[5]})")
     if args.update:
-        merged = {k: why for k, why in accepted.items() if k.startswith("* -> ")}
-        merged = dict(sorted({**merged, **{k: accepted.get(k, UNREVIEWED) for k in keys if any_caller(k) not in merged}}.items()))
+        merged = {k: why for k, why in accepted.items() if k.startswith(WILD)}
+        merged = dict(sorted({**merged, **{k: accepted.get(k, UNREVIEWED) for k in keys
+                                          if any_caller(k) not in merged and some_compilers(k) not in merged}}.items()))
         with open(args.baseline, "w", encoding="utf-8") as fh:
             json.dump({"accepted": merged}, fh, indent=2, ensure_ascii=False)
             fh.write("\n")

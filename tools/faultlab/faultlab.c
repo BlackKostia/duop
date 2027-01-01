@@ -117,20 +117,58 @@ static int page_present(int pm, uint64_t addr) {
     return (int)(e >> 63);
 }
 
+// The mapped program: its file mappings and the .bss right behind the last of them. Call it for every line of maps, in order.
+static int in_image(const char *exe, const char *name, unsigned long a, unsigned long b) {
+    static unsigned long end;
+    if (!strcmp(name, exe) || (!name[0] && a == end)) { end = strcmp(name, exe) ? 0 : b; return 1; }
+    return 0;
+}
+
+static void exe_path(pid_t pid, char *exe, size_t cap) {
+    char path[64];
+    snprintf(path, sizeof path, "/proc/%d/exe", pid);
+    ssize_t n = readlink(path, exe, cap - 1);
+    exe[n > 0 ? n : 0] = 0;
+}
+
+// Where a PIE is loaded ("base=" of the report: what a fault address is relative to); nothing for a program linked at a fixed address
+static void report_base(pid_t pid) {
+    char path[64], line[512], exe[256], name[256];
+    unsigned char e[18] = { 0 };
+    unsigned long a, b;
+    exe_path(pid, exe, sizeof exe);
+    int fd = open(exe, O_RDONLY);
+    if (fd < 0) return;
+    ssize_t n = read(fd, e, sizeof e);
+    close(fd);
+    if (n != sizeof e || e[16] != 3) return;                  // ET_DYN
+    snprintf(path, sizeof path, "/proc/%d/maps", pid);
+    FILE *f = fopen(path, "r");
+    while (f && fgets(line, sizeof line, f)) {
+        if (sscanf(line, "%lx-%lx %*s %*s %*s %*s %255s", &a, &b, name) == 3 && !strcmp(name, exe)) {
+            fprintf(rep, "base=0x%lx\n", a);
+            break;
+        }
+    }
+    if (f) fclose(f);
+}
+
 // Pick a random byte of a touched (resident) page of the wanted mapping class.
 static uint64_t pick_addr(pid_t pid, const char *cls) {
-    char path[64], line[512];
+    char path[64], line[512], exe[256];
     uint64_t lo[256], hi[256], total = 0;
     int n = 0;
+    exe_path(pid, exe, sizeof exe);
     snprintf(path, sizeof path, "/proc/%d/maps", pid);
     FILE *f = fopen(path, "r");
     if (!f) return 0;
     while (n < 256 && fgets(line, sizeof line, f)) {
         unsigned long a, b; char perm[8], name[256] = "";
         if (sscanf(line, "%lx-%lx %7s %*s %*s %*s %255s", &a, &b, perm, name) < 3) continue;
-        int is_bss = perm[1] == 'w' && a < 0x10000000UL;
-        int is_text = perm[2] == 'x' && a < 0x10000000UL;
-        int is_heap = perm[1] == 'w' && a >= 0x10000000UL && name[0] != '[';
+        int image = in_image(exe, name, a, b);
+        int is_bss = perm[1] == 'w' && image;
+        int is_text = perm[2] == 'x' && image;
+        int is_heap = perm[1] == 'w' && !image && name[0] != '[';
         if ((!strcmp(cls, "bss") && is_bss) || (!strcmp(cls, "text") && is_text) ||
             (!strcmp(cls, "heap") && is_heap)) {
             lo[n] = a; hi[n] = b; total += b - a; n++;
@@ -364,6 +402,7 @@ int main(int argc, char **argv) {
         }
         if (ev == PTRACE_EVENT_EXEC) {
             t->p->role = pid == root && t->p->role == R_FOREIGN && !root_done ? R_UI : R_FOREIGN;
+            if (t->p->role == R_UI) report_base(pid);
             if (pid != root) t->p->role = R_FOREIGN;
             resume(t, 0);
             continue;

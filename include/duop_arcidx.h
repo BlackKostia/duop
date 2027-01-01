@@ -53,6 +53,8 @@ void arc_idx_free(ArcIndex *x);
  * normalises to nothing ("./") is skipped with 0. -EINVAL for a NUL inside a name, -ENAMETOOLONG (>= PATH_MAX or ARC_IDX_MAX_NAME),
  * -EFBIG past ARC_IDX_MAX_ITEMS, -ENOMEM: the table is unchanged then. link may be NULL. */
 int arc_idx_add(ArcIndex *x, const char *name, size_t name_len, const char *link, size_t link_len, const ArcItem *proto);
+/* the members of another index (count ArcItem as bytes, its names) added in their order: 0, -ENOMEM, or -EINVAL when one is not what an index can hold */
+int arc_idx_replay(ArcIndex *x, const uint8_t *items, uint32_t count, const char *names, uint64_t names_len);
 int arc_idx_finish(ArcIndex *x);                                       /* 0 or -ENOMEM (the old order stays) */
 const ArcItem *arc_idx_find(const ArcIndex *x, const char *path);      /* exact normalised name ("dir/" for a directory), NULL if absent */
 /* The children of folder prefix ("" or "a/b/") in name order, each distinct first component once; item is NULL for a folder that exists
