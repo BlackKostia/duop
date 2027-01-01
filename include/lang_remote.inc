@@ -117,3 +117,4 @@ LangStrings.task_switch:        .space 8
 LangStrings.task_count:         .space 8
 LangStrings.sel_changed:        .space 8
 LangStrings.err_left:           .space 8
+LangStrings.br_left:            .space 8

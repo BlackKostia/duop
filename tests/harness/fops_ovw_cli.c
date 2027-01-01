@@ -87,13 +87,14 @@ static void cmd_open(int da, int db, char *name, uint32_t dm, uint32_t nm, bool 
     (void)da;
 #endif
     FoOpenResult c = fo_open_overwrite(db, name, dm, nm, g_rb);
-    bool same = ra == c.fd && ua == c.used && same_buf();
+    bool direct = c.fd >= 0 && !c.used;                                /* no temp file: C names none (the asm left the name it could not make) */
+    bool same = ra == c.fd && ua == c.used && ((direct && !g_rb[0]) || same_buf());
 #ifndef HAVE_REF
     same = true;
 #endif
     sc_put("O "); sc_put(name[0] ? name : "-"); sc_put(" ");
     put_res("ref=", REF_PRESENT, ra, ua); put_res(" c=", true, c.fd, c.used);
-    if (c.fd >= 0) { note_seq(g_rb); payload((int)c.fd, name); }
+    if (c.fd >= 0) { if (!direct) note_seq(g_rb); payload((int)c.fd, name); }
     if (c.used && commit) {
         intptr_t cb = fo_overwrite_commit(db, g_rb, name);
         intptr_t ca = 0;

@@ -108,9 +108,7 @@ def build_script() -> str:
         f"K 0x{ord('s'):x} {MOD_CTRL}",
         "E 0 0",
         f"K 0x{ord('s'):x} {MOD_CTRL}",
-        # 7. Toggle off with 'E', toggle on again with hex_row=1 -> cursor=16
-        f"K 0x{ord('E'):x} 0",
-        f"K 0x{ord('a'):x} 0",       # inactive again -> 0
+        # 7. a new view: hex_row=1 -> cursor=16 (the asm took 'E' for "off" while editing; now it is the digit: tests/test_small_fixes_ui.py)
         "V 1 0 20 1",
         f"K 0x{ord('E'):x} 0",       # heap data, hex_row=1 -> cursor=16
         "F",
@@ -132,8 +130,8 @@ def test_mutations(t: Path, baseline: str) -> None:
     s = build_script().encode()
     muts = [
         ("mode-chk", "if (vd->hex_mode == 0) return 0;", "if (0) return 0;"),
-        ("tog-mods", "if (!(mods & (MOD_CTRL | MOD_ALT)) && (key == 'e' || key == 'E'))",
-         "if (key == 'e' || key == 'E')"),
+        ("tog-mods", "if (!(mods & (MOD_CTRL | MOD_ALT)) && (key == 'e' || key == 'E') && ",
+         "if ((key == 'e' || key == 'E') && "),
         ("tog-cur", "ctx->cursor = vd->hex_row << 4;", "ctx->cursor = vd->hex_row;"),
         ("parse-af", "if (ch >= 'a' && ch <= 'f') return (int)(ch - 'a' + 10);",
          "if (ch >= 'a' && ch <= 'f') return (int)(ch - 'a' + 11);"),

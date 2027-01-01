@@ -33,17 +33,25 @@ static void fo_ovw_name(char *out, uint32_t pid, uint32_t seq)
     *p = 0;
 }
 
-/* Creates an exclusive temp file in the directory of `name` (a plain name relative to dfd, or a path; same directory = same
- * filesystem). out_tmp (PATH_MAX bytes) receives the temp name/path. Returns the open fd, or -errno. */
-intptr_t fo_overwrite_open(int dfd, const char *name, uint32_t mode, char *out_tmp)
+/* the directory part of name, up to and including the last '/', into out when a temp name fits behind it: its length */
+static size_t fo_ovw_dir(const char *name, char *out)
 {
-    size_t prefix = 0;                                   /* length of the directory part, up to and including the last '/' */
+    size_t prefix = 0;
     for (size_t i = 0; name[i];) {
         char c = name[i++];
         if (c == '/') prefix = i;
     }
+    if (prefix <= PATH_MAX - OVW_NAME_ROOM)
+        for (size_t i = 0; i < prefix; i++) out[i] = name[i];
+    return prefix;
+}
+
+/* Creates an exclusive temp file in the directory of `name` (a plain name relative to dfd, or a path; same directory = same
+ * filesystem). out_tmp (PATH_MAX bytes) receives the temp name/path. Returns the open fd, or -errno. */
+intptr_t fo_overwrite_open(int dfd, const char *name, uint32_t mode, char *out_tmp)
+{
+    size_t prefix = fo_ovw_dir(name, out_tmp);
     if (prefix > PATH_MAX - OVW_NAME_ROOM) return -ENAMETOOLONG;
-    for (size_t i = 0; i < prefix; i++) out_tmp[i] = name[i];
     uint32_t pid = (uint32_t)os_getpid();
     intptr_t r = -EEXIST;
     for (unsigned tries = 0; tries < OVW_TRIES; tries++) {
@@ -53,6 +61,23 @@ intptr_t fo_overwrite_open(int dfd, const char *name, uint32_t mode, char *out_t
         if (r == -EEXIST) continue;
         break;
     }
+    return r;
+}
+
+/* the same for a symbolic link to target, which then takes the place of `name` at once: 0, or -errno */
+intptr_t fo_overwrite_link(int dfd, const char *name, const char *target)
+{
+    char tmp[PATH_MAX];
+    size_t prefix = fo_ovw_dir(name, tmp);
+    if (prefix > PATH_MAX - OVW_NAME_ROOM) return -ENAMETOOLONG;
+    intptr_t r = -EEXIST;
+    for (unsigned tries = 0; tries < OVW_TRIES && r == -EEXIST; tries++) {
+        fo_ovw_name(tmp + prefix, (uint32_t)os_getpid(), __atomic_add_fetch(&g_fo_ovw_seq, 1, __ATOMIC_SEQ_CST));
+        r = os_symlinkat(target, dfd, tmp);
+    }
+    if (r < 0) return r;
+    r = fo_overwrite_commit(dfd, tmp, name);
+    if (r < 0) (void)os_unlinkat(dfd, tmp, 0);           /* fault-checked: the link that found no place */
     return r;
 }
 
@@ -74,6 +99,7 @@ FoOpenResult fo_open_overwrite(int dfd, const char *name, uint32_t dst_mode, uin
         if (r >= 0) return (FoOpenResult){r, 1};
         bool in_place = r == -EACCES || r == -EPERM;
         if (!in_place) return (FoOpenResult){r, 0};
+        out_tmp[0] = 0;                                  /* there is no temp file: what is written is `name` itself */
     }
     intptr_t r = os_openat(dfd, name, O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW | O_CLOEXEC, new_mode);
     return (FoOpenResult){r, 0};

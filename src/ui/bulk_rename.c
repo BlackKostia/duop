@@ -1,6 +1,7 @@
 /* src/ui/bulk_rename.c - Bulk Rename Dialog (templates {n}/{name}/{ext}, find/replace, live preview)
  * (freestanding C23; replaces src/ui/bulk_rename{,_ui}.s, kept as
  * tests/harness/bulk_rename{,_ui}_reference.s). */
+#include "duop_app.h"
 #include "duop_classes.h"
 #include "duop_fs.h"
 #include "duop_pal.h"
@@ -239,20 +240,35 @@ static void br_apply(BulkRenameDialog *d)
 {
     FilePane *pane = (FilePane *)(uintptr_t)d->pane;
     DirModel *dm = (DirModel *)(uintptr_t)pane->model;
+    App *app = (App *)(uintptr_t)d->base.app;
+    uint32_t left = 0;                                                 /* entries that keep their old name */
     intptr_t dir_fd = os_openat(AT_FDCWD, (const char *)dm->path,
                                 O_RDONLY | O_DIRECTORY | O_CLOEXEC, 0);
     if (dir_fd >= 0) {
-        const char *names = (const char *)(uintptr_t)d->names;
+        char *names = (char *)(uintptr_t)d->names;
         char new_name[256];
         UndoGroup g = {.fd = (int)undo_log_open(), .op = TASK_OP_SFTP + SFTP_OP_RENAME};
         undo_log_use(g.fd, false);
-        for (int i = 0; i < (int)d->count; i++) {
-            const char *old = names + (size_t)i * 256;
-            br_compute_name(d, i, old, new_name, sizeof new_name);
-            if (new_name[0] == '\0' || str_cmp(new_name, old) == 0) continue;
-            if (os_renameat2((int)dir_fd, old, (int)dir_fd, new_name, RENAME_NOREPLACE) < 0) continue;
-            br_note((const char *)dm->path, old, new_name);
-            if (!g.count++) (void)str_copy(g.name, old, sizeof g.name);
+        bool more = true;
+        for (bool back = false; more; back = !back) {                  /* a name can be free once another one has gone: 1 -> 2, 2 -> 3 */
+            more = false;
+            left = 0;
+            for (int k = 0; k < (int)d->count; k++) {
+                int i = back ? (int)d->count - 1 - k : k;
+                char *old = names + (size_t)i * 256;
+                if (!old[0]) continue;                                 /* done */
+                br_compute_name(d, i, old, new_name, sizeof new_name);
+                if (str_cmp(new_name, old) == 0) continue;
+                if (new_name[0] == '\0' || os_renameat2((int)dir_fd, old, (int)dir_fd, new_name, RENAME_NOREPLACE) < 0) {
+                    left++;
+                    continue;
+                }
+                br_note((const char *)dm->path, old, new_name);
+                if (!g.count++) (void)str_copy(g.name, old, sizeof g.name);
+                old[0] = '\0';
+                more = true;
+            }
+            more = more && left;
         }
         undo_log_use(-1, false);
         if (g.fd >= 0 && g.count) undo_push_group(&g);
@@ -260,7 +276,12 @@ static void br_apply(BulkRenameDialog *d)
         (void)os_close((int)dir_fd);
         (void)DirModel_reload(dm);
     }
-    Dialog_on_confirm(&d->base);
+    Dialog_on_confirm(&d->base);                                       /* d is gone */
+    if (!left) return;
+    char msg[256];
+    size_t n = str_copy(msg, i18n_get()->s[LS_br_left], sizeof msg - 24);
+    msg[n + u64_to_dec(left, msg + n)] = '\0';
+    App_set_status(app, msg, MSG_WARN);
 }
 
 static int BulkRenameDialog_on_key(Widget *self, void *event)

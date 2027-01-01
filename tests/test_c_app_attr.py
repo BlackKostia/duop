@@ -127,6 +127,17 @@ def test_exdev(exe: Path) -> str:
     return out
 
 
+def test_setuid(exe: Path, t: Path) -> None:
+    f = t / "tool"
+    f.write_text("x")
+    uid, gid = os.getuid(), os.getgid()
+    for mode in (0o4755, 0o2755, 0o6750, 0o755):
+        f.chmod(0o600)
+        r = H.run_impl("x86_64", exe, "c", stdin=f"A {f} {mode} {uid + 1} {gid} {uid}:{gid}\n".encode())
+        assert r.returncode == 0 and f.stat().st_mode & 0o7777 == mode, (oct(mode), oct(f.stat().st_mode), r.stdout)
+    print("[PASS] AAT5. setuid and setgid set together with a new owner stay: the system drops them at the chown")
+
+
 def test_mutations(t: Path, baseline: str) -> None:
     src = (ROOT / SRC).read_text()
     muts = [
@@ -180,6 +191,7 @@ def main() -> None:
         exe = build("x86_64", t / "x86")
         out = test_differential(exe, t)
         EXDEV_OUT[0] = test_exdev(exe)
+        test_setuid(exe, t)
         if H.available("aarch64"):
             exe_arm = build("aarch64", t / "arm64")
             arm_out = run_one("aarch64", exe_arm, "c", t / "d_arm")

@@ -71,7 +71,7 @@ static void add(uint64_t h)
 }
 
 /* dst, or the folder it is to be made in, lies in the folder sst: seen from below, so neither a symlink nor a mount hides it */
-static bool lies_inside(const char *dst, const FileStat *sst)
+bool fs_lies_inside(const char *dst, const FileStat *sst)
 {
     char up[PATH_MAX];
     FileStat st, last = {.dev = UINT64_MAX};
@@ -98,7 +98,7 @@ intptr_t copied_begin(const char *src, const char *dst)
     copied_end();
     intptr_t r = os_statat(AT_FDCWD, src, &st, 0);
     if (r < 0) return r;
-    if ((st.mode & S_IFMT) == S_IFDIR && lies_inside(dst, &st)) return -FS_ERR_SAME;
+    if ((st.mode & S_IFMT) == S_IFDIR && fs_lies_inside(dst, &st)) return -FS_ERR_SAME;
     g.on = true;
     add(mark(0, "", &st));
     return 0;

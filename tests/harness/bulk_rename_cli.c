@@ -12,6 +12,8 @@
 #include "ui_event.h"
 
 static App g_app;
+
+void App_set_status(App *app, const char *msg, int kind) { (void)app; (void)msg; (void)kind; }     /* how many names were left: tests/test_small_fixes_ui.py */
 static FilePane g_pane;
 static DirModel g_model;
 static FileEntry g_entries[8];

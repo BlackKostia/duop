@@ -33,7 +33,7 @@ static char g_focus[256];                  /* the new name in the pane */
 static DirModel *model_of(uint64_t pane) { return (DirModel *)(uintptr_t)((FilePane *)(uintptr_t)pane)->model; }
 
 /* text begins as an address does: "scheme://" */
-static bool address(const char *text)
+bool App_is_address(const char *text)
 {
     const char *p = text;
     while (*p && *p != ':' && *p != '/') p++;
@@ -59,9 +59,9 @@ static bool read_only(App *app)
 
 bool App_remote_adopt(App *app, TaskJob *job)
 {
-    bool from = address(job->src_dir), to = false;
+    bool from = App_is_address(job->src_dir), to = false;
     if (job->op != TASK_OP_DELETE) {
-        if (from && !address(job->dst) && job->dst[0] != '/') {        /* a name alone means one next to the entry, as the pane has it */
+        if (from && !App_is_address(job->dst) && job->dst[0] != '/') {        /* a name alone means one next to the entry, as the pane has it */
             static char text[PATH_MAX];
             (void)str_copy(text, job->dst, PATH_MAX);
             if (path_join(job->dst, job->src_dir, text, PATH_MAX) < 0) {
@@ -70,7 +70,7 @@ bool App_remote_adopt(App *app, TaskJob *job)
             }
             job->join_dst = job->count > 1;
         }
-        to = address(job->dst);
+        to = App_is_address(job->dst);
     }
     if (!from && !to) return true;
     if (from && to && str_starts_with(job->src_dir, "sftp://") != str_starts_with(job->dst, "sftp://")) {
@@ -133,7 +133,7 @@ static bool resolve(App *app, const DirModel *m, const char *text, char *out)
 {
     size_t n = 7;
     const char *here = (const char *)m->path;
-    if (address(text)) return str_copy(out, text, PATH_MAX) + 1 < PATH_MAX;
+    if (App_is_address(text)) return str_copy(out, text, PATH_MAX) + 1 < PATH_MAX;
     if (text[0] != '/') {
         if (path_join(out, here, text, PATH_MAX) >= 0) return true;
     } else {

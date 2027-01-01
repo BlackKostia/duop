@@ -27,6 +27,7 @@ typedef struct PackEntry {
     uint32_t uid, gid;
     char type;                         /* '0' file, '5' folder, '2' symlink, '1' hard link */
     const ZipRaw *raw;                 /* zip: already packed (arc_edit.c), else NULL */
+    const char *uname, *gname;         /* tar: the names of the owner and the group, or NULL */
 } PackEntry;
 
 /* ---- rewriting an existing archive (arc_edit.c drives arc_pack with this) ---- */

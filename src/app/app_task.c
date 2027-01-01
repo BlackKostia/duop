@@ -89,6 +89,14 @@ void App_task_start(App *app, int op, const char *dst_input)
 
     FilePane *pane = (FilePane *)(uintptr_t)app->active_pane;
     DirModel *m = (DirModel *)(uintptr_t)pane->model;
+    char full[PATH_MAX];
+    if (op != TASK_OP_DELETE && dst_input[0] != '/' && m->path[0] == '/' && !App_is_address(dst_input)) {     /* a name is one in the folder of the pane */
+        if (path_join(full, m->path, dst_input, sizeof full) < 0) {
+            task_status_errno(app, -ENAMETOOLONG);
+            return;
+        }
+        dst_input = full;
+    }
     if (m->virtual_mode == DM_STACK) {                             /* one job for every folder its entries lie in (app_stack_task.c) */
         App_stack_task(app, op, dst_input);
         return;

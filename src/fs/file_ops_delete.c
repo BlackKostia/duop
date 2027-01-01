@@ -161,6 +161,7 @@ intptr_t fs_move_recursive(const char *src_path, const char *dst_path)
     if (r >= 0 && (r = rename_done(src_path, dst)) < 0) return r;
     if (r >= 0 && over) g_copy_notes->over();
     if (r >= 0 && g_copy_notes) g_copy_notes->renamed(src_path, dst);
+    if (r == -ENOTEMPTY || r == -EEXIST) return fs_move_merge(src_path, dst, r);
     if (r != -EXDEV) return r;
     return move_across(src_path, dst);
 }

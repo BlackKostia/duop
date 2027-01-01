@@ -29,15 +29,17 @@ static CopyMove tmf_copy_move(const char *src, const char *dst)
     if (os_statat(AT_FDCWD, dst, &st, 0) >= 0) return (CopyMove){-EEXIST, 0};
     int r = (int)copied_begin(src, dst);
     if (r < 0) return (CopyMove){r, 0};
+    TaskShared *progress = g_fs_progress;
     g_copy_keep_owner = 1;
     r = fs_copy_recursive(src, dst);
     g_copy_keep_owner = 0;
     if (r < 0) {
         copied_end();
+        g_fs_progress = nullptr;                            /* also after a cancel: half a copy would be in the way of the next try */
         (void)fs_delete_recursive(dst);
+        g_fs_progress = progress;
         return (CopyMove){r, 0};
     }
-    TaskShared *progress = g_fs_progress;
     g_fs_progress = nullptr;                                /* the copy is there: a cancel must not leave half of the original */
     r = copied_remove(src);                                 /* not what came or changed meanwhile */
     g_fs_progress = progress;

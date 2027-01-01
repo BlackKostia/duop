@@ -2,6 +2,20 @@
 
 All notable changes of Duop, newest first. Versions follow [SemVer](https://semver.org); every version is a Git tag. The published releases are `v2.7.0`, `v2.11.0`, `v3.0.0`, `v3.1.0` and `v3.9.0`: the versions between them were steps of development.
 
+## 3.10.10 - 2027-01-01
+
+### Fixes
+- A canceled `Ctrl+Z` or delete that has to copy to another disk removes its half copy; it stayed, and the next `Ctrl+Z` failed on it. Regression: `tests/test_small_fixes_ui.py` (SF1).
+- A symbolic link that is already in the target folder is asked about like a file (overwrite, skip, rename); the copy stopped with "File exists". Regression: SF2.
+- `F6` of a folder onto a folder of the same name on the same disk merges the two after "Overwrite"; it failed with "Directory not empty". `Ctrl+Z` takes the merge back, except what was overwritten. A folder moved onto the one it lies in is still refused. New `src/fs/move_merge.c`. Regression: SF3.
+- `verify_copy` no longer reports an error for a good copy over a file in a folder without write permission. Regression: SF4.
+- Changing a tar keeps the owners and groups of its members, numbers and names; they became `0:0`. Regression: SF5.
+- The hex editor takes the digit `E`; it switched the editing off. `H` leaves the hex mode. Regression: SF6.
+- A bulk rename says how many files kept their name because the new one is taken, and renames chains such as 1 -> 2, 2 -> 3 completely. Regression: SF7.
+- A name without `/` in `F5`, `F6` and for links means the folder of the pane, not the one Duop was started in. Regression: SF8.
+- Two running Duops no longer overwrite each other's bookmarks and list of frequent folders. Regression: SF9.
+- setuid and setgid that are set in the same dialog as a new owner stay set. Regression: `tests/test_c_app_attr.py` (AAT5).
+
 ## 3.10.9 - 2026-12-30
 
 ### Fixes

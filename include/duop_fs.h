@@ -172,6 +172,8 @@ intptr_t copy_dir_fd(int sfd, int dfd, int depth);             /* every entry of
 intptr_t copy_subdir(int sdir, const char *name, int ddir, int depth);
 intptr_t fs_delete_recursive(const char *path);               /* file / symlink (not followed) / tree: 0, or -errno */
 intptr_t fs_move_recursive(const char *src_path, const char *dst_path);     /* rename, or copy + delete across file systems */
+bool fs_lies_inside(const char *dst, const FileStat *sst);                  /* dst, or the folder it is to be made in, is in the folder sst */
+intptr_t fs_move_merge(const char *src, const char *dst, intptr_t why);     /* two folders on one file system (move_merge.c); why: the answer when they are not */
 /* what a copy has copied, for the move that removes it afterwards (move_copied.c) */
 #define FS_ERR_SAME 9999                                       /* -9999: source and target are the same, or the target is inside the source */
 #define FS_ERR_LEFT 9998                                       /* -9998: entries that came or changed during a move stay at the source */
@@ -259,6 +261,7 @@ typedef struct FoOpenResult { intptr_t fd; uint64_t used; } FoOpenResult;     /*
 DUOP_NODISCARD FoOpenResult fo_open_overwrite(int dfd, const char *name, uint32_t dst_mode, uint32_t new_mode, char *out_tmp);
 DUOP_NODISCARD intptr_t fo_overwrite_open(int dfd, const char *name, uint32_t mode, char *out_tmp);            /* exclusive temp file next to `name`: fd or -errno */
 DUOP_NODISCARD intptr_t fo_overwrite_commit(int dfd, const char *tmp, const char *name);                      /* renames the finished temp file over `name`: 0 or -errno */
+DUOP_NODISCARD intptr_t fo_overwrite_link(int dfd, const char *name, const char *target);                                  /* a symbolic link in place of `name`: 0 or -errno */
 
 /* ---- LRU directory cache (dir_cache.c): listings of recently left directories, handed back in O(1) on return ---- */
 #define DC_SLOTS 16                                            /* snapshots kept at most (config.inc) */

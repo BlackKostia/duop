@@ -539,6 +539,7 @@ i18n_keys:
     LK task_count, LangStrings.task_count
     LK sel_changed, LangStrings.sel_changed
     LK err_left, LangStrings.err_left
+    LK br_left, LangStrings.br_left
     .short 0xFFFF
 .if lk_slots * 8 != LangStrings._size
     .error "i18n_keys: every LangStrings slot needs exactly one key"

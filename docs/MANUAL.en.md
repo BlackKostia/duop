@@ -2,8 +2,8 @@
 
 **Duop** is a fast dual-pane terminal file manager (TUI) written in freestanding C23 over a
 compile-time assembly PAL layer (Linux `x86_64` and `aarch64`), with **no `libc` and no
-third-party libraries**. It ships as a single static ELF binary (≈522 KiB on `x86_64`,
-≈600 KiB on `aarch64`) with zero runtime dependencies.
+third-party libraries**. It ships as a single static ELF binary (≈526 KiB on `x86_64`,
+≈604 KiB on `aarch64`) with zero runtime dependencies.
 
 The full key reference is in [HOTKEYS.md](HOTKEYS.md) or inside the program via
 **`F1` → `Instruction`**. Everything in Duop is reachable from the keyboard; the mouse is optional.
@@ -234,7 +234,7 @@ copies the current entry's full path to the clipboard.
     files the Preview runs a built-in **ELF64 inspector**.
 - **Hex mode and the built-in hex editor**:
   - Press `H` in the viewer (or `Alt+V` in the Preview) to toggle `Text ↔ HEX`.
-  - In the `F3` viewer press **`E`** to edit bytes: type `0-9`, `a-f`, undo with `Ctrl+Z`, save with
+  - In the `F3` viewer press **`E`** to edit bytes: type `0-9`, `a-f` (`E` is a digit then; `H` leaves the hex mode), undo with `Ctrl+Z`, save with
     `Ctrl+S`.
 - **Image viewing**:
   - Formats (own C23 decoders, no external libraries): **PNG**, **JPEG**, **GIF**, **BMP**,
@@ -446,7 +446,7 @@ copies the current entry's full path to the clipboard.
 | `L` | Warnings and errors → errors only → everything |
 | `Z` | Compressed file: decompressed text ↔ raw bytes |
 | `F` | Follow a growing file (text mode) |
-| `E` | Toggle byte editing (hex) — `0-9`/`a-f`, `Ctrl+Z` undo, `Ctrl+S` save |
+| `E` | Start byte editing (hex; then `E` is a digit) — `0-9`/`a-f`, `Ctrl+Z` undo, `Ctrl+S` save |
 | `Esc` / `q` / `F3` / `F10` | Close the viewer |
 | Image: `+`/`-`, `1`, `0`/`f`, arrows, `B`, `O` | Zoom, 100%, fit, pan, Braille, open externally |
 

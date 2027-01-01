@@ -61,6 +61,8 @@ static int64_t g_fake_poll_res;
 static int g_fake_cfl;
 static int g_fake_paused;
 
+bool App_is_address(const char *text) { return text[0] == 's' && str_starts_with(text, "sftp://"); }
+
 const LangStrings *i18n_get(void) { return &lang_en_table; }
 
 void *fake_mem_alloc(size_t n)

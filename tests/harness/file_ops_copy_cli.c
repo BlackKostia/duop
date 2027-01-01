@@ -22,6 +22,10 @@ void fs_progress_item(void) { g_items++; }
 void fs_progress_bytes(uint64_t n) { g_bytes += n; }
 int fs_progress_cancelled(void) { return g_cancel_in > 0 && --g_cancel_in == 0; }
 
+int g_copy_had_skip;
+/* a link that is there already: the worker asks (tests/test_small_fixes_ui.py); here it stays an error, as in the asm */
+intptr_t fs_task_resolve_conflict(int dfd, const char *name, uint64_t src, uint64_t dst, char *other) { (void)dfd; (void)name; (void)src; (void)dst; (void)other; return -EEXIST; }
+
 FoOpenResult fo_resolve_eexist_open(int dst_dfd, const char *dst_rel, const FileStat *src_st, char *out_ren);
 FoOpenResult fo_resolve_eexist_open(int dst_dfd, const char *dst_rel, const FileStat *src_st, char *out_ren)
 {

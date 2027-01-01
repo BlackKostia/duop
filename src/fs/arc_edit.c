@@ -27,6 +27,7 @@ typedef struct Edit {
     uint8_t *cur;                      /* per member: 1 when it is the version of its name that counts (the last one) */
     const char *folder;                /* delete / rename: the archive folder of the entries */
     char *old, *neu, *name, *link;     /* rename: the old and new path; scratch for a member's new name and link target (PATH_MAX each) */
+    ArcOwner owner;                    /* of the member in work */
 } Edit;
 
 /* the first n bytes of s are p (s may be shorter: then not) */
@@ -112,7 +113,14 @@ static int put_member(Edit *ed, Pack *p, const ArcItem *it, const char *name)
 {
     const char *link = arc_item_link(&ed->idx, it);
     uint16_t f = it->flags;
-    PackEntry e = {name, nullptr, it->size, it->mtime, it->mode & 07777, 0, 0, '0', nullptr};
+    PackEntry e = {.name = name, .size = it->size, .mtime = it->mtime, .mode = it->mode & 07777, .type = '0'};
+    if (ed->src.type != ARC_ZIP) {                                     /* a zip does not know whose its members are */
+        arc_tar_owner(ed->src.data, it, &ed->owner);
+        e.uid = ed->owner.uid;
+        e.gid = ed->owner.gid;
+        e.uname = ed->owner.uname;
+        e.gname = ed->owner.gname;
+    }
     const ArcItem *data = it;
     if (f & ARC_F_DIR) {
         e.type = '5';

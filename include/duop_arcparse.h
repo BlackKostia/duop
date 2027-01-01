@@ -23,6 +23,9 @@ typedef struct ArcParseInfo {
 bool arc_tar_checksum_ok(const uint8_t *h);
 /* 0, -EINVAL when data is not this kind of archive (the first header / the end record is invalid), -ENOMEM, -EFBIG (too many members) */
 int arc_tar_parse(ArcIndex *x, const uint8_t *data, uint64_t len, ArcParseInfo *info);
+#define ARC_OWNER_MAX 256
+typedef struct ArcOwner { uint32_t uid, gid; char uname[ARC_OWNER_MAX], gname[ARC_OWNER_MAX]; } ArcOwner;     /* "": the archive names nobody */
+void arc_tar_owner(const uint8_t *data, const ArcItem *it, ArcOwner *o);   /* whose the member is; data: the tar that it was indexed from */
 /* arc_tar_parse fed in pieces of any size (the background open indexes a compressed tar while decoding it, src/fs/arc_open_index.c): new -> feed* -> end gives
  * the index and report arc_tar_parse would give for the concatenation (payloads of x / g / L / K above 8 MiB, or more than 32 of them before one member, are
  * damage here). feed returns 0 or the error that ends it (-ENOMEM, -EFBIG); end frees the stream and returns 0, -EINVAL (no tar) or that error. */

@@ -124,6 +124,7 @@ void App_cmd_mkdir(App *app);
 /* app_du.c & app_cmdline.c & app_layout.s / app_cmds.s */
 void App_render(App *app);
 void App_reload_panes(App *app, const char *focus_name);
+bool App_is_address(const char *text);                         /* "scheme://..." (app_remote.c) */
 /* app_pin.c: a question about files and the panes under it */
 void App_pin_tick(App *app);                                   /* before anything can change the panes: notes what a new question is about */
 bool App_pin_holds(const App *app);                            /* such a question is open: the panes stay as they are */

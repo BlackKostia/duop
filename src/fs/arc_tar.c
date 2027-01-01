@@ -15,7 +15,11 @@ typedef struct {                    /* what x / L / K headers say about the next
     const uint8_t *path, *link;
     uint64_t path_len, link_len, size;
     int64_t mtime;
-    bool has_path, has_link, has_size, has_mtime;
+    bool has_path, has_link, has_size, has_mtime, has_uid, has_gid;
+    uint64_t uid, gid;
+    const uint8_t *uname, *gname;
+    uint64_t uname_len, gname_len;
+    uint64_t blocks;                /* of 512 bytes, that these headers take before the one of the member */
 } Ext;
 
 static bool bytes_zero(const uint8_t *p, uint64_t n)
@@ -100,6 +104,16 @@ static bool pax_apply(Ext *ext, const uint8_t *key, uint64_t kl, const uint8_t *
         if (!dec_all(val + neg, i - neg, &ip)) return false;
         ext->mtime = neg ? -(int64_t)ip : (int64_t)ip;
         ext->has_mtime = true;
+    } else if (kl == 3 && !__builtin_memcmp(key, "uid", 3)) {
+        ext->has_uid = dec_all(val, vl, &ext->uid);
+    } else if (kl == 3 && !__builtin_memcmp(key, "gid", 3)) {
+        ext->has_gid = dec_all(val, vl, &ext->gid);
+    } else if (kl == 5 && !__builtin_memcmp(key, "uname", 5)) {
+        ext->uname = val;
+        ext->uname_len = vl;
+    } else if (kl == 5 && !__builtin_memcmp(key, "gname", 5)) {
+        ext->gname = val;
+        ext->gname_len = vl;
     }
     return true;
 }
@@ -131,6 +145,7 @@ static bool pax_parse(const uint8_t *d, uint64_t n, Ext *ext)
 static int tar_meta(Ext *ext, char type, const uint8_t *d, uint64_t n)
 {
     Ext scratch = {0};
+    ext->blocks += 1 + (n + 511) / 512;
     switch (type) {
     case 'x': return pax_parse(d, n, ext) ? 0 : -1;
     case 'g': return pax_parse(d, n, &scratch) ? 0 : -1;                      /* validated, not applied */
@@ -173,6 +188,7 @@ static int tar_add(ArcIndex *x, const uint8_t *h, const Ext *ext, char type, uin
     uint64_t v;
     pr.off = data_off;
     pr.size = pr.comp_size = size;
+    pr.pad = ext->blocks > UINT32_MAX ? 0 : (uint32_t)ext->blocks;
     if (torn) pr.flags |= ARC_F_TRUNCATED;
     pr.mtime = ext->has_mtime ? ext->mtime : tar_num(h + 136, 12, &v) ? (int64_t)v : 0;
     pr.mode = tar_num(h + 100, 8, &v) ? (uint32_t)(v & 07777) : 0;
@@ -195,6 +211,29 @@ static int tar_add(ArcIndex *x, const uint8_t *h, const Ext *ext, char type, uin
     if (r == -ENOMEM || r == -EFBIG) return r;
     if (r) info->skipped++;
     return 0;
+}
+
+static void owner_name(char *out, const uint8_t *s, uint64_t n)
+{
+    if (n >= ARC_OWNER_MAX) n = 0;                                            /* a name cut short is another name */
+    __builtin_memcpy(out, s, n);
+    out[n] = 0;
+}
+
+void arc_tar_owner(const uint8_t *data, const ArcItem *it, ArcOwner *o)
+{
+    const uint8_t *h = data + it->off - 512;
+    Ext ext = {0};
+    uint64_t v;
+    for (const uint8_t *p = h - (uint64_t)it->pad * 512; p < h;) {
+        if (!tar_num(p + 124, 12, &v) || tar_meta(&ext, (char)p[156], p + 512, v) < 0) break;
+        p += 512 + ((v + 511) & ~(uint64_t)511);
+    }
+    o->uid = (uint32_t)(ext.has_uid ? ext.uid : tar_num(h + 108, 8, &v) ? v : 0);
+    o->gid = (uint32_t)(ext.has_gid ? ext.gid : tar_num(h + 116, 8, &v) ? v : 0);
+    bool names = !__builtin_memcmp(h + 257, "ustar", 5);
+    owner_name(o->uname, ext.uname ? ext.uname : h + 265, ext.uname ? ext.uname_len : names ? field_len(h + 265, 32) : 0);
+    owner_name(o->gname, ext.gname ? ext.gname : h + 297, ext.gname ? ext.gname_len : names ? field_len(h + 297, 32) : 0);
 }
 
 int arc_tar_parse(ArcIndex *x, const uint8_t *data, uint64_t len, ArcParseInfo *info)

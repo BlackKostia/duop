@@ -1,4 +1,4 @@
-/* src/ui/hex_edit.c - In-place Hex editor inside ViewerDialog (E to toggle, 0-9a-f nibbles,
+/* src/ui/hex_edit.c - In-place Hex editor inside ViewerDialog (E begins, 0-9a-f nibbles,
  * Ctrl+Z undo ring, Ctrl+S atomic save via fs_write_file; asks before it drops edits or replaces what another program wrote; freestanding C23; replaces
  * src/ui/hex_edit.s, kept as tests/harness/hex_edit_reference.s). */
 #include "duop_app.h"
@@ -186,10 +186,10 @@ int hex_edit_on_key(ViewerDialog *vd, Event *ev)
     if (vd->hex_mode == 0) return 0;
     uint32_t key = ev->key, mods = ev->mods;
     HexEditCtx *ctx = (HexEditCtx *)(uintptr_t)vd->hex_edit_ctx;
-    if (!(mods & (MOD_CTRL | MOD_ALT)) && (key == 'e' || key == 'E')) {
+    if (!(mods & (MOD_CTRL | MOD_ALT)) && (key == 'e' || key == 'E') && !(ctx && ctx->active)) {     /* then it is a digit */
         ctx = hex_edit_ensure_writable(vd);
         if (!ctx) return 0;
-        ctx->active ^= 1;
+        ctx->active = 1;
         ctx->cursor = vd->hex_row << 4;
         ctx->nibble = 0;
         ((App *)(uintptr_t)vd->base.app)->need_redraw = 1;

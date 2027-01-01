@@ -37,6 +37,9 @@ intptr_t fo_move_check_conflict(const char *src, const char *dst, char *out_ren)
     }
 }
 
+/* a link that is there already: the worker asks (tests/test_small_fixes_ui.py); here it stays an error, as in the asm */
+intptr_t fs_task_resolve_conflict(int dfd, const char *name, uint64_t src, uint64_t dst, char *other) { (void)dfd; (void)name; (void)src; (void)dst; (void)other; return -EEXIST; }
+
 FoOpenResult fo_resolve_eexist_open(int dst_dfd, const char *dst_rel, const FileStat *src_st, char *out_ren);
 FoOpenResult fo_resolve_eexist_open(int dst_dfd, const char *dst_rel, const FileStat *src_st, char *out_ren)
 {

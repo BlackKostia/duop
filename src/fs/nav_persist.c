@@ -2,7 +2,7 @@
  * and the init / cleanup half of nav_state.s): the data directory ($XDG_DATA_HOME/duop or $HOME/.local/share/duop), the
  * bookmark list ("bookmarks": one path per line, at most 64) and the frecency list ("frecency": "<score> <path>" lines, at
  * most 128, best first). Both files are loaded once by nav_state_init and rewritten atomically (temp file + fsync + rename)
- * after every change. */
+ * after every change; before it they are read again, because another Duop may have saved its own since. */
 #include "duop_fs.h"
 #include "duop_oop.h"
 #include "duop_pal.h"
@@ -84,12 +84,21 @@ static void nav_save_close(char *blk, intptr_t fd, intptr_t write_rc)
     mem_free(blk);
 }
 
+static void nav_drop(char **list, int32_t *n)
+{
+    while (*n) {
+        mem_free(list[--*n]);
+        list[*n] = nullptr;
+    }
+}
+
 /* ---- bookmarks ---- */
 
 static void nav_bookmarks_load(void)
 {
     char *blk = nav_read_state("bookmarks");
     if (!blk) return;
+    nav_drop(g_bm_ptrs, &g_bm_cnt);
     for (char *p = blk + PATH_MAX; *p && g_bm_cnt < NAV_BM_MAX;) {
         char *line = nav_next_line(&p);
         char *dup = *line ? nav_strdup(line) : nullptr;
@@ -119,6 +128,7 @@ const char *nav_bookmarks_get(int idx) { return idx >= 0 && idx < g_bm_cnt ? g_b
 int nav_bookmarks_add(const char *path)                  /* 1 added, 0 duplicate / full / empty / out of memory */
 {
     if (!path || !*path) return 0;
+    if (g_data_ready) nav_bookmarks_load();
     for (int i = 0; i < g_bm_cnt; i++)
         if (!str_cmp(g_bm_ptrs[i], path)) return 0;
     if (g_bm_cnt >= NAV_BM_MAX) return 0;
@@ -132,6 +142,13 @@ int nav_bookmarks_add(const char *path)                  /* 1 added, 0 duplicate
 void nav_bookmarks_remove(int idx)
 {
     if (idx < 0 || idx >= g_bm_cnt) return;
+    char *path = nav_strdup(g_bm_ptrs[idx]);
+    if (path && g_data_ready) {
+        nav_bookmarks_load();
+        for (idx = 0; idx < g_bm_cnt && str_cmp(g_bm_ptrs[idx], path);) idx++;
+    }
+    mem_free(path);
+    if (idx >= g_bm_cnt) return;                         /* the other Duop has removed it */
     mem_free(g_bm_ptrs[idx]);
     for (int i = idx; i < g_bm_cnt - 1; i++) g_bm_ptrs[i] = g_bm_ptrs[i + 1];
     g_bm_ptrs[--g_bm_cnt] = nullptr;
@@ -144,6 +161,7 @@ static void nav_frecency_load(void)
 {
     char *blk = nav_read_state("frecency");
     if (!blk) return;
+    nav_drop(g_fre_ptrs, &g_fre_cnt);
     for (char *p = blk + PATH_MAX; *p && g_fre_cnt < NAV_FRE_MAX;) {
         char *q = nav_next_line(&p);
         uint32_t score = 0;
@@ -177,6 +195,7 @@ static void nav_frecency_save(void)
 void nav_frecency_record(const char *path)               /* one more visit of path; the best entries bubble to the front */
 {
     if (!path || !*path) return;
+    if (g_data_ready) nav_frecency_load();
     int i = 0;
     while (i < g_fre_cnt && str_cmp(g_fre_ptrs[i], path)) i++;
     if (i < g_fre_cnt) {

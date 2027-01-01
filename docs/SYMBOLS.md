@@ -7,7 +7,7 @@
 - **Structs (`.struct`)**: 16
 - **OOP Classes (`CLASS_BEGIN`)**: 25
 - **Vtable Contracts (`VTBL_*`)**: 3
-- **Exported `.global` Symbols**: 1209
+- **Exported `.global` Symbols**: 1214
 
 ## Structs (`include/*.inc`)
 
@@ -589,6 +589,7 @@
   - `arc_parse_source` — `int arc_parse_source(const ArcSource *s, const char *path, ArcIndex *x, ArcParseInfo *info)`
 - **`src/fs/arc_tar.c`**
   - `arc_tar_checksum_ok` — `bool arc_tar_checksum_ok(const uint8_t *h)`
+  - `arc_tar_owner` — `void arc_tar_owner(const uint8_t *data, const ArcItem *it, ArcOwner *o)`
   - `arc_tar_parse` — `int arc_tar_parse(ArcIndex *x, const uint8_t *data, uint64_t len, ArcParseInfo *info)`
   - `arc_tar_stream_new` — `ArcTarStream *arc_tar_stream_new(ArcIndex *x, ArcParseInfo *info)`
   - `arc_tar_stream_feed` — `int arc_tar_stream_feed(ArcTarStream *t, const uint8_t *p, size_t n)`
@@ -755,6 +756,7 @@
   - `fs_read_file_head` — `intptr_t fs_read_file_head(const char *path, void *buf, size_t max_bytes, size_t *out_read)`
 - **`src/fs/file_ops_overwrite.c`**
   - `fo_overwrite_open` — `intptr_t fo_overwrite_open(int dfd, const char *name, uint32_t mode, char *out_tmp)`
+  - `fo_overwrite_link` — `intptr_t fo_overwrite_link(int dfd, const char *name, const char *target)`
   - `fo_overwrite_commit` — `intptr_t fo_overwrite_commit(int dfd, const char *tmp, const char *name)`
   - `fo_open_overwrite` — `FoOpenResult fo_open_overwrite(int dfd, const char *name, uint32_t dst_mode, uint32_t new_mode, char *out_tmp)`
 - **`src/fs/file_ops_read.c`**
@@ -830,11 +832,14 @@
   - `lzma_run` — `int lzma_run(Lzma *z, size_t limit)`
   - `lzma_end_marker` — `int lzma_end_marker(Lzma *z)`
 - **`src/fs/move_copied.c`**
+  - `fs_lies_inside` — `bool fs_lies_inside(const char *dst, const FileStat *sst)`
   - `copied_begin` — `intptr_t copied_begin(const char *src, const char *dst)`
   - `copied_end` — `void copied_end(void)`
   - `copied_enter` — `CopiedAt copied_enter(int dfd, const char *name)`
   - `copied_leave` — `void copied_leave(CopiedAt c, bool copied)`
   - `copied_remove` — `intptr_t copied_remove(const char *src)`
+- **`src/fs/move_merge.c`**
+  - `fs_move_merge` — `intptr_t fs_move_merge(const char *src, const char *dst, intptr_t why)`
 - **`src/fs/nav_persist.c`**
   - `nav_bookmarks_remove` — `void nav_bookmarks_remove(int idx)`
 - **`src/fs/nav_state.c`**
@@ -1519,6 +1524,7 @@
   - `App_pin_later` — `bool App_pin_later(const App *app)`
   - `App_pin_answer` — `bool App_pin_answer(App *app, const Dialog *dlg)`
 - **`src/app/app_remote.c`**
+  - `App_is_address` — `bool App_is_address(const char *text)`
   - `App_remote_adopt` — `bool App_remote_adopt(App *app, TaskJob *job)`
   - `App_remote_ready` — `bool App_remote_ready(App *app, const TaskJob *job)`
   - `App_remote_single` — `void App_remote_single(App *app, uint32_t op, const char *src, const void *dst, const char *names, const char *focus)`

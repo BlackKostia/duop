@@ -120,6 +120,9 @@ int tar_begin(TarWriter *t, const PackEntry *e)
     if (big_size) ok = ok && pax_number(t->pax, sizeof t->pax, &used, "size", (int64_t)size);
     if (big_uid) ok = ok && pax_number(t->pax, sizeof t->pax, &used, "uid", e->uid);
     if (big_gid) ok = ok && pax_number(t->pax, sizeof t->pax, &used, "gid", e->gid);
+    size_t un = e->uname ? str_len(e->uname) : 0, gn = e->gname ? str_len(e->gname) : 0;
+    if (un > 32) ok = ok && pax_record(t->pax, sizeof t->pax, &used, "uname", e->uname, un);
+    if (gn > 32) ok = ok && pax_record(t->pax, sizeof t->pax, &used, "gname", e->gname, gn);
     if (odd_time) ok = ok && pax_number(t->pax, sizeof t->pax, &used, "mtime", e->mtime);
     if (!ok) return -ENAMETOOLONG;
     if (used) {                                                  /* the extended header: its own ustar header, then the records */
@@ -140,6 +143,8 @@ int tar_begin(TarWriter *t, const PackEntry *e)
         if (r) return r;
     }
     base_header(h, split ? e->name + off : e->name, split ? nlen - off : nlen, big_size ? 0 : size, e->mode, big_uid ? 0 : e->uid, big_gid ? 0 : e->gid, odd_time ? 0 : e->mtime, e->type);
+    if (un) __builtin_memcpy(h + 265, e->uname, un > 32 ? 32 : un);
+    if (gn) __builtin_memcpy(h + 297, e->gname, gn > 32 ? 32 : gn);
     if (split && pre) __builtin_memcpy(h + 345, e->name, pre);
     if (e->link) __builtin_memcpy(h + 157, e->link, llen > 100 ? 100 : llen);
     checksum(h);
@@ -190,7 +195,7 @@ size_t arc_pack_tar_header_test(uint8_t *out, size_t cap, uint64_t size, uint32_
     TarWriter *t = mem_alloc(sizeof *t);
     if (!t) return 0;
     t->out = &s;
-    PackEntry e = {name, link && link[0] ? link : nullptr, size, mtime, mode, uid, uid, type, nullptr};
+    PackEntry e = {name, link && link[0] ? link : nullptr, size, mtime, mode, uid, uid, type, nullptr, nullptr, nullptr};
     if (tar_begin(t, &e)) c.n = 0;
     mem_free(t);
     return c.n;

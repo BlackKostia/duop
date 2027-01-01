@@ -31,7 +31,7 @@ typedef struct ArcItem {            /* 56 bytes */
     uint32_t crc32;                 /* zip: the stored CRC-32 */
     uint16_t method;                /* zip: 0 stored, 8 deflate, 9 deflate64, 12 bzip2, 14 lzma, 93 zstd, 95 xz; tar: 0 */
     uint16_t flags;                 /* ARC_F_* */
-    uint32_t pad;
+    uint32_t pad;                   /* tar: blocks of extended headers before the member's own */
 } ArcItem;
 _Static_assert(sizeof(ArcItem) == 56, "ArcItem layout");
 

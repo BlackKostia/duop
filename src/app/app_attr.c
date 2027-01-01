@@ -174,6 +174,7 @@ void App_apply_chmod(App *app, ChmodDialog *dlg)
     bool owner = uid != dlg->uid || gid != dlg->gid;
     intptr_t rc = is_lnk ? 0 : os_fchmodat(AT_FDCWD, target, dlg->mode);
     if (rc >= 0 && owner) rc = os_fchownat(AT_FDCWD, target, uid, gid, AT_SYMLINK_NOFOLLOW);
+    if (rc >= 0 && owner && !is_lnk && (dlg->mode & 06000)) rc = os_fchmodat(AT_FDCWD, target, dlg->mode);     /* a new owner takes setuid and setgid away */
     if (rc < 0) {
         const SftpRights want = {.mode = dlg->mode, .uid = uid, .gid = gid, .own = owner};
         rc = App_root_step(app, TASK_OP_SFTP + SFTP_OP_CHMOD, rc, target, &want, "");
@@ -193,7 +194,16 @@ void App_apply_link(App *app, InputDialog *dlg, int is_hard)
     char src[PATH_MAX];
     if (!aa_get_selected_path(app, src, 0)) return;
     const char *dst = (const char *)dlg->buf;
+    const DirModel *m = (const DirModel *)(uintptr_t)((const FilePane *)(uintptr_t)app->active_pane)->model;
+    static char full[PATH_MAX];
     intptr_t rc;
+    if (dst[0] != '/') {                                               /* a name is one in the folder of the pane */
+        if (path_join(full, m->path, dst, sizeof full) < 0) {
+            aa_err_status(app, -ENAMETOOLONG);
+            return;
+        }
+        dst = full;
+    }
     rc = is_hard ? os_linkat(AT_FDCWD, src, AT_FDCWD, dst, 0) : os_symlinkat(src, AT_FDCWD, dst);
     if (rc < 0) rc = App_root_step(app, is_hard ? ROOT_OP_HARDLINK : ROOT_OP_SYMLINK, rc, src, dst, path_basename(dst));
     if (rc < 0) {

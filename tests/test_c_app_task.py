@@ -33,7 +33,7 @@ REFS = [
 ]
 CORE = [
     "src/core/oop_rt.c", "src/core/string.c", "src/core/utf8.c", "src/core/memory.c",
-    "src/core/mem_prims.c",
+    "src/core/mem_prims.c", "src/core/string_path.c",
     "build/i18n_en.c",
 ]
 

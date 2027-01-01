@@ -216,6 +216,7 @@ C_SRCS := \
 	src/fs/copy_meta.c \
 	src/fs/copy_links.c \
 	src/fs/move_copied.c \
+	src/fs/move_merge.c \
 	src/fs/file_verify.c \
 	src/fs/seu_guard.c \
 	src/fs/file_ops_delete.c \
@@ -621,6 +622,7 @@ test-serial: $(TARGET)
 	python3 tests/test_undo_rename_ui.py
 	python3 tests/test_move_same_ui.py
 	python3 tests/test_no_loss_ui.py
+	python3 tests/test_small_fixes_ui.py
 	python3 tests/test_edit_ui.py
 	python3 tests/test_c_nav_state.py
 	python3 tests/test_c_git_trust.py

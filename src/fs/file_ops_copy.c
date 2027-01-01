@@ -188,14 +188,45 @@ static bool cra_linked(const FileStat *st, int sdir, const char *sname, int ddir
     return 0;
 }
 
+/* dname is there already: what the user wants is done, CONFLICT_ACT_* or -errno; RENAME: the link has the free name `other` */
+[[gnu::noinline]] static intptr_t link_conflict(int sdir, const char *sname, int ddir, const char *dname, char *other)
+{
+    char target[PATH_MAX];
+    FileStat s, d;
+    intptr_t n = os_readlinkat(sdir, sname, target, PATH_MAX - 1);
+    if (n < 0) return n;
+    target[n] = 0;
+    intptr_t r = os_statat(sdir, sname, &s, 0);
+    if (r >= 0) r = os_statat(ddir, dname, &d, 0);
+    if (r < 0) return r;
+    if (s.dev == d.dev && s.ino == d.ino) return FO_SAME_FILE;
+    intptr_t act = fs_task_resolve_conflict(ddir, dname, (uint64_t)s.size, (uint64_t)d.size, other);
+    if (act < 0) return act;
+    if (act == CONFLICT_ACT_SKIP) g_copy_had_skip = 1;
+    else if (act == CONFLICT_ACT_RENAME) r = os_symlinkat(target, ddir, other);
+    else r = (d.mode & S_IFMT) == S_IFDIR ? -EISDIR : fo_overwrite_link(ddir, dname, target);
+    if (r < 0) return r;
+    fs_progress_item();
+    return act;
+}
+
 /* a symbolic link as a link, with its time */
-static intptr_t copy_symlink(int sdir, const char *sname, int ddir, const char *dname)
+[[gnu::noinline]] static intptr_t copy_symlink(int sdir, const char *sname, int ddir, const char *dname)
 {
     FileStat st;
+    char other[PATH_MAX];
+    bool over = false;
     intptr_t r = copy_link_at(sdir, sname, ddir, dname);
+    if (r == -EEXIST && g_fs_progress) {                               /* the worker asks, as it does for a file */
+        r = link_conflict(sdir, sname, ddir, dname, other);
+        if (r < 0 || r == CONFLICT_ACT_SKIP) return r < 0 ? r : 0;
+        over = r == CONFLICT_ACT_OVERWRITE;
+        if (r == CONFLICT_ACT_RENAME) dname = other;
+    }
     if (r >= 0 && os_statat(sdir, sname, &st, 0) >= 0) copy_meta_link(ddir, dname, &st);
-    if (r >= 0 && g_copy_notes && os_statat(ddir, dname, &st, 0) >= 0) g_copy_notes->file(&st, sdir, sname, ddir, dname);
-    return r;
+    if (r >= 0 && over && g_copy_notes) g_copy_notes->over();
+    else if (r >= 0 && g_copy_notes && os_statat(ddir, dname, &st, 0) >= 0) g_copy_notes->file(&st, sdir, sname, ddir, dname);
+    return r < 0 ? r : 0;
 }
 
 /* one directory entry of copy_dir_fd */
