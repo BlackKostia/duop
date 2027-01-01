@@ -4,6 +4,12 @@ All notable changes of Duop, newest first. Versions follow [SemVer](https://semv
 
 ## 3.11.2 - 2027-01-01
 
+### Security
+- Opening a folder never starts a program of the Git repository in it. Duop asked `git status` after a look at `.git/config` only, and a repository from elsewhere could lead git to other settings. Now git gets exactly the repository that was checked, `config.worktree` is checked as well, a repository with a shared, incomplete or partial `.git` shows no marks, and git never fetches anything. A cloned repository could do it from a subfolder. Regression: `tests/test_git_trust.py` (GT6, GT7), `tests/test_c_git_trust.py` (GT2).
+- A symbolic link from an archive cannot lead out of the folder through another link of the same archive. A target with `..` after a name is skipped and counted. Regression: `tests/test_untrusted_names.py` (UN1).
+- `duop l` and `duop x` print names from an archive without control characters, which the terminal would have obeyed; `duop-inspect` 1.0.1 does the same. Regression: UN2, UN4.
+- No control character of a name reaches the terminal from `Alt+P`. Signs that turn the direction of the text or take no room are not drawn, so `photo_<sign>gpj.exe` no longer looks like a picture. Regression: UN3.
+
 ### Fixes
 - `F6` and `F5` towards a pane that shows an archive never offer the archive file itself as the target. With "Overwrite" the move replaced the whole archive, and `Ctrl+Z` could not bring it back. Regression: `tests/test_list_changes_ui.py` (LC5).
 - The results of `Ctrl+F` stay on the screen after `Delete`, `F2`, `Alt+B`, `Ctrl+R` and every other change. The pane went back to the plain folder, and a second `Delete` took a folder there. `..`, `Backspace` or another folder leave the list. Regression: LC1.
@@ -25,6 +31,8 @@ All notable changes of Duop, newest first. Versions follow [SemVer](https://semv
 - `{ext}` of a bulk rename leaves no dot behind for a name without an extension, and `.bashrc` counts as such a name. Regression: PV8.
 - `F3` and `F4` read files of `/proc` and `/sys`, whose size is given as 0. Regression: VE4.
 - `F7` and `Ctrl+N` take `/a/whole/path` and `~/path`; inside an archive they say that it works outside only. Regression: FP4, LC6.
+- The shell in the terminal panel learns the new size of the window, and the panel understands "erase the line", character sets and titles that end in `ESC \`. Old letters stayed on the line, and output after a title was lost. Regression: `tests/test_term_panel_ui.py` (TE6).
+- `scripts/install.sh` ends with an error when it could not write or unpack; it said "Installed" and left the old version. Regression: UN5.
 - The title of an archive or a server no longer says "[Search]", and a folder that cannot be opened leaves the list it was chosen from as it is. Regression: LC4, LC6.
 
 ## 3.11.1 - 2027-01-01

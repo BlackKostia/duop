@@ -7,7 +7,7 @@
 - **Structs (`.struct`)**: 16
 - **OOP Classes (`CLASS_BEGIN`)**: 25
 - **Vtable Contracts (`VTBL_*`)**: 3
-- **Exported `.global` Symbols**: 1272
+- **Exported `.global` Symbols**: 1273
 
 ## Structs (`include/*.inc`)
 
@@ -800,7 +800,7 @@
   - `fs_write_file` — `int fs_write_file(const char *path, const void *buf, uint64_t len)`
 - **`src/fs/git_status.c`**
   - `git_free_ctx` — `void git_free_ctx(DirModel *dm)`
-  - `git_spawn_status` — `int git_spawn_status(const char *dir, char *out_buf, int buf_cap)`
+  - `git_spawn_status` — `int git_spawn_status(const char *top, const char *sub, char *out_buf, int buf_cap)`
   - `git_parse_branch` — `void git_parse_branch(char *branch, const char **p_cur, const char *end)`
   - `git_refresh` — `int git_refresh(DirModel *dm)`
   - `git_lookup` — `int git_lookup(DirModel *dm, const char *name)`
@@ -1410,6 +1410,7 @@
 - **`src/ui/term_pane.c`**
   - `term_height` — `int term_height(int main_h)`
   - `term_typed` — `void term_typed(const char *keys, size_t n)`
+  - `term_resized` — `void term_resized(const App *app)`
   - `term_start` — `void term_start(App *app)`
   - `term_toggle` — `void term_toggle(App *app)`
   - `term_poll_read` — `void term_poll_read(App *app)`

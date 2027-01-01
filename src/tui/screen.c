@@ -127,10 +127,9 @@ static void flush_cell(ScreenBuffer *s, const Cell *c, int x, int y, Pen *p)
     }
     if (c->fg != p->fg && (c->fg & 0x01000000u)) { out_rgb_sgr(s, c->fg, false); p->fg = c->fg; }
     if (c->bg != p->bg && (c->bg & 0x01000000u)) { out_rgb_sgr(s, c->bg, true); p->bg = c->bg; }
-    uint32_t cp = c->ch < 0x20 ? ' ' : c->ch;
+    int w = utf8_char_width(c->ch);                          /* 0: a control character, or one that changes its neighbours */
     if (s->out_len + 4 > s->out_cap) return;
-    s->out_len += (size_t)utf8_encode(cp, s->out_buf + s->out_len);
-    int w = utf8_char_width(cp);
+    s->out_len += (size_t)utf8_encode(w ? c->ch : ' ', s->out_buf + s->out_len);
     p->last_x = x + (w ? w : 1) - 1;
     p->last_y = y;
 }

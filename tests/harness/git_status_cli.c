@@ -141,7 +141,11 @@ static void cmd(char **f, int n)
     case 'P': {
         if (n < 3) return;
         for (size_t i = 0; i < sizeof g_out; i++) g_out[i] = (char)0xA5;
-        int r = CALL(git_spawn_status, f[1], g_out, (int)num(f[2]));
+        #ifdef __x86_64__
+        int r = g_ref ? ref_git_spawn_status(f[1], g_out, (int)num(f[2])) : git_spawn_status(f[1], "", g_out, (int)num(f[2]));
+#else
+        int r = git_spawn_status(f[1], "", g_out, (int)num(f[2]));
+#endif
         sc_put("P r="); sc_num(r); sc_put(" out=");
         if (r >= 0) put_bytes(g_out, (size_t)r + 1);
         break;

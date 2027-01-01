@@ -105,6 +105,7 @@ void fake_term_caps_refresh(int w, int h)
     sc_put("call term_caps_refresh "); sc_num(w); sc_put("x"); sc_num(h); sc_nl();
 }
 
+void term_resized(const App *app) { (void)app; }  /* not there in the asm */
 void App_layout(App *app) { sc_put("call App_layout "); sc_num(app != nullptr); sc_nl(); }
 void App_render(App *app) { sc_put("call App_render "); sc_num(app != nullptr); sc_nl(); }
 

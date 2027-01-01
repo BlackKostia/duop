@@ -1,11 +1,13 @@
 # Duop v3.11.2
 
-**Duop** (`duop`) is a dual-pane terminal file manager for Linux, one static binary without `libc`, `ncurses` or any shared library: `609 KiB` on `x86_64`, `705 KiB` on `aarch64`.
+**Duop** (`duop`) is a dual-pane terminal file manager for Linux, one static binary without `libc`, `ncurses` or any shared library: `613 KiB` on `x86_64`, `705 KiB` on `aarch64`.
 
-A bug-fix release. **Please update if you move files while the other pane shows an archive, or work with search results:** up to `v3.11.1` a move could replace the whole archive, and after a deletion the results turned into the plain folder, so a second `Delete` took something else.
+A security and bug-fix release. **Please update:** up to `v3.11.1` a Git repository from elsewhere, unpacked, copied or cloned, could start a program when one of its folders was opened. Update as well if you move files while the other pane shows an archive, or work with search results: up to `v3.11.1` a move could replace the whole archive, and after a deletion the results turned into the plain folder, so a second `Delete` took something else.
 
 ## What is new since `v3.11.1`
 
+- **Security.** Git gets only a repository that Duop has checked, and never fetches. Links from an archive cannot lead out of its folder through each other. Names from archives and folders cannot command the terminal or hide their extension.
+- **The terminal panel** follows the size of the window and erases lines properly. The installer says when it failed.
 - **Archives are safe from `F6`.** With an archive in the other pane the move is refused; `F5` still packs into it.
 - **Search results stay** after deleting, renaming and refreshing, and `F2` and `Alt+B` rename files in their own folders.
 - **The byte editor** shows its cursor, moves with the arrow keys and pages, and says when a file from an archive or a server is only a copy.

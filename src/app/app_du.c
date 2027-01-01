@@ -35,6 +35,7 @@ static void adu_event(App *app, const Event *evt, int *canceled)
         app->term_h = (uint32_t)th;
         term_caps_refresh(tw, th);
         App_layout(app);
+        term_resized(app);
         app->need_redraw = 1;
         if (g_du_dlg) DuProgressDialog_layout((Widget *)g_du_dlg, 0, 0, tw, th);
     } else if (evt->type == EVT_KEY) {

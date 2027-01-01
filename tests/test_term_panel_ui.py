@@ -6,6 +6,7 @@ TE2 a program that runs, a loop of the shell and a line that goes on get nothing
 TE3 a folder whose name holds control characters is never typed
 TE4 after the end of the shell Enter or showing the panel again starts a new one, and no zombie is left
 TE5 the keys of duoprc are text in the terminal and commands outside it
+TE6 the shell learns the new size of the window, also of one that changed while the panel was away; CSI K, character sets and titles that end in ESC \\ are understood
 """
 
 import os
@@ -151,9 +152,27 @@ def test_own_keys(tmp: str) -> None:
     print("[PASS] TE5. own keys are text in the terminal")
 
 
+def test_size_and_escapes(tmp: str) -> None:
+    with Duop(tmp) as d:
+        up(d)
+        d.s.resize(80, 30)
+        says(d, b"/usr/bin/stty size", "7 78")
+        d.s.send(TERM, wait=0.2)
+        d.s.resize(100, 30)
+        d.s.send(TERM, wait=0.3)
+        says(d, b"/usr/bin/stty size", "7 98")
+        for command, line in ((rb"printf '123456\rab\033[K|\n'", "ab|"), (rb"printf '123456\r\033[2Kcd|\n'", "cd|"), (rb"printf 'abcd\b\b\033[1K\r|\n'", "|  d"),
+                              (rb"printf '12\r\033[1;2K\033[?0Kx\n'", "x2"), (rb"printf '(\033(B)\n'", "()"),
+                              (rb"printf '\033]0;title\033\\shown\n'", "shown"), (rb"printf '\033]0;t\033[1mbold\n'", "bold"), (rb"printf '\033P1q\033\\dcs\n'", "dcs")):
+            d.s.send(command + b"\r", wait=0.1)
+            wait_until(lambda want=line: any(r.strip("│ ") == want for r in screen(d).splitlines()), f"{line!r} after {command!r}", sess=d.s)
+        d.s.send(TERM, wait=0.1)
+    print("[PASS] TE6. the size of the window and the sequences of the line editors reach the panel")
+
+
 def main() -> int:
     with tempfile.TemporaryDirectory(prefix="duop_te_") as tmp:
-        for i, test in enumerate((test_half_typed, test_programs, test_control_names, test_exit, test_own_keys), 1):
+        for i, test in enumerate((test_half_typed, test_programs, test_control_names, test_exit, test_own_keys, test_size_and_escapes), 1):
             test(f"{tmp}/te{i}")
     print("SUCCESS: the terminal panel types only at an empty prompt")
     return 0

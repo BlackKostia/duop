@@ -106,6 +106,7 @@ void App_task_tick(App *a) { sc_put("call App_task_tick "); sc_num(a != nullptr)
 void App_events_tick(App *a) { sc_put("call App_events_tick "); sc_num(a != nullptr); sc_nl(); }
 void App_task_show(App *a) { sc_put("call App_task_show "); sc_num(a != nullptr); sc_nl(); }
 void App_render(App *a) { a->need_redraw = 0; sc_put("call App_render\n"); }
+void term_resized(const App *a) { (void)a; }      /* not there in the asm */
 void App_layout(App *a) { sc_put("call App_layout "); sc_num(a->term_w); sc_put("x"); sc_num(a->term_h); sc_nl(); }
 void App_sync_preview(App *a) { sc_put("call App_sync_preview "); sc_num(a != nullptr); sc_nl(); }
 void app_mouse_hover(App *a, Event *e) { sc_put("call app_mouse_hover "); sc_num(a != nullptr); sc_put(" "); sc_num(e->mouse_x); sc_put(","); sc_num(e->mouse_y); sc_nl(); }

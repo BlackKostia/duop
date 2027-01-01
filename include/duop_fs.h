@@ -301,5 +301,5 @@ int git_refresh(DirModel *dm);                                 /* runs git statu
 int git_lookup(DirModel *dm, const char *name);                /* status character of a top-level name, or 0 */
 const char *git_branch(DirModel *dm);                          /* branch name, or "" */
 void git_free_ctx(DirModel *dm);
-int git_spawn_status(const char *dir, char *out_buf, int buf_cap);   /* bytes of output (NUL-terminated), or -1 */
+int git_spawn_status(const char *top, const char *sub, char *out_buf, int buf_cap);   /* bytes of output (NUL-terminated), or -1 */
 void git_parse_branch(char *branch, const char **p_cur, const char *end);   /* "## <branch>..." record -> branch[64] */

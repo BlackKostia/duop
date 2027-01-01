@@ -83,7 +83,10 @@ def test_git_uses_path_not_hardcoded():
         os.makedirs(bin_dir)
         os.makedirs(repo)
         os.makedirs(plain)
-        os.makedirs(os.path.join(repo, ".git"))
+        for name in ("objects", "refs"):                               # git status is asked about a whole repository only
+            os.makedirs(os.path.join(repo, ".git", name))
+        with open(os.path.join(repo, ".git", "HEAD"), "w") as f:
+            f.write("ref: refs/heads/main\n")
         with open(os.path.join(repo, "hello.txt"), "w") as f:
             f.write("hi\n")
 

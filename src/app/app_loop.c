@@ -62,6 +62,7 @@ void App_resized(App *app)
     app->term_h = (uint32_t)th;
     term_caps_refresh(tw, th);
     App_layout(app);
+    term_resized(app);
     App_sync_preview(app);
     app->need_redraw = 1;
 }

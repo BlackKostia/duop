@@ -23,6 +23,7 @@ static int32_t g_term_pid;
 static int32_t g_term_cx;
 static int32_t g_term_cy;
 static int32_t g_term_esc;
+static uint32_t g_term_arg;                                            /* the number of a CSI sequence */
 static int32_t g_term_vis_w;
 static uint8_t *g_term_buf;
 static char g_term_last_cwd[4096];
@@ -53,20 +54,49 @@ static void term_lf(void)
     }
 }
 
+/* CSI K: 0 from the cursor on, 1 up to the cursor, 2 the whole line */
+static void term_erase(uint32_t what)
+{
+    if (!g_term_buf || what > 2) return;
+    int from = what ? 0 : g_term_cx, to = what == 1 ? g_term_cx + 1 : TERM_COLS;
+    if (to > TERM_COLS) to = TERM_COLS;
+    if (from < to) os_mem_set_fast(g_term_buf + g_term_cy * TERM_COLS + from, ' ', (size_t)(to - from));
+}
+
+/* the next byte of an escape sequence; g_term_esc: 1 after ESC, 2 CSI, 3 a string (a title) up to BEL or ESC \, 4 its ESC, 5 one more byte (the
+ * name of a character set) */
+static void term_escape(uint8_t b)
+{
+    switch (g_term_esc) {
+    case 1:
+        g_term_arg = 0;
+        g_term_esc = b == '[' ? 2 : b == ']' || b == 'P' || b == '_' || b == '^' ? 3 : b >= 0x20 && b < 0x30 ? 5 : 0;
+        return;
+    case 2:
+        if (b >= '0' && b <= '9') {
+            if (g_term_arg < 1000) g_term_arg = g_term_arg * 10 + b - '0';
+        } else if (b < 0x40) {
+            g_term_arg = 1000;                                         /* "1;2" and "?1": nothing that is known here */
+        } else if (b <= 0x7E) {
+            if (b == 'K') term_erase(g_term_arg);
+            g_term_esc = 0;
+        }
+        return;
+    case 3: g_term_esc = b == 0x1B ? 4 : b == 7 || b == '\n' ? 0 : 3; return;
+    case 4:
+        g_term_esc = 0;
+        if (b == '\\') return;
+        g_term_esc = 1;                                                /* another sequence ends the string as well */
+        term_escape(b);
+        return;
+    default: g_term_esc = 0;
+    }
+}
+
 static void term_put_byte(uint8_t b)
 {
-    if (g_term_esc == 1) {
-        if (b == '[') g_term_esc = 2;
-        else if (b == ']') g_term_esc = 3;
-        else g_term_esc = 0;
-        return;
-    }
-    if (g_term_esc == 2) {
-        if (b >= 0x40 && b <= 0x7E) g_term_esc = 0;
-        return;
-    }
-    if (g_term_esc == 3) {
-        if (b == 7 || b == '\n') g_term_esc = 0;
+    if (g_term_esc) {
+        term_escape(b);
         return;
     }
     if (b == 0x1B) { g_term_esc = 1; return; }
@@ -164,14 +194,30 @@ static bool term_reap(void)
     return true;
 }
 
+static void term_size(const App *app, int *cols, int *rows)
+{
+    *rows = term_height((int)app->term_h - 3) - 2;
+    if (*rows < 1) *rows = 1;
+    *cols = (int)app->term_w - 2;
+    if (*cols < 1) *cols = 1;
+    if (*cols > TERM_COLS) *cols = TERM_COLS;
+}
+
+void term_resized(const App *app)
+{
+    if (!g_term_inited) return;
+    int cols, rows;
+    term_size(app, &cols, &rows);
+    g_term_vis_w = (int32_t)app->term_w - 2;
+    if (g_term_visible && g_term_fd >= 0) os_pty_resize(g_term_fd, cols, rows);
+}
+
 /* a shell in the folder of the pane */
 void term_start(App *app)
 {
     (void)term_reap();
-    int rows = term_height((int)app->term_h - 3) - 2;
-    if (rows < 1) rows = 1;
-    int cols = (int)app->term_w - 2;
-    if (cols < 1) cols = 1;
+    int cols, rows;
+    term_size(app, &cols, &rows);
     FilePane *fp = (FilePane *)(uintptr_t)app->active_pane;
     DirModel *m = (DirModel *)(uintptr_t)fp->model;
     char dir[PATH_MAX];
@@ -194,6 +240,7 @@ void term_toggle(App *app)
     }
     g_term_vis_w = (int32_t)app->term_w - 2;
     if (g_term_inited) {
+        term_resized(app);                                             /* the window may have changed while it was away */
         if (g_term_fd < 0) term_start(app);
         else term_sync_cwd(app);
         app->need_redraw = 1;

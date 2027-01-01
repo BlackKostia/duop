@@ -35,6 +35,9 @@ GIT_ENV = {"GIT_CONFIG_NOSYSTEM": "1", "HOME": "/nonexistent", "GIT_AUTHOR_NAME"
            "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"}
 
 
+NO_FETCH = " GIT_NO_LAZY_FETCH=1 GIT_ALLOW_PROTOCOL="
+
+
 def say(msg: str) -> None:
     """Results of the main run only: the mutation check reruns the same tests in worker threads."""
     if threading.current_thread() is threading.main_thread():
@@ -169,9 +172,16 @@ def fake_bin(t: Path) -> Path:
     return b
 
 
+def whole(git_dir: Path) -> None:
+    """what git needs to take the folder for a repository"""
+    for n in ("objects", "refs"):
+        (git_dir / n).mkdir(parents=True, exist_ok=True)
+    (git_dir / "HEAD").write_text("ref: refs/heads/main\n")
+
+
 def fake_repo(t: Path, tag: str, out: bytes, mode: str = "o") -> Path:
     d = t / tag
-    (d / ".git").mkdir(parents=True, exist_ok=True)
+    whole(d / ".git")
     (d / ".fake_out").write_bytes(out)
     (d / ".fake_mode").write_text(mode)
     log = d / ".fake_log"
@@ -211,12 +221,12 @@ def test_fake(exe: Path, t: Path, bindir: Path) -> list[str]:
         b = run(exe, "c", script, path=path)
         log_b = (d / ".fake_log").read_text()
         assert untimed(a) == untimed(b), f"{tag}: oracle and C differ:\n{untimed(a)}\n{untimed(b)}"
-        assert log_a == log_b.replace(" -b -- . |", " -b |") != log_b, (tag, log_a, log_b)      # C asks about the folder of the pane only
+        assert log_a == log_b.replace(" -b -- . |", " -b |").replace(" --literal-pathspecs", "").replace(NO_FETCH, "") != log_b, (tag, log_a, log_b)
         outs.append(untimed(b))
         logs.append(log_b)
     first = logs[0].splitlines()[0]
-    assert first == ("git --no-optional-locks -c core.fsmonitor=false -C <dir> status --porcelain=v1 --ignore-submodules=all -z -b -- . "
-                     "| PATH=/usr/bin:/bin LC_ALL=C fd0=/dev/null fd2=/dev/null"), first
+    assert first == ("git --no-optional-locks -c core.fsmonitor=false -C <dir> --literal-pathspecs status --porcelain=v1 --ignore-submodules=all "
+                     f"-z -b -- . | PATH=/usr/bin:/bin LC_ALL=C{NO_FETCH} fd0=/dev/null fd2=/dev/null"), first
     assert "n=512" in outs[list(cases).index("many")], "at most 512 entries"
     assert outs[list(cases).index("fail")].startswith("R r=0 ctx=1 branch= raw= n=0"), "a failing git leaves an empty listing"
     say(f"[PASS] GS2. {len(cases)} stand-in git outputs identical to the asm (argv, environment, fd 0/2 = /dev/null, R/C records, "
@@ -278,7 +288,7 @@ def test_fixed_defects(exe: Path, t: Path) -> None:
     #    probe that cannot fit and goes on with the parent.
     for n in range(4088, 4096):
         deep = long_dir(t / f"lg{n}", n)
-        (deep.parent / ".git").mkdir(exist_ok=True)                                  # the parent is a repository
+        whole(deep.parent / ".git")                                  # the parent is a repository
         fd = os.open(deep, os.O_RDONLY | os.O_DIRECTORY)                             # relative: the full names may exceed PATH_MAX
         try:
             os.mkdir(".gi", dir_fd=fd)
@@ -301,7 +311,9 @@ MUTANTS = [
     ("exit status ignored", "if (w < 0 || status) return -1;", "if (w < 0) return -1;"),
     ("fsmonitor on", '"core.fsmonitor=false"', '"core.fsmonitor=true"'),
     ("submodules", '"--ignore-submodules=all"', '"--ignore-submodules=none"'),
-    ("environment", '"LC_ALL=C", nullptr', "nullptr, nullptr"),
+    ("environment", '"LC_ALL=C", ', ""),
+    ("objects fetched", '"GIT_NO_LAZY_FETCH=1", ', ""),
+    ("a link taken for its folder", "git_real_dir(dm->path, dir)", "str_copy(dir, dm->path, PATH_MAX)"),
     ("stderr kept", "(void)os_dup2((int)nul, 2);", ""),
     ("stdin kept", "(void)os_dup2((int)nul, 0);", ""),
     ("PATH ignored", 'env_getenv(g_envp, "PATH")', "nullptr"),
@@ -315,7 +327,7 @@ MUTANTS = [
     ("branch cap", "if (n < GIT_BRANCH_MAX)", "if (n <= GIT_BRANCH_MAX)"),
     ("upstream kept", " || (c == '.' && p[1] == '.')", ""),
     ("no-commits prefix kept", "if (!git_no_commits[k]) p += k;", ""),
-    ("untrusted runs", "return git_repo_trusted(cur);", "return 1;"),
+    ("untrusted runs", "int ok = git_repo_trusted(cur);", "int ok = 1;"),
     ("ancestors not probed", "cur[i] = 0;\n    }", "return 0;\n    }"),
     ("virtual mode looked up", "if (!dm || !name || dm->virtual_mode) return 0;", "if (!dm || !name) return 0;"),
     ("defer ignored", "if (g_git_defer || dm->virtual_mode) return 0;", "if (dm->virtual_mode) return 0;"),

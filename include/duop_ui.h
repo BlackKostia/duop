@@ -76,6 +76,7 @@ typedef struct App App;
 int term_height(int main_h);
 void term_toggle(App *app);
 void term_poll_read(App *app);
+void term_resized(const App *app);                               /* the window has another size: so have the lines of the shell */
 void term_render(App *app, ScreenBuffer *scr, const Theme *theme);
 typedef struct FunctionBar FunctionBar;
 extern const WidgetVtbl FunctionBar_vtbl;

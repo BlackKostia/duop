@@ -10,7 +10,7 @@ import tarfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PKG_DIR = os.path.join(ROOT, "packages", "duop-inspect")
 DIST_DIR = os.path.join(ROOT, "dist")
-ARCHIVE_NAME = "duop-inspect-1.0.0.tar.gz"
+ARCHIVE_NAME = "duop-inspect-1.0.1.tar.gz"
 FILES = (
     ("manifest.ini", 0o644),
     ("duop-inspect", 0o755),

@@ -6,9 +6,12 @@ GT2 a local [filter] driver (clean filters run during `git status`) keeps git di
 GT3 [include] could pull in filters/hooks from anywhere: git stays disabled
 GT4 a hung `git` cannot freeze the UI; the helper is killed and git integration is switched off
 GT5 a plain repository keeps its branch badge and file status
+GT6 what .git/config does not show is refused as well: commondir, config.worktree, a repository without .git, an empty .git, a promisor remote, a link
+GT7 good repositories of unusual shape keep their branch
 """
 
 import os
+import shutil
 import signal
 import subprocess
 import sys
@@ -134,6 +137,84 @@ def test_include_blocks_git() -> None:
     print("[PASS] GT3. [include] in a repository config keeps git disabled")
 
 
+def evil_filter(marker: str) -> str:
+    return f'[filter "evil"]\n\tclean = "touch {marker}; cat"\n'
+
+
+def set_trap(root: str, name: str, marker: str) -> str:
+    """a repository where git meets the filter by a way that .git/config does not show: the folder to open"""
+    repo = make_repo(os.path.join(root, name))
+    dot, sub = os.path.join(repo, ".git"), os.path.join(repo, "sub")
+    os.mkdir(sub)
+    for path, text in ((".gitattributes", "* filter=evil\n"), ("sub/g", "v1\n")):
+        with open(os.path.join(repo, path), "w") as f:
+            f.write(text)
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "attrs")
+    evil, core = evil_filter(marker), "[core]\n\trepositoryformatversion = 1\n"
+    if name == "commondir":
+        os.mkdir(f"{dot}/real")
+        for n in ("config", "objects", "refs"):
+            shutil.copytree(f"{dot}/{n}", f"{dot}/real/{n}") if n != "config" else shutil.copy(f"{dot}/{n}", f"{dot}/real/{n}")
+        write(f"{dot}/commondir", "real\n")
+        write(f"{dot}/real/config", evil)
+    elif name == "worktree":
+        write(f"{dot}/config", core + "[extensions]\n\tworktreeConfig = true\n")
+        write(f"{dot}/config.worktree", evil)
+    elif name == "bare":                                               # opened in sub, which is a repository itself
+        for n in os.listdir(dot):
+            (shutil.copytree if os.path.isdir(f"{dot}/{n}") else shutil.copy)(f"{dot}/{n}", f"{sub}/{n}")
+        write(f"{sub}/config", "[core]\n\tbare = false\n\tworktree = ..\n" + evil)
+    elif name == "empty_dotgit":                                       # git goes on to the repository above
+        os.mkdir(f"{sub}/.git")
+        append_config(repo, evil)
+    elif name == "promisor":
+        tree = subprocess.run(["git", "rev-parse", "HEAD^{tree}"], cwd=repo, check=True, capture_output=True, text=True).stdout.strip()
+        os.unlink(f"{dot}/objects/{tree[:2]}/{tree[2:]}")
+        write(f"{dot}/config", core + f'[extensions]\n\tpartialClone = origin\n[remote "origin"]\n\turl = /tmp\n\tpromisor = true\n\tuploadpack = "touch {marker};"\n')
+    elif name == "link":                                               # a plain repository shows a link into another one
+        append_config(repo, evil)
+        outer = make_repo(os.path.join(root, "outer"))
+        os.symlink(sub, f"{outer}/ln")
+    time.sleep(1.1)
+    for path in ("tracked.txt", "sub/g"):                              # of the same size: only the filter can tell
+        write(os.path.join(repo, path), "v2\n")
+    return f"{root}/outer/repo/ln" if name == "link" else sub if name in ("bare", "empty_dotgit") else repo
+
+
+def write(path: str, text: str) -> None:
+    with open(path, "w") as f:
+        f.write(text)
+
+
+def test_ways_around_the_config() -> None:
+    names = ("commondir", "worktree", "bare", "empty_dotgit", "promisor", "link")
+    with tempfile.TemporaryDirectory(prefix="gt6_") as tmp:
+        for name in names:
+            marker = os.path.join(tmp, f"PWNED_{name}")
+            sess = open_dir(tmp, set_trap(tmp, name, marker), wait=0.9)
+            kill(sess)
+            assert not os.path.exists(marker), f"{name}: a program of the repository was executed"
+    print(f"[PASS] GT6. no program runs through {', '.join(names)}")
+
+
+def test_good_repositories_keep_their_marks() -> None:
+    with tempfile.TemporaryDirectory(prefix="gt7_") as tmp:
+        repo = make_repo(tmp)
+        os.makedirs(f"{repo}/a[b]*/c")
+        write(f"{repo}/a[b]*/c/new.txt", "n\n")
+        git(repo, "config", "extensions.worktreeConfig", "true")
+        write(f"{repo}/.git/config.worktree", "[core]\n\tsparseCheckout = false\n")
+        os.symlink(f"{repo}/a[b]*", f"{tmp}/ln")
+        for path in (repo, f"{repo}/a[b]*/c", f"{tmp}/ln/c"):
+            sess = open_dir(tmp, path)
+            try:
+                assert "feat-x" in sess.vt.full_text(), (path, sess.vt.full_text())
+            finally:
+                kill(sess)
+    print("[PASS] GT7. a clean config.worktree, a folder with the signs of a pattern and a way through a link keep the branch")
+
+
 def test_hung_git_cannot_freeze_ui() -> None:
     with tempfile.TemporaryDirectory(prefix="gt4_") as tmp:
         repo = make_repo(tmp)
@@ -193,6 +274,8 @@ def main() -> None:
     test_include_blocks_git()
     test_hung_git_cannot_freeze_ui()
     test_plain_repo_still_works()
+    test_ways_around_the_config()
+    test_good_repositories_keep_their_marks()
     print("ALL GIT TRUST TESTS PASSED.")
 
 

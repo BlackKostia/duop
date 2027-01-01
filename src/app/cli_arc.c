@@ -52,6 +52,27 @@ static const char *dec(char *b, uint64_t v)
     return b;
 }
 
+typedef struct { uint64_t cp, len; } Utf8Dec;
+Utf8Dec utf8_decode(const char *s);
+
+/* s for a terminal: a name out of an archive can hold control characters, which would be obeyed there. Its length */
+static size_t shown(char *out, size_t cap, const char *s)
+{
+    size_t n = 0;
+    for (Utf8Dec d; (d = utf8_decode(s)).len && n + d.len < cap; s += d.len) {
+        uint8_t c = (uint8_t)*s;                                       /* alone for a byte that is no UTF-8 */
+        uint64_t v = d.len == 1 ? c : d.cp;
+        if (v < 0x20 || (v >= 0x7F && v < 0xA0)) {
+            out[n++] = '?';
+            continue;
+        }
+        mem_copy(out + n, s, d.len);
+        n += d.len;
+    }
+    out[n] = 0;
+    return n;
+}
+
 /* a message slot with %1..%9 replaced by arg[], and a newline */
 void cli_say(int fd, uint32_t slot, const char *const *arg, int n)
 {
@@ -98,6 +119,8 @@ static void out_flush(ListOut *o)
     o->n = 0;
 }
 
+static void out_name(ListOut *o, const char *s) { o->n += shown(o->buf + o->n, OUT_CAP - o->n, s); }
+
 static void out_str(ListOut *o, const char *s) { o->n += str_copy(o->buf + o->n, s, OUT_CAP - o->n); }
 
 static int list_one(void *ctx, const ArcIndex *x, const ArcItem *it)
@@ -116,11 +139,11 @@ static int list_one(void *ctx, const ArcIndex *x, const ArcItem *it)
     out_str(o, " ");
     out_str(o, date);
     out_str(o, " ");
-    out_str(o, arc_item_name(x, it));
+    out_name(o, arc_item_name(x, it));
     const char *link = arc_item_link(x, it);
     if (link) {
         out_str(o, " -> ");
-        out_str(o, link);
+        out_name(o, link);
     }
     out_str(o, "\n");
     return 0;
@@ -208,8 +231,8 @@ static intptr_t run_forked(CliRun *run, const CliJob *j)
 
 static void say_skipped(uint64_t n, const char *name, int64_t err)
 {
-    char b[24];
-    const char *a[3] = {dec(b, n), name[0] ? name : "-", why(err, true)};
+    char b[24], clean[1024];
+    const char *a[3] = {dec(b, n), shown(clean, sizeof clean, name) ? clean : "-", why(err, true)};
     cli_say(STDOUT_FD, LS_cli_arc_skipped, a, 3);
 }
 

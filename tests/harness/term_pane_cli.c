@@ -106,6 +106,7 @@ void dm_local_dir(const DirModel *m, char out[PATH_MAX]) { (void)str_copy(out, m
 #define os_statat fake_os_statat
 #define os_wait4 fake_os_wait4
 #define os_pty_close fake_os_pty_close
+#define os_pty_resize(fd, cols, rows) ((void)(fd), (void)(cols), (void)(rows))      /* the asm never told the shell a new size */
 #define fs_errno_message fake_fs_errno_message
 #define input_set_aux_fd fake_input_set_aux_fd
 #define os_pty_spawn fake_os_pty_spawn
@@ -115,6 +116,7 @@ void dm_local_dir(const DirModel *m, char out[PATH_MAX]) { (void)str_copy(out, m
 #include TP_SRC
 #undef mem_alloc
 #undef os_pty_close
+#undef os_pty_resize
 #undef os_wait4
 #undef os_statat
 #undef os_ioctl

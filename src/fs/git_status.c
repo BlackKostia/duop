@@ -56,7 +56,7 @@ static void git_exec_from_path(char *const argv[], char *const envp[])
     (void)os_execve("/bin/git", argv, envp);
 }
 
-[[noreturn]] static void git_child(const char *dir, const int pfd[2])
+[[noreturn]] static void git_child(const char *top, const char *sub, const int pfd[2])
 {
     (void)os_dup2(pfd[1], 1);
     (void)os_close(pfd[0]);
@@ -67,9 +67,9 @@ static void git_exec_from_path(char *const argv[], char *const envp[])
         (void)os_dup2((int)nul, 0);                      /* stdin: the helper must never read the user's keystrokes */
         (void)os_close((int)nul);
     }
-    const char *argv[] = {"git", "--no-optional-locks", "-c", "core.fsmonitor=false", "-C", dir, "status", "--porcelain=v1",
-                          "--ignore-submodules=all", "-z", "-b", "--", ".", nullptr};
-    const char *envp[] = {"PATH=/usr/bin:/bin", "LC_ALL=C", nullptr};
+    const char *argv[] = {"git", "--no-optional-locks", "-c", "core.fsmonitor=false", "-C", top, "--literal-pathspecs", "status",
+                          "--porcelain=v1", "--ignore-submodules=all", "-z", "-b", "--", sub[0] ? sub : ".", nullptr};
+    const char *envp[] = {"PATH=/usr/bin:/bin", "LC_ALL=C", "GIT_NO_LAZY_FETCH=1", "GIT_ALLOW_PROTOCOL=", nullptr};      /* nothing is ever fetched */
     os_sig_reset_pipe();
     os_mark_child_forked();
     git_exec_from_path((char *const *)argv, (char *const *)envp);
@@ -99,8 +99,8 @@ static uint32_t git_read_all(int fd, int pid, char *buf, uint32_t room)
     return got;
 }
 
-/* runs git status in dir: bytes of output (NUL-terminated in out_buf), or -1 */
-int git_spawn_status(const char *dir, char *out_buf, int buf_cap)
+/* runs git status in top, where the checked .git is, for what lies in its folder sub: bytes of output (NUL-terminated in out_buf), or -1 */
+int git_spawn_status(const char *top, const char *sub, char *out_buf, int buf_cap)
 {
     int pfd[2];
     if (g_git_off || os_pipe2(pfd, O_CLOEXEC) < 0) return -1;
@@ -110,7 +110,7 @@ int git_spawn_status(const char *dir, char *out_buf, int buf_cap)
         (void)os_close(pfd[1]);
         return -1;
     }
-    if (pid == 0) git_child(dir, pfd);
+    if (pid == 0) git_child(top, sub, pfd);
     (void)os_close(pfd[1]);
     uint32_t got = git_read_all(pfd[0], (int)pid, out_buf, (uint32_t)(buf_cap - 1));
     (void)os_close(pfd[0]);
@@ -191,11 +191,24 @@ static void git_parse_output(GitCtx *ctx, const char *buf, int len, const char *
     }
 }
 
-/* 1 (*sub: what of dir lies below it) when dir or one of its ancestors has a .git that git_repo_trusted() accepts. The probe "<dir>/.git" is built in place; a
- * probe that would not fit PATH_MAX is skipped instead of being truncated into a different path. */
-static int git_has_repo(const char *dir, const char **sub)
+/* the folder itself, whatever links path goes through: git looks for its repository above that one */
+static bool git_real_dir(const char *path, char out[PATH_MAX + 1])
 {
-    char cur[PATH_MAX + 8];
+    char link[40] = "/proc/self/fd/";
+    intptr_t fd = os_openat(AT_FDCWD, path, O_RDONLY | O_DIRECTORY | O_CLOEXEC, 0);
+    if (fd < 0) return false;
+    link[14 + u64_to_dec((uint64_t)fd, link + 14)] = 0;
+    intptr_t n = os_readlinkat(AT_FDCWD, link, out, PATH_MAX);
+    (void)os_close((int)fd);
+    if (n <= 0 || n >= PATH_MAX || out[0] != '/') return false;      /* or cut */
+    out[n] = 0;
+    return true;
+}
+
+/* 1 (cur: the top, *sub: what of dir lies below it) when dir or one of its ancestors has a .git that git_repo_trusted() accepts. The probe
+ * "<dir>/.git" is built in place; a probe that would not fit PATH_MAX is skipped instead of being truncated into a different path. */
+static int git_has_repo(const char *dir, char cur[PATH_MAX + 8], const char **sub)
+{
     FileStat st;
     (void)str_copy(cur, dir, PATH_MAX);
     for (;;) {
@@ -205,7 +218,9 @@ static int git_has_repo(const char *dir, const char **sub)
             mem_copy(cur + base, "/.git", 6);
             if (os_statat(AT_FDCWD, cur, &st, 0) == 0) {
                 *sub = dir[base] == '/' ? dir + base + 1 : dir + base;   /* dir below the top of the repository */
-                return git_repo_trusted(cur);
+                int ok = git_repo_trusted(cur);
+                cur[base ? base : 1] = 0;
+                return ok;
             }
             cur[base] = 0;
             if (!base) { cur[0] = '/'; cur[1] = 0; }
@@ -222,8 +237,9 @@ int git_refresh(DirModel *dm)
 {
     if (g_git_defer || dm->virtual_mode) return 0;
     GitCtx *ctx = dm->git_ctx;
+    static char dir[PATH_MAX + 1], top[PATH_MAX + 8];
     const char *sub;
-    if (!git_has_repo(dm->path, &sub)) {
+    if (!git_real_dir(dm->path, dir) || !git_has_repo(dir, top, &sub)) {
         if (ctx) { ctx->branch[0] = 0; ctx->count = 0; }
         return 0;
     }
@@ -239,7 +255,7 @@ int git_refresh(DirModel *dm)
     ctx->count = 0;
     char *buf = mem_alloc(GIT_BUF_SIZE);
     if (!buf) return 0;
-    int n = git_spawn_status(dm->path, buf, GIT_BUF_SIZE);
+    int n = git_spawn_status(top, sub, buf, GIT_BUF_SIZE);
     if (n > 0) git_parse_output(ctx, buf, n, sub);
     mem_free(buf);
     return 0;

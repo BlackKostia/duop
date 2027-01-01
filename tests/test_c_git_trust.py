@@ -28,6 +28,7 @@ def layouts(t: Path) -> dict[str, str]:
     def repo(name: str, config: bytes | None, mode: int = 0o644) -> Path:
         d = t / name / ".git"
         d.mkdir(parents=True)
+        whole(d)
         if config is not None:
             (d / "config").write_bytes(config)
             os.chmod(d / "config", mode)
@@ -71,6 +72,49 @@ def layouts(t: Path) -> dict[str, str]:
     return cases
 
 
+def whole(d: Path) -> None:
+    """what git needs to take the folder for a repository"""
+    (d / "objects").mkdir()
+    (d / "refs").mkdir()
+    (d / "HEAD").write_text("ref: refs/heads/main\n")
+
+
+PLAIN = b"[core]\n\tbare = false\n"
+
+
+def stricter(t: Path) -> dict[str, tuple[str, str]]:
+    """Layouts the asm trusted although git runs a program or looks at another repository there: path and the right answer."""
+    out: dict[str, tuple[str, str]] = {}
+
+    def repo(name: str, want: str, config: bytes = PLAIN) -> Path:
+        d = t / "strict" / name / ".git"
+        d.mkdir(parents=True)
+        whole(d)
+        (d / "config").write_bytes(config)
+        out[name] = (str(d), want)
+        return d
+
+    (repo("commondir", "0") / "commondir").write_text("real\n")
+    os.symlink("nowhere", repo("commondir_link", "0") / "commondir")
+    (repo("worktree_clean", "1") / "config.worktree").write_text("[core]\n\tsparseCheckout = true\n")
+    (repo("worktree_filter", "0") / "config.worktree").write_text('[Filter "x"]\n\tclean = x\n')
+    os.symlink("config", repo("worktree_link", "0") / "config.worktree")
+    repo("partial", "0", b"[extensions]\n\tpartialClone = origin\n")
+    repo("promisor", "0", b'[remote "o"]\n\tPromisor = true\n')
+    for n in ("objects", "refs"):
+        (repo("no_" + n, "0") / n).rmdir()
+        d = repo("file_" + n, "0")
+        (d / n).rmdir()
+        (d / n).write_text("")
+        if os.geteuid():
+            os.chmod(repo("locked_" + n, "0") / n, 0o600)
+    (repo("no_head", "0") / "HEAD").unlink()
+    for name, want, head in (("detached", "1", "0123456789abcdefABCD" * 2 + "\n"), ("sha256", "1", "ab" * 32), ("bad_head", "0", "garbage\n"), ("empty_head", "0", ""),
+                             ("short_head", "0", "ab" * 19), ("bad_hex", "0", "ab" * 19 + "ag"), ("head_elsewhere", "0", "ref: heads/main\n")):
+        (repo(name, want) / "HEAD").write_text(head)
+    return out
+
+
 def deep_dir(base: Path, total: int, plain: bool) -> str:
     """a real directory whose absolute path is exactly `total` bytes long (components of at most 200 bytes), with a plain config"""
     base.mkdir()
@@ -85,6 +129,7 @@ def deep_dir(base: Path, total: int, plain: bool) -> str:
             path += "/" + comp
         if plain:
             Path("config").write_bytes(b"[core]\n")
+            whole(Path("."))
     finally:
         os.chdir(cwd)
     assert len(path) == total
@@ -111,6 +156,12 @@ def main() -> None:
         if os.geteuid() != 0:
             assert got["unreadable"] == "0", got["unreadable"]
         print(f"[PASS] GT1. git_repo_trusted identical to the asm on {len(cases)} repository layouts (config words, NUL, size limit, links, fifo, long paths)")
+        strict = stricter(t)
+        res = subprocess.run([str(exe)], input="\n".join(p for p, _ in strict.values()).encode() + b"\n", capture_output=True, timeout=60, env=ENV)
+        said = {k: ln[2] for k, ln in zip(strict, res.stdout.decode().splitlines(), strict=True)}
+        wrong = {k: a for k, a in said.items() if a != strict[k][1]}
+        assert not wrong, wrong
+        print(f"[PASS] GT2. {len(strict)} layouts where git would look elsewhere or fetch: commondir, config.worktree, promisor remotes, a .git that is no repository")
     print("ALL C GIT TRUST TESTS PASSED.")
 
 

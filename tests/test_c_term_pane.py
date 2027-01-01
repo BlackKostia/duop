@@ -109,8 +109,8 @@ def test_mutations(t: Path, baseline: str) -> None:
     muts = [
         ("ht-min9", "if (!g_term_visible || main_h < 9) return 0;", "if (!g_term_visible || main_h < 12) return 0;"),
         ("ht-min6", "return h >= 6 ? h : 6;", "return h >= 4 ? h : 4;"),
-        ("esc-csi", "if (b == '[') g_term_esc = 2;", "if (0) g_term_esc = 2;"),
-        ("esc-osc", "else if (b == ']') g_term_esc = 3;", "else if (0) g_term_esc = 3;"),
+        ("esc-csi", "g_term_esc = b == '[' ? 2 :", "g_term_esc = b == '[' ? 0 :"),
+        ("esc-osc", "b == ']' || b == 'P'", "b == 'P'"),
         ("tab-8", "g_term_cx = (g_term_cx + 8) & ~7;", "g_term_cx = (g_term_cx + 4) & ~3;"),
         ("bs-dec", "if (g_term_cx > 0) g_term_cx--;", "if (0) g_term_cx--;"),
         ("wrap-lf", "if (g_term_cx >= w) { g_term_cx = 0; term_lf(); }", "if (0) { g_term_cx = 0; term_lf(); }"),

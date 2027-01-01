@@ -68,6 +68,9 @@ int utf8_char_width(uint32_t cp)
     if (cp < 0x7F) return 1;
     if (cp < 0xA0) return 0;
     if (in_range(cp, 0x0300, 0x036F) || in_range(cp, 0xFE00, 0xFE0F)) return 0;   /* combining, variation selectors */
+    if (cp == 0x061C || in_range(cp, 0x200B, 0x200F) || in_range(cp, 0x2028, 0x202E) || in_range(cp, 0x2060, 0x206F) || cp == 0xFEFF ||
+        in_range(cp, 0xFFF9, 0xFFFB) || in_range(cp, 0xE0000, 0xE0FFF))
+        return 0;                                                              /* invisible: joiners, the direction of the text, tags */
     if (in_range(cp, 0x1100, 0x115F) || in_range(cp, 0x2E80, 0xA4CF) || in_range(cp, 0xAC00, 0xD7A3) ||
         in_range(cp, 0xF900, 0xFAFF) || in_range(cp, 0xFF00, 0xFF60) || in_range(cp, 0x1F300, 0x1FAFF) ||
         in_range(cp, 0x20000, 0x2FFFD))

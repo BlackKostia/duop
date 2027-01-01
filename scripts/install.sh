@@ -27,12 +27,17 @@ fetch() { # fetch URL OUT
     else return 1; fi
 }
 
+# `set -e` is off in a function that is called in a condition, as from_release is: every step that can fail says so itself
+put() { # put INSTALL_ARGS...
+    $SUDO install "$@" || { echo "Could not write to $PREFIX: duop was not installed." >&2; exit 1; }
+}
+
 install_tree() { # install_tree SRC_DIR (contains duop, lang/, layouts/, duop-cd.sh)
-    $SUDO install -Dm755 "$1/duop" "$PREFIX/bin/duop"
-    $SUDO install -Dm644 -t "$PREFIX/share/duop/layouts" "$1"/layouts/*.layout
-    $SUDO install -Dm644 -t "$PREFIX/share/duop/lang" "$1"/lang/*.lang
-    if [[ -f "$1/duop-cd.sh" ]]; then $SUDO install -Dm755 "$1/duop-cd.sh" "$PREFIX/share/duop/duop-cd.sh"; fi
-    if [[ -f "$1/scripts/duop-cd.sh" ]]; then $SUDO install -Dm755 "$1/scripts/duop-cd.sh" "$PREFIX/share/duop/duop-cd.sh"; fi
+    put -Dm755 "$1/duop" "$PREFIX/bin/duop"
+    put -Dm644 -t "$PREFIX/share/duop/layouts" "$1"/layouts/*.layout
+    put -Dm644 -t "$PREFIX/share/duop/lang" "$1"/lang/*.lang
+    if [[ -f "$1/duop-cd.sh" ]]; then put -Dm755 "$1/duop-cd.sh" "$PREFIX/share/duop/duop-cd.sh"; fi
+    if [[ -f "$1/scripts/duop-cd.sh" ]]; then put -Dm755 "$1/scripts/duop-cd.sh" "$PREFIX/share/duop/duop-cd.sh"; fi
 }
 
 from_release() {
@@ -50,8 +55,7 @@ from_release() {
     fetch "$base/$asset" "$TMP/$asset" || return 1
     fetch "$base/SHA256SUMS" "$TMP/SHA256SUMS" || { echo "SHA256SUMS missing, refusing an unverified binary." >&2; return 1; }
     (cd "$TMP" && grep " $asset\$" SHA256SUMS | sha256sum -c -) || { echo "Checksum mismatch for $asset." >&2; exit 1; }
-    mkdir -p "$TMP/pkg"
-    tar -xzf "$TMP/$asset" -C "$TMP/pkg" --strip-components=1
+    mkdir -p "$TMP/pkg" && tar -xzf "$TMP/$asset" -C "$TMP/pkg" --strip-components=1 || { echo "Could not unpack $asset." >&2; exit 1; }
     install_tree "$TMP/pkg"
 }
 

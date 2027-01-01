@@ -132,6 +132,14 @@ def test_safety(exe: Path, work: Path) -> None:
     zd.mkdir()
     r2 = kv(run(exe, U(z, zd))[0])
     assert sorted(os.listdir(zd)) == ["fine.txt"] and r2["skipped"] == 2 and not (base / "zip-escape.txt").exists(), (os.listdir(zd), r2)
+    chain = base / "chain.tar"
+    with tarfile.open(chain, "w") as t:
+        for name, target in (("a/b/up", "../.."), ("esc", "a/b/up/../secret"), ("a/fine", "b/up")):
+            ti = tarfile.TarInfo(name)
+            ti.type, ti.linkname = tarfile.SYMTYPE, target
+            t.addfile(ti)
+    r3 = kv(run(exe, U(chain, base / "cdst"))[0])
+    assert sorted(os.listdir(base / "cdst")) == ["a"] and r3["skipped"] == 1 and r3["links"] == 2, (r3, "a link that leaves through another one")
     print(f"[PASS] UP3. '..', absolute names, escaping / absolute symlinks, existing symlinks, hard links to outside, devices: nothing outside the destination, {r['skipped']} members skipped")
 
 
@@ -287,7 +295,8 @@ def test_aarch64(x86: Path, work: Path) -> None:
 # RENAME_NOREPLACE flag (no test can race a file into existence), the 0700 of folder modes (archived folders are 0755), the hop limit of hard links.
 MUTANTS = [
     ("nofollow", "O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC, 0);\n        if (fd == -ENOENT && create)", "O_RDONLY | O_DIRECTORY | O_CLOEXEC, 0);\n        if (fd == -ENOENT && create)"),
-    ("link climbs", "if (--depth < 0) return false;", "--depth;"),
+    ("link climbs", "if (down || --depth < 0) return false;", "if (down || --depth < -99) return false;"),
+    ("link climbs out of another link", "if (down || --depth < 0) return false;", "if ((down && depth > 99) || --depth < 0) return false;"),
     ("absolute link", "if (!target[0] || target[0] == '/') return false;", "if (!target[0]) return false;"),
     ("setuid kept", "uint32_t mode = meta->mode ? meta->mode & 0777 : 0644;", "uint32_t mode = meta->mode ? meta->mode : 0644;"),
     ("kept counter", "if (act == CONFLICT_ACT_SKIP) {\n            u->r->kept++;", "if (act == CONFLICT_ACT_SKIP) {"),

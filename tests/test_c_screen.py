@@ -34,12 +34,18 @@ def run(exe: Path, impl: str, seed: int, iters: int, runner: list[str] | None = 
 
 
 def test_differential(exe: Path) -> None:
-    total = 0
+    total = signs = 0
     for seed in range(1, 41):
         r, c = run(exe, "ref", seed, 120), run(exe, "c", seed, 120)
         assert r[1] == c[1], f"seed {seed}: cell buffers / geometry diverge (first differing state line)"
-        assert r[0] == c[0], f"seed {seed}: flushed ANSI streams differ ({len(r[0])} vs {len(c[0])} bytes)"
+        want = r[0]
+        for sign in ("\x7f", "\u0300", "\u200b"):                       # the asm sent them as they are: one alone in a cell is a space now
+            assert sign.encode() not in c[0], (seed, sign)
+            signs += want.count(sign.encode())
+            want = want.replace(sign.encode(), b" ")
+        assert want == c[0], f"seed {seed}: flushed ANSI streams differ ({len(want)} vs {len(c[0])} bytes)"
         total += len(c[0])
+    assert signs > 100, signs
     assert total > 500000, f"the scenario must emit a meaningful volume of output ({total})"
     print(f"[PASS] SC1. 40 seeds x 120 frames: {total} bytes of ANSI output and every buffer state identical to the asm")
 

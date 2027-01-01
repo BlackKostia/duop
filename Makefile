@@ -855,6 +855,7 @@ test-serial: $(TARGET)
 	python3 tests/test_archive_hardening.py
 	python3 tests/test_cmd_expand_safety.py
 	python3 tests/test_git_trust.py
+	python3 tests/test_untrusted_names.py
 	python3 tests/test_trash_spec.py
 	python3 tests/test_copy_overwrite_atomic.py
 	python3 tests/test_config_limits.py

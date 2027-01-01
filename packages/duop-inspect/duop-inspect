@@ -134,7 +134,7 @@ def find_proc_locks(dev: int, ino: int, limit: int = 12) -> list[tuple[str, str]
             comm = "?"
             try:
                 with open(f"/proc/{pid}/comm", "r", encoding="utf-8", errors="replace") as f:
-                    comm = f.read().strip() or "?"
+                    comm = shown(f.read().strip()) or "?"
             except OSError:
                 pass
             holders.append((pid, comm))
@@ -155,6 +155,11 @@ def entropy_bar(ent: float) -> str:
     return f"{bar} {BOLD}{ent:.2f}{RST} bits/byte ({color}{tag}{RST})"
 
 
+def shown(name: str) -> str:
+    """a name for the terminal: control characters and those that turn the direction of the text would be obeyed there"""
+    return "".join(c if c.isprintable() else "?" for c in name)
+
+
 def row(label: str, value: str) -> None:
     print(f"  {FG_CYAN}{label:<12}{RST} {value}")
 
@@ -167,7 +172,7 @@ def main() -> int:
 
     target = sys.argv[1]
     if not os.path.lexists(target):
-        print(f"{FG_RED}Шлях не знайдено: {target}{RST}")
+        print(f"{FG_RED}Шлях не знайдено: {shown(target)}{RST}")
         input("Натисніть Enter для повернення в Duop...")
         return 1
 
@@ -180,9 +185,9 @@ def main() -> int:
     mtime = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(st.st_mtime))
 
     print(f"\n{FG_BLUE}{BOLD}╭─ Duop File Inspector ───────────────────────────────────────────────╮{RST}")
-    row("Name:", f"{BOLD}{os.path.basename(target) or target}{RST}")
-    row("Path:", f"{FG_MUTED}{target}{RST}")
-    row("Type:", kind + (f" -> {os.readlink(target)}" if is_link else ""))
+    row("Name:", f"{BOLD}{shown(os.path.basename(target) or target)}{RST}")
+    row("Path:", f"{FG_MUTED}{shown(target)}{RST}")
+    row("Type:", kind + (f" -> {shown(os.readlink(target))}" if is_link else ""))
     row("Size:", fmt_bytes(st.st_size))
     row("Mode:", perms)
     row("Owner:", f"uid={st.st_uid}  gid={st.st_gid}  inode={st.st_ino}  nlink={st.st_nlink}")
@@ -202,7 +207,7 @@ def main() -> int:
             cnt = sum(1 for _ in os.scandir(target))
             row("Entries:", f"{cnt:,}")
         except OSError as e:
-            row("Entries:", f"{FG_RED}{e}{RST}")
+            row("Entries:", f"{FG_RED}{shown(str(e))}{RST}")
 
     locks = find_proc_locks(st.st_dev, st.st_ino)
     print(f"{FG_DIM}  ───────────────────────────────────────────────────────────────────{RST}")
