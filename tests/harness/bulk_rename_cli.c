@@ -66,6 +66,17 @@ void undo_log_use(int fd, bool move) { (void)fd; (void)move; }
 void undo_log_renamed(const char *orig, const char *cur) { (void)orig; (void)cur; }
 void undo_push_group(const UndoGroup *g) { (void)g; }
 
+/* in the results of a search: tests/test_list_changes_ui.py */
+void panes_renamed(App *app, const char *from, const char *to) { (void)app; (void)from; (void)to; }
+void FilePane_reload_keep_cursor(FilePane *self, const char *focus) { (void)focus; (void)DirModel_reload((DirModel *)(uintptr_t)self->model); }
+size_t DirModel_count_selected(DirModel *m, int64_t *out)
+{
+    size_t n = 0;
+    (void)out;
+    for (uint64_t i = 0; i < m->count; i++) n += (m->entries[m->order[i]].flags & (FE_SELECTED | FE_IS_PARENT)) == FE_SELECTED;
+    return n;
+}
+
 #define mem_alloc fake_mem_alloc
 #define Object_alloc fake_object_alloc
 #include BR_SRC
@@ -87,7 +98,7 @@ static bool g_ref;
 static void seed_entries(const char *dir, int mode)
 {
     /* mode 0: only ".." ; mode 1: unmarked files (cursor on idx 1) ; mode 2: 4 marked files + ".." */
-    static const char *const names[5] = {"..", "photo_01.jpg", "a.b.txt", "README", ".dotfile"};
+    static const char *const names[5] = {"..", "photo_01.jpg", "a.b.txt", "READ.ME", "x.dotfile"};
     mem_zero(&g_pane, sizeof g_pane);
     mem_zero(&g_model, sizeof g_model);
     mem_zero(g_entries, sizeof g_entries);
@@ -105,9 +116,11 @@ static void seed_entries(const char *dir, int mode)
         g_entries[i].name_off = off;
         uint64_t n = str_copy(g_name_pool + off, names[i], sizeof g_name_pool - off);
         off += (uint32_t)n + 1;
+        g_entries[i].name_len = (uint16_t)n;
         g_entries[i].flags = (i == 0) ? FE_IS_PARENT : ((mode == 2) ? FE_SELECTED : 0U);
     }
     g_sel_idx = (mode == 0) ? 0 : 1;
+    g_pane.cursor = (uint32_t)g_sel_idx;
 }
 
 static void dump_state(const char *tag, const BulkRenameDialog *d)

@@ -71,7 +71,7 @@ static void *radix_alloc(size_t len, RadixRec **out_a, RadixRec **out_b, uint32_
 uint64_t make_prefix_key(uint32_t idx, const FileEntry *entries, const char *pool, uint32_t mode, uint32_t desc)
 {
     const FileEntry *e = &entries[idx];
-    const uint8_t *s = (const uint8_t *)pool + e->name_off;
+    const uint8_t *name = (const uint8_t *)pool + e->name_off, *s = name;
     uint64_t key = 0;
     unsigned take = 8;
     if (mode == SORT_EXT) {
@@ -83,7 +83,8 @@ uint64_t make_prefix_key(uint32_t idx, const FileEntry *entries, const char *poo
     for (unsigned c = 0; c < take; c++) {
         uint8_t b = s[c];
         if (!b) { key <<= (take - c) * 8; break; }                    /* NUL padded once the name ends */
-        if ((uint8_t)(b - 'A') <= 25) b += 32;
+        if (b >= 0x80) b = sort_byte(name, (size_t)(s - name) + c);
+        else if ((uint8_t)(b - 'A') <= 25) b += 32;
         key = (key << 8) | b;
     }
     return desc ? ~key : key;
@@ -93,12 +94,14 @@ uint64_t make_prefix_key(uint32_t idx, const FileEntry *entries, const char *poo
 static uint64_t make_prefix_key_at(uint32_t idx, const FileEntry *entries, const char *pool, uint32_t mode, uint32_t desc, unsigned off)
 {
     const FileEntry *e = &entries[idx];
-    const uint8_t *s = (const uint8_t *)pool + e->name_off + (mode == SORT_EXT ? (size_t)e->ext_offset + 1u : 0u) + off;
+    const uint8_t *name = (const uint8_t *)pool + e->name_off;
+    const uint8_t *s = name + (mode == SORT_EXT ? (size_t)e->ext_offset + 1u : 0u) + off;
     uint64_t key = 0;
     for (unsigned c = 0; c < 8; c++) {
         uint8_t b = s[c];
         if (!b) { key <<= (8u - c) * 8; break; }
-        if ((uint8_t)(b - 'A') <= 25) b += 32;
+        if (b >= 0x80) b = sort_byte(name, (size_t)(s - name) + c);
+        else if ((uint8_t)(b - 'A') <= 25) b += 32;
         key = (key << 8) | b;
     }
     return desc ? ~key : key;

@@ -7,6 +7,7 @@
 #include "duop_line.h"
 #include "duop_pal.h"
 #include "duop_sftp.h"
+#include "duop_stack.h"
 #include "duop_string.h"
 #include "duop_undo.h"
 #include "duop_tui.h"
@@ -31,42 +32,70 @@ static void BulkRenameDialog_dtor(Object *self)
     Dialog_dtor(&d->base.base);
 }
 
+#define FOLDER 0x80000000u
+
+/* d->names: count names of 256 bytes, then where the folder of each begins, then the folders. Only the list of a search has more than one folder */
+static const char *br_dir(const BulkRenameDialog *d, int i)
+{
+    const char *names = (const char *)(uintptr_t)d->names, *at = names + (size_t)d->count * 256;
+    uint32_t off;
+    mem_copy(&off, at + (size_t)i * 4, 4);
+    return at + (size_t)d->count * 4 + (off & ~FOLDER);
+}
+
+/* entry i is a folder and something in it waits for its own new name: that comes first, its path would be another one */
+static bool br_waits(const BulkRenameDialog *d, int i)
+{
+    const char *names = (const char *)(uintptr_t)d->names, *own = br_dir(d, i), *name = names + (size_t)i * 256;
+    uint32_t off;
+    mem_copy(&off, names + (size_t)d->count * 256 + (size_t)i * 4, 4);
+    size_t n = str_len(own), len = str_len(name);
+    for (int k = 0; off & FOLDER && k < (int)d->count; k++) {
+        const char *in = br_dir(d, k);
+        if (names[(size_t)k * 256] && in != own && str_starts_with(in, own) && in[n] == '/' && str_starts_with(in + n + 1, name) &&
+            (in[n + 1 + len] == '/' || !in[n + 1 + len])) return true;
+    }
+    return false;
+}
+
+/* the entries that are meant: the marked ones, else the one under the cursor; the next one from row *i on, NULL at the end */
+static const FileEntry *br_next(const DirModel *m, const FilePane *pane, bool marked, uint64_t *i)
+{
+    while (*i < m->count) {
+        uint64_t row = (*i)++;
+        const FileEntry *e = &m->entries[m->order[row]];
+        if (!(e->flags & FE_IS_PARENT) && (marked ? (e->flags & FE_SELECTED) != 0 : row == pane->cursor)) return e;
+    }
+    return nullptr;
+}
+
 static int br_collect_names(BulkRenameDialog *d, FilePane *pane)
 {
-    const DirModel *dm = (const DirModel *)(uintptr_t)pane->model;
-    const uint32_t *order = (const uint32_t *)(uintptr_t)dm->order;
-    const FileEntry *entries = (const FileEntry *)(uintptr_t)dm->entries;
-    int cnt = (int)dm->count;
-    int marked = 0;
-
-    for (int i = 0; i < cnt; i++) {
-        uint32_t fl = entries[order[i]].flags;
-        if (!(fl & FE_IS_PARENT) && (fl & FE_SELECTED)) marked++;
-    }
-
-    if (marked == 0) {
-        const FileEntry *e = FilePane_get_selected_entry(pane);
-        if (!e || (e->flags & FE_IS_PARENT)) return 0;
-        char *buf = mem_alloc(256);
-        if (!buf) return 0;
-        d->names = (uintptr_t)buf;
-        d->count = 1;
-        (void)str_copy(buf, DirModel_entry_name(dm, e), 256);
-        return 1;
-    }
-
-    char *buf = mem_alloc((size_t)marked * 256);
+    DirModel *m = (DirModel *)(uintptr_t)pane->model;
+    bool marked = DirModel_count_selected(m, nullptr) > 0;
+    size_t here = str_len(m->path) + 1, room = here, n = 0;
+    uint64_t i = 0;
+    for (const FileEntry *e; (e = br_next(m, pane, marked, &i)); n++) room += m->virtual_mode == DM_SEARCH ? here + e->name_len + 1u : 0u;
+    char *buf = n ? mem_alloc(n * 260 + room) : nullptr;
     if (!buf) return 0;
     d->names = (uintptr_t)buf;
-    d->count = (uint32_t)marked;
-    int out = 0;
-    for (int i = 0; i < cnt && out < marked; i++) {
-        const FileEntry *e = &entries[order[i]];
-        if ((e->flags & FE_IS_PARENT) || !(e->flags & FE_SELECTED)) continue;
-        (void)str_copy(buf + (size_t)out * 256, DirModel_entry_name(dm, e), 256);
-        out++;
+    d->count = (uint32_t)n;
+    char *dirs = buf + n * 260;
+    uint32_t used = (uint32_t)str_copy(dirs, m->path, room) + 1;
+    i = 0;
+    for (size_t k = 0; k < n; k++) {
+        const FileEntry *e = br_next(m, pane, marked, &i);
+        const char *name = DirModel_entry_name(m, e), *base = path_basename(name);
+        uint32_t off = (base == name ? 0 : used) | (e->flags & FE_IS_DIR ? FOLDER : 0);
+        mem_copy(buf + n * 256 + k * 4, &off, 4);
+        if (base != name) {
+            used += (uint32_t)str_copy(dirs + used, m->path, room - used);
+            dirs[used++] = '/';
+            used += (uint32_t)str_copy(dirs + used, name, (size_t)(base - name)) + 1;      /* without the last '/' */
+        }
+        (void)str_copy(buf + k * 256, base, 256);
     }
-    return marked;
+    return (int)n;
 }
 
 BulkRenameDialog *BulkRenameDialog_new(App *app, FilePane *pane)
@@ -123,6 +152,7 @@ static void br_expand_tmpl(const BulkRenameDialog *d, int idx, const char *old, 
     int pos = 0;
     int dot = (int)str_len(old) - 1;
     while (dot >= 0 && old[dot] != '.') dot--;
+    if (!dot) dot = -1;                                                /* .bashrc is a name without an extension */
 
     const char *p = (const char *)d->tmpl;
     while (*p) {
@@ -143,6 +173,7 @@ static void br_expand_tmpl(const BulkRenameDialog *d, int idx, const char *old, 
             }
             if ((n = br_match_tok(p, "{ext}")) > 0) {
                 if (dot >= 0) br_append(out, &pos, max, old + dot + 1);
+                else if (pos && p > (const char *)d->tmpl && p[-1] == '.') pos--;      /* no extension, no dot */
                 p += n;
                 continue;
             }
@@ -230,53 +261,54 @@ static void BulkRenameDialog_render(Widget *self, void *screen, void *theme)
     }
 }
 
-/* for Ctrl+Z */
-static void br_note(const char *dir, const char *old, const char *new_name)
+/* one entry has its new name: for Ctrl+Z, the lists and the stack */
+static intptr_t br_rename(App *app, const char *dir, const char *old, const char *new_name)
 {
     static char from[PATH_MAX], to[PATH_MAX];
-    if (path_join(from, dir, old, PATH_MAX) >= 0 && path_join(to, dir, new_name, PATH_MAX) >= 0) undo_log_renamed(from, to);
+    if (path_join(from, dir, old, PATH_MAX) < 0 || path_join(to, dir, new_name, PATH_MAX) < 0) return -ENAMETOOLONG;
+    intptr_t r = os_renameat2(AT_FDCWD, from, AT_FDCWD, to, RENAME_NOREPLACE);
+    if (r < 0) return r;
+    undo_log_renamed(from, to);
+    panes_renamed(app, from, to);
+    return 0;
 }
 
 static void br_apply(BulkRenameDialog *d)
 {
     FilePane *pane = (FilePane *)(uintptr_t)d->pane;
-    DirModel *dm = (DirModel *)(uintptr_t)pane->model;
     App *app = (App *)(uintptr_t)d->base.app;
     uint32_t left = 0;                                                 /* entries that keep their old name */
-    intptr_t dir_fd = os_openat(AT_FDCWD, (const char *)dm->path,
-                                O_RDONLY | O_DIRECTORY | O_CLOEXEC, 0);
-    if (dir_fd >= 0) {
-        char *names = (char *)(uintptr_t)d->names;
-        char new_name[256];
-        UndoGroup g = {.fd = (int)undo_log_open(), .op = TASK_OP_SFTP + SFTP_OP_RENAME};
-        undo_log_use(g.fd, false);
-        bool more = true;
-        for (bool back = false; more; back = !back) {                  /* a name can be free once another one has gone: 1 -> 2, 2 -> 3 */
-            more = false;
-            left = 0;
-            for (int k = 0; k < (int)d->count; k++) {
-                int i = back ? (int)d->count - 1 - k : k;
-                char *old = names + (size_t)i * 256;
-                if (!old[0]) continue;                                 /* done */
-                br_compute_name(d, i, old, new_name, sizeof new_name);
-                if (str_cmp(new_name, old) == 0) continue;
-                if (new_name[0] == '\0' || os_renameat2((int)dir_fd, old, (int)dir_fd, new_name, RENAME_NOREPLACE) < 0) {
-                    left++;
-                    continue;
-                }
-                br_note((const char *)dm->path, old, new_name);
-                if (!g.count++) (void)str_copy(g.name, old, sizeof g.name);
+    char *names = (char *)(uintptr_t)d->names;
+    char new_name[256];
+    UndoGroup g = {.fd = (int)undo_log_open(), .op = TASK_OP_SFTP + SFTP_OP_RENAME};
+    undo_log_use(g.fd, false);
+    bool more = true;
+    for (bool back = false; more; back = !back) {                      /* a name can be free once another one has gone: 1 -> 2, 2 -> 3 */
+        more = false;
+        left = 0;
+        for (int k = 0; k < (int)d->count; k++) {
+            int i = back ? (int)d->count - 1 - k : k;
+            char *old = names + (size_t)i * 256;
+            if (!old[0]) continue;                                     /* done */
+            br_compute_name(d, i, old, new_name, sizeof new_name);
+            if (str_cmp(new_name, old) == 0) {
                 old[0] = '\0';
-                more = true;
+                continue;
             }
-            more = more && left;
+            if (new_name[0] == '\0' || br_waits(d, i) || br_rename(app, br_dir(d, i), old, new_name) < 0) {
+                left++;
+                continue;
+            }
+            if (!g.count++) (void)str_copy(g.name, old, sizeof g.name);
+            old[0] = '\0';
+            more = true;
         }
-        undo_log_use(-1, false);
-        if (g.fd >= 0 && g.count) undo_push_group(&g);
-        else if (g.fd >= 0) (void)os_close(g.fd);
-        (void)os_close((int)dir_fd);
-        (void)DirModel_reload(dm);
+        more = more && left;
     }
+    undo_log_use(-1, false);
+    if (g.fd >= 0 && g.count) undo_push_group(&g);
+    else if (g.fd >= 0) (void)os_close(g.fd);
+    FilePane_reload_keep_cursor(pane, nullptr);
     Dialog_on_confirm(&d->base);                                       /* d is gone */
     if (!left) return;
     char msg[256];

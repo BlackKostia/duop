@@ -355,6 +355,10 @@ LangStrings.search_full:        .space 8
 LangStrings.search_partly:      .space 8
 LangStrings.fuz_cut:            .space 8
 LangStrings.link_arc:           .space 8
+LangStrings.arc_only_copies:    .space 8
+LangStrings.arc_no_new:         .space 8
+LangStrings.vw_copy_ro:         .space 8
+LangStrings.pkg_ask:            .space 8
 .include "lang_remote.inc"
 LangStrings._size:
 .section .text

@@ -431,6 +431,10 @@ i18n_keys:
     LK search_partly, LangStrings.search_partly
     LK fuz_cut, LangStrings.fuz_cut
     LK link_arc, LangStrings.link_arc
+    LK arc_only_copies, LangStrings.arc_only_copies
+    LK arc_no_new, LangStrings.arc_no_new
+    LK vw_copy_ro, LangStrings.vw_copy_ro
+    LK pkg_ask, LangStrings.pkg_ask
     LK ssh_usage, LangStrings.ssh_usage
     LK ssh_bad_use, LangStrings.ssh_bad_use
     LK ssh_no_program, LangStrings.ssh_no_program

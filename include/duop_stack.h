@@ -19,6 +19,12 @@ void drop_stack_rename(const char *from, const char *to);      /* the entry foll
 void drop_stack_leaving(const char *path);                     /* a move or a delete of this entry starts: once its file is gone the entry goes too */
 void drop_stack_settle(void);                                  /* drops the leaving entries whose files are gone */
 
+/* dir_search_list.c: the hits of a search after something changed */
+void dir_search_refresh(DirModel *m);                          /* every hit is looked at again: one whose file is gone is not shown until it is back */
+void dir_search_renamed(DirModel *m, const char *from, const char *to);      /* a hit, or what lies below it, has another name now (refresh follows) */
+const char *dir_search_rel(const DirModel *m, const char *path);             /* path as the list names it, NULL outside of the folder searched */
+void dm_local_dir(const DirModel *m, char out[PATH_MAX]);      /* the real folder behind a pane, whatever it lists */
+
 int drop_stack_populate(DirModel *m);                          /* m lists the stack, entries whose files are gone with mode 0: 0 or -ENOMEM (what fits is listed) */
 
 /* a listing of entries from several folders over the real folder m->path: any load of a folder ends it */

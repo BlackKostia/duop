@@ -18,7 +18,7 @@ import c_harness as H
 ROOT = H.ROOT
 SRC = "src/fs/dir_model.c"
 REF = "tests/harness/dir_model_reference.s"
-CORE = ["src/core/string.c", "src/core/utf8.c", "src/core/memory.c", "src/core/syscall.c", "src/core/try_rt.c", "src/core/mem_prims.c"]
+CORE = ["src/core/string.c", "src/core/string_path.c", "src/core/utf8.c", "src/core/memory.c", "src/core/syscall.c", "src/core/try_rt.c", "src/core/mem_prims.c"]
 
 
 def build(arch: str, t: Path, src: str = SRC) -> Path:
@@ -47,8 +47,7 @@ def script(t: Path) -> str:
             "DUOP_HUGE_THRESHOLD=0 DUOP_STREAM_BATCH=x9", "DUOP_HUGE_THRESHOLD=12ab DUOP_STREAM_BATCH=99999999999999999999",
             "DUOP_HUGE_THRESHOLD DUOP_HUGE_THRESHOLD= XDUOP_STREAM_BATCH=5 DUOP_STREAM_BATCHES=8", "A=1 DUOP_STREAM_BATCH=3 DUOP_STREAM_BATCH=4"]
     s = "".join(f"V {e}\n" for e in envs)
-    long = "/" + "x" * 5000
-    s += f"N {t}\nN -\nN {long}\nN /\n"
+    s += f"N {t}\nN -\nN /\n"
     s += "".join(f"N {t} {k}\n" for k in range(1, 6))                    # each allocation fails once
     s += "".join(f"I {n} {d}\n" for n in (0, 1, 2, 7, 40) for d in (0, 1))
     s += "".join(f"C {a} {b}\n" for a in (0, 1) for b in (0, 1)) + "E\nT\n"
@@ -67,7 +66,7 @@ def test_differential(exe: Path, t: Path, s: str) -> str:
     news = [ln for ln in lb if ln.startswith("N m=1")]
     assert all(ln.endswith("freed: live=0 git=1") for ln in news), news
     assert f"path={t} reloads=1 {t}" in b, "N - takes the working directory"
-    print(f"[PASS] DC1. DirModel class identical to the asm in {len(lb)} commands (env overrides, new with path / cwd / PATH_MAX, "
+    print(f"[PASS] DC1. DirModel class identical to the asm in {len(lb)} commands (env overrides, new with path / cwd, "
           "reload, dtor frees all and closes the fd, stat resets, stream close, entry_name, vtable)")
     return b
 
@@ -79,6 +78,16 @@ def test_leak(exe: Path, t: Path) -> None:
     print("[PASS] DC2. fixed: a failed array allocation in DirModel_new no longer leaks the object (asm: one block per failure)")
 
 
+def test_whole_paths(exe: Path, t: Path) -> None:
+    """a pane knows its folder by a whole path, whatever the command line said (the asm kept the words as they were)"""
+    (t / "in").mkdir(exist_ok=True)
+    want = {"in": t / "in", ".": t, "..": t.parent, "in/../in/.": t / "in", f"{t}//in/": t / "in", "/..": Path("/"), "/" + "x" * 5000: Path("/")}
+    out = run(exe, "c", "".join(f"N {p}\n" for p in want), cwd=t).splitlines()
+    got = [ln.split(" path=")[1].split(" reloads=")[0] for ln in out]
+    assert got == [str(p) for p in want.values()], got
+    print(f"[PASS] DC2b. {len(want)} ways to name the first folder give a whole path, one that is too long the root")
+
+
 MUTANTS = [
     ("huge default", "g_huge_threshold = HUGE_DIR_THRESHOLD;", "g_huge_threshold = HUGE_DIR_THRESHOLD + 1;"),
     ("zero override accepted", "if ((v = dm_parse_u64(*envp + 20))) g_huge_threshold = v;", "v = dm_parse_u64(*envp + 20); g_huge_threshold = v;"),
@@ -87,7 +96,7 @@ MUTANTS = [
     ("file cap", "#define INITIAL_FILE_CAP 512", "#define INITIAL_FILE_CAP 511"),
     ("object leak back", "Object_free(&m->base);", "DirModel_dtor(m);"),
     ("hidden default", "m->show_hidden = 1;", "m->show_hidden = 0;"),
-    ("cwd fallback", '(void)str_copy(m->path, "/", PATH_MAX);', '(void)str_copy(m->path, ".", PATH_MAX);'),
+    ("cwd not asked", "initial_path[0] != '/') &&", "initial_path[0] == '/') &&"),
     ("reload skipped", "(void)DirModel_reload(m);", ""),
     ("invalidate clears selection", "m->entries[i].flags &= ~(uint32_t)FE_STAT_READY;", "m->entries[i].flags &= ~(uint32_t)(FE_STAT_READY | FE_SELECTED);"),
     ("reset keeps dotdot", "for (uint64_t i = (uint32_t)m->has_dotdot; i < m->raw_count; i++) m->entries[i].flags &= ~(uint32_t)(FE_STAT_READY | FE_SELECTED);",
@@ -130,6 +139,7 @@ def main() -> None:
         exe = build("x86_64", t / "x86")
         expect = test_differential(exe, t / "cwd", s)
         test_leak(exe, t / "cwd")
+        test_whole_paths(exe, t / "cwd")
         if H.available("aarch64"):
             got = run(build("aarch64", t / "a64"), "c", s, "aarch64", cwd=t / "cwd")
             assert got == expect, "qemu-aarch64 differs from x86_64"

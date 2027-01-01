@@ -74,10 +74,9 @@ def build_script() -> str:
         "N /beta",
         "D 0",
         "M 9 3 2 1 1",
-        # History back / fwd + error during back
+        # History back / fwd
         "B", "F",
-        "E -2", "B", "E 0",
-        "B",
+        "B", "B",
         # Tab creation + metadata save/restore + switch
         "M 4 1 3 0 1",
         "+",             # tab 1 at /alpha
@@ -122,6 +121,18 @@ def test_differential(exe: Path) -> str:
     return out
 
 
+def test_gone(exe: Path) -> None:
+    """Folders that cannot be opened are passed over; when there is none left, the place in the history stays (the asm stopped at the first one)."""
+    s = "M 1 0 0 0 1\nN /alpha\nN /beta\nE -2\nB\nE 0\nB\nB\nB\n"
+    lines = H.run_impl("x86_64", exe, "c", stdin=s.encode()).stdout.decode().splitlines()
+    first = next(i for i, ln in enumerate(lines) if ln.startswith("B "))
+    tried = [ln.split("|")[1] for ln in lines[:first] if "err=-2" in ln]
+    assert tried == ["/alpha", "/init"] and lines[first] == "B rc=0", lines
+    after = [ln for ln in lines[first:] if ln.startswith("B ")]
+    assert [ln for ln in after if ln.startswith("B rc")] == ["B rc=0", "B rc=1", "B rc=1", "B rc=0"], lines
+    print("[PASS] FPT1b. the history passes over folders that are gone and keeps its place when none is left")
+
+
 def test_mutations(t: Path, baseline: str) -> None:
     s = build_script().encode()
     muts = [
@@ -129,8 +140,7 @@ def test_mutations(t: Path, baseline: str) -> None:
          "if (idx >= (int32_t)self->tab_count) return nullptr;"),
         ("nav-du", "if (m->du_mode) dir_du_populate(m);", "if (0) dir_du_populate(m);"),
         ("nav-err", "if (rc < 0) return rc;", "if (rc < 0) return 0;"),
-        ("hist-b", "if (DirModel_chdir(m, p) < 0) return 0;",
-         "if (DirModel_chdir(m, p) < 0) return 1;"),
+        ("hist-b", "if (!p) {\n        t->hist_pos = was;\n        return 0;", "if (!p) {\n        t->hist_pos = was;\n        return 1;"),
         ("tab-max", "if ((int32_t)self->tab_count >= NAV_TAB_MAX || !self->tabs) return 0;",
          "if ((int32_t)self->tab_count >= NAV_TAB_MAX - 1 || !self->tabs) return 0;"),
         ("sw-same", "if (idx == (int32_t)self->active_tab) return 1;",
@@ -169,6 +179,7 @@ def main() -> None:
         t = Path(wd)
         exe = build("x86_64", t / "x86")
         out = test_differential(exe)
+        test_gone(exe)
         if H.available("aarch64"):
             exe_arm = build("aarch64", t / "arm64")
             r = H.run_impl("aarch64", exe_arm, "c", stdin=build_script().encode())

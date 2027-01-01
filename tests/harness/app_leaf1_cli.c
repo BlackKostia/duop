@@ -155,6 +155,8 @@ const LangStrings *fake_i18n_set_lang(int idx)
     return i18n_get();
 }
 
+/* in an archive it is another folder than m->path: tests/test_folder_places_ui.py */
+void dm_local_dir(const DirModel *m, char out[PATH_MAX]) { (void)str_copy(out, m->path, PATH_MAX); }
 #define arc_nav_up_model fake_arc_nav_up_model
 #define arc_enter_model fake_arc_enter_model
 #define arc_extract_entry fake_arc_extract_entry

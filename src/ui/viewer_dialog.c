@@ -77,6 +77,7 @@ ViewerDialog *ViewerDialog_new(App *app, const char *path)
 static void ViewerDialog_dtor(Object *self)
 {
     ViewerDialog *v = (ViewerDialog *)(void *)self;
+    viewer_sideways_home(v);
     viewer_follow_stop(v);
     viewer_unpack_stop(v);
     viewer_filter_stop(v);
@@ -109,6 +110,7 @@ void ViewerDialog_on_btn0(ViewerDialog *v)
     v->hex_mode ^= 1u;
     if (v->hex_mode) {
         v->hex_row = v->top_off >> 4;
+        hex_edit_scrolled(v);
     } else {
         v->top_off = 0;
         v->top_line = 0;
@@ -165,6 +167,7 @@ static void vw_scroll(ViewerDialog *v, int64_t delta)
         if (max_r < 0) max_r = 0;
         if (row > max_r) row = max_r;
         v->hex_row = (uint64_t)row;
+        hex_edit_scrolled(v);
     }
     ((App *)(uintptr_t)v->base.app)->need_redraw = 1;
 }
@@ -246,7 +249,11 @@ static int ViewerDialog_on_key(Widget *self, void *event)
     case KEY_PGDN: case ' ':
         vw_scroll(v, (int64_t)(int32_t)v->vis_rows - 1);
         break;
+    case KEY_LEFT: case KEY_RIGHT:
+        viewer_sideways(v, ev->key == KEY_RIGHT);
+        break;
     case KEY_HOME:
+        viewer_sideways_home(v);
         vw_home(v);
         break;
     case KEY_END:

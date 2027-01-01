@@ -120,7 +120,7 @@ def test_differential(exe: Path) -> str:
     out = H.diff_impls(exe, stdin=s).decode()
     for needle in ("call os_munmap eq=1 len=4", "data=9af0a2bc", "data=10111213",
                    "call fs_write_file p=/tmp/edit.bin len=4", "call fs_errno_message -5",
-                   "call App_set_status 1 k=3 |I/O error|", "cur=16", "ctx=NULL"):
+                   "say |I/O error|", "cur=16", "ctx=NULL"):
         assert needle in out, f"coverage missing: {needle}"
     print(f"[PASS] HE1. hex_edit matches frozen asm byte for byte ({len(out.splitlines())} lines)")
     return out
@@ -139,9 +139,8 @@ def test_mutations(t: Path, baseline: str) -> None:
          "if (ch >= 'A' && ch <= 'F') return (int)(ch - 'A' + 11);"),
         ("undo-mask", "ctx->undo_ring[ctx->undo_cnt & 63u]", "ctx->undo_ring[0]"),
         ("save-ok", "ctx->dirty = 0;", "ctx->dirty = 1;"),
-        ("nav-left", "if (ctx->cursor > 0) { ctx->cursor--; ctx->nibble = 0; }",
-         "if (ctx->cursor > 1) { ctx->cursor--; ctx->nibble = 0; }"),
-        ("nav-right", "if (ctx->cursor + 1 < vd->data_len)", "if (ctx->cursor + 2 < vd->data_len)"),
+        ("nav-left", "at -= at > 0; break;", "at -= at > 1; break;"),
+        ("nav-right", "at += at + 1 < len; break;", "at += at + 2 < len; break;"),
         ("nib-hi", "(cur & 0x0Fu) | ((uint32_t)nib << 4)", "(cur & 0xF0u) | ((uint32_t)nib << 4)"),
         ("nib-lo", "(cur & 0xF0u) | (uint32_t)nib", "(cur & 0x0Fu) | (uint32_t)nib"),
         ("mmap-clr", "vd->map_len = 0;", "vd->map_len = 1;"),

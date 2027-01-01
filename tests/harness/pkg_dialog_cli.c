@@ -320,6 +320,10 @@ int duop_main(int argc, char **argv, char **envp, const uintptr_t *auxv)
             if (ui_parse_event(line, &evt)) {
                 g_app.need_redraw = 0; g_app.active_dialog = 0;
                 int rc = WIDGET_CALL(&d->base.base, on_key, &evt);
+                if (!g_ref && g_asking) {                              /* the asm did not ask before it removed a package: tests/test_pane_views_ui.py */
+                    evt = ui_evt_key(KEY_ENTER, 0, KEY_ENTER);
+                    rc = WIDGET_CALL(&d->base.base, on_key, &evt);
+                }
                 sc_put("K rc="); sc_num(rc); sc_put(" ad="); sc_num(g_app.active_dialog != 0); sc_put(" ");
                 dump_state("K", d);
                 if (g_app.active_dialog) {

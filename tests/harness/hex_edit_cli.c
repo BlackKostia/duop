@@ -17,8 +17,8 @@ static uint8_t g_mmap_buf[32];
 
 void App_set_status(App *app, const char *msg, int kind)
 {
-    sc_put("call App_set_status "); sc_num(app == &g_app);
-    sc_put(" k="); sc_num(kind); sc_put(" |"); sc_esc(msg ? msg : ""); sc_put("|\n");
+    (void)app; (void)kind;
+    sc_put("say |"); sc_esc(msg); sc_put("|\n");
 }
 
 intptr_t fake_os_munmap(void *addr, size_t len);
@@ -55,6 +55,9 @@ void *fake_mem_alloc(uint64_t size)
     if (g_fail_alloc > 0 && --g_fail_alloc == 0) return nullptr;
     return mem_alloc(size);
 }
+
+/* copies from archives and servers are not edited: tests/test_viewer_edit_ui.py */
+int App_view_copy(App *app, const void *viewer) { (void)app; (void)viewer; return 0; }
 
 #define os_munmap fake_os_munmap
 #define fs_write_file fake_fs_write_file
@@ -153,6 +156,7 @@ int duop_main(int argc, char **argv, char **envp, const uintptr_t *auxv)
             if (ui_parse_event(line, &evt)) {
                 g_app.need_redraw = 0;
                 int rc = CALL(hex_edit_on_key, v, &evt);
+                if (!g_ref && g_note.text) App_set_status(&g_app, g_note.text, 0);     /* beside the name, the status line lies behind the viewer */
                 sc_put("K rc="); sc_num(rc); sc_put(" ");
                 dump_vd("K", v);
             }

@@ -5,6 +5,7 @@
  * Every sort orders uint32_t indices into the FileEntry array. Equal primary keys (size, mtime, extension) always
  * fall back to the name in ascending order, whatever the direction, so the order is deterministic. */
 #include "duop_fs.h"
+#include "duop_string.h"
 
 #define INSERTION_MIN_N 24
 #define NINTHER_MIN_N 128
@@ -21,12 +22,45 @@ uint64_t extract_radix_key(uint32_t idx, const FileEntry *entries, uint32_t mode
 
 static inline uint8_t ds_lower(uint8_t c) { return (uint8_t)(c - 'A') <= 25 ? (uint8_t)(c + 32) : c; }
 
+/* Places of the small Cyrillic letters U+0430 .. U+045F and, last, of U+0491 in the Ukrainian alphabet; letters of other languages stand beside
+ * their neighbours there. */
+static const uint8_t ds_cyrillic[49] = {
+    0, 1, 2, 3, 5, 8, 12, 13, 15, 19, 21, 23, 25, 26, 28, 29, 30, 31, 32, 34, 36, 37, 38, 39, 41, 42, 43, 44, 45, 46, 47, 48,
+    9, 10, 6, 7, 11, 14, 17, 18, 20, 24, 27, 33, 22, 16, 35, 40, 4};
+
+/* The byte at s[i] of a name (i counts from its beginning) as it is sorted: letters without their case, Cyrillic ones in the order of the alphabet.
+ * A letter of two bytes stays one of two, so names are still compared byte by byte and the radix sorts can use the bytes as digits. */
+uint8_t sort_byte(const uint8_t *s, size_t i)
+{
+    uint8_t c = s[i], low[2];
+    if (c < 0x80) return ds_lower(c);
+    bool tail = (c & 0xC0) == 0x80;
+    if (tail && !i) return c;
+    const uint8_t *at = s + i - tail;
+    if (str_fold((const char *)at, low) != 2) return c;
+    unsigned u = (low[0] & 0x1Fu) << 6 | (low[1] & 0x3Fu);
+    unsigned k = u >= 0x430 && u <= 0x45F ? u - 0x430 : u == 0x491 ? 48 : 99;
+    if (k < 49) return tail ? (uint8_t)(0x80 + ds_cyrillic[k]) : 0xD0;
+    return tail ? low[1] : low[0];
+}
+
+/* a and b differ at i, and not in ASCII: the order of what follows, 0 when only the case differs */
+static int ds_cmp_letters(const uint8_t *a, const uint8_t *b, size_t i)
+{
+    for (i -= i > 0;; i++) {
+        uint8_t x = sort_byte(a, i), y = sort_byte(b, i);
+        if (x != y) return (int)x - (int)y;
+        if (!x) return 0;
+    }
+}
+
 static int ds_casecmp(const char *a, const char *b)
 {
     const uint8_t *x = (const uint8_t *)a, *y = (const uint8_t *)b;
     for (;; x++, y++) {
         uint8_t cx = *x, cy = *y;
         if (cx != cy) {
+            if ((cx | cy) & 0x80) return ds_cmp_letters((const uint8_t *)a, (const uint8_t *)b, (size_t)(x - (const uint8_t *)a));
             uint8_t lx = ds_lower(cx), ly = ds_lower(cy);
             if (lx != ly) return (int)lx - (int)ly;
         } else if (!cx) {
@@ -35,7 +69,7 @@ static int ds_casecmp(const char *a, const char *b)
     }
 }
 
-/* Single-pass case-insensitive compare with case-sensitive tie-break: exact match to str_casecmp + str_cmp. */
+/* Single-pass case-insensitive compare with case-sensitive tie-break: for ASCII exactly str_casecmp + str_cmp. */
 static int ds_cmp_name(const char *a, const char *b)
 {
     if (a == b) return 0;
@@ -44,6 +78,10 @@ static int ds_cmp_name(const char *a, const char *b)
     for (;; x++, y++) {
         uint8_t cx = *x, cy = *y;
         if (cx != cy) {
+            if ((cx | cy) & 0x80) {
+                int r = ds_cmp_letters((const uint8_t *)a, (const uint8_t *)b, (size_t)(x - (const uint8_t *)a));
+                return r ? r : tie ? tie : (int)cx - (int)cy;
+            }
             uint8_t lx = ds_lower(cx), ly = ds_lower(cy);
             if (lx != ly) return (int)lx - (int)ly;
             if (!tie) tie = (int)cx - (int)cy;

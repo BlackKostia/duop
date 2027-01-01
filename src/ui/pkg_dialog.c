@@ -25,6 +25,8 @@ _Static_assert(sizeof(PkgDialog) == sizeof(Dialog) + 24 && offsetof(PkgDialog, e
                offsetof(PkgDialog, scroll) == sizeof(Dialog) + 16 && offsetof(PkgDialog, tab) == sizeof(Dialog) + 20,
                "PkgDialog layout differs from the assembler");
 
+static bool g_asking;                                                 /* D was pressed: the last line asks about the package under the cursor */
+
 static void PkgDialog_dtor(Object *self);
 static void PkgDialog_layout(Widget *self, int x, int y, int w, int h);
 static void PkgDialog_render(Widget *self, void *screen, void *theme);
@@ -69,6 +71,7 @@ PkgDialog *PkgDialog_new(App *app)
 {
     PkgDialog *d = DUOP_NEW(PkgDialog, PkgDialog_vtbl);
     if (!d) return nullptr;
+    g_asking = false;
     Dialog_init(&d->base, app, i18n_get()->s[LS_pkg_title], 0);
     d->entries = mem_alloc(PKG_MAX_UI * sizeof(PkgEntry));
     d->base.base.w = 70;
@@ -104,11 +107,13 @@ static void PkgDialog_layout(Widget *self, int x, int y, int w, int h)
     self->y = (h - dh) >> 1;
 }
 
-static void pkd_draw_rows(const PkgDialog *d, ScreenBuffer *scr, const Theme *th)
+static void pkd_draw_rows(PkgDialog *d, ScreenBuffer *scr, const Theme *th)
 {
     const Widget *w = &d->base.base;
     int vis = w->h - 5;
     char line[160];
+    if (d->cursor < d->scroll) d->scroll = d->cursor;
+    if (d->cursor >= d->scroll + vis) d->scroll = d->cursor - vis + 1;
     for (int r = 0; r < vis; r++) {
         int idx = d->scroll + r;
         if (idx >= d->count) break;
@@ -128,6 +133,20 @@ static void pkd_draw_rows(const PkgDialog *d, ScreenBuffer *scr, const Theme *th
         }
         (void)ScreenBuffer_draw_text(scr, w->x + 3, w->y + 2 + r, line, w->w - 6);
     }
+}
+
+/* D takes a package away for good: the last line asks first */
+static void pkd_draw_question(const PkgDialog *d, ScreenBuffer *scr, const Theme *th)
+{
+    const Widget *w = &d->base.base;
+    const LangStrings *ls = i18n_get();
+    char ask[192];
+    (void)str_copy(ask, ls->s[LS_pkg_ask], sizeof ask);
+    (void)str_cat(ask, d->entries[d->cursor].name, sizeof ask);
+    (void)str_cat(ask, "?   ", sizeof ask);
+    (void)str_cat(ask, ls->s[LS_lk_ask_keys], sizeof ask);
+    ScreenBuffer_set_pen(scr, th->warn_fg, th->surface, ATTR_BOLD);
+    ScreenBuffer_draw_text_pad(scr, w->x + 2, w->y + w->h - 2, ask, w->w - 4);
 }
 
 static void PkgDialog_render(Widget *self, void *screen, void *theme)
@@ -158,6 +177,7 @@ static void PkgDialog_render(Widget *self, void *screen, void *theme)
 
     ScreenBuffer_set_pen(scr, th->muted, th->surface, ATTR_NONE);
     (void)ScreenBuffer_draw_text(scr, self->x + 2, self->y + self->h - 2, ls->s[LS_pkg_hint], self->w - 4);
+    if (g_asking) pkd_draw_question(d, scr, th);
 }
 
 static int pkd_install_avail(PkgDialog *d)
@@ -222,6 +242,14 @@ static void pkd_open_install_prompt(PkgDialog *d)
     app->need_redraw = 1;
 }
 
+static void pkd_remove(PkgDialog *d)
+{
+    App *app = (App *)(uintptr_t)d->base.app;
+    bool ok = pkg_remove((char **)(uintptr_t)app->envp, d->entries[d->cursor].name) == 0;
+    if (ok) pkd_refresh(d);
+    App_set_status(app, i18n_get()->s[ok ? LS_pkg_removed : LS_pkg_err], ok ? MSG_OK : MSG_ERR);
+}
+
 static int pkd_key_action(PkgDialog *d, uint32_t key)
 {
     App *app = (App *)(uintptr_t)d->base.app;
@@ -260,14 +288,8 @@ static int pkd_key_action(PkgDialog *d, uint32_t key)
         return 1;
     }
     if (key == 'd' || key == KEY_DELETE) {
-        if (d->count <= 0) return 1;
-        if (pkg_remove((char **)(uintptr_t)app->envp, d->entries[d->cursor].name) == 0) {
-            pkd_refresh(d);
-            App_set_status(app, ls->s[LS_pkg_removed], MSG_OK);
-        } else {
-            App_set_status(app, ls->s[LS_pkg_err], MSG_ERR);
-        }
-        app->need_redraw = 1;
+        g_asking = d->count > 0 && d->tab == 0;
+        if (g_asking) app->need_redraw = 1;
         return 1;
     }
     return 0;
@@ -278,6 +300,12 @@ static int PkgDialog_handle_key(Widget *self, void *event)
     PkgDialog *d = (PkgDialog *)self;
     App *app = (App *)(uintptr_t)d->base.app;
     uint32_t key = ((const Event *)event)->key;
+    if (g_asking) {                                                    /* any key but Enter means no */
+        g_asking = false;
+        if (key == KEY_ENTER) pkd_remove(d);
+        app->need_redraw = 1;
+        return 1;
+    }
     switch (key) {
     case KEY_ESC: case 'q':
         App_close_dialog(app, 0);

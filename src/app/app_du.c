@@ -87,6 +87,7 @@ void du_toggle(App *app)
 {
     FilePane *fp = (FilePane *)(uintptr_t)app->active_pane;
     DirModel *m = (DirModel *)(uintptr_t)fp->model;
+    du_cache_cleanup();
     if (m->du_mode == 0) (void)dir_du_populate(m);
     else du_leave(m);
     app->need_redraw = 1;

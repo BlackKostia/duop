@@ -87,7 +87,7 @@ def test_recursive_name_search_and_jump() -> None:
 
 
 def test_search_never_replaces_the_folder() -> None:
-    """The hits are not the listing of the folder: after a Ctrl+G away and back, or a reload, the folder itself is shown without the badge."""
+    """The hits are not the listing of the folder: after a Ctrl+G away and back, or Backspace, the folder itself is shown without the badge; a reload looks at the hits again."""
     with tempfile.TemporaryDirectory(prefix="duop_srch_") as tmp:
         left, other = os.path.join(tmp, "left"), os.path.join(tmp, "other")
         os.makedirs(os.path.join(left, "sub"))
@@ -122,8 +122,8 @@ def test_search_never_replaces_the_folder() -> None:
             folder("plain.txt")
             search()
             sess.send(b"\x12", wait=0.3)                       # Ctrl+R
-            folder("plain.txt")
-            search()
+            wait_text(sess, "Refreshed")
+            assert "[Search]" in sess.vt.full_text() and "sub/needle.txt" in sess.vt.full_text() and "plain.txt" not in sess.vt.full_text()
             sess.send(b"\x7f", wait=0.3)                       # Backspace
             folder("plain.txt")
             search()
@@ -136,7 +136,7 @@ def test_search_never_replaces_the_folder() -> None:
                 sess.wait_exit(0.5)
             except Exception:
                 pass
-    print("[PASS] S2. search hits never pass for the folder: Ctrl+G away and back, Ctrl+R and Backspace show it without the badge")
+    print("[PASS] S2. search hits never pass for the folder: Ctrl+G away and back and Backspace show it without the badge, Ctrl+R keeps the hits")
 
 
 def main() -> None:

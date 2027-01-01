@@ -42,11 +42,7 @@ int FilePane_on_key(Widget *self, void *event)
     case '~': {
         const char *home = env_getenv((char **)(uintptr_t)app->envp, "HOME");
         if (!home) goto handled;
-        if (DirModel_chdir(m, home) >= 0) {
-            if (m->du_mode) dir_du_populate(m);
-            fp->cursor = 0;
-            fp->scroll = 0;
-        }
+        (void)FilePane_nav_to(fp, home);
         break;
     }
     default: return 0;

@@ -17,10 +17,10 @@ int dir_diff_mark(DirModel *active, DirModel *other)
     complete(other);
     NameIndex names;
     name_index_open(&names, other);
-    for (uint64_t i = 0; i < active->raw_count; i++) {
-        FileEntry *e = &active->entries[i];
+    for (uint64_t i = 0; i < active->raw_count; i++) active->entries[i].flags &= ~(uint32_t)FE_SELECTED;
+    for (uint64_t i = 0; i < active->count; i++) {                                   /* what the pane does not show is not marked */
+        FileEntry *e = &active->entries[active->order[i]];
         const char *name = active->name_pool + e->name_off;
-        e->flags &= ~(uint32_t)FE_SELECTED;
         if (name[0] == '.' && name[1] == '.' && !name[2]) continue;                  /* skip ".." */
         const FileEntry *o = name_index_find(&names, name);
         uint32_t dir = e->flags & FE_IS_DIR;

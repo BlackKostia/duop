@@ -192,6 +192,7 @@ C_SRCS := \
 	src/fs/name_index.c \
 	src/fs/dir_search_match.c \
 	src/fs/dir_search.c \
+	src/fs/dir_search_list.c \
 	src/fs/dir_fuzzy.c \
 	src/fs/dir_fuzzy_walk.c \
 	src/fs/fs_write.c \
@@ -320,6 +321,7 @@ C_SRCS := \
 	src/ui/viewer_pixels.c \
 	src/ui/viewer_image.c \
 	src/ui/hex_edit.c \
+	src/ui/viewer_sideways.c \
 	src/ui/viewer_dialog.c \
 	src/ui/viewer_follow.c \
 	src/ui/viewer_filter.c \
@@ -788,6 +790,10 @@ test-serial: $(TARGET)
 	python3 tests/test_search_virtual.py
 	python3 tests/test_search_ui.py
 	python3 tests/test_tabs_places_ui.py
+	python3 tests/test_list_changes_ui.py
+	python3 tests/test_folder_places_ui.py
+	python3 tests/test_pane_views_ui.py
+	python3 tests/test_viewer_edit_ui.py
 	python3 tests/test_trash_undo_attr.py
 	python3 tests/test_fuzzy_palette.py
 	python3 tests/test_img_preview.py

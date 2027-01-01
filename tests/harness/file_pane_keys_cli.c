@@ -78,6 +78,17 @@ void App_sync_preview(App *app)
     sc_put("call sync_preview "); sc_num(app == &g_app); sc_put("\n");
 }
 
+/* a place in the history of the tab, which the asm left out: tests/test_folder_places_ui.py */
+intptr_t FilePane_nav_to(FilePane *fp, const char *path)
+{
+    DirModel *m = (DirModel *)(uintptr_t)fp->model;
+    intptr_t rc = fake_DirModel_chdir(m, path);
+    if (rc < 0) return rc;
+    if (m->du_mode) (void)fake_dir_du_populate(m);
+    fp->cursor = fp->scroll = 0;
+    return rc;
+}
+
 #define get_list_h fake_get_list_h
 #define FilePane_ensure_visible fake_FilePane_ensure_visible
 #define FilePane_enter_parent fake_FilePane_enter_parent

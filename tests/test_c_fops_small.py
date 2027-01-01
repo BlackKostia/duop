@@ -55,13 +55,17 @@ def test_read(exe: Path, t: Path) -> None:
     for name in ("dir", "fifo", "link", "dangling", "secret", "missing", "dir/missing/x"):
         out = run(exe, "read", str(d / name), "1000").split()
         assert out[0] == out[1] and out[3] == "same", (name, out)
-    for path in ("/proc/self/status", "/proc/version", "/dev/null", "/dev/zero", "/proc/self/cmdline", "/proc/self", "/sys/devices/system/cpu/online"):   # sysfs reports st_size 4096 and delivers a few bytes
+    for path in ("/dev/null", "/dev/zero", "/proc/self", "/sys/devices/system/cpu/online"):   # sysfs reports st_size 4096 and delivers a few bytes
         out = run(exe, "read", path, "100000").split()
         assert out[0] == out[1] and out[3] == "same", (path, out)
+    for path, cap in (("/proc/version", 100000), ("/proc/filesystems", 100000), ("/proc/filesystems", 20), ("/proc/kallsyms", 200000)):      # the size is given as 0: the asm read nothing
+        want = min(len(Path(path).read_bytes()), cap)
+        out = run(exe, "read", path, str(cap)).split()
+        assert out[:3] == ["0", "0", str(want)], (path, want, out)
     ok = run(exe, "read", str(d / "f4097"), "4096").split()
     assert ok[0] == "0" and ok[2] == "4096", ok                       # capped to max_bytes
     assert run(exe, "read", str(d / "dir"), "5").split()[0] == "-22" and run(exe, "read", str(d / "fifo"), "5").split()[0] == "-22"
-    print(f"[PASS] FR1. fs_read_file_alloc identical to the asm on {count + 13} reads (sizes 0..1 MiB, caps around them, dir / fifo / links / proc / unreadable)")
+    print(f"[PASS] FR1. fs_read_file_alloc identical to the asm on {count + 10} reads (sizes 0..1 MiB, caps around them, dir / fifo / links / sysfs / unreadable), and files of /proc are read whole")
     os.chmod(d / "secret", 0o644)
 
 

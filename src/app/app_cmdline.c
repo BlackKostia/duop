@@ -7,6 +7,7 @@
 #include "duop_config_expand.h"
 #include "duop_fs.h"
 #include "duop_pal.h"
+#include "duop_stack.h"
 #include "duop_sys.h"
 #include "duop_tui.h"
 #include "duop_ui.h"
@@ -84,7 +85,9 @@ static int ac_run(AcFrame *f)
     if (os_getcwd(cwd, PATH_MAX) < 0) cwd[0] = '\0';
     FilePane *act = (FilePane *)(uintptr_t)f->app->active_pane;
     DirModel *am = (DirModel *)(uintptr_t)act->model;
-    intptr_t rc = os_chdir(am->path);
+    static char dir[PATH_MAX];
+    dm_local_dir(am, dir);
+    intptr_t rc = os_chdir(dir);
     if (rc < 0) return (int)rc;
     (void)sys_exec_sh_arg(f->cmd, f->ctx.cur_path, (char **)(uintptr_t)f->app->envp);
     if (cwd[0] != '\0') (void)os_chdir(cwd);

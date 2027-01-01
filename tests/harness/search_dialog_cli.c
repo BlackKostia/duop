@@ -183,7 +183,8 @@ int duop_main(int argc, char **argv, char **envp, const uintptr_t *auxv)
             g_pane.cursor = 5; g_pane.scroll = 3;
             ScreenBuffer_clear(scr, 0x01010101, 0x01020202);
             ScreenBuffer_set_pen(scr, theme->accent, theme->bg, ATTR_BOLD);
-            CALLV(fp_draw_search_badge, &g_pane, scr);
+            if (g_model.virtual_mode != 2) CALLV(fp_draw_search_badge, &g_pane, scr);
+            else if (!g_ref) fp_draw_search_badge(&g_pane, scr);       /* the asm called an archive [Search] */
             ui_dump(scr, g_pane.base.y, 1);
             int rc = CALL(fp_exit_virtual, &g_pane);
             sc_put("V rc="); sc_num(rc);

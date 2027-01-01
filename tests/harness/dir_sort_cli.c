@@ -74,10 +74,11 @@ static int64_t num(const char *s)
 }
 
 static const char g_alpha[] = "aAbBcCzZ09._-~ ";
-static const char *const g_utf8[] = {"\xc3\xa9", "\xd0\xb0", "\xe2\x82\xac", "\xff", "\x7f"};
+static const char *const g_utf8[] = {"\xc3\xa9", "\xe0\xb0\x95", "\xe2\x82\xac", "\xff", "\x7f"};
 
 /* kind 0: short ASCII, 1: long names sharing 8-12 byte prefixes, 2: with UTF-8 / high bytes, 3: extensions,
- *      4: 24-byte shared camera-like prefix, 5: adversarial equal / near-equal names */
+ *      4: 24-byte shared camera-like prefix, 5: adversarial equal / near-equal names,
+ *      6: Cyrillic in both cases, whole and broken letters (the asm sorts them by their bytes) */
 static size_t make_name(char *out, int kind)
 {
     size_t n = 0, len = 1 + rnd() % (kind == 1 ? 20 : 9);
@@ -98,6 +99,12 @@ static size_t make_name(char *out, int kind)
         return n;
     }
     while (n < len) {
+        if (kind == 6 && rnd() % 8) {
+            uint32_t u = rnd() % 20 ? 0x400 + rnd() % 0x60 : 0x490 + rnd() % 2;
+            if (rnd() % 30) out[n++] = (char)(0xC0 | u >> 6);
+            if (rnd() % 30) out[n++] = (char)(0x80 | (u & 0x3F));
+            continue;
+        }
         if (kind == 2 && rnd() % 4 == 0) { for (const char *u = g_utf8[rnd() % 5]; *u;) out[n++] = *u++; continue; }
         out[n++] = g_alpha[rnd() % (sizeof g_alpha - 1)];
     }

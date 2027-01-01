@@ -166,6 +166,19 @@ bool App_vfs_goto(App *app, FilePane *pane, const char *text)
 #define fs_touch fake_fs_touch
 #define fs_rename_noreplace fake_fs_rename_noreplace
 #define undo_push fake_undo_push
+/* the history of the tab is left out here as in the asm: tests/test_folder_places_ui.py */
+intptr_t FilePane_nav_to(FilePane *pane, const char *path)
+{
+    intptr_t rc = fake_DirModel_chdir((DirModel *)(uintptr_t)pane->model, path);
+    if (rc < 0) return rc;
+    pane->cursor = pane->scroll = 0;
+    fake_FilePane_ensure_visible(pane);
+    return rc;
+}
+/* lists and archives: tests/test_list_changes_ui.py */
+const char *dir_search_rel(const DirModel *m, const char *path) { (void)m; return path; }
+void panes_renamed(App *app, const char *from, const char *to) { (void)app; (void)from; (void)to; }
+bool refuse_in_archive(App *app) { (void)app; return false; }
 /* the Drop Stack (C side only; tests/test_drop_stack_ui.py covers it) */
 void drop_stack_rename(const char *from, const char *to) { (void)from; (void)to; }
 #include CD_SRC

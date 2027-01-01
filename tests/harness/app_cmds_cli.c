@@ -126,6 +126,7 @@ int fake_sys_exec_sh_arg(const char *script, const char *arg1, char **envp)
 {
     char cwd[PATH_MAX];
     if (os_getcwd(cwd, sizeof cwd) < 0) cwd[0] = '\0';
+    if (script && str_cmp(script, EDITOR_SCRIPT) == 0) script = "exec \"${EDITOR:-vi}\" \"$1\"";     /* without words in $EDITOR: tests/test_viewer_edit_ui.py */
     sc_put("call sys_exec_sh_arg s=|"); sc_put(script ? script : "-");
     sc_put("| a1=|"); sc_put(arg1 ? arg1 : "-");
     sc_put("| env="); sc_num(envp != nullptr);
@@ -139,6 +140,8 @@ void App_cmd_arc_rename(App *app) { (void)app; sc_put("call App_cmd_arc_rename\n
 void App_cmd_arc_add(App *app) { (void)app; sc_put("call App_cmd_arc_add\n"); }
 bool App_arc_materialize(App *app, FilePane *pane) { (void)app; (void)pane; return false; }   /* index cache (app_arc_open.c): no asm counterpart, silent */
 
+/* in an archive it is another folder than m->path: tests/test_folder_places_ui.py */
+void dm_local_dir(const DirModel *m, char out[PATH_MAX]) { (void)str_copy(out, m->path, PATH_MAX); }
 #define FilePane_get_selected_entry fake_FilePane_get_selected_entry
 #define DirModel_entry_name fake_DirModel_entry_name
 #define DirModel_count_selected fake_DirModel_count_selected

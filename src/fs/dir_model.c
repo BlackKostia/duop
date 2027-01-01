@@ -76,8 +76,9 @@ DirModel *DirModel_new(const char *initial_path)
         Object_free(&m->base);                                      /* the asm released the arrays but leaked the object */
         return nullptr;
     }
-    if (initial_path) (void)str_copy(m->path, initial_path, PATH_MAX);
-    else if (os_getcwd(m->path, PATH_MAX) < 0) (void)str_copy(m->path, "/", PATH_MAX);
+    char cwd[PATH_MAX] = "/";                                       /* a pane knows its folder by a whole path, whatever the command line said */
+    if ((!initial_path || initial_path[0] != '/') && os_getcwd(cwd, PATH_MAX) < 0) (void)str_copy(cwd, "/", PATH_MAX);
+    if (!path_normalize(cwd, initial_path ? initial_path : ".", m->path, PATH_MAX)) (void)str_copy(m->path, cwd, PATH_MAX);
     (void)DirModel_reload(m);
     return m;
 }

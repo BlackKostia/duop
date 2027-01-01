@@ -266,6 +266,8 @@ void App_vfs_list(App *app, FilePane *pane, const char *uri, const char *focus)
 }
 
 /* ---- include C modules under test ---- */
+/* sizes measured again: tests/test_pane_views_ui.py */
+void du_cache_cleanup(void) {}
 #define FilePane_get_selected_entry fake_FilePane_get_selected_entry
 #define DirModel_entry_name fake_DirModel_entry_name
 #define FilePane_reload_keep_cursor fake_FilePane_reload_keep_cursor

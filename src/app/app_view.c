@@ -16,6 +16,7 @@
  * unlinked eagerly: App_close_dialog reports every close, and the file goes when its owner (or its handoff) closes. */
 static char g_view_temp[PATH_MAX];
 static uint64_t g_view_temp_dlg;
+static uint64_t g_view_copy;                                          /* the viewer (or the "View as" dialog before it) of any such copy */
 
 static void view_temp_drop(void)
 {
@@ -24,8 +25,17 @@ static void view_temp_drop(void)
     g_view_temp_dlg = 0;
 }
 
+void App_view_is_copy(const App *app) { g_view_copy = app->active_dialog; }
+
+int App_view_copy(App *app, const void *viewer)
+{
+    (void)app;
+    return g_view_copy && g_view_copy == (uint64_t)(uintptr_t)viewer;
+}
+
 void App_view_temp_adopt(App *app, const char *path)
 {
+    App_view_is_copy(app);
     view_temp_drop();                                                  /* a previous one never reached a close */
     if (!app->active_dialog) { (void)os_unlinkat(AT_FDCWD, path, 0); return; }   /* no viewer opened: remove now */
     (void)str_copy(g_view_temp, path, sizeof g_view_temp);
@@ -34,11 +44,13 @@ void App_view_temp_adopt(App *app, const char *path)
 
 void App_view_temp_handoff(uint64_t from_dlg, uint64_t to_dlg)
 {
+    if (g_view_copy == from_dlg) g_view_copy = to_dlg;
     if (g_view_temp_dlg && g_view_temp_dlg == from_dlg) g_view_temp_dlg = to_dlg;
 }
 
 void App_view_temp_on_close(uint64_t dlg)
 {
+    if (g_view_copy == dlg) g_view_copy = 0;
     if (g_view_temp_dlg && g_view_temp_dlg == dlg) view_temp_drop();
 }
 

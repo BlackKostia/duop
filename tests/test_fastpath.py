@@ -152,7 +152,7 @@ def test_copy_delete_syscall_budget() -> None:
 
 def ref_name_key(name: str):
     b = name.encode()
-    return (bytes(c + 32 if 65 <= c <= 90 else c for c in b), b)
+    return (name.lower().encode(), b)                  # Cyrillic without its case too; the whole alphabet: tests/test_pane_views_ui.py (PV4)
 
 
 def ref_ext_key(name: str):

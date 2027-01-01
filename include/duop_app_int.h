@@ -31,11 +31,17 @@ void App_arc_open_done(App *app, int64_t result);                           /* t
 bool App_arc_materialize(App *app, FilePane *pane);                        /* a lazy archive (cached index) unpacked in the worker for a member too far in: false when the pane's archive is not lazy */
 void App_arc_limits_init(void);                                             /* arc_open_max_mb, arc_mem_limit_mb and arc_bomb_ratio of duoprc, once */
 
+/* app_cmds.c */
+bool refuse_in_archive(App *app);                             /* a new file or folder inside an archive: true when it was refused */
+/* $EDITOR is a program, or a command line with options as for git */
+#define EDITOR_SCRIPT "e=${EDITOR:-vi}; if command -v \"$e\" >/dev/null 2>&1; then exec \"$e\" \"$1\"; fi; eval \"exec $e \\\"\\$1\\\"\""
+
 /* app_view.c */
 void App_open_viewer(App *app, const char *path);
 void App_view_as_done(App *app, ViewAsDialog *dlg);
 int App_cmd_view_mode(App *app);
 void App_view_temp_adopt(App *app, const char *path);   /* the just-opened viewer owns this temp file; removed when it (or its handoff) closes */
+void App_view_is_copy(const App *app);                  /* the just-opened viewer shows a copy from a server */
 void App_view_temp_handoff(uint64_t from_dlg, uint64_t to_dlg);   /* move temp ownership on "View as" -> viewer */
 void App_view_temp_on_close(uint64_t dlg);              /* called from App_close_dialog after a dialog is freed */
 

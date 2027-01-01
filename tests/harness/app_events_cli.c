@@ -89,6 +89,9 @@ void fake_DirModel_invalidate_stats(DirModel *m) { sc_put("call DirModel_invalid
 void App_sync_preview(App *app) { sc_put("call App_sync_preview "); sc_num(app != nullptr); sc_nl(); }
 void App_preview_fire(App *app) { sc_put("call App_preview_fire "); sc_num(app != nullptr); sc_nl(); }
 
+/* sizes measured again: tests/test_pane_views_ui.py */
+int dir_du_populate(DirModel *m) { (void)m; return 1; }
+void FilePane_ensure_visible(FilePane *self) { (void)self; }
 #define term_caps_init fake_term_caps_init
 #define term_caps_query fake_term_caps_query
 #define term_caps_refresh fake_term_caps_refresh

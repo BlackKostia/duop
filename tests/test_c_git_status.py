@@ -127,8 +127,8 @@ def test_real(exe: Path, t: Path) -> None:
         return
     d = real_repos(t / "real")
     names = lookups("a.txt", "b.txt", "del.txt", "new name.txt", "sub", "untracked", "skip.log", "nope", "deep", "\xfc")
-    script = "".join(f"R {p}\n{names}" for p in d.values() if " " not in str(p))
-    script += f"R {d['repo']} V\n{names}D 1\nR {d['plain']}\nD 0\nF\nO 1\nR {d['repo']}\nO 2\nR {d['repo']}\nO 3\nR {d['repo']}\nR {d['repo']}\nF\nR /\n"
+    script = "".join(f"R {p}\n{names}" for k, p in d.items() if k not in ("sub", "deep"))
+    script += f"R {d['repo']}\nR {d['repo']} V\n{names}D 1\nR {d['fresh']}\nD 0\nF\nO 1\nR {d['repo']}\nO 2\nR {d['repo']}\nO 3\nR {d['repo']}\nR {d['repo']}\nF\nR /\n"
     out = untimed(both(exe, script))
     lines = out.splitlines()
     assert "branch=main" in lines[0] and "a.txt:M" in lines[0] and "b.txt:M" in lines[0] and "del.txt:D" in lines[0], lines[0]
@@ -138,6 +138,26 @@ def test_real(exe: Path, t: Path) -> None:
     assert sum(ln.startswith("R r=0 ctx=0") for ln in lines) >= 2, "the untrusted and the plain directory never run git"
     say(f"[PASS] GS1. git_* identical to the asm with the real git in {len(lines)} commands (status kinds, rename, nested, "
           "no commits, detached, untrusted, plain, virtual, deferred, OOM 1..3)")
+
+
+def test_below(exe: Path, t: Path) -> None:
+    """In a folder below the top of the repository the marks belong to the names of that folder (the asm took them from the top)."""
+    if not shutil.which("git"):
+        return
+    r = real_repos(t / "below")["repo"]
+    for n in ("sub/new/a", "deep/er/q r", "deep/u/v", "fresh_dir/x/y"):
+        (r / n).parent.mkdir(parents=True, exist_ok=True)
+        (r / n).write_text("n")
+    (r / "sub" / "a.txt").write_text("another a.txt")
+    git(r, "mv", "sub/y.c", "sub/z.c")
+    want = {"sub": "x.c:M z.c:R a.txt:? new:?", "deep": "er:? u:?", "deep/er": "q r:?", "fresh_dir": ":?", "fresh_dir/x": ":?", ".": None}
+    for sub, marks in want.items():
+        out = run(exe, "c", f"R {r / sub}\nL x.c\nL y\n").splitlines()
+        assert "branch=main" in out[0], out[0]
+        if marks is not None:
+            got = out[0].split(" n=")[1].split(" ", 1)[1].split(" polls=")[0].replace("\\x20", " ")
+            assert got == marks, (sub, got, marks)
+    print("[PASS] GS1b. the marks of a subfolder are those of its own names; in an untracked folder everything is new")
 
 
 def fake_bin(t: Path) -> Path:
@@ -164,7 +184,7 @@ def porcelain(rng: random.Random, n: int) -> bytes:
     recs = [b"## " + rng.choice([b"main...origin/main [ahead 1]", b"No commits yet on dev", b"x" * 80, b"HEAD (no branch)", b"a.b..c"])]
     for _ in range(n):
         x, y = rng.choice(b" MADRCU?!"), rng.choice(b" MADRCU?\x00")
-        name = rng.choice([b"f%d" % rng.randrange(900), b"d%d/sub/f" % rng.randrange(50), b"L" * rng.randrange(250, 300), b"sp ace", b"/lead"])
+        name = rng.choice([b"f%d" % rng.randrange(900), b"d%d/sub/f" % rng.randrange(50), b"L" * rng.randrange(250, 300), b"sp ace", b"lead/"])
         rec = bytes([x, y]) + b" " + name + b"\x00"
         if x in b"RC":
             rec += b"orig/" + name + b"\x00"
@@ -191,11 +211,11 @@ def test_fake(exe: Path, t: Path, bindir: Path) -> list[str]:
         b = run(exe, "c", script, path=path)
         log_b = (d / ".fake_log").read_text()
         assert untimed(a) == untimed(b), f"{tag}: oracle and C differ:\n{untimed(a)}\n{untimed(b)}"
-        assert log_a == log_b, (tag, log_a, log_b)
+        assert log_a == log_b.replace(" -b -- . |", " -b |") != log_b, (tag, log_a, log_b)      # C asks about the folder of the pane only
         outs.append(untimed(b))
         logs.append(log_b)
     first = logs[0].splitlines()[0]
-    assert first == ("git --no-optional-locks -c core.fsmonitor=false -C <dir> status --porcelain=v1 --ignore-submodules=all -z -b "
+    assert first == ("git --no-optional-locks -c core.fsmonitor=false -C <dir> status --porcelain=v1 --ignore-submodules=all -z -b -- . "
                      "| PATH=/usr/bin:/bin LC_ALL=C fd0=/dev/null fd2=/dev/null"), first
     assert "n=512" in outs[list(cases).index("many")], "at most 512 entries"
     assert outs[list(cases).index("fail")].startswith("R r=0 ctx=1 branch= raw= n=0"), "a failing git leaves an empty listing"
@@ -338,6 +358,7 @@ def main() -> None:
         exe = build("x86_64", t / "x86")
         bindir = fake_bin(t / "bin")
         test_real(exe, t / "x86")
+        test_below(exe, t / "x86")
         outs = test_fake(exe, t / "x86", bindir)
         test_deadline(exe, t / "x86", bindir)
         test_branch_parser(exe)

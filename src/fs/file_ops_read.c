@@ -5,6 +5,8 @@
 #include "duop_pal.h"
 #include "duop_sys.h"
 
+#define READ_CHUNK 65536u
+
 /* Reads at most max_bytes of a regular file (opened O_NONBLOCK so that a FIFO cannot hang the UI; only regular files are
  * accepted) into a heap buffer of length + 1 bytes. 0, or -errno with *out_buf == NULL. */
 intptr_t fs_read_file_alloc(const char *path, size_t max_bytes, void **out_buf, size_t *out_len)
@@ -18,11 +20,19 @@ intptr_t fs_read_file_alloc(const char *path, size_t max_bytes, void **out_buf, 
     if (err >= 0 && (st.mode & S_IFMT) != S_IFREG) err = -EINVAL;
     if (err < 0) { os_close((int)fd); return err; }
     size_t cap = st.size < 0 ? 0 : (size_t)st.size;
+    if (!cap) cap = READ_CHUNK;                              /* /proc tells no sizes */
     if (cap > max_bytes) cap = max_bytes;
     char *buf = mem_alloc(cap + 1);
     if (!buf) { os_close((int)fd); return -ENOMEM; }
     size_t got = 0;
-    while (got < cap) {
+    for (;;) {
+        if (got == cap) {
+            size_t more = st.size > 0 || cap >= max_bytes ? 0 : cap < max_bytes - cap ? cap : max_bytes - cap;
+            char *b = more ? mem_realloc(buf, cap + more + 1) : nullptr;
+            if (!b) break;
+            buf = b;
+            cap += more;
+        }
         intptr_t n = sys_read_retry((int)fd, buf + got, cap - got);
         if (n == 0) break;                                   /* the file shrank: what was read is the result */
         if (n < 0) { mem_free(buf); os_close((int)fd); return n; }

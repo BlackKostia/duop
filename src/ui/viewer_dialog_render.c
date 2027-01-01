@@ -8,8 +8,6 @@
 #include "duop_viewer.h"
 #include "i18n_slots.h"
 
-#define VW_LINE_MAX 248
-
 static void vw_draw_header_and_hint(Widget *self, const ViewerDialog *v, ScreenBuffer *scr, const Theme *th)
 {
     const LangStrings *ls = i18n_get();
@@ -25,24 +23,12 @@ static void vw_draw_header_and_hint(Widget *self, const ViewerDialog *v, ScreenB
         (void)ScreenBuffer_draw_text(scr, self->x + 2, self->y + self->h - 2, ls->s[LS_dlg_vw_hint], room);
 }
 
-static size_t vw_copy_text_line(const uint8_t *src, size_t len, char *line)
-{
-    size_t dst = 0;
-    for (size_t i = 0; i < len && dst < VW_LINE_MAX; i++) {
-        uint8_t ch = src[i];
-        if (ch == '\r') continue;
-        if (ch == '\t') { line[dst++] = ' '; line[dst++] = ' '; continue; }
-        line[dst++] = ch ? (char)ch : '.';
-    }
-    line[dst] = 0;
-    return dst;
-}
-
 __attribute__((noinline))
 static int64_t vw_render_text(const Widget *self, const ViewerDialog *v, ScreenBuffer *scr,
                               const Theme *th, int rows)
 {
-    char line[256], num[32];
+    static char line[VIEWER_LINE];
+    char num[32];
     bool chosen = viewer_filter_on(v);
     uint64_t last = v->top_line + (uint64_t)rows, at;
     for (int row = rows; chosen && row-- > 0;)
@@ -50,6 +36,7 @@ static int64_t vw_render_text(const Widget *self, const ViewerDialog *v, ScreenB
     int nw = (int)u64_to_dec(last, num);
     if (nw < 5) nw = 5;
     int numw = nw + 1;
+    viewer_sideways_begin(v);
     uint64_t line_no = v->top_line;
     uint64_t off = v->top_off;
     const uint8_t *data = (const uint8_t *)(uintptr_t)v->data;
@@ -61,7 +48,7 @@ static int64_t vw_render_text(const Widget *self, const ViewerDialog *v, ScreenB
         ScreenBuffer_draw_text_pad(scr, self->x + 2, self->y + 2 + row, num, numw);
 
         size_t llen = os_mem_find_byte(data + off, (size_t)(v->data_len - off), '\n');
-        (void)vw_copy_text_line(data + off, llen, line);
+        viewer_sideways_line(data + off, llen, self->w - 5 - numw, line);
         syntax_draw_line(scr, self->x + 3 + numw, self->y + 2 + row, line,
                          self->w - 5 - numw, (const char *)v->path, th, th->dialog_bg);
         off += (uint64_t)llen + 1u;

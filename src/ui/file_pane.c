@@ -91,21 +91,25 @@ FileEntry *FilePane_get_selected_entry(FilePane *self)
 void FilePane_reload_keep_cursor(FilePane *self, const char *focus_name)
 {
     DirModel *m = (DirModel *)(uintptr_t)self->model;
-    char saved[FP_NAME_MAX];
+    static char saved[PATH_MAX];                                       /* the list of a search names its entries by paths */
     const char *target = nullptr;
     if (focus_name) {
-        (void)str_copy(saved, focus_name, FP_NAME_MAX);
+        (void)str_copy(saved, focus_name, sizeof saved);
         target = saved;
     } else {
         FileEntry *e = FilePane_get_selected_entry(self);
         if (e) {
-            (void)str_copy(saved, DirModel_entry_name(m, e), FP_NAME_MAX);
+            (void)str_copy(saved, DirModel_entry_name(m, e), sizeof saved);
             target = saved;
         }
     }
     if (m->virtual_mode == 2) arc_populate(m);                  /* an archive folder is rebuilt from its index, not read from a directory */
     else if (m->virtual_mode == DM_STACK) (void)drop_stack_populate(m);
-    else if (m->virtual_mode != 3) (void)DirModel_reload(m);    /* 3: only its provider knows, and only App_vfs_refresh asks it */
+    else if (m->virtual_mode == DM_SEARCH) dir_search_refresh(m);
+    else if (m->virtual_mode != 3) {                            /* 3: only its provider knows, and only App_vfs_refresh asks it */
+        (void)DirModel_reload(m);
+        if (m->du_mode) (void)dir_du_populate(m);
+    }
     if (target) {
         intptr_t idx = DirModel_find_by_name(m, target);
         if (idx >= 0) self->cursor = (uint32_t)idx;

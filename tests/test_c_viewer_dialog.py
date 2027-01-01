@@ -30,6 +30,7 @@ ROOT = H.ROOT
 SRCS = {
     "VD_SRC": "src/ui/viewer_dialog.c",
     "VDR_SRC": "src/ui/viewer_dialog_render.c",
+    "VSW_SRC": "src/ui/viewer_sideways.c",
 }
 REFS = [
     "tests/harness/viewer_dialog_reference.s",
@@ -217,9 +218,8 @@ def test_mutations(t: Path, baseline: str, script: bytes) -> None:
          "vw_scroll(v, ev->mouse_btn == MOUSE_WHEEL_UP ? -1 : 1);"),
         ("VDR_SRC", "ren-img", "if (v->img_mode != 0)", "if (0)"),
         ("VDR_SRC", "ren-numw", "if (nw < 5) nw = 5;", "if (nw < 8) nw = 8;"),
-        ("VDR_SRC", "ren-cr", "if (ch == '\\r') continue;", "if (0) continue;"),
-        ("VDR_SRC", "ren-tab", "if (ch == '\\t') { line[dst++] = ' '; line[dst++] = ' '; continue; }",
-         "if (ch == '\\t') { line[dst++] = ' '; continue; }"),
+        ("VSW_SRC", "ren-cr", "if (c == '\\r') return 1;", ""),
+        ("VSW_SRC", "ren-tab", "*n = 2;\n        *w = 2;", "*n = 1;\n        *w = 1;"),
         ("VDR_SRC", "hex-asc", "b >= 0x20 && b <= 0x7E ? (char)b : '.'", "'.'"),
     ]
     survivors: list[str] = []

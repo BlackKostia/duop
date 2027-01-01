@@ -1,21 +1,23 @@
-# Duop v3.11.1
+# Duop v3.11.2
 
-**Duop** (`duop`) is a dual-pane terminal file manager for Linux, one static binary without `libc`, `ncurses` or any shared library: `601 KiB` on `x86_64`, `705 KiB` on `aarch64`.
+**Duop** (`duop`) is a dual-pane terminal file manager for Linux, one static binary without `libc`, `ncurses` or any shared library: `609 KiB` on `x86_64`, `705 KiB` on `aarch64`.
 
-A bug-fix release. **Please update if you use the terminal panel (``Ctrl+` ``):** up to `v3.11.0` Duop could type its `cd` and an Enter into a command you had only half typed, and a half-typed `rm -r` then ran with the folder you had entered.
+A bug-fix release. **Please update if you move files while the other pane shows an archive, or work with search results:** up to `v3.11.1` a move could replace the whole archive, and after a deletion the results turned into the plain folder, so a second `Delete` took something else.
 
-## What is new since `v3.11.0`
+## What is new since `v3.11.1`
 
-- **The terminal panel** follows the pane only when the shell waits at an empty prompt. A half-typed command and a running program get nothing typed. After `exit`, `Enter` starts a new shell.
-- **`Delete` takes everything you marked,** not only the entry under the cursor, and one `Ctrl+Z` brings it all back.
-- **The search (`Ctrl+F`) reads whole files** and goes 256 folders deep. It says how many matches there are and whether any were left out, and `Esc` stops it. What it found in subfolders can be copied, moved, trashed and packed.
-- **Comparing folders (`Alt+=`) looks at every row,** also those that were never on the screen. `Alt+P` lists up to 131,072 entries instead of 1,024.
-- **Cyrillic and accented letters** can be typed in the palette, `Alt+P` and the bulk rename, and are found in upper and lower case alike.
-- **Tabs and bookmarks** of servers and archives open again, and `Backspace` goes up on a server.
+- **Archives are safe from `F6`.** With an archive in the other pane the move is refused; `F5` still packs into it.
+- **Search results stay** after deleting, renaming and refreshing, and `F2` and `Alt+B` rename files in their own folders.
+- **The byte editor** shows its cursor, moves with the arrow keys and pages, and says when a file from an archive or a server is only a copy.
+- **The viewer** shows the end of long lines with `←` and `→`, and reads files of `/proc` and `/sys`.
+- **Cyrillic names** are sorted in the order of the alphabet, and long ones can be typed with the cursor in the right place.
+- **Folders:** `duop .` works like any other path, `Ctrl+G` and `~` are in the history, `F7` and `Ctrl+N` take whole paths, and git marks are right in subfolders.
+- **Disk usage** keeps its sizes when files change and measures again with `Ctrl+R`.
+- **The package list** scrolls and asks before it removes a package. An `$EDITOR` with options works.
 
 ## Before you update
 
-Settings, languages, layouts and packages of `3.11` keep working. `Ctrl+F` and `Alt+P` now say that they do not work inside archives and on servers; before, they left an empty pane there.
+Settings, languages, layouts and packages of `3.11` keep working. To leave search results press `Backspace`; `Ctrl+R` now looks at the results again.
 
 ## Known limits
 

@@ -136,7 +136,7 @@ static void fetched(App *app, const char *original, int err)
         return;
     }
     if (!App_edit_internal(app)) {
-        finish(app, sys_exec_sh_arg("exec \"${EDITOR:-vi}\" \"$1\"", g_open.edited, (char **)(uintptr_t)app->envp));
+        finish(app, sys_exec_sh_arg(EDITOR_SCRIPT, g_open.edited, (char **)(uintptr_t)app->envp));
     } else if (!App_edit_open(app, g_open.edited, g_open.address, closed)) {
         (void)os_unlinkat(AT_FDCWD, original, 0);
         remove_edited(g_open.edited);

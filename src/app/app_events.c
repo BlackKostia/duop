@@ -4,6 +4,7 @@
 #include "duop_app.h"
 #include "duop_app_int.h"
 #include "duop_classes.h"
+#include "duop_du.h"
 #include "duop_fs.h"
 #include "duop_preview.h"
 #include "duop_sys.h"
@@ -65,6 +66,16 @@ static void ev_schedule_watch(App *app, int slot, uint32_t kind, uint64_t now)
     watch_due(app)[slot] = (d1 >= d2) ? d1 : d2;
 }
 
+/* the sizes of the Disk Usage view are sums of whole folders, which no lazy stat brings back; the cursor and the marks stay on their entries */
+static void ev_measure_again(FilePane *pane, DirModel *m)
+{
+    uint32_t at = pane->cursor < m->count ? m->order[pane->cursor] : 0;
+    (void)dir_du_populate(m);
+    for (uint64_t i = 0; i < m->count; i++)
+        if (m->order[i] == at) pane->cursor = (uint32_t)i;
+    FilePane_ensure_visible(pane);
+}
+
 static void ev_refresh_pane(App *app, int slot, uint64_t now)
 {
     FilePane *pane = (FilePane *)(uintptr_t)(slot == 0 ? app->left_pane : app->right_pane);
@@ -76,6 +87,8 @@ static void ev_refresh_pane(App *app, int slot, uint64_t now)
     watch_kind(app)[slot] = 0;
     if ((kind & 1u) && !m->huge_mode && DirModel_count_selected(m, nullptr) == 0)
         FilePane_reload_keep_cursor(pane, nullptr);
+    else if (m->du_mode && !m->virtual_mode)
+        ev_measure_again(pane, m);
     else
         DirModel_invalidate_stats(m);
     if ((uint64_t)(uintptr_t)pane == app->active_pane) App_sync_preview(app);

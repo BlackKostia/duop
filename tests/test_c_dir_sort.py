@@ -9,6 +9,7 @@ DS1 differential (x86_64): random listings of 0..60000 entries (short ASCII, lon
 DS2 the pieces on their own: cmp_indices / extract_radix_key / make_prefix_key on random pairs, heapsort / insertion / radix on
     raw slices, OOM of the radix and prefix scratch arrays (introsort fallback)
 DS3 speed: the CPU time of DirModel_sort on 150000 entries in each mode within 10 % of the asm (the sort is a hot path of large directories)
+DS6 names in Cyrillic, which the C modules put into the order of the alphabet: every sort agrees with the comparator
 DS4 qemu-aarch64: the C modules give the x86_64 orders; DS5 mutation check
 """
 
@@ -109,6 +110,25 @@ def test_differential(exe: Path, sorts: str, pieces: str) -> tuple[str, str]:
     return a, b
 
 
+def cyrillic_script(rng: random.Random) -> str:
+    s = []
+    for n in (3, 40, 300, 5000):
+        s.append(f"E {n} {rng.randrange(1 << 40)} 6 20 20\n")
+        s += [f"M {mode} {desc} 0 {n} 1\n" for mode in range(4) for desc in (0, 1)]
+        s += [f"{how} {mode} {desc} {n}\n" for how in ("HI" if n < 5000 else "H") for mode in (0, 3) for desc in (0, 1)]
+    return "".join(s)
+
+
+def test_cyrillic(exe: Path, script: str) -> str:
+    """the order of the alphabet itself is in tests/test_pane_views_ui.py (PV4): here the radix sorts and the comparator have to agree on it"""
+    out = run(exe, "c", script)
+    lines = [ln for ln in out.splitlines() if " ok=" in ln]
+    assert len(lines) == script.count("\n") - 4 and all(" ok=1 " in ln for ln in lines), out[:600]
+    assert run(exe, "ref", script) != out, "the asm sorts Cyrillic by its bytes"
+    print(f"[PASS] DS6. Cyrillic names, broken letters among them: {len(lines)} sorts of every kind agree with the comparator")
+    return out
+
+
 def test_speed(exe: Path) -> None:
     s = (
         "".join(f"E 150000 {seed} {kind} 10 10\n" + "".join(f"T {mode} 0 5\n" for mode in range(4)) for seed, kind in ((11, 0), (12, 3)))
@@ -194,10 +214,12 @@ def main() -> None:
         t = Path(d)
         exe = build("x86_64", t / "x86")
         expect = test_differential(exe, *scripts)
+        cyr = cyrillic_script(rng)
+        cyr_out = test_cyrillic(exe, cyr)
         test_speed(exe)
         if H.available("aarch64"):
             a64 = build("aarch64", t / "a64")
-            for sc, e in zip(scripts, expect):
+            for sc, e in zip((*scripts, cyr), (*expect, cyr_out)):
                 assert run(a64, "c", sc, "aarch64") == e, "qemu-aarch64 differs from x86_64"
             print("[PASS] DS4. qemu-aarch64: the C modules give the x86_64 orders")
         else:

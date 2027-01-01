@@ -6,6 +6,7 @@
 #include "duop_classes.h"
 #include "duop_fs.h"
 #include "duop_pal.h"
+#include "duop_stack.h"
 #include "duop_string.h"
 #include "duop_sys.h"
 #include "duop_tui.h"
@@ -23,7 +24,9 @@ void App_write_choosedir(App *app, const char *out_path)
     intptr_t fd = os_openat(AT_FDCWD, out_path, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC | O_NOFOLLOW, 0644);
     if (fd < 0) return;
 
-    (void)sys_write_all((int)fd, m->path, str_len(m->path));
+    char dir[PATH_MAX];
+    dm_local_dir(m, dir);
+    (void)sys_write_all((int)fd, dir, str_len(dir));
     char nl = '\n';
     (void)sys_write_all((int)fd, &nl, 1);
     (void)os_close((int)fd);

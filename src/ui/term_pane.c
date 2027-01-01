@@ -5,6 +5,7 @@
 #include "duop_classes.h"
 #include "duop_fs.h"
 #include "duop_pal.h"
+#include "duop_stack.h"
 #include "duop_string.h"
 #include "duop_tui.h"
 #include "duop_ui.h"
@@ -139,15 +140,18 @@ static void term_sync_cwd(App *app)
     FilePane *fp = (FilePane *)(uintptr_t)app->active_pane;
     if (!fp) return;
     DirModel *m = (DirModel *)(uintptr_t)fp->model;
-    if (!m || !m->path[0] || str_cmp(m->path, g_term_last_cwd) == 0) return;
+    if (!m || !m->path[0] || m->virtual_mode == 3) return;
+    static char dir[PATH_MAX];
+    dm_local_dir(m, dir);
+    if (str_cmp(dir, g_term_last_cwd) == 0) return;
     static char cmd[4096];                                             /* the longest line a terminal takes */
-    size_t n = term_cd_cmd(m->path, cmd, sizeof cmd);
+    size_t n = term_cd_cmd(dir, cmd, sizeof cmd);
     if (!n) return;
     if (!term_idle()) {                                                /* the next time it is shown, perhaps */
         App_set_status(app, i18n_get()->s[LS_term_busy], MSG_INFO);
         return;
     }
-    (void)str_copy(g_term_last_cwd, m->path, sizeof g_term_last_cwd);
+    (void)str_copy(g_term_last_cwd, dir, sizeof g_term_last_cwd);
     (void)os_pty_write(g_term_fd, cmd, n);
 }
 
@@ -170,8 +174,10 @@ void term_start(App *app)
     if (cols < 1) cols = 1;
     FilePane *fp = (FilePane *)(uintptr_t)app->active_pane;
     DirModel *m = (DirModel *)(uintptr_t)fp->model;
-    if (os_pty_spawn(&g_term_fd, &g_term_pid, m->path, (char **)(uintptr_t)app->envp, cols, rows) == 0) {
-        (void)str_copy(g_term_last_cwd, m->path, sizeof g_term_last_cwd);
+    char dir[PATH_MAX];
+    dm_local_dir(m, dir);
+    if (os_pty_spawn(&g_term_fd, &g_term_pid, dir, (char **)(uintptr_t)app->envp, cols, rows) == 0) {
+        (void)str_copy(g_term_last_cwd, dir, sizeof g_term_last_cwd);
         g_term_used = g_term_line = false;
         g_term_esc = 0;
         input_set_aux_fd(3, g_term_fd);

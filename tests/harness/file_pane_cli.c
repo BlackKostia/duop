@@ -158,6 +158,10 @@ void fake_nav_frecency_record(const char *path)
     sc_put("call nav_frecency_record |"); sc_esc(path); sc_put("|\n");
 }
 
+/* the asm read the folder instead of looking at the hits again: tests/test_list_changes_ui.py */
+int fake_DirModel_reload(DirModel *m);
+void dir_search_refresh(DirModel *m) { (void)fake_DirModel_reload(m); }
+
 #define Object_alloc fake_Object_alloc
 #define DirModel_new fake_DirModel_new
 #define nav_tabs_alloc fake_nav_tabs_alloc

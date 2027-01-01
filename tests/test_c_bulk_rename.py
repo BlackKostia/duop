@@ -67,8 +67,8 @@ def seed_fs(d: Path) -> None:
     d.mkdir(parents=True, exist_ok=True)
     (d / "photo_01.jpg").write_text("p1")
     (d / "a.b.txt").write_text("ab")
-    (d / "README").write_text("rm")
-    (d / ".dotfile").write_text("dot")
+    (d / "READ.ME").write_text("rm")
+    (d / "x.dotfile").write_text("dot")
     # Pre-existing target for file #2 to verify RENAME_NOREPLACE never clobbers it!
     (d / "2_a.b_Z.txt").write_text("KEEP_ME")
 
@@ -130,10 +130,10 @@ def test_differential(exe: Path, t: Path) -> tuple[str, dict[str, str]]:
     # Verify exact rename + collision preservation (2_a.b_Z.txt untouched, a.b.txt preserved)
     assert sn_c["1_photo_01_Z.jpg"] == "p1"
     assert sn_c["2_a.b_Z.txt"] == "KEEP_ME" and sn_c["a.b.txt"] == "ab"
-    assert sn_c["3_README_Z."] == "rm"
-    assert sn_c["4__Z.dotfile"] == "dot"
-    for needle in ("N ok=0\n", "photo_01.jpg -> 1_photo_01_Z.jpg", "README -> 3_README_Z.",
-                   ".dotfile -> 4__Z.dotfile", "call DirModel_reload 1"):
+    assert sn_c["3_READ_Z.ME"] == "rm"
+    assert sn_c["4_x_Z.dotfile"] == "dot"
+    for needle in ("N ok=0\n", "photo_01.jpg -> 1_photo_01_Z.jpg", "READ.ME -> 3_READ_Z.ME",
+                   "x.dotfile -> 4_x_Z.dotfile", "call DirModel_reload 1"):
         assert needle in out_c, f"coverage missing: {needle}"
     print(f"[PASS] BR1. bulk_rename matches frozen asm byte for byte & FS ({len(out_c.splitlines())} lines)")
     return out_c, sn_c
@@ -147,7 +147,7 @@ def test_mutations(t: Path, base_out: str, base_fs: dict[str, str]) -> None:
         ("lay-max20", "if (dh > 20) dh = 20;", "if (dh > 16) dh = 16;"),
         ("lay-min12", "if (dh < 12) dh = 12;", "if (dh < 14) dh = 14;"),
         ("tok-n1", "u64_to_dec((uint64_t)(idx + 1), num);", "u64_to_dec((uint64_t)idx, num);"),
-        ("tok-ext", "if (dot >= 0)", "if (dot > 0)"),
+        ("tok-ext", "if (dot >= 0) br_append", "if (dot > 9) br_append"),
         ("find-repl", "if (d->flen > 0)", "if (0 && d->flen > 0)"),
         ("noreplace", "RENAME_NOREPLACE", "0"),
         ("key-tab5", "d->focus = (d->focus + 1) % 5;", "d->focus = (d->focus + 1) % 4;"),

@@ -2,6 +2,31 @@
 
 All notable changes of Duop, newest first. Versions follow [SemVer](https://semver.org); every version is a Git tag. The published releases are `v2.7.0`, `v2.11.0`, `v3.0.0`, `v3.1.0` and `v3.9.0`: the versions between them were steps of development.
 
+## 3.11.2 - 2027-01-01
+
+### Fixes
+- `F6` and `F5` towards a pane that shows an archive never offer the archive file itself as the target. With "Overwrite" the move replaced the whole archive, and `Ctrl+Z` could not bring it back. Regression: `tests/test_list_changes_ui.py` (LC5).
+- The results of `Ctrl+F` stay on the screen after `Delete`, `F2`, `Alt+B`, `Ctrl+R` and every other change. The pane went back to the plain folder, and a second `Delete` took a folder there. `..`, `Backspace` or another folder leave the list. Regression: LC1.
+- `F2` and `Alt+B` rename a search result in its own folder; they moved it to the folder the search began in. Regression: LC2, LC3.
+- The byte editor of `F3` shows its cursor, and scrolling takes it along; after scrolling a digit went to a place nobody saw. New keys there: the arrows, `PgUp`, `PgDn`, `Home`, `End`. A failed save is said in the viewer. Regression: `tests/test_viewer_edit_ui.py` (VE1).
+- The byte editor says that a file from an archive or a server is only a copy in the viewer; what was saved there got lost without a word. Regression: VE2, `tests/test_sftp_write_ui.py` (SU6).
+- `duop .` and other relative folders on the command line become whole paths. `Backspace` did not go up there, and the trash stored a path that could not be restored. Regression: `tests/test_folder_places_ui.py` (FP1).
+- An `$EDITOR` with options, such as `code --wait`, starts. Regression: VE5.
+- The git marks in a subfolder of a repository belong to its own files; they were those of the top folder. Regression: FP5, `tests/test_c_git_status.py` (GS1b).
+- Dragging an entry that is not marked takes this entry, not the marked ones. Regression: `tests/test_pane_views_ui.py` (PV1).
+- The Disk Usage view (`Alt+D`) keeps the sizes of folders when something changes, and `Ctrl+R`, `Alt+D` and Duop's own changes measure again. Regression: PV2, PV3.
+- In a pane with an archive or search results `--choosedir`, `Ctrl+O`, `Ctrl+K` and the terminal panel use the real folder behind it. Regression: FP2.
+- `Ctrl+G` and `~` are in the history of the tab, and `Alt+Left` passes over folders that are gone. Regression: FP3.
+- `Left` and `Right` show the rest of long lines in the viewer; the end of a line longer than the window could not be read. Regression: VE3.
+- Cyrillic names are in the order of the alphabet, with `ґ`, `є`, `і` and `ї` in their places and capitals beside small letters. Regression: PV4, `tests/test_c_dir_sort.py` (DS6).
+- A long Cyrillic name fills the whole input line, and the cursor stands where the next letter goes. Regression: PV5.
+- The list of packages (`Alt+K`) scrolls with the cursor, and `D` asks before it removes a package. Regression: PV6.
+- `Alt+=` leaves out hidden files while they are not on show. Regression: PV7.
+- `{ext}` of a bulk rename leaves no dot behind for a name without an extension, and `.bashrc` counts as such a name. Regression: PV8.
+- `F3` and `F4` read files of `/proc` and `/sys`, whose size is given as 0. Regression: VE4.
+- `F7` and `Ctrl+N` take `/a/whole/path` and `~/path`; inside an archive they say that it works outside only. Regression: FP4, LC6.
+- The title of an archive or a server no longer says "[Search]", and a folder that cannot be opened leaves the list it was chosen from as it is. Regression: LC4, LC6.
+
 ## 3.11.1 - 2027-01-01
 
 ### Fixes

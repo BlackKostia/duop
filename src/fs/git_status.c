@@ -68,7 +68,7 @@ static void git_exec_from_path(char *const argv[], char *const envp[])
         (void)os_close((int)nul);
     }
     const char *argv[] = {"git", "--no-optional-locks", "-c", "core.fsmonitor=false", "-C", dir, "status", "--porcelain=v1",
-                          "--ignore-submodules=all", "-z", "-b", nullptr};
+                          "--ignore-submodules=all", "-z", "-b", "--", ".", nullptr};
     const char *envp[] = {"PATH=/usr/bin:/bin", "LC_ALL=C", nullptr};
     os_sig_reset_pipe();
     os_mark_child_forked();
@@ -160,8 +160,18 @@ static const char *git_skip_str(const char *p, const char *end, bool *found)
     return *found ? p + 1 : p;
 }
 
-/* porcelain v1 -z output -> branch + one entry per record (the name up to its first '/', i.e. the top-level name) */
-static void git_parse_output(GitCtx *ctx, const char *buf, int len)
+/* git names everything from the top of the repository: what is left of path in the folder sub of it, NULL when it lies elsewhere. An empty rest: git
+ * named the folder itself, or one above it, because nothing in it is tracked */
+static const char *git_below(const char *path, const char *sub)
+{
+    size_t i = 0;
+    while (sub[i] && sub[i] == path[i]) i++;
+    if (!sub[i]) return !i || !path[i] ? path + i : path[i] == '/' ? path + i + 1 : nullptr;
+    return i && !path[i] && path[i - 1] == '/' ? path + i : nullptr;
+}
+
+/* porcelain v1 -z output -> branch + one entry per record (the name up to its first '/', i.e. the name the folder sub shows) */
+static void git_parse_output(GitCtx *ctx, const char *buf, int len, const char *sub)
 {
     const char *cur = buf, *end = buf + len;
     git_parse_branch(ctx->branch, &cur, end);
@@ -171,7 +181,8 @@ static void git_parse_output(GitCtx *ctx, const char *buf, int len)
         bool found;
         cur = git_skip_str(path, end, &found);
         if (found && (path[-3] == 'R' || path[-3] == 'C')) cur = git_skip_str(cur, end, &found);   /* the original name of a rename / copy */
-        if (ctx->count >= GIT_MAX_ENTRIES) continue;
+        path = git_below(path, sub);
+        if (!path || ctx->count >= GIT_MAX_ENTRIES) continue;
         GitEntry *e = &ctx->entries[ctx->count++];
         size_t n = 0;
         while (n < GIT_NAME_MAX && path[n] && path[n] != '/') { e->name[n] = path[n]; n++; }
@@ -180,9 +191,9 @@ static void git_parse_output(GitCtx *ctx, const char *buf, int len)
     }
 }
 
-/* 1 when dir or one of its ancestors has a .git that git_repo_trusted() accepts. The probe "<dir>/.git" is built in place; a
+/* 1 (*sub: what of dir lies below it) when dir or one of its ancestors has a .git that git_repo_trusted() accepts. The probe "<dir>/.git" is built in place; a
  * probe that would not fit PATH_MAX is skipped instead of being truncated into a different path. */
-static int git_has_repo(const char *dir)
+static int git_has_repo(const char *dir, const char **sub)
 {
     char cur[PATH_MAX + 8];
     FileStat st;
@@ -192,7 +203,10 @@ static int git_has_repo(const char *dir)
         size_t base = len == 1 && cur[0] == '/' ? 0 : len;           /* "/" + "/.git" would be "//.git" */
         if (base + 5 < PATH_MAX) {
             mem_copy(cur + base, "/.git", 6);
-            if (os_statat(AT_FDCWD, cur, &st, 0) == 0) return git_repo_trusted(cur);
+            if (os_statat(AT_FDCWD, cur, &st, 0) == 0) {
+                *sub = dir[base] == '/' ? dir + base + 1 : dir + base;   /* dir below the top of the repository */
+                return git_repo_trusted(cur);
+            }
             cur[base] = 0;
             if (!base) { cur[0] = '/'; cur[1] = 0; }
         }
@@ -208,7 +222,8 @@ int git_refresh(DirModel *dm)
 {
     if (g_git_defer || dm->virtual_mode) return 0;
     GitCtx *ctx = dm->git_ctx;
-    if (!git_has_repo(dm->path)) {
+    const char *sub;
+    if (!git_has_repo(dm->path, &sub)) {
         if (ctx) { ctx->branch[0] = 0; ctx->count = 0; }
         return 0;
     }
@@ -225,7 +240,7 @@ int git_refresh(DirModel *dm)
     char *buf = mem_alloc(GIT_BUF_SIZE);
     if (!buf) return 0;
     int n = git_spawn_status(dm->path, buf, GIT_BUF_SIZE);
-    if (n > 0) git_parse_output(ctx, buf, n);
+    if (n > 0) git_parse_output(ctx, buf, n, sub);
     mem_free(buf);
     return 0;
 }
@@ -237,7 +252,7 @@ int git_lookup(DirModel *dm, const char *name)
     const GitCtx *ctx = dm->git_ctx;
     if (!ctx) return 0;
     for (int i = 0; i < ctx->count; i++)
-        if (!str_cmp(ctx->entries[i].name, name)) return ctx->entries[i].status;
+        if (!ctx->entries[i].name[0] || !str_cmp(ctx->entries[i].name, name)) return ctx->entries[i].status;
     return 0;
 }
 

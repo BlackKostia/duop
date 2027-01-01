@@ -189,6 +189,7 @@ int viewer_mode_key(ViewerDialog *v, Event *e);
 void viewer_img_free(ViewerDialog *v);
 void hex_edit_free(ViewerDialog *vd);
 int hex_edit_on_key(ViewerDialog *vd, Event *ev);
+void hex_edit_scrolled(const ViewerDialog *vd);                /* the hex view moved without the cursor of the editor */
 bool hex_edit_keeps(ViewerDialog *vd);                         /* true: there are unsaved edits, and the question about them is open now */
 bool hex_edit_answer(ViewerDialog *vd, const Event *ev);       /* true: the key was for an open question (the viewer can be gone) */
 void hex_edit_draw(const ViewerDialog *vd, ScreenBuffer *scr, const Theme *th);
@@ -281,6 +282,7 @@ const char *BookmarkDialog_get_selected(BookmarkDialog *self);
 SearchDialog *SearchDialog_new(App *app);
 int arc_nav_up(FilePane *fp);
 int fp_exit_virtual(FilePane *pane);
+void panes_renamed(App *app, const char *from, const char *to);    /* the lists of both panes and the stack follow a rename; a reload comes next */
 void fp_draw_search_badge(FilePane *pane, ScreenBuffer *scr);
 FuzzyDialog *FuzzyDialog_new(App *app, int mode, const char *base_path);
 uintptr_t FuzzyDialog_get_selected(FuzzyDialog *self);

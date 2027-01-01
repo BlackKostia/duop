@@ -13,6 +13,7 @@
 
 #define BLOCK 65536u
 #define LINKS_MAX 40
+#define SIZELESS_MAX (16u << 20)                                       /* of a file of /proc, which says it is empty */
 
 const char *g_edit_home;
 
@@ -50,6 +51,26 @@ static intptr_t read_all(int fd, char *buf, size_t n)
     return (intptr_t)got;
 }
 
+/* the whole of a file that says it has size bytes, a new block in *data: its length, or -errno */
+static intptr_t read_whole(int fd, int64_t size, char **data)
+{
+    size_t cap = size > 0 ? (size_t)size : BLOCK, got = 0;
+    char *buf = mem_alloc(cap + 1);
+    if (!buf) return -ENOMEM;
+    *data = buf;
+    for (;;) {
+        intptr_t r = read_all(fd, buf + got, cap - got);
+        if (r < 0) return r;
+        got += (size_t)r;
+        if (size > 0 || got < cap) return (intptr_t)got;
+        if (cap >= SIZELESS_MAX) return -EFBIG;
+        buf = mem_realloc(buf, cap * 4 + 1);
+        if (!buf) return -ENOMEM;
+        *data = buf;
+        cap *= 4;
+    }
+}
+
 int edit_file_load(const char *path, EditFile *f, char **data, size_t *len)
 {
     *data = nullptr;
@@ -62,11 +83,8 @@ int edit_file_load(const char *path, EditFile *f, char **data, size_t *len)
     r = os_fstat((int)fd, &f->st);
     if (r >= 0 && (f->st.mode & S_IFMT) != S_IFREG) r = -EOPNOTSUPP;
     if (r >= 0 && f->st.size > (int64_t)EDIT_MAX) r = -EFBIG;
-    char *buf = r < 0 ? nullptr : mem_alloc((size_t)f->st.size + 1);
-    if (buf) r = read_all((int)fd, buf, (size_t)f->st.size);
-    else if (r >= 0) r = -ENOMEM;
+    if (r >= 0) r = read_whole((int)fd, f->st.size, data);
     (void)os_close((int)fd);
-    *data = buf;
     if (r >= 0) {
         *len = (size_t)r;
         r = os_mem_find_byte(*data, *len, 0) < *len ? EDIT_BINARY : 0;

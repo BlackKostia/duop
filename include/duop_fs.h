@@ -141,6 +141,7 @@ intptr_t DirModel_find_by_name(DirModel *m, const char *name); /* view index or 
 /* ---- sorting of index slices (dir_sort.c, dir_sort_radix.c): dirs first, equal primary keys by name ascending ---- */
 void DirModel_sort(DirModel *m);                               /* order[has_dotdot ..] -> [dirs][files], each sorted; is_unsorted = 0 */
 int cmp_indices(uint32_t a, uint32_t b, const FileEntry *entries, const char *pool, uint32_t mode, uint32_t desc);
+uint8_t sort_byte(const uint8_t *s, size_t i);                 /* byte i of a name as it is sorted: no case, Cyrillic in the order of the alphabet */
 uint64_t extract_radix_key(uint32_t idx, const FileEntry *entries, uint32_t mode, uint32_t desc);
 uint64_t make_prefix_key(uint32_t idx, const FileEntry *entries, const char *pool, uint32_t mode, uint32_t desc);
 void insertion_sort_u32(uint32_t *arr, size_t len, const FileEntry *entries, const char *pool, uint32_t mode, uint32_t desc);

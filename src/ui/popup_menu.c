@@ -212,8 +212,10 @@ int pane_mouse_ext(App *app, Event *evt)
             return 1;
         }
         if (evt->mouse_btn == MOUSE_LEFT && p) {
+            const DirModel *m = (const DirModel *)(uintptr_t)p->model;
+            int row = evt->mouse_y - p->base.y - 3;
             g_dnd_src_pane = p;
-            g_dnd_active = 1;
+            g_dnd_active = row >= 0 && (uint64_t)row + p->scroll < m->count;      /* an entry, not the title or a tab */
         }
         return 0;
     }
@@ -222,6 +224,10 @@ int pane_mouse_ext(App *app, Event *evt)
         FilePane *src = g_dnd_src_pane;
         if (!p || p == src) return 0;
         focus_pane(app, src);
+        const FileEntry *e = FilePane_get_selected_entry(src);
+        DirModel *m = (DirModel *)(uintptr_t)src->model;
+        if (e && !(e->flags & FE_SELECTED))                            /* the entry that was dragged is meant, not marks somewhere else */
+            for (uint64_t i = 0; i < m->raw_count; i++) m->entries[i].flags &= ~(uint32_t)FE_SELECTED;
         App_cmd_copy(app);
         return 1;
     }

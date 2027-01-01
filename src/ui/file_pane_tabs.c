@@ -82,10 +82,15 @@ static int fp_hist_step(FilePane *self, const char *(*step_fn)(NavTab *))
 {
     NavTab *t = fp_get_active_tab(self);
     if (!t) return 0;
-    const char *p = step_fn(t);
-    if (!p) return 0;
     DirModel *m = (DirModel *)(uintptr_t)self->model;
-    if (DirModel_chdir(m, p) < 0) return 0;
+    int32_t was = t->hist_pos;
+    const char *p = step_fn(t);
+    while (p && DirModel_chdir(m, p) < 0) p = step_fn(t);              /* a folder that is gone is passed over */
+    if (!p) {
+        t->hist_pos = was;
+        return 0;
+    }
+    if (m->du_mode) dir_du_populate(m);
     self->cursor = 0;
     self->scroll = 0;
     FilePane_ensure_visible(self);

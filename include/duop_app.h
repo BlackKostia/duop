@@ -26,6 +26,8 @@ void App_close_dialog(App *app, int result);                      /* pops the mo
 void App_sync_again(App *app, bool content);                      /* closes the window of the synchronisation and compares once more */
 void App_run_pkg_action(App *app, PkgAction *action);
 
+int App_view_copy(App *app, const void *viewer);                   /* 1: it shows a copy from an archive or a server: what is changed there is lost */
+
 /* ---- commands (function bar, header buttons, palette, keys) ---- */
 void App_dispatch_f_action(App *app, int idx_0_to_9);             /* F1..F10 */
 void App_cmd_view(App *app);

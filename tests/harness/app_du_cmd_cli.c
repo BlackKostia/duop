@@ -192,6 +192,10 @@ const char *fs_errno_message(int neg_errno)
 }
 
 /* ---- include C modules under test with redirected fakes ---- */
+/* sizes measured again: tests/test_pane_views_ui.py */
+void du_cache_cleanup(void) {}
+/* in an archive it is another folder than m->path: tests/test_folder_places_ui.py */
+void dm_local_dir(const DirModel *m, char out[PATH_MAX]) { (void)str_copy(out, m->path, PATH_MAX); }
 #define cfg_getenv fake_cfg_getenv
 #define du_set_progress fake_du_set_progress
 #define input_poll_event fake_input_poll_event

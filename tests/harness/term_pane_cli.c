@@ -100,6 +100,8 @@ static intptr_t fake_os_wait4(int pid, int *status, int options, void *ru)
 
 static void fake_os_pty_close(int fd) { sc_put("call os_pty_close fd="); sc_num(fd); sc_put("\n"); }
 
+/* in an archive it is another folder than m->path: tests/test_folder_places_ui.py */
+void dm_local_dir(const DirModel *m, char out[PATH_MAX]) { (void)str_copy(out, m->path, PATH_MAX); }
 #define os_ioctl fake_os_ioctl
 #define os_statat fake_os_statat
 #define os_wait4 fake_os_wait4

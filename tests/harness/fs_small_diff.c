@@ -36,7 +36,9 @@ static void fill(DirModel *m, int n)
         e->size = rnd() % 4 ? (int64_t)(rnd() % 3) * 100 : (int64_t)rnd() - 100;
         e->flags = (rnd() % 3 == 0 ? FE_IS_DIR : 0) | (rnd() % 2 ? FE_SELECTED : 0) | (rnd() % 5 == 0 ? FE_IS_HIDDEN : 0) | (rnd() % 7 == 0 ? FE_STAT_READY : 0);
     }
-    m->raw_count = (uint64_t)n;
+    m->raw_count = m->count = (uint64_t)n;                             /* everything is on show */
+    m->order = calloc(n + 1, sizeof *m->order);
+    for (int i = 0; i < n; i++) m->order[i] = (uint32_t)i;
 }
 
 /* search results: what lies in a marked folder loses its own mark, with and without the memory for the index */
@@ -91,7 +93,7 @@ int main(void)
         int ra = ref_dir_diff_mark(act, oth), rb = dir_diff_mark(act ? &b : NULL, oth);
         g_no_mem = 0;
         if (ra != rb || (act && memcmp(a.entries, b.entries, (size_t)n * sizeof(FileEntry)))) { printf("dir_diff_mark differs (iter %d: %d vs %d)\n", it, ra, rb); return 1; }
-        free(a.entries); free(a.name_pool); free(b.entries); free(o.entries); free(o.name_pool);
+        free(a.order); free(o.order); free(a.entries); free(a.name_pool); free(b.entries); free(o.entries); free(o.name_pool);
     }
     puts("OK dir_diff_mark: 200000 random model pairs identical");
     return 0;

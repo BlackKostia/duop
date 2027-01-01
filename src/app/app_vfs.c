@@ -107,7 +107,9 @@ void App_vfs_read(App *app, const char *uri, void (*done)(App *app, const char *
 
 static void view(App *app, const char *tmp, int err)
 {
-    if (!err) App_open_viewer(app, tmp);
+    if (err) return;
+    App_open_viewer(app, tmp);
+    App_view_is_copy(app);
 }
 
 void App_vfs_view(App *app, const char *uri) { App_vfs_read(app, uri, view); }

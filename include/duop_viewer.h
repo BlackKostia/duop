@@ -30,6 +30,13 @@ void viewer_unpack_stop(const ViewerDialog *v);
 void viewer_unpack_draw(const ViewerDialog *v, ScreenBuffer *scr, const Theme *th);
 void viewer_unpack_tick(void);
 
+/* ---- lines longer than the window (viewer_sideways.c) ---- */
+#define VIEWER_LINE 4096                   /* bytes of a line on the screen */
+void viewer_sideways(ViewerDialog *v, bool right);                     /* the text moves by half a window, as far as a line on show goes on */
+void viewer_sideways_home(const ViewerDialog *v);
+void viewer_sideways_begin(const ViewerDialog *v);                     /* a frame begins: no line goes on yet */
+void viewer_sideways_line(const uint8_t *src, size_t len, int cols, char line[VIEWER_LINE]);     /* what the window shows of a line, and a little more */
+
 /* the words in brackets at the right end of the line with the path (viewer_follow.c) */
 void viewer_badge(const ViewerDialog *v, ScreenBuffer *scr, const Theme *th, const char *text, bool good);
 void viewer_rows_bar(const ViewerDialog *v, ScreenBuffer *scr, const Theme *th, int64_t pos, int64_t vis, int64_t total);   /* the scroll bar beside the rows */

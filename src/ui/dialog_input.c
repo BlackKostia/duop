@@ -6,6 +6,10 @@
 #include "duop_ui.h"
 #include "i18n_slots.h"
 
+typedef struct { uint64_t cp, len; } Utf8Dec;
+Utf8Dec utf8_decode(const char *s);
+int utf8_char_width(uint32_t cp);
+
 static void InputDialog_layout(Widget *self, int x, int y, int w, int h);
 static void InputDialog_render(Widget *self, void *screen, void *theme);
 
@@ -49,6 +53,19 @@ static void InputDialog_layout(Widget *self, int x, int y, int w, int h)
     dlg_layout_center_buttons((Dialog *)self, ls->s[LS_dlg_btn_ok], ls->s[LS_dlg_btn_cancel]);
 }
 
+/* the screen columns of buf[from .. to) */
+static int id_cols(const InputDialog *id, uint32_t from, uint32_t to)
+{
+    int cols = 0;
+    while (from < to) {
+        Utf8Dec c = utf8_decode((const char *)id->buf + from);
+        if (!c.len) break;
+        from += (uint32_t)c.len;
+        cols += utf8_char_width((uint32_t)c.cp);
+    }
+    return cols;
+}
+
 static void InputDialog_render(Widget *self, void *screen, void *theme)
 {
     InputDialog *id = (InputDialog *)self;
@@ -69,23 +86,16 @@ static void InputDialog_render(Widget *self, void *screen, void *theme)
     ScreenBuffer_set_pen(scr, th->text, th->surface_alt, ATTR_NONE);
     ScreenBuffer_draw_hline(scr, fx, fy, field_w, ' ');
 
-    int cur = (int)id->cursor;
-    int scroll = (int)id->scroll;
-    if (cur < scroll)
-        scroll = cur;
-    else if (cur >= scroll + field_w - 1)
-        scroll = cur - field_w + 2;
-    if (scroll < 0)
-        scroll = 0;
-    id->scroll = (uint32_t)scroll;
+    if (id->cursor < id->scroll) id->scroll = id->cursor;
+    while (id_cols(id, id->scroll, id->cursor) > field_w - 2 && id->scroll < id->cursor)
+        do id->scroll++; while (id->scroll < id->cursor && (id->buf[id->scroll] & 0xC0) == 0x80);
 
     (void)ScreenBuffer_draw_text(scr, fx, fy, (const char *)(id->buf + id->scroll), field_w);
 
-    int rel = (int)id->cursor - (int)id->scroll;
-    if (rel >= 0 && rel < field_w) {
-        uint32_t ch = id->cursor < INPUT_MAX ? (uint32_t)id->buf[id->cursor] : 0;
-        if (ch == 0) ch = ' ';
-        ScreenBuffer_set_pen(scr, th->accent_fg, th->accent, ATTR_BOLD);
-        ScreenBuffer_set_cell_pen(scr, fx + rel, fy, ch);
-    }
+    Utf8Dec under = utf8_decode((const char *)id->buf + id->cursor);
+    char ch[8] = " ";
+    if (under.len) mem_copy(ch, id->buf + id->cursor, (size_t)under.len);
+    ScreenBuffer_set_pen(scr, th->accent_fg, th->accent, ATTR_BOLD);
+    int rel = id_cols(id, id->scroll, id->cursor);
+    if (rel < field_w) (void)ScreenBuffer_draw_text(scr, fx + rel, fy, ch, field_w - rel);
 }

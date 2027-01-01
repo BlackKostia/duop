@@ -30,6 +30,13 @@ SearchDialog *SearchDialog_new(App *app)
     return d;
 }
 
+void panes_renamed(App *app, const char *from, const char *to)
+{
+    dir_search_renamed((DirModel *)(uintptr_t)((FilePane *)(uintptr_t)app->left_pane)->model, from, to);
+    dir_search_renamed((DirModel *)(uintptr_t)((FilePane *)(uintptr_t)app->right_pane)->model, from, to);
+    drop_stack_rename(from, to);
+}
+
 int fp_exit_virtual(FilePane *pane)
 {
     DirModel *dm = (DirModel *)(uintptr_t)pane->model;
@@ -47,7 +54,8 @@ int fp_exit_virtual(FilePane *pane)
 void fp_draw_search_badge(FilePane *pane, ScreenBuffer *scr)
 {
     const DirModel *dm = (const DirModel *)(uintptr_t)pane->model;
-    if (dm->virtual_mode == 0) { fp_draw_du_badge(pane, scr); return; }
+    if (dm->virtual_mode == 0) fp_draw_du_badge(pane, scr);
+    if (!dm_is_list(dm)) return;
 
     (void)ScreenBuffer_draw_text(scr, pane->base.x + pane->base.w - 12, pane->base.y,
                                  i18n_get()->s[dm->virtual_mode == DM_STACK ? LS_fp_stack_badge : LS_fp_search_badge], 10);

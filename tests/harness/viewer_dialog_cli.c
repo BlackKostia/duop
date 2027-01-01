@@ -55,6 +55,7 @@ void *fake_object_alloc(const ObjectVtbl *vtbl, size_t size)
 bool hex_edit_keeps(ViewerDialog *v) { (void)v; return false; }
 bool hex_edit_answer(ViewerDialog *v, const Event *e) { (void)v; (void)e; return false; }
 void hex_edit_draw(const ViewerDialog *v, ScreenBuffer *scr, const Theme *th) { (void)v; (void)scr; (void)th; }
+void hex_edit_scrolled(const ViewerDialog *v) { (void)v; }
 /* following a file (tests/test_c_viewer_follow.py covers it) */
 void viewer_follow_toggle(ViewerDialog *v) { (void)v; }
 void viewer_follow_stop(const ViewerDialog *v) { (void)v; }
@@ -86,6 +87,7 @@ void viewer_unpack_draw(const ViewerDialog *v, ScreenBuffer *scr, const Theme *t
 #define vim_zoom_key fake_vim_zoom_key
 #define vim_zoom_mouse fake_vim_zoom_mouse
 #define ViewerDialog_render_image fake_ViewerDialog_render_image
+#include VSW_SRC
 #include VDR_SRC
 #include VD_SRC
 #undef ViewerDialog_render_image

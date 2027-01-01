@@ -5,6 +5,7 @@ SU1 F5 there and back, several marked entries, a conflict asked about; the pane 
 SU2 F6, F7, Ctrl+N, F2, Alt+A, F8 and Delete; the cursor goes to the new name and stays when an entry goes
 SU3 a password in the middle: the job waits for the login and then runs; "No" says why and drops it; what waited behind it runs too
 SU4 what cannot be done is said: links, many names at once, the list of servers, a provider for reading only, a server that refuses
+SU6 in the viewer a file of a server is a copy, which the byte editor does not change
 SU5 a tab and a bookmark of a folder of a server lead back to it, Backspace goes up; the search of files and contents is refused there and the pane stays
 """
 
@@ -207,9 +208,24 @@ def test_places(top: Path) -> None:
     print("[PASS] SU5. a tab and a bookmark of a server, no search in it")
 
 
+def test_viewer(top: Path) -> None:
+    ui = Work(top, "viewer")
+    there = (ui.there / "hello.txt").read_bytes()
+    ui.on("hello.txt")
+    ui.keys(b"\x1bOR")
+    ui.wait("Text/Hex")
+    ui.keys(b"h", b"e")
+    ui.wait("Only a copy of the file")
+    ui.keys(b"f", b"\x13", b"\x1b", b"\x1b")
+    ui.until(lambda: "Text/Hex" not in ui.screen(), "the viewer is closed without a question")
+    assert (ui.there / "hello.txt").read_bytes() == there
+    ui.end()
+    print("[PASS] SU6. the byte editor says that a file of a server is only a copy in the viewer")
+
+
 def main() -> None:
     with tempfile.TemporaryDirectory(prefix="su_") as d:
-        for test in (test_copy, test_changes, test_login, test_refused, test_places):
+        for test in (test_copy, test_changes, test_login, test_refused, test_places, test_viewer):
             if len(sys.argv) < 2 or test.__name__ in sys.argv[1:]:
                 test(Path(d).resolve())
     print("ALL SFTP WRITE UI TESTS PASSED.")

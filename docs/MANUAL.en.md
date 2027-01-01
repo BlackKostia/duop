@@ -2,7 +2,7 @@
 
 **Duop** is a fast dual-pane terminal file manager (TUI) written in freestanding C23 over a
 compile-time assembly PAL layer (Linux `x86_64` and `aarch64`), with **no `libc` and no
-third-party libraries**. It ships as a single static ELF binary (≈601 KiB on `x86_64`,
+third-party libraries**. It ships as a single static ELF binary (≈609 KiB on `x86_64`,
 ≈705 KiB on `aarch64`) with zero runtime dependencies.
 
 The full key reference is in [HOTKEYS.md](HOTKEYS.md) or inside the program via
@@ -145,7 +145,8 @@ copies the current entry's full path to the clipboard.
 - **Search and commands**:
   - `Ctrl+F` — recursive search by name mask and/or content (`grep`): whole files are read, upper and lower case are
     the same (Cyrillic too), `Esc` stops it, and the status line says how many were found and whether all are
-    shown (up to 50,000 hits, 256 levels of folders). It works in the folders of this computer.
+    shown (up to 50,000 hits, 256 levels of folders). It works in the folders of this computer. The results stay after
+    deleting, renaming and `Ctrl+R`; `Backspace` or `..` leaves them.
   - `Alt+P` — fuzzy finder: up to 131,072 entries, near folders first.
   - `Ctrl+K` — command palette (run an action by name).
 - **Clipboard**: `Ctrl+Y` copies the current entry's full path to the system clipboard (OSC 52).
@@ -156,7 +157,8 @@ copies the current entry's full path to the clipboard.
 
 - **Basic actions**:
   - `Space` / `Insert` — mark/unmark a file; `*` / `Ctrl+A` — all files.
-  - `F2` — rename; `Ctrl+N` — create an empty file; `F7` — make a directory.
+  - `F2` — rename; `Ctrl+N` — create an empty file; `F7` — make a directory. Both take a name,
+    `/a/whole/path` or `~/path`.
   - `F5` — copy; `F6` — move (including recursively and across filesystems, `-EXDEV`).
   - `F8` / `Delete` — delete what is marked, or the entry under the cursor (with confirmation; safe recovery through `Ctrl+Z` for trash operations).
   - `F4` — edit a file in the built-in editor or in `$EDITOR` if set.
@@ -217,7 +219,7 @@ copies the current entry's full path to the clipboard.
 
 - **Text viewer**:
   - Large files are shown through a read-only `mmap` without loading the whole file into RAM
-    (instant open and `Home`/`End`/`PgDn` jumps).
+    (instant open and `Home`/`End`/`PgDn` jumps). `←`/`→` show the rest of long lines.
   - **Follow (`F`)**, like `tail -F`: jump to the end, show a `[FOLLOW]` marker, and show appended
     text as it arrives (at most 10 times a second; no wake-ups while idle). Scrolling up pauses
     (`[PAUSED]`), `End` resumes. After a rotation the viewer moves to the new file.
@@ -237,7 +239,8 @@ copies the current entry's full path to the clipboard.
 - **Hex mode and the built-in hex editor**:
   - Press `H` in the viewer (or `Alt+V` in the Preview) to toggle `Text ↔ HEX`.
   - In the `F3` viewer press **`E`** to edit bytes: type `0-9`, `a-f` (`E` is a digit then; `H` leaves the hex mode), undo with `Ctrl+Z`, save with
-    `Ctrl+S`.
+    `Ctrl+S`. The arrows, `PgUp`/`PgDn` and `Home`/`End` move the cursor. A file from an archive or a server is
+    only a copy in the viewer and is not edited there.
 - **Image viewing**:
   - Formats (own C23 decoders, no external libraries): **PNG**, **JPEG**, **GIF**, **BMP**,
     **PPM/PNM**, **TGA**, **QOI**.
@@ -313,7 +316,7 @@ copies the current entry's full path to the clipboard.
 - **Disk usage (`Alt+D`)**: recursively counts the space each subdirectory really occupies on disk
   (like `du`), sorts descending, and draws fill bars. Pseudo-filesystems, FUSE, `squashfs`,
   `overlay`, and network filesystems are not descended into; `tmpfs` is counted. A scan longer than
-  0.3 s (`DUOP_DU_PROGRESS_MS`) shows a progress window; `Esc` cancels.
+  0.3 s (`DUOP_DU_PROGRESS_MS`) shows a progress window; `Esc` cancels. `Ctrl+R` measures again.
 - **Folder sync (`Alt+Y`)**: compares the two panes' folders (local or on a server) and shows a list
   of actions first; nothing changes until you press `Enter`. `←`/`→` set a row's direction, `Space`
   skips, `Del` deletes, `M` changes the direction of all rows, `C` compares by content.
@@ -445,12 +448,13 @@ copies the current entry's full path to the clipboard.
 | `↑`/`k`, `↓`/`j` | Scroll one line |
 | `PgUp`, `PgDn` / `Space` | Scroll one page |
 | `Home` / `End` | Start / end of the file |
+| `←` / `→` | Long lines: half a window to the left / right |
 | `H` | Toggle `Text ↔ Hex` |
 | `/` / `&` | Filter lines by a regular expression (`!` inverts) |
 | `L` | Warnings and errors → errors only → everything |
 | `Z` | Compressed file: decompressed text ↔ raw bytes |
 | `F` | Follow a growing file (text mode) |
-| `E` | Start byte editing (hex; then `E` is a digit) — `0-9`/`a-f`, `Ctrl+Z` undo, `Ctrl+S` save |
+| `E` | Start byte editing (hex; then `E` is a digit) — `0-9`/`a-f`, arrows and pages move, `Ctrl+Z` undo, `Ctrl+S` save |
 | `Esc` / `q` / `F3` / `F10` | Close the viewer |
 | Image: `+`/`-`, `1`, `0`/`f`, arrows, `B`, `O` | Zoom, 100%, fit, pan, Braille, open externally |
 

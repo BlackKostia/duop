@@ -45,7 +45,11 @@ static void flt_count(DirModel *m, uint32_t flags)
     else m->file_count++;
 }
 
-static bool flt_passes(const DirModel *m, const FileEntry *e) { return entry_passes_filter(m, 0, e->flags, m->name_pool + e->name_off); }
+static bool flt_passes(const DirModel *m, const FileEntry *e)
+{
+    if (!e->mode && m->virtual_mode == DM_SEARCH) return false;        /* a hit whose file is gone (dir_search_list.c) */
+    return entry_passes_filter(m, 0, e->flags, m->name_pool + e->name_off);
+}
 
 void DirModel_apply_filter(DirModel *m)
 {

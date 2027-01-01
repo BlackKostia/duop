@@ -14,6 +14,14 @@
 #include "duop_ui.h"
 #include "i18n_slots.h"
 
+bool refuse_in_archive(App *app)
+{
+    const DirModel *m = (const DirModel *)(uintptr_t)((FilePane *)(uintptr_t)app->active_pane)->model;
+    if (m->virtual_mode != 2) return false;
+    App_set_status(app, i18n_get()->s[LS_arc_no_new], MSG_WARN);
+    return true;
+}
+
 static void open_input_dlg(App *app, const char *title, const char *prompt, const char *init, uint32_t op_tag)
 {
     app->active_dialog = (uint64_t)(uintptr_t)InputDialog_new(app, title, prompt, init, op_tag);
@@ -22,6 +30,7 @@ static void open_input_dlg(App *app, const char *title, const char *prompt, cons
 
 void App_cmd_newfile(App *app)
 {
+    if (refuse_in_archive(app)) return;
     const LangStrings *lang = i18n_get();
     open_input_dlg(app, lang->s[LS_app_title_newfile], lang->s[LS_app_prm_newfile], nullptr, OP_NEWFILE);
 }
@@ -53,6 +62,7 @@ void App_cmd_rename(App *app)
     }
     DirModel *m = (DirModel *)(uintptr_t)pane->model;
     const char *name = DirModel_entry_name(m, fe);
+    if (m->virtual_mode == DM_SEARCH) name = path_basename(name);      /* it stays in its folder */
     const LangStrings *lang = i18n_get();
     open_input_dlg(app, lang->s[LS_app_title_rename], lang->s[LS_app_prm_rename], name, OP_RENAME);
 }
@@ -114,7 +124,7 @@ void App_cmd_edit(App *app)
         (void)App_edit_open(app, full, full, edited);
         return;
     }
-    (void)sys_exec_sh_arg("exec \"${EDITOR:-vi}\" \"$1\"", full, (char **)(uintptr_t)app->envp);
+    (void)sys_exec_sh_arg(EDITOR_SCRIPT, full, (char **)(uintptr_t)app->envp);
     ScreenBuffer *scr = (ScreenBuffer *)(uintptr_t)app->screen;
     scr->force_full = 1;
     reload_both_panes(app, nullptr);
@@ -126,20 +136,14 @@ void App_cmd_shell(App *app)
     if (os_getcwd(cwd, PATH_MAX) < 0) cwd[0] = '\0';
     FilePane *pane = (FilePane *)(uintptr_t)app->active_pane;
     DirModel *m = (DirModel *)(uintptr_t)pane->model;
-    (void)os_chdir(m->path);
+    static char dir[PATH_MAX];
+    dm_local_dir(m, dir);
+    (void)os_chdir(dir);
     (void)sys_exec_sh_arg("exec \"${SHELL:-/bin/sh}\"", nullptr, (char **)(uintptr_t)app->envp);
     if (cwd[0] != '\0') (void)os_chdir(cwd);
     ScreenBuffer *scr = (ScreenBuffer *)(uintptr_t)app->screen;
     scr->force_full = 1;
     reload_both_panes(app, nullptr);
-}
-
-/* an archive pane lists a virtual folder: its DirModel.path is the archive file, so no copy / move / delete can address its entries */
-static bool refuse_in_archive(App *app, const DirModel *m)
-{
-    if (m->virtual_mode != 2) return false;
-    App_set_status(app, i18n_get()->s[LS_arc_readonly], MSG_WARN);
-    return true;
 }
 
 static void open_transfer_dlg(App *app, uint32_t op_tag)
@@ -159,9 +163,12 @@ static void open_transfer_dlg(App *app, uint32_t op_tag)
         App_cmd_arc_add(app);
         return;
     }
-    if (refuse_in_archive(app, m)) return;
     if (dm_is_list(m) && ((DirModel *)(uintptr_t)get_inactive_pane(app)->model)->virtual_mode == 2) {
         App_set_status(app, i18n_get()->s[LS_stack_not_here], MSG_WARN);                                /* an archive takes files of one folder only */
+        return;
+    }
+    if (((DirModel *)(uintptr_t)get_inactive_pane(app)->model)->virtual_mode == 2) {     /* its path is the archive file: that would be replaced */
+        App_set_status(app, i18n_get()->s[LS_arc_only_copies], MSG_WARN);
         return;
     }
     if (DirModel_count_selected(m, nullptr) == 0) {
@@ -192,7 +199,7 @@ void App_cmd_delete(App *app)
         App_cmd_arc_delete(app);
         return;
     }
-    if (refuse_in_archive(app, m) || App_remote_keeps(app)) return;
+    if (App_remote_keeps(app)) return;
     size_t cnt = DirModel_count_selected(m, nullptr);
     const LangStrings *lang = i18n_get();
     if (cnt != 0) {

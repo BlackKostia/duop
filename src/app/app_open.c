@@ -4,6 +4,7 @@
 #include "duop_app_int.h"
 #include "duop_classes.h"
 #include "duop_config.h"
+#include "duop_du.h"
 #include "duop_fs.h"
 #include "duop_oop.h"
 #include "duop_pal.h"
@@ -44,8 +45,7 @@ static void open_dir_entry(App *app, FilePane *pane, const char *full)
         App_vfs_list(app, pane, full, nullptr);
         return;
     } else {
-        m->virtual_mode = 0;
-        intptr_t rc = FilePane_nav_to(pane, full);
+        intptr_t rc = FilePane_nav_to(pane, full);                     /* a list stays one when the folder cannot be opened */
         if (rc < 0) { App_set_status(app, fs_errno_message((int)rc), MSG_ERR); return; }
     }
     App_sync_preview(app);
@@ -90,6 +90,7 @@ void App_open_selected_entry(App *app, FilePane *pane)
 void App_reload_panes(App *app, const char *focus_name)
 {
     if (App_pin_later(app)) return;
+    du_cache_cleanup();                                                /* a change deep below a folder leaves no trace on the folder itself */
     drop_stack_settle();                                               /* what a move or a delete took away leaves the stack */
     FilePane *act = (FilePane *)(uintptr_t)app->active_pane;
     FilePane_reload_keep_cursor(act, focus_name);
