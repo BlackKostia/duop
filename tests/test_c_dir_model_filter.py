@@ -58,7 +58,7 @@ def run(exe: Path, impl: str, script: str, arch: str = "x86_64") -> str:
 
 def filter_script(rng: random.Random, t: Path) -> str:
     s = [f"N {t}\n"]
-    alpha = ["a", "b", "c", "A", "B", "ab", "abc", "x", ".", "é", "É", "zz"]
+    alpha = ["a", "b", "c", "A", "B", "ab", "abc", "x", ".", "é", "zz"]                          # É: DF1b
     for listing in range(14):
         n = rng.choice([0, 1, 5, 30, 200, 700])
         s.append(f"M {n} {rng.randrange(1 << 30)} {rng.choice([0, 20])} {rng.choice([0, 30])}\n")
@@ -70,7 +70,7 @@ def filter_script(rng: random.Random, t: Path) -> str:
             elif op < 0.65:
                 flt = flt[:-1]                                            # widening
             elif op < 0.75:
-                flt = flt.upper() if rng.random() < 0.5 else flt.lower()
+                flt = "".join(c.upper() if c.isascii() else c for c in flt) if rng.random() < 0.5 else flt.lower()
             elif op < 0.8:
                 flt = "a" * rng.choice([62, 63, 64, 70])
             else:
@@ -90,7 +90,7 @@ def filter_script(rng: random.Random, t: Path) -> str:
                 extra += ["r", str(max(0, n - 1))]
             s.append(f"F {flt or '-'} {' '.join(extra)}\n")
         s.append("F - l 0 u 0 g 0 h 1\n")
-    s.append(f"M 300 7 40 20\nF a h 0\nF ab h 1\nF abc h 0\nF - h 1\n")   # hidden mode changes while the filter narrows
+    s.append(f"M 300 7 40 20\nF a h 0\nF ab h 1\nF abc h 0\nF - h 1\nM 40 9 0 0\nF a g 1\nF - g 1\n")   # a huge folder keeps its order; hidden mode changes while the filter narrows
     return "".join(s)
 
 
@@ -120,6 +120,9 @@ def test_filter(exe: Path, s: str) -> str:
         raise AssertionError(f"apply_filter: oracle and C differ:\n  ref {x[:400]}\n  c   {y[:400]}")
     fs = [ln for ln in b.splitlines() if ln.startswith("F")]
     assert any(" fv=1 " in ln for ln in fs) and any("/63 " in ln for ln in fs) and any(" ld=1 " in ln for ln in fs), "generator coverage"
+    for up, low in (("É", "é"), ("XÉ", "xé")):                        # DF1b: letters beyond ASCII, C only
+        u, v = (next(ln for ln in run(exe, "c", s.split("\n", 1)[0] + f"\nM 200 5 0 0\nF {f}\n").splitlines() if ln.startswith("F")) for f in (up, low))
+        assert u.split("[")[1] == v.split("[")[1] and " n=1/" not in u, (u[:300], v[:300])
     print(f"[PASS] DF1. apply_filter identical to the asm in {len(fs)} filter steps (narrowing in place, widening, case, 63-byte cap, "
           "hidden, loading, raw growth, unsorted / huge, all sort modes)")
     return b
@@ -166,7 +169,7 @@ def test_oom(exe: Path, t: Path) -> None:
 
 MUTANTS = [
     ("filter cap", "if (++c >= FILTER_MAX - 1) {", "if (++c >= FILTER_MAX) {"),
-    ("no case fold", "if (b >= 'A' && b <= 'Z') b += 32;", ""),
+    ("no case fold", "    str_small(m->flt_lc, (size_t)c);\n", ""),
     ("parent filtered", "if (flags & FE_IS_PARENT) return 1;", ""),
     ("hidden always shown", "if ((flags & FE_IS_HIDDEN) && !m->show_hidden) return 0;", ""),
     ("link dir is a file", "if (flags & (FE_IS_DIR | FE_LINK_DIR)) m->dir_count++;", "if (flags & FE_IS_DIR) m->dir_count++;"),

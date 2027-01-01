@@ -154,8 +154,7 @@ def test_mutations(t: Path, base_out: str, base_fs: dict[str, str]) -> None:
         ("key-ent4", "if (d->focus == 4) { Dialog_on_cancel(&d->base); return 1; }",
                      "if (d->focus == 9) { Dialog_on_cancel(&d->base); return 1; }"),
         ("key-foc3", "if (d->focus >= 3) return 0;", "if (d->focus >= 5) return 0;"),
-        ("key-bs", "if (*len_p > 0) { (*len_p)--; buf[*len_p] = '\\0'; }",
-                   "if (*len_p > 99) { (*len_p)--; buf[*len_p] = '\\0'; }"),
+        ("key-bs", "(void)line_key(buf, len_p, 126, key);", "if (key != KEY_BACKSPACE) (void)line_key(buf, len_p, 126, key);"),
         ("fld-foc", "if ((int)d->focus == field_idx)", "if (0 && (int)d->focus == field_idx)"),
     ]
     survivors: list[str] = []

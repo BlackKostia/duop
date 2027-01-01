@@ -286,6 +286,9 @@ void arc_nest_cleanup_all(void) {}                                  /* archive_v
 #define fs_task_shutdown fake_fs_task_shutdown
 #define fs_task_reply_conflict fake_fs_task_reply_conflict
 #define input_set_wake_fd fake_input_set_wake_fd
+/* marks inside a marked folder of the search results: tests/test_search_marks_ui.py */
+void dm_unmark_nested(DirModel *m) { (void)m; }
+
 #define DirModel_count_selected fake_DirModel_count_selected
 #define DirModel_get_entry fake_DirModel_get_entry
 #define DirModel_entry_name fake_DirModel_entry_name

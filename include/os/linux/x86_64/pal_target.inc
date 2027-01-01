@@ -149,6 +149,7 @@
 .equ TCSETS,                0x5402
 .equ TCSETSW,               0x5403
 .equ TIOCGWINSZ,            0x5413
+.equ TIOCGPGRP,               0x540F
 .equ FICLONE,               0x40049409
 
 .equ KTERMIOS_SIZE,         64
@@ -377,7 +378,6 @@
     mov eax, OS_SYS_dup2
     syscall
 .endm
-
 # Send signal: rdi=pid, rsi=sig
 .macro OS_KILL
     mov eax, OS_SYS_kill

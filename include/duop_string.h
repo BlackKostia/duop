@@ -9,6 +9,9 @@ size_t      str_copy(char *dst, const char *src, size_t cap);         /* always 
 size_t      str_cat(char *dst, const char *src, size_t cap);
 int         str_cmp(const char *a, const char *b);                    /* difference of the first differing bytes */
 int         str_casecmp(const char *a, const char *b);                /* ASCII case-insensitive */
+size_t      str_fold(const char *s, uint8_t out[2]);     /* the letter at s in lower case (also Cyrillic): its bytes, 1 or 2 */
+void        str_small(char *s, size_t n);                /* n bytes in lower case, in place */
+int         str_contains_small(const char *hay, const char *needle, size_t n);      /* any case of hay; needle as str_small leaves it */
 int         str_contains_ci(const char *hay, const char *needle);
 const char *str_chr(const char *s, int ch);                           /* ch == 0 finds the terminator */
 const char *str_rchr(const char *s, int ch);

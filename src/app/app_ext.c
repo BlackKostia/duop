@@ -73,6 +73,8 @@ static void app_close_usermenu_dlg(App *app, UserMenuDialog *dlg)
 
 static void app_close_search_dlg(App *app, SearchDialog *dlg, FilePane *pane, DirModel *model)
 {
+    pane->cursor = pane->scroll = 0;                                   /* the list grows while it is shown */
+    App_search_begin(app);
     int hits = dir_search_run(model, model->path, (const char *)dlg->name_buf, (const char *)dlg->grep_buf);
     uint32_t cur = 0;
     if (hits > 0) {
@@ -84,7 +86,7 @@ static void app_close_search_dlg(App *app, SearchDialog *dlg, FilePane *pane, Di
     pane->scroll = 0;
     FilePane_ensure_visible(pane);
     App_sync_preview(app);
-    if (hits == 0)
+    if (!App_search_said(app, hits) && hits == 0)
         App_set_status(app, i18n_get()->s[LS_msg_search_none], MSG_INFO);
 }
 
@@ -97,6 +99,7 @@ intptr_t App_close_dialog_ext(App *app, Dialog *dlg, FilePane *pane, DirModel *m
         const char *sel = BookmarkDialog_get_selected((BookmarkDialog *)dlg);
         if (!sel) break;
         intptr_t rc = FilePane_nav_to(pane, sel);
+        if (rc < 0) rc = App_place(app, pane, sel, "", rc);           /* a server, an archive */
         if (rc < 0) return rc;
         App_sync_preview(app);
         break;
@@ -126,6 +129,7 @@ static int app_open_fuzzy(App *app, int mode)
 {
     FilePane *pane = (FilePane *)(uintptr_t)app->active_pane;
     DirModel *m = (DirModel *)(uintptr_t)pane->model;
+    if (mode && App_search_refuse(app, true)) return 1;
     FuzzyDialog *d = FuzzyDialog_new(app, mode, m->path);
     if (d) {
         app->active_dialog = (uint64_t)(uintptr_t)d;
@@ -165,6 +169,7 @@ static int app_hist_move(App *app, int fwd)
 static int handle_ext_ctrl(App *app, int key)
 {
     if (key == 'f') {
+        if (App_search_refuse(app, true)) return 1;
         SearchDialog *d = SearchDialog_new(app);
         if (d) { app->active_dialog = (uint64_t)(uintptr_t)d; app->need_redraw = 1; }
         return 1;

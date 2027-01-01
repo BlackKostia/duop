@@ -46,6 +46,12 @@ void *fake_mem_alloc(size_t sz)
 void term_toggle(App *app);
 void term_toggle(App *app) { ui_log_call2("term_toggle", app == &g_app, 0); }
 
+/* term_pane.c: a new shell after the last one ended, and whether its line is empty - tests/test_term_panel_ui.py */
+void term_start(App *app);
+void term_start(App *app) { ui_log_call2("term_start", app == &g_app, 0); }
+void term_typed(const char *keys, size_t n);
+void term_typed(const char *keys, size_t n) { (void)keys; (void)n; }
+
 intptr_t fake_pty_write(int fd, const void *buf, size_t len);
 intptr_t fake_pty_write(int fd, const void *buf, size_t len)
 {

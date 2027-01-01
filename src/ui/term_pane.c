@@ -25,6 +25,8 @@ static int32_t g_term_esc;
 static int32_t g_term_vis_w;
 static uint8_t *g_term_buf;
 static char g_term_last_cwd[4096];
+static bool g_term_used, g_term_line;                                  /* a key was sent; the line of the shell has something typed on it */
+static uint8_t g_term_prompt;                                          /* what its prompt ends with */
 
 int term_height(int main_h)
 {
@@ -89,32 +91,92 @@ static void term_put_byte(uint8_t b)
     if (g_term_cx >= w) { g_term_cx = 0; term_lf(); }
 }
 
-static void term_sync_cwd(App *app)
+/* the last character before the cursor that is no space, 0 on an empty line: '$' at the prompt of a shell */
+static uint8_t term_prompt(void)
 {
-    if (g_term_fd < 0) return;
-    FilePane *fp = (FilePane *)(uintptr_t)app->active_pane;
-    if (!fp) return;
-    DirModel *m = (DirModel *)(uintptr_t)fp->model;
-    if (!m || !m->path[0]) return;
-    if (str_cmp(m->path, g_term_last_cwd) == 0) return;
-    (void)str_copy(g_term_last_cwd, m->path, sizeof g_term_last_cwd);
+    const uint8_t *row = g_term_buf + g_term_cy * TERM_COLS;
+    int x = g_term_cx;
+    while (x > 0 && row[x - 1] == ' ') x--;
+    return x > 0 ? row[x - 1] : 0;
+}
 
-    char *cmd = mem_alloc(4136);
-    if (!cmd) return;
-    cmd[0] = 'c'; cmd[1] = 'd'; cmd[2] = ' '; cmd[3] = '\'';
-    size_t n = 4;
-    for (size_t i = 0; m->path[i] && n < 4120; i++) {
-        char ch = m->path[i];
-        if (ch == '\'') {
-            cmd[n++] = '\''; cmd[n++] = '\\'; cmd[n++] = '\''; cmd[n++] = '\'';
-        } else {
-            cmd[n++] = ch;
-        }
+/* keys went to the shell: whether its line is empty again */
+void term_typed(const char *keys, size_t n)
+{
+    if (!g_term_used) g_term_prompt = term_prompt();
+    g_term_used = true;
+    char last = keys[n - 1];
+    g_term_line = last != '\r' && last != '\n' && last != 3;             /* 3: Ctrl+C */
+}
+
+/* A command typed by Duop is read by whoever has the terminal. So only when that is the shell, at its prompt, with nothing typed yet: a program that
+ * runs would take it for input, and after "rm -r old " it would be part of that command. */
+static bool term_idle(void)
+{
+    int32_t front = 0;
+    if (os_ioctl(g_term_fd, TIOCGPGRP, &front) < 0 || front != g_term_pid) return false;
+    return !g_term_used || (!g_term_line && term_prompt() && term_prompt() == g_term_prompt);
+}
+
+/* cd '<path>' and Enter into cmd: its length, or 0 when path is no folder of this computer or cannot be typed (a control character is a key) */
+static size_t term_cd_cmd(const char *path, char *cmd, size_t cap)
+{
+    FileStat st;
+    if (os_statat(AT_FDCWD, path, &st, 1) < 0 || (st.mode & S_IFMT) != S_IFDIR) return 0;
+    size_t n = str_copy(cmd, "cd '", cap);
+    for (const char *p = path; *p; p++) {
+        if ((uint8_t)*p < 0x20 || *p == 0x7F || n + 8 > cap) return 0;
+        if (*p == '\'') n += str_copy(cmd + n, "'\\''", cap - n);
+        else cmd[n++] = *p;
     }
     cmd[n++] = '\'';
     cmd[n++] = '\r';
+    return n;
+}
+
+static void term_sync_cwd(App *app)
+{
+    FilePane *fp = (FilePane *)(uintptr_t)app->active_pane;
+    if (!fp) return;
+    DirModel *m = (DirModel *)(uintptr_t)fp->model;
+    if (!m || !m->path[0] || str_cmp(m->path, g_term_last_cwd) == 0) return;
+    static char cmd[4096];                                             /* the longest line a terminal takes */
+    size_t n = term_cd_cmd(m->path, cmd, sizeof cmd);
+    if (!n) return;
+    if (!term_idle()) {                                                /* the next time it is shown, perhaps */
+        App_set_status(app, i18n_get()->s[LS_term_busy], MSG_INFO);
+        return;
+    }
+    (void)str_copy(g_term_last_cwd, m->path, sizeof g_term_last_cwd);
     (void)os_pty_write(g_term_fd, cmd, n);
-    mem_free(cmd);
+}
+
+/* whether the shell has ended; no zombie stays of it */
+static bool term_reap(void)
+{
+    int status;
+    if (g_term_pid <= 0 || os_wait4(g_term_pid, &status, WNOHANG, nullptr) != g_term_pid) return false;
+    g_term_pid = 0;
+    return true;
+}
+
+/* a shell in the folder of the pane */
+void term_start(App *app)
+{
+    (void)term_reap();
+    int rows = term_height((int)app->term_h - 3) - 2;
+    if (rows < 1) rows = 1;
+    int cols = (int)app->term_w - 2;
+    if (cols < 1) cols = 1;
+    FilePane *fp = (FilePane *)(uintptr_t)app->active_pane;
+    DirModel *m = (DirModel *)(uintptr_t)fp->model;
+    if (os_pty_spawn(&g_term_fd, &g_term_pid, m->path, (char **)(uintptr_t)app->envp, cols, rows) == 0) {
+        (void)str_copy(g_term_last_cwd, m->path, sizeof g_term_last_cwd);
+        g_term_used = g_term_line = false;
+        g_term_esc = 0;
+        input_set_aux_fd(3, g_term_fd);
+    }
+    app->need_redraw = 1;
 }
 
 void term_toggle(App *app)
@@ -126,7 +188,8 @@ void term_toggle(App *app)
     }
     g_term_vis_w = (int32_t)app->term_w - 2;
     if (g_term_inited) {
-        term_sync_cwd(app);
+        if (g_term_fd < 0) term_start(app);
+        else term_sync_cwd(app);
         app->need_redraw = 1;
         return;
     }
@@ -141,30 +204,32 @@ void term_toggle(App *app)
         return;
     }
     os_mem_set_fast(g_term_buf, ' ', TERM_BUF_SZ);
+    term_start(app);
+}
 
-    int rows = term_height((int)app->term_h - 3) - 2;
-    if (rows < 1) rows = 1;
-    int cols = (int)app->term_w - 2;
-    if (cols < 1) cols = 1;
-    FilePane *fp = (FilePane *)(uintptr_t)app->active_pane;
-    DirModel *m = (DirModel *)(uintptr_t)fp->model;
-    if (os_pty_spawn(&g_term_fd, &g_term_pid, m->path, (char **)(uintptr_t)app->envp, cols, rows) == 0) {
-        (void)str_copy(g_term_last_cwd, m->path, sizeof g_term_last_cwd);
-        input_set_aux_fd(3, g_term_fd);
-    }
+/* the shell has ended: what it wrote stays on show, and the next one starts below it */
+static void term_ended(App *app)
+{
+    input_set_aux_fd(3, -1);
+    os_pty_close(g_term_fd);
+    g_term_fd = -1;
+    if (g_term_cx) term_lf();
+    if (g_term_visible) App_set_status(app, i18n_get()->s[LS_term_ended], MSG_INFO);
     app->need_redraw = 1;
 }
 
 void term_poll_read(App *app)
 {
-    if (!g_term_inited || g_term_fd < 0) return;
+    if (!g_term_inited) return;
+    bool gone = term_reap();                                           /* a program it left behind can keep the terminal open: its end counts as well */
+    if (g_term_fd < 0) return;
+    intptr_t n;
     uint8_t buf[1024];
-    for (;;) {
-        intptr_t n = os_pty_read(g_term_fd, buf, sizeof buf);
-        if (n <= 0) break;
+    while ((n = os_pty_read(g_term_fd, buf, sizeof buf)) > 0) {
         for (intptr_t i = 0; i < n; i++) term_put_byte(buf[i]);
         app->need_redraw = 1;
     }
+    if (gone || !n || n == -EIO) term_ended(app);
 }
 
 static void term_draw_cursor(ScreenBuffer *scr, const Theme *theme, int y0, int start_row,

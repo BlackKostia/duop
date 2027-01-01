@@ -10,6 +10,7 @@
 #include "duop_lane.h"
 #include "duop_pal.h"
 #include "duop_string.h"
+#include "duop_sys.h"
 #include "duop_undo.h"
 
 int64_t g_task_start_ms;
@@ -47,12 +48,17 @@ static intptr_t tw_join(const TaskJob *job)
     return r == -ENOENT || r >= 0 ? 0 : r;
 }
 
+static bool tw_trash_many(const TaskJob *job) { return job->op == TASK_OP_TRASH && !job->dst[0]; }
+
 /* MOVE: the device of the destination directory (an item on the same device is renamed, not scanned), or UINT64_MAX */
 static uint64_t tw_move_dev(const TaskJob *job)
 {
-    if (job->op != TASK_OP_MOVE) return UINT64_MAX;
+    if (job->op != TASK_OP_MOVE && !tw_trash_many(job)) return UINT64_MAX;
     const char *dir = job->dst;
-    if (!g_tw_join) {
+    if (job->op == TASK_OP_TRASH) {
+        tu_get_data_home((const char *const *)(uintptr_t)g_envp, g_tw_dst, PATH_MAX);
+        dir = g_tw_dst;
+    } else if (!g_tw_join) {
         path_dirname(job->dst, g_tw_dst, PATH_MAX);
         dir = g_tw_dst;
     }
@@ -84,14 +90,15 @@ static intptr_t tw_item(const TaskJob *job, const char *name)
     int64_t r = path_join(g_tw_src, job->src_dir, name, PATH_MAX);  /* path-checked */
     if (r < 0) return r;
     if (g_tw_join) {
-        if ((r = path_join(g_tw_dst, job->dst, name, PATH_MAX)) < 0) return r;   /* path-checked */
+        if ((r = path_join(g_tw_dst, job->dst, path_basename(name), PATH_MAX)) < 0) return r;   /* path-checked; a search result is a path below src_dir */
     } else {
         (void)str_copy(g_tw_dst, job->dst, PATH_MAX);
     }
     fs_progress_begin(g_tw_src);
     g_copy_meta_err = 0;
     if (job->op == TASK_OP_DELETE) return fs_delete_recursive(g_tw_src);
-    if (job->op == TASK_OP_COPY) r = fs_copy_recursive(g_tw_src, g_tw_dst);
+    if (tw_trash_many(job)) r = trash_one(g_tw_src, (const char *const *)(uintptr_t)g_envp, g_tw_dst);      /* the name in the trash is found here */
+    else if (job->op == TASK_OP_COPY) r = fs_copy_recursive(g_tw_src, g_tw_dst);
     else if (job->op == TASK_OP_TRASH) r = trash_copy_move(g_tw_src, g_tw_dst);   /* the trash on another filesystem: dst is its free name */
     else r = fs_move_recursive(g_tw_src, g_tw_dst);
     FileStat st;                                                      /* whatever was done, also a skip, something has the name now: a flipped pointer */

@@ -101,6 +101,7 @@ void App_task_start(App *app, int op, const char *dst_input)
         App_stack_task(app, op, dst_input);
         return;
     }
+    if (op != TASK_OP_COPY) dm_unmark_nested(m);                   /* search results: it goes with its folder */
     size_t sel_count = DirModel_count_selected(m, nullptr);
     size_t count = sel_count;
     size_t names_len = 0;

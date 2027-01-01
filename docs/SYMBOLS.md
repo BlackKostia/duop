@@ -7,14 +7,14 @@
 - **Structs (`.struct`)**: 16
 - **OOP Classes (`CLASS_BEGIN`)**: 25
 - **Vtable Contracts (`VTBL_*`)**: 3
-- **Exported `.global` Symbols**: 1242
+- **Exported `.global` Symbols**: 1259
 
 ## Structs (`include/*.inc`)
 
 | Struct | Defined In | Fields |
 |---|---|---|
 | `FileStat` | `include/pal.inc` | `dev`, `ino`, `size`, `mtime`, `mode`, `mtime_nsec`, `nlink`, `uid`, `gid` |
-| `LangStrings` | `include/types.inc` | `code`, `name`, `hdr_brand`, `hdr_mode_dual`, `hdr_mode_prev`, `hdr_btn_quit`, `hdr_btn_help`, `hdr_btn_lang`, `hdr_btn_hid_on`, `hdr_btn_hid_off`, `hdr_btn_prev`, `hdr_theme_pfx`, `f_labels`, `sb_dir_tag`, `sb_filter_pfx`, `sb_filter_sfx`, `sb_hint_right`, `msg_lang_switched`, `fp_col_name`, `fp_col_size`, `fp_col_mod`, `fp_col_perm`, `fp_dir_badge`, `fp_sel_pfx`, `fp_sel_mid`, `fp_sel_end`, `fp_sum_dirs`, `fp_sum_files`, `fp_flt_tag`, `pv_title`, `pv_dir_msg`, `pv_bin_hdr`, `pv_empty`, `pv_sz_lbl`, `pv_perm_lbl`, `err_perm`, `err_exists`, `err_noent`, `err_notempty`, `err_isdir`, `err_notdir`, `err_same`, `err_generic`, `dlg_btn_ok`, `dlg_btn_cancel`, `dlg_btn_yes`, `dlg_btn_no`, `dlg_btn_close`, `dlg_btn_hex`, `dlg_title_help`, `dlg_title_viewer`, `dlg_vw_hint`, `dlg_hlp_hint`, `help_lines`, `app_title_mkdir`, `app_prm_mkdir`, `app_title_newfile`, `app_prm_newfile`, `app_title_rename`, `app_prm_rename`, `app_title_copy`, `app_prm_copy`, `app_title_move`, `app_prm_move`, `app_title_filter`, `app_prm_filter`, `app_title_goto`, `app_prm_goto`, `app_title_delete`, `app_msg_del_one`, `app_msg_del_many`, `app_sel_items_sfx`, `app_ok_mkdir`, `app_ok_newfile`, `app_ok_rename`, `app_ok_copy`, `app_ok_move`, `app_ok_delete`, `app_ok_refresh`, `app_err_parent`, `app_err_isdir`, `fp_loading_pfx`, `fp_huge_badge`, `fp_abort_badge`, `app_load_aborted`, `task_title_copy`, `task_title_move`, `task_title_delete`, `task_btn_pause`, `task_btn_resume`, `task_btn_bg`, `task_lbl_files`, `task_lbl_eta`, `task_lbl_scan`, `task_lbl_paused`, `task_lbl_canceling`, `task_sb_hint`, `err_canceled`, `err_busy`, `app_title_quit_task`, `app_msg_quit_task`, `dlg_title_usermenu`, `um_hint`, `dlg_title_bookmarks`, `bm_hint`, `dlg_title_frecency`, `fre_hint`, `msg_bm_added`, `msg_hist_empty`, `msg_tab_last`, `dlg_title_conflict`, `cfl_btn_overwrite`, `cfl_btn_skip`, `cfl_btn_rename`, `cfl_lbl_forall`, `cfl_hint`, `dlg_title_search`, `srch_lbl_name`, `srch_lbl_grep`, `srch_hint`, `fp_search_badge`, `msg_search_none`, `dlg_title_info`, `dlg_title_chmod`, `dlg_title_symlink`, `dlg_title_hardlink`, `prm_link_target`, `chm_hint`, `msg_trashed`, `msg_undone`, `msg_undo_empty`, `dlg_title_palette`, `dlg_title_fuzzy`, `fuz_hint`, `fp_du_badge`, `br_title`, `br_tmpl`, `br_find`, `br_repl`, `ctx_view`, `ctx_copy`, `ctx_move`, `ctx_copy_path`, `ctx_delete`, `msg_copied_path`, `diff_pfx`, `term_title`, `img_unsup`, `dlg_title_viewas`, `vas_image`, `vas_hex`, `vas_text`, `vas_hint`, `vw_img_hint`, `img_fit`, `pal_theme`, `pal_lang`, `pal_preview`, `pal_hidden`, `pal_help`, `pal_rename`, `pal_view`, `pal_edit`, `pal_copy`, `pal_move`, `pal_mkdir`, `pal_delete`, `pal_newfile`, `pal_filter`, `pal_goto`, `pal_refresh`, `pal_usermenu`, `pal_shell`, `pal_quit`, `cli_version`, `cli_usage`, `help_tab_overview`, `help_tab_instr`, `help_instr_lines`, `du_scan_title`, `du_lbl_folders`, `du_lbl_scanned`, `du_unit_dirs`, `du_unit_files`, `du_scan_hint`, `msg_du_canceled`, `pkg_title`, `pkg_hint`, `pkg_empty`, `pkg_install_prompt`, `pkg_installed`, `pkg_removed`, `pkg_verified`, `pkg_err`, `pkg_tab_inst`, `pkg_tab_avail`, `arc_truncated`, `arc_readonly`, `arc_member_unsupported`, `arc_member_bad`, `app_title_unpack`, `app_prm_unpack`, `task_title_unpack`, `task_title_arctest`, `app_ok_unpack`, `app_ok_arctest`, `arc_issues_pfx`, `arc_issues_sfx`, `arc_bomb`, `arc_not_archive`, `arc_too_big`, `arc_format_unsupported`, `err_cmd_long`, `cfg_truncated`, `err_special`, `app_title_pack`, `app_prm_pack`, `task_title_pack`, `app_ok_pack`, `pack_exists`, `pack_format`, `pack_nothing`, `task_title_arcopen`, `arc_pv_files`, `arc_pv_dirs`, `arc_pv_enc`, `arc_pv_damaged`, `arc_pv_partial`, `arc_pv_comment`, `arc_pv_more`, `dlg_lbl_archive`, `task_queued`, `err_verify`, `pack_lbl_level`, `pack_lbl_exclude`, `pack_lvl_store`, `pack_lvl_fast`, `pack_lvl_normal`, `pack_lvl_best`, `cli_arc_usage`, `cli_arc_unpacked`, `cli_arc_tested`, `cli_arc_test_bad`, `cli_arc_created`, `cli_arc_kept`, `cli_arc_skipped`, `cli_arc_excluded`, `cli_arc_damaged`, `cli_arc_cancelled`, `cli_arc_bad_name`, `cli_arc_bad_option`, `arc_edit_title_del`, `arc_edit_msg_del`, `arc_edit_title_ren`, `arc_edit_prm_ren`, `arc_edit_title_add`, `arc_edit_msg_add`, `arc_edit_done`, `arc_edit_kept`, `arc_edit_rofmt`, `arc_edit_nested`, `arc_edit_stale`, `arc_edit_damaged`, `arc_edit_unsup`, `arc_edit_exists`, `task_title_arcedit`, `arc_ready`, `fp_stack_badge`, `sb_stack_badge`, `stack_added`, `stack_removed`, `stack_empty`, `stack_full`, `stack_cleared`, `stack_only_files`, `stack_not_here`, `stack_gone`, `stack_no_base`, `vw_follow_on`, `vw_follow_paused`, `vw_follow_gone`, `vw_follow_no`, `pal_diff`, `diff_title`, `diff_hint`, `diff_count`, `diff_same`, `diff_binary`, `diff_too_big`, `diff_too_far`, `diff_need`, `pal_locks`, `lk_title`, `lk_prog`, `lk_how`, `lk_read`, `lk_write`, `lk_lock`, `lk_map`, `lk_exe`, `lk_cwd`, `lk_root`, `lk_scan`, `lk_none`, `lk_found`, `lk_hidden`, `lk_partial`, `lk_mount`, `lk_ask`, `lk_ask_keys`, `lk_sent`, `lk_gone`, `lk_hint`, `lk_not_here`, `err_in_use`, `err_locked`, `err_key`, `pw_title`, `pw_prompt`, `pw_wrong`, `pw_skip`, `cli_arc_password`, `reg_unsigned`, `reg_bad_sig`, `reg_no_key`, `reg_no_serial`, `reg_old`, `reg_big`, `vfs_err`, `start_nomem`, `start_term`, `cfg_e_word`, `cfg_e_value`, `cfg_e_key`, `cfg_e_action`, `cfg_e_full`, `cfg_e_twice`, `cfg_e_missing`, `cfg_e_keymap`, `cfg_ok`, `cfg_see_check` |
+| `LangStrings` | `include/types.inc` | `code`, `name`, `hdr_brand`, `hdr_mode_dual`, `hdr_mode_prev`, `hdr_btn_quit`, `hdr_btn_help`, `hdr_btn_lang`, `hdr_btn_hid_on`, `hdr_btn_hid_off`, `hdr_btn_prev`, `hdr_theme_pfx`, `f_labels`, `sb_dir_tag`, `sb_filter_pfx`, `sb_filter_sfx`, `sb_hint_right`, `msg_lang_switched`, `fp_col_name`, `fp_col_size`, `fp_col_mod`, `fp_col_perm`, `fp_dir_badge`, `fp_sel_pfx`, `fp_sel_mid`, `fp_sel_end`, `fp_sum_dirs`, `fp_sum_files`, `fp_flt_tag`, `pv_title`, `pv_dir_msg`, `pv_bin_hdr`, `pv_empty`, `pv_sz_lbl`, `pv_perm_lbl`, `err_perm`, `err_exists`, `err_noent`, `err_notempty`, `err_isdir`, `err_notdir`, `err_same`, `err_generic`, `dlg_btn_ok`, `dlg_btn_cancel`, `dlg_btn_yes`, `dlg_btn_no`, `dlg_btn_close`, `dlg_btn_hex`, `dlg_title_help`, `dlg_title_viewer`, `dlg_vw_hint`, `dlg_hlp_hint`, `help_lines`, `app_title_mkdir`, `app_prm_mkdir`, `app_title_newfile`, `app_prm_newfile`, `app_title_rename`, `app_prm_rename`, `app_title_copy`, `app_prm_copy`, `app_title_move`, `app_prm_move`, `app_title_filter`, `app_prm_filter`, `app_title_goto`, `app_prm_goto`, `app_title_delete`, `app_msg_del_one`, `app_msg_del_many`, `app_sel_items_sfx`, `app_ok_mkdir`, `app_ok_newfile`, `app_ok_rename`, `app_ok_copy`, `app_ok_move`, `app_ok_delete`, `app_ok_refresh`, `app_err_parent`, `app_err_isdir`, `fp_loading_pfx`, `fp_huge_badge`, `fp_abort_badge`, `app_load_aborted`, `task_title_copy`, `task_title_move`, `task_title_delete`, `task_btn_pause`, `task_btn_resume`, `task_btn_bg`, `task_lbl_files`, `task_lbl_eta`, `task_lbl_scan`, `task_lbl_paused`, `task_lbl_canceling`, `task_sb_hint`, `err_canceled`, `err_busy`, `app_title_quit_task`, `app_msg_quit_task`, `dlg_title_usermenu`, `um_hint`, `dlg_title_bookmarks`, `bm_hint`, `dlg_title_frecency`, `fre_hint`, `msg_bm_added`, `msg_hist_empty`, `msg_tab_last`, `dlg_title_conflict`, `cfl_btn_overwrite`, `cfl_btn_skip`, `cfl_btn_rename`, `cfl_lbl_forall`, `cfl_hint`, `dlg_title_search`, `srch_lbl_name`, `srch_lbl_grep`, `srch_hint`, `fp_search_badge`, `msg_search_none`, `dlg_title_info`, `dlg_title_chmod`, `dlg_title_symlink`, `dlg_title_hardlink`, `prm_link_target`, `chm_hint`, `msg_trashed`, `msg_undone`, `msg_undo_empty`, `dlg_title_palette`, `dlg_title_fuzzy`, `fuz_hint`, `fp_du_badge`, `br_title`, `br_tmpl`, `br_find`, `br_repl`, `ctx_view`, `ctx_copy`, `ctx_move`, `ctx_copy_path`, `ctx_delete`, `msg_copied_path`, `diff_pfx`, `term_title`, `img_unsup`, `dlg_title_viewas`, `vas_image`, `vas_hex`, `vas_text`, `vas_hint`, `vw_img_hint`, `img_fit`, `pal_theme`, `pal_lang`, `pal_preview`, `pal_hidden`, `pal_help`, `pal_rename`, `pal_view`, `pal_edit`, `pal_copy`, `pal_move`, `pal_mkdir`, `pal_delete`, `pal_newfile`, `pal_filter`, `pal_goto`, `pal_refresh`, `pal_usermenu`, `pal_shell`, `pal_quit`, `cli_version`, `cli_usage`, `help_tab_overview`, `help_tab_instr`, `help_instr_lines`, `du_scan_title`, `du_lbl_folders`, `du_lbl_scanned`, `du_unit_dirs`, `du_unit_files`, `du_scan_hint`, `msg_du_canceled`, `pkg_title`, `pkg_hint`, `pkg_empty`, `pkg_install_prompt`, `pkg_installed`, `pkg_removed`, `pkg_verified`, `pkg_err`, `pkg_tab_inst`, `pkg_tab_avail`, `arc_truncated`, `arc_readonly`, `arc_member_unsupported`, `arc_member_bad`, `app_title_unpack`, `app_prm_unpack`, `task_title_unpack`, `task_title_arctest`, `app_ok_unpack`, `app_ok_arctest`, `arc_issues_pfx`, `arc_issues_sfx`, `arc_bomb`, `arc_not_archive`, `arc_too_big`, `arc_format_unsupported`, `err_cmd_long`, `cfg_truncated`, `err_special`, `app_title_pack`, `app_prm_pack`, `task_title_pack`, `app_ok_pack`, `pack_exists`, `pack_format`, `pack_nothing`, `task_title_arcopen`, `arc_pv_files`, `arc_pv_dirs`, `arc_pv_enc`, `arc_pv_damaged`, `arc_pv_partial`, `arc_pv_comment`, `arc_pv_more`, `dlg_lbl_archive`, `task_queued`, `err_verify`, `pack_lbl_level`, `pack_lbl_exclude`, `pack_lvl_store`, `pack_lvl_fast`, `pack_lvl_normal`, `pack_lvl_best`, `cli_arc_usage`, `cli_arc_unpacked`, `cli_arc_tested`, `cli_arc_test_bad`, `cli_arc_created`, `cli_arc_kept`, `cli_arc_skipped`, `cli_arc_excluded`, `cli_arc_damaged`, `cli_arc_cancelled`, `cli_arc_bad_name`, `cli_arc_bad_option`, `arc_edit_title_del`, `arc_edit_msg_del`, `arc_edit_title_ren`, `arc_edit_prm_ren`, `arc_edit_title_add`, `arc_edit_msg_add`, `arc_edit_done`, `arc_edit_kept`, `arc_edit_rofmt`, `arc_edit_nested`, `arc_edit_stale`, `arc_edit_damaged`, `arc_edit_unsup`, `arc_edit_exists`, `task_title_arcedit`, `arc_ready`, `fp_stack_badge`, `sb_stack_badge`, `stack_added`, `stack_removed`, `stack_empty`, `stack_full`, `stack_cleared`, `stack_only_files`, `stack_not_here`, `stack_gone`, `stack_no_base`, `vw_follow_on`, `vw_follow_paused`, `vw_follow_gone`, `vw_follow_no`, `pal_diff`, `diff_title`, `diff_hint`, `diff_count`, `diff_same`, `diff_binary`, `diff_too_big`, `diff_too_far`, `diff_need`, `pal_locks`, `lk_title`, `lk_prog`, `lk_how`, `lk_read`, `lk_write`, `lk_lock`, `lk_map`, `lk_exe`, `lk_cwd`, `lk_root`, `lk_scan`, `lk_none`, `lk_found`, `lk_hidden`, `lk_partial`, `lk_mount`, `lk_ask`, `lk_ask_keys`, `lk_sent`, `lk_gone`, `lk_hint`, `lk_not_here`, `err_in_use`, `err_locked`, `err_key`, `pw_title`, `pw_prompt`, `pw_wrong`, `pw_skip`, `cli_arc_password`, `reg_unsigned`, `reg_bad_sig`, `reg_no_key`, `reg_no_serial`, `reg_old`, `reg_big`, `vfs_err`, `start_nomem`, `start_term`, `cfg_e_word`, `cfg_e_value`, `cfg_e_key`, `cfg_e_action`, `cfg_e_full`, `cfg_e_twice`, `cfg_e_missing`, `cfg_e_keymap`, `cfg_ok`, `cfg_see_check`, `term_busy`, `term_ended`, `search_not_here`, `search_runs`, `search_found`, `search_stopped`, `search_full`, `search_partly`, `fuz_cut`, `link_arc` |
 | `Rect` | `include/types_core.inc` | `x`, `y`, `w`, `h` |
 | `Cell` | `include/types_core.inc` | `ch`, `fg`, `bg`, `attrs` |
 | `Image` | `include/types_core.inc` | `px`, `w`, `h`, `fmt`, `pad` |
@@ -364,6 +364,9 @@
   - `str_cat` — `size_t str_cat(char *dst, const char *src, size_t cap)`
   - `str_cmp` — `int str_cmp(const char *a, const char *b)`
   - `str_casecmp` — `int str_casecmp(const char *a, const char *b)`
+  - `str_fold` — `size_t str_fold(const char *s, uint8_t out[2])`
+  - `str_small` — `void str_small(char *s, size_t n)`
+  - `str_contains_small` — `int str_contains_small(const char *hay, const char *needle, size_t n)`
   - `str_contains_ci` — `int str_contains_ci(const char *hay, const char *needle)`
   - `str_chr` — `const char *str_chr(const char *s, int ch)`
   - `str_rchr` — `const char *str_rchr(const char *s, int ch)`
@@ -712,6 +715,7 @@
   - `DirModel_step_load` — `intptr_t DirModel_step_load(DirModel *m, size_t max_entries)`
   - `DirModel_cancel_load` — `void DirModel_cancel_load(DirModel *m)`
 - **`src/fs/dir_search.c`**
+  - `ds_poll` — `bool ds_poll(int hits)`
   - `ds_ensure_model_cap` — `int ds_ensure_model_cap(DirModel *m, size_t add_name_bytes)`
   - `ds_append_entry` — `int ds_append_entry(DirModel *m, const char *rel_name, const FileStat *st)`
   - `ds_append_parent` — `int ds_append_parent(DirModel *m)`
@@ -874,11 +878,15 @@
   - `copied_remove` — `intptr_t copied_remove(const char *src)`
 - **`src/fs/move_merge.c`**
   - `fs_move_merge` — `intptr_t fs_move_merge(const char *src, const char *dst, intptr_t why)`
+- **`src/fs/name_index.c`**
+  - `name_index_open` — `void name_index_open(NameIndex *t, const DirModel *m)`
+  - `name_index_close` — `void name_index_close(NameIndex *t)`
+  - `name_index_find` — `const FileEntry *name_index_find(const NameIndex *t, const char *name)`
+  - `dm_unmark_nested` — `void dm_unmark_nested(DirModel *m)`
 - **`src/fs/nav_persist.c`**
   - `nav_bookmarks_remove` — `void nav_bookmarks_remove(int idx)`
 - **`src/fs/nav_state.c`**
   - `nav_strdup` — `char *nav_strdup(const char *s)`
-  - `nav_ci_contains` — `int nav_ci_contains(const char *hay, const char *needle)`
   - `nav_tabs_alloc` — `NavTab *nav_tabs_alloc(const char *init_path)`
   - `nav_tabs_free` — `void nav_tabs_free(NavTab *tabs, int tab_count)`
   - `nav_hist_push` — `void nav_hist_push(NavTab *tab, const char *path)`
@@ -1124,6 +1132,7 @@
 - **`src/fs/trash_undo.c`**
   - `trash_begin` — `int trash_begin(const char *src_path, const char *const *envp, char *out_trash_path, char *out_info_path)`
   - `trash_copy_move` — `int trash_copy_move(const char *src_path, const char *trash_path)`
+  - `trash_one` — `int trash_one(const char *src_path, const char *const *envp, char *out_trash_path)`
   - `trash_move_file` — `int trash_move_file(const char *src_path, const char *const *envp, char *out_trash_path, char *out_info_path)`
   - `undo_push` — `void undo_push(int kind, const char *orig_path, const char *cur_path, const char *info_path)`
   - `undo_push_group` — `void undo_push_group(const UndoGroup *g)`
@@ -1392,6 +1401,8 @@
   - `term_key_encode` — `int term_key_encode(const void *evt, char *out)`
 - **`src/ui/term_pane.c`**
   - `term_height` — `int term_height(int main_h)`
+  - `term_typed` — `void term_typed(const char *keys, size_t n)`
+  - `term_start` — `void term_start(App *app)`
   - `term_toggle` — `void term_toggle(App *app)`
   - `term_poll_read` — `void term_poll_read(App *app)`
   - `term_render` — `void term_render(App *app, ScreenBuffer *scr, const Theme *theme)`
@@ -1535,6 +1546,7 @@
 - **`src/app/app_locks.c`**
   - `App_cmd_locks` — `void App_cmd_locks(App *app)`
 - **`src/app/app_loop.c`**
+  - `App_resized` — `void App_resized(App *app)`
   - `App_run` — `void App_run(App *app)`
 - **`src/app/app_menu.c`**
   - `App_cmd_usermenu` — `void App_cmd_usermenu(App *app)`
@@ -1581,6 +1593,10 @@
   - `App_root_done` — `bool App_root_done(App *app, int64_t result)`
   - `App_root_tick` — `void App_root_tick(App *app)`
   - `App_root_start` — `void App_root_start(App *app)`
+- **`src/app/app_search.c`**
+  - `App_search_refuse` — `bool App_search_refuse(App *app, bool archives)`
+  - `App_search_begin` — `void App_search_begin(App *app)`
+  - `App_search_said` — `bool App_search_said(App *app, int hits)`
 - **`src/app/app_secret.c`**
   - `App_secret_task_started` — `void App_secret_task_started(const TaskJob *job)`
   - `App_secret_task_done` — `bool App_secret_task_done(App *app, int64_t rc)`
@@ -1604,6 +1620,9 @@
   - `App_sync_start` — `void App_sync_start(App *app)`
   - `App_sync_done` — `void App_sync_done(App *app, uint32_t op, int64_t result, const SftpReport *rep, const char *text)`
   - `App_sync_tick` — `void App_sync_tick(App *app)`
+- **`src/app/app_tabs.c`**
+  - `App_place` — `int App_place(App *app, FilePane *pane, const char *path, const char *sub, intptr_t why)`
+  - `App_tab_place` — `int App_tab_place(App *app, FilePane *pane, const char *path, const char *sub, intptr_t why)`
 - **`src/app/app_task.c`**
   - `task_status_errno` — `void task_status_errno(App *app, int64_t neg_errno)`
   - `App_task_start` — `void App_task_start(App *app, int op, const char *dst_input)`
@@ -1637,6 +1656,7 @@
   - `App_dispatch_f_action` — `void App_dispatch_f_action(App *app, int idx)`
 - **`src/app/app_trash.c`**
   - `App_trash_launch` — `void App_trash_launch(App *app, const char *src, const char *trash, const char *info)`
+  - `App_trash_marked` — `bool App_trash_marked(App *app)`
   - `App_trash_not_started` — `void App_trash_not_started(void)`
   - `App_trash_done` — `void App_trash_done(App *app, int64_t result)`
 - **`src/app/app_undo.c`**

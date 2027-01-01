@@ -189,6 +189,7 @@ C_SRCS := \
 	src/fs/img_quant.c \
 	src/fs/img_sixel.c \
 	src/fs/dir_diff.c \
+	src/fs/name_index.c \
 	src/fs/dir_search_match.c \
 	src/fs/dir_search.c \
 	src/fs/dir_fuzzy.c \
@@ -371,6 +372,7 @@ C_SRCS := \
 	src/app/app_task_queue.c \
 	src/app/app_task_lane.c \
 	src/app/app_trash.c \
+	src/app/app_search.c \
 	src/app/app_undo.c \
 	src/app/app_edit.c \
 	src/app/app_menu.c \
@@ -633,6 +635,7 @@ test-serial: $(TARGET)
 	python3 tests/test_c_du_populate.py
 	python3 tests/test_c_trash.py
 	python3 tests/test_undo_ui.py
+	python3 tests/test_trash_marks_ui.py
 	python3 tests/test_undo_rename_ui.py
 	python3 tests/test_move_same_ui.py
 	python3 tests/test_no_loss_ui.py
@@ -783,6 +786,8 @@ test-serial: $(TARGET)
 	python3 tests/test_config_usermenu.py
 	python3 tests/test_nav_tabs.py
 	python3 tests/test_search_virtual.py
+	python3 tests/test_search_ui.py
+	python3 tests/test_tabs_places_ui.py
 	python3 tests/test_trash_undo_attr.py
 	python3 tests/test_fuzzy_palette.py
 	python3 tests/test_img_preview.py
@@ -814,6 +819,7 @@ test-serial: $(TARGET)
 	python3 tests/test_arc_password_ui.py
 	python3 tests/test_diff_menu_clip.py
 	python3 tests/test_term_pane.py
+	python3 tests/test_term_panel_ui.py
 	python3 tests/test_nav_viewer.py
 	python3 tests/test_event_loop.py
 	python3 tests/test_kbd_layout.py

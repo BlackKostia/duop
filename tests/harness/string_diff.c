@@ -51,6 +51,7 @@ static void test_strings(void)
         EXPECT(ref_str_len(a) == str_len(a), "str_len %s", a);
         EXPECT(ref_str_cmp(a, b) == str_cmp(a, b), "str_cmp [%s] [%s]", a, b);
         EXPECT(ref_str_casecmp(a, b) == str_casecmp(a, b), "str_casecmp [%s] [%s] %d %d", a, b, ref_str_casecmp(a, b), str_casecmp(a, b));
+        if (al != alphas[2])                                        /* other letters than ASCII are folded since 3.11.1: S3 */
         EXPECT(ref_str_contains_ci(a, b) == str_contains_ci(a, b), "contains_ci [%s] [%s]", a, b);
         EXPECT(ref_str_starts_with(a, b) == str_starts_with(a, b), "starts_with [%s] [%s]", a, b);
         int ch = rnd() % 7 == 0 ? 0 : (int)al[rnd() % strlen(al)];
@@ -70,6 +71,26 @@ static void test_strings(void)
         int md = (int)(rnd() % 32);
         EXPECT(ref_u64_to_hex(v, o1, md) == u64_to_hex(v, o2, md) && !strcmp(o1, o2), "u64_to_hex %lx %d", v, md);
     }
+}
+
+/* letters beyond ASCII: each pair is one letter in both cases */
+static void test_letters(void)
+{
+    static const char *pairs[][2] = {{"А", "а"}, {"Я", "я"}, {"П", "п"}, {"Р", "р"}, {"Ґ", "ґ"}, {"Є", "є"}, {"І", "і"}, {"Ї", "ї"}, {"Ё", "ё"}, {"É", "é"}, {"Þ", "þ"}};
+    static const char *alone[] = {"×", "÷", "ß", "ÿ", "€", "字", "😀"};
+    char hay[64], nd[64];
+    for (size_t i = 0; i < sizeof pairs / sizeof *pairs; i++)
+        for (int a = 0; a < 2; a++) for (int b = 0; b < 2; b++) {
+            snprintf(hay, sizeof hay, "xй%sZ", pairs[i][a]); snprintf(nd, sizeof nd, "Й%sz", pairs[i][b]);
+            EXPECT(str_contains_ci(hay, nd), "letters [%s] [%s]", hay, nd);
+            EXPECT(!str_contains_ci(hay, "Щ"), "letters [%s]", hay);
+        }
+    for (size_t i = 0; i < sizeof alone / sizeof *alone; i++)
+        for (size_t k = 0; k < sizeof alone / sizeof *alone; k++) {
+            snprintf(hay, sizeof hay, "a%sb", alone[i]);
+            EXPECT(str_contains_ci(hay, alone[k]) == (i == k), "no case [%s] [%s]", hay, alone[k]);
+        }
+    EXPECT(!str_contains_ci("Ж\xD0", "ж\xD0\xB0") && str_contains_ci("Ж\xD0", "ж"), "a cut letter at the end");
 }
 
 static void test_paths(void)
@@ -127,7 +148,8 @@ static void test_format(void)
 
 int main(void)
 {
-    test_strings(); test_paths(); test_format();
+    test_strings();
+    test_letters(); test_paths(); test_format();
     printf("OK %ld checks identical\n", checks);
     return 0;
 }

@@ -209,6 +209,13 @@ bool App_remote_holds(int lane);                                     /* its job 
 void App_task_queue_next(App *app);                                  /* a task ended: start the oldest waiting job */
 void App_trash_launch(App *app, const char *src, const char *trash, const char *info);   /* the copy of a move to the trash, in the worker (app_trash.c) */
 void App_trash_done(App *app, int64_t result);                       /* a TASK_OP_TRASH job was reaped: the undo entry, or the cleanup */
+/* app_tabs.c: a place that is no folder - an address (1: asked for) or an archive (0: entered, 1: later, sub is the folder inside), or -errno. why: of the chdir */
+int App_place(App *app, FilePane *pane, const char *path, const char *sub, intptr_t why);
+bool App_search_refuse(App *app, bool archives);                     /* app_search.c: the pane shows a server (or an archive): said */
+void App_search_begin(App *app);                                     /* dir_search_run is watched from now on */
+bool App_search_said(App *app, int hits);                            /* it has ended: false when nothing was found, and all was seen */
+void App_resized(App *app);                                          /* app_loop.c: the terminal has another size */
+bool App_trash_marked(App *app);                                     /* the marked entries go to the trash in one job; false: none is marked */
 void App_trash_not_started(void);                                    /* a queued TASK_OP_TRASH job could not start */
 intptr_t App_close_dialog_ext(App *app, Dialog *dlg, FilePane *pane, DirModel *model, int dlg_res);
 int app_handle_ext_key(App *app, int key, int mods);

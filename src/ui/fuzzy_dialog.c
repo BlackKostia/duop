@@ -2,6 +2,7 @@
  * (freestanding C23; replaces src/ui/fuzzy_dialog.s, kept as tests/harness/fuzzy_dialog_reference.s). */
 #include "duop_classes.h"
 #include "duop_fs.h"
+#include "duop_line.h"
 #include "duop_pkg.h"
 #include "duop_string.h"
 #include "duop_tui.h"
@@ -12,8 +13,9 @@ typedef struct { uint64_t cp, len; } Utf8Dec;
 Utf8Dec utf8_decode(const char *s);
 
 enum {
-    FUZ_MAX_ITEMS = 1024,
-    FUZ_POOL_CAP  = 65536,
+    FUZ_MAX_ITEMS = 131072,                                            /* the memory for them is taken as it is used */
+    FUZ_POOL_CAP  = 16 << 20,
+    FUZ_MAX_SCORE = 2048,                                              /* more than 126 letters can get */
     FUZ_VIS_ROWS  = 14,
     FUZ_DLG_W     = 74,
     FUZ_DLG_H     = 21,
@@ -45,6 +47,24 @@ DIALOG_VTBL(FuzzyDialog_vtbl, "FuzzyDialog", Dialog_vtbl, sizeof(FuzzyDialog),
             .base.render = FuzzyDialog_render,
             .base.on_key = FuzzyDialog_handle_key);
 
+/* the best first, equal ones in the order of the list: a counting sort through the second half of the array */
+static void fuz_sort(FuzMatch *m, uint32_t n)
+{
+    static uint32_t at[FUZ_MAX_SCORE + 1];
+    FuzMatch *by = m + FUZ_MAX_ITEMS;
+    mem_zero(at, sizeof at);
+    for (uint32_t i = 0; i < n; i++) {
+        int32_t rank = FUZ_MAX_SCORE - (m[i].score < FUZ_MAX_SCORE ? m[i].score : FUZ_MAX_SCORE);
+        if (rank < FUZ_MAX_SCORE) at[rank + 1]++;
+    }
+    for (int i = 1; i <= FUZ_MAX_SCORE; i++) at[i] += at[i - 1];
+    for (uint32_t i = 0; i < n; i++) {
+        int32_t rank = FUZ_MAX_SCORE - (m[i].score < FUZ_MAX_SCORE ? m[i].score : FUZ_MAX_SCORE);
+        by[at[rank]++] = m[i];
+    }
+    mem_copy(m, by, n * sizeof *m);
+}
+
 static void fuz_refilter(FuzzyDialog *d)
 {
     d->match_cnt = 0;
@@ -62,16 +82,7 @@ static void fuz_refilter(FuzzyDialog *d)
         matches[d->match_cnt++] = (FuzMatch){i, sc, mask};
     }
 
-    if (d->query_buf[0] == '\0') return;
-    for (int i = 1; i < (int)d->match_cnt; i++) {
-        FuzMatch key = matches[i];
-        int j = i - 1;
-        while (j >= 0 && matches[j].score < key.score) {
-            matches[j + 1] = matches[j];
-            j--;
-        }
-        matches[j + 1] = key;
-    }
+    if (d->query_buf[0]) fuz_sort(matches, d->match_cnt);
 }
 
 static void fuz_populate_palette(FuzzyDialog *d, App *app)
@@ -111,7 +122,7 @@ FuzzyDialog *FuzzyDialog_new(App *app, int mode, const char *base_path)
     Dialog_layout(&d->base.base, 0, 0, (int)app->term_w, (int)app->term_h);
 
     void *items = mem_alloc(FUZ_MAX_ITEMS * sizeof(FuzzyItem));
-    void *matches = mem_alloc(FUZ_MAX_ITEMS * sizeof(FuzMatch));
+    void *matches = mem_alloc(2 * FUZ_MAX_ITEMS * sizeof(FuzMatch));
     d->items_ptr = (uintptr_t)items;
     d->matches_ptr = (uintptr_t)matches;
     if (!items || !matches) {
@@ -201,7 +212,7 @@ static void FuzzyDialog_render(Widget *self, void *screen, void *theme)
 
     ScreenBuffer_set_pen(scr, th->muted, th->dialog_bg, ATTR_NONE);
     (void)ScreenBuffer_draw_text(scr, x + 2, y + FUZ_DLG_H - 2,
-                                 i18n_get()->s[LS_fuz_hint], FUZ_DLG_W - 4);
+                                 i18n_get()->s[d->mode && g_fuzzy_cut ? LS_fuz_cut : LS_fuz_hint], FUZ_DLG_W - 4);
 }
 
 static int FuzzyDialog_handle_key(Widget *self, void *event)
@@ -225,17 +236,8 @@ static int FuzzyDialog_handle_key(Widget *self, void *event)
             if (c >= (int)d->scroll + FUZ_VIS_ROWS)
                 d->scroll = (uint32_t)(c - (FUZ_VIS_ROWS - 1));
         }
-    } else if (key == KEY_BACKSPACE) {
-        if (d->query_len > 0) {
-            d->query_buf[--d->query_len] = '\0';
-            fuz_refilter(d);
-        }
-    } else if (key >= 32 && key <= 126) {
-        if (d->query_len < 126) {
-            d->query_buf[d->query_len++] = (uint8_t)key;
-            d->query_buf[d->query_len] = '\0';
-            fuz_refilter(d);
-        }
+    } else if (key == KEY_BACKSPACE || line_is_text(key, ((const Event *)event)->mods)) {
+        if (line_key(d->query_buf, &d->query_len, 126, key)) fuz_refilter(d);
     } else {
         return Dialog_on_key(self, event);
     }

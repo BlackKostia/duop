@@ -67,6 +67,7 @@ int fake_dir_du_populate(DirModel *m)
     return 1;
 }
 
+FileEntry *DirModel_get_entry(DirModel *m, intptr_t idx) { (void)m; (void)idx; return nullptr; }       /* ".." of a server: tests/test_sftp_write_ui.py, SU5 */
 void App_open_selected_entry(App *app, FilePane *pane)
 {
     sc_put("call open_selected "); sc_num(app == &g_app); sc_put(" "); sc_num(pane == &g_fp); sc_put("\n");

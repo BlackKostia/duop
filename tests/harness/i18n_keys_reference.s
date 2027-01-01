@@ -421,6 +421,16 @@ i18n_keys:
     LK cfg_e_keymap, LangStrings.cfg_e_keymap
     LK cfg_ok, LangStrings.cfg_ok
     LK cfg_see_check, LangStrings.cfg_see_check
+    LK term_busy, LangStrings.term_busy
+    LK term_ended, LangStrings.term_ended
+    LK search_not_here, LangStrings.search_not_here
+    LK search_runs, LangStrings.search_runs
+    LK search_found, LangStrings.search_found
+    LK search_stopped, LangStrings.search_stopped
+    LK search_full, LangStrings.search_full
+    LK search_partly, LangStrings.search_partly
+    LK fuz_cut, LangStrings.fuz_cut
+    LK link_arc, LangStrings.link_arc
     LK ssh_usage, LangStrings.ssh_usage
     LK ssh_bad_use, LangStrings.ssh_bad_use
     LK ssh_no_program, LangStrings.ssh_no_program

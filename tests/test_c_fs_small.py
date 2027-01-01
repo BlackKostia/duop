@@ -21,7 +21,7 @@ def main() -> None:
             refs.append(o)
         H.rename_defined_globals(refs, "ref_")
         objs = [str(o) for o in refs]
-        for m in [*MODULES, "../core/string"]:
+        for m in [*MODULES, "name_index", "../core/string"]:
             o = t / (Path(m).name + ".o")
             subprocess.run(["gcc", *HOST_CFLAGS, "-c", str(ROOT / f"src/fs/{m}.c"), "-o", str(o)], check=True)
             objs.append(str(o))

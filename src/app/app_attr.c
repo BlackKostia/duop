@@ -59,12 +59,16 @@ void App_cmd_link(App *app, int is_hard)
     if (!fe || (fe->flags & FE_IS_PARENT) || App_remote_refuse(app, true)) return;
 
     DirModel *m = (DirModel *)(uintptr_t)pane->model;
+    if (m->virtual_mode == 2) {
+        App_set_status(app, i18n_get()->s[LS_link_arc], MSG_WARN);
+        return;
+    }
     const char *name = DirModel_entry_name(m, fe);
     FilePane *inact = get_inactive_pane(app);
     DirModel *im = (DirModel *)(uintptr_t)inact->model;
 
     char dst[PATH_MAX];
-    if (path_join(dst, im->path, m->virtual_mode == DM_STACK ? path_basename(name) : name, PATH_MAX) < 0) return;
+    if (path_join(dst, im->path, path_basename(name), PATH_MAX) < 0) return;
 
     const LangStrings *lang = i18n_get();
     const char *title = is_hard ? lang->s[LS_dlg_title_hardlink] : lang->s[LS_dlg_title_symlink];
@@ -77,7 +81,7 @@ void App_cmd_link(App *app, int is_hard)
 
 void App_cmd_trash(App *app)
 {
-    if (App_remote_trash(app)) return;
+    if (App_remote_trash(app) || App_trash_marked(app)) return;
     TrashBuf *tb = mem_alloc(sizeof *tb);
     if (!tb) {
         aa_err_status(app, -ENOMEM);

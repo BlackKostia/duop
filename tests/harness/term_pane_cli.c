@@ -18,6 +18,7 @@ static int g_spawn_rc;
 static int g_spawn_fd = 7;
 static const char *g_read_chunks[8];
 static int g_read_idx, g_read_cnt;
+static bool g_ref;
 
 void App_set_status(App *app, const char *msg, int kind)
 {
@@ -52,7 +53,7 @@ int fake_os_pty_spawn(int *out_fd, int *out_pid, const char *cwd, char **envp, i
 intptr_t fake_os_pty_read(int fd, void *buf, size_t len);
 intptr_t fake_os_pty_read(int fd, void *buf, size_t len)
 {
-    if (g_read_idx >= g_read_cnt) return 0;
+    if (g_read_idx >= g_read_cnt) return g_ref ? 0 : -EAGAIN;          /* the frozen asm took 0, the end, for "nothing yet" */
     const char *src = g_read_chunks[g_read_idx++];
     size_t n = str_len(src);
     if (n > len) n = len;
@@ -75,6 +76,34 @@ void *fake_mem_alloc(uint64_t size)
     return mem_alloc(size);
 }
 
+/* the shell is at its prompt and alive, every path is a folder: tests/test_term_panel_ui.py has the rest */
+static intptr_t fake_os_ioctl(int fd, unsigned long req, void *arg)
+{
+    (void)fd;
+    if (req == TIOCGPGRP) *(int32_t *)arg = 4321;
+    return 0;
+}
+
+static intptr_t fake_os_statat(int dir, const char *path, FileStat *st, int follow)
+{
+    (void)dir; (void)path; (void)follow;
+    mem_zero(st, sizeof *st);
+    st->mode = S_IFDIR;
+    return 0;
+}
+
+static intptr_t fake_os_wait4(int pid, int *status, int options, void *ru)
+{
+    (void)pid; (void)status; (void)options; (void)ru;
+    return 0;
+}
+
+static void fake_os_pty_close(int fd) { sc_put("call os_pty_close fd="); sc_num(fd); sc_put("\n"); }
+
+#define os_ioctl fake_os_ioctl
+#define os_statat fake_os_statat
+#define os_wait4 fake_os_wait4
+#define os_pty_close fake_os_pty_close
 #define fs_errno_message fake_fs_errno_message
 #define input_set_aux_fd fake_input_set_aux_fd
 #define os_pty_spawn fake_os_pty_spawn
@@ -83,6 +112,10 @@ void *fake_mem_alloc(uint64_t size)
 #define mem_alloc fake_mem_alloc
 #include TP_SRC
 #undef mem_alloc
+#undef os_pty_close
+#undef os_wait4
+#undef os_statat
+#undef os_ioctl
 #undef os_pty_write
 #undef os_pty_read
 #undef os_pty_spawn
@@ -107,8 +140,6 @@ extern int32_t ref_g_term_fd;
 #define INI g_term_inited
 #define TFD g_term_fd
 #endif
-
-static bool g_ref;
 
 static void dump_st(const char *tag)
 {

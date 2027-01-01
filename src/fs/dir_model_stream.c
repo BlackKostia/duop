@@ -54,7 +54,7 @@ static int stream_append(DirModel *m, const char *name, uint8_t type, uint64_t h
                                   .disp_width = (uint8_t)(w > 255 ? 255 : w), .ext_offset = (uint8_t)(last_dot > 255 ? 0 : last_dot)};
     if (m->raw_count >= huge) m->huge_mode = m->is_unsorted = 1;      /* ls -f mode from here on */
     bool shown = (!(flags & FE_IS_HIDDEN) || m->show_hidden) &&
-                 (!m->flt_lc_len || os_str_contains_ci_fast(m->name_pool + off, m->flt_lc, (size_t)m->flt_lc_len));   /* entry_passes_filter */
+                 (!m->flt_lc_len || str_contains_small(m->name_pool + off, m->flt_lc, (size_t)m->flt_lc_len));   /* entry_passes_filter */
     if (shown) {
         m->order[m->count++] = (uint32_t)idx;
         if (flags & (FE_IS_DIR | FE_LINK_DIR)) m->dir_count++;

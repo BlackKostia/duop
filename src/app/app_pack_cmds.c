@@ -96,7 +96,7 @@ static bool pack_stem(App *app, DirModel *m, FilePane *pane, size_t marked, char
         uint32_t n = 0;
         if (!one) return false;
         (void)selected_names(m, pane, one, names_size(m), &n);
-        (void)str_copy(name, one, 256);
+        (void)str_copy(name, path_basename(one), 256);
         mem_free(one);
     }
     return true;
@@ -113,7 +113,7 @@ void App_cmd_pack(App *app)
     }
     FileEntry *cur = FilePane_get_selected_entry(pane);
     size_t marked = DirModel_count_selected(m, nullptr);
-    if ((m->virtual_mode != 0 && m->virtual_mode != DM_STACK) || (!marked && (!cur || (cur->flags & FE_IS_PARENT)))) {
+    if (m->virtual_mode == 3 || (!marked && (!cur || (cur->flags & FE_IS_PARENT)))) {
         App_set_status(app, lang->s[LS_pack_nothing], MSG_WARN);
         return;
     }
@@ -158,6 +158,7 @@ void App_pack_confirm(App *app, const char *text)
         App_set_status(app, lang->s[LS_pack_exists], MSG_WARN);
         return;
     }
+    dm_unmark_nested(m);
     StackNames sn = {.used = names_size(m)};
     if (m->virtual_mode == DM_STACK && !stack_names(app, &sn)) return;
     size_t cap = sn.used;

@@ -54,7 +54,7 @@ static void handle_mouse(App *app, Event *evt)
         (void)WIDGET_CALL(rw, on_mouse, evt);
 }
 
-static void handle_resize(App *app)
+void App_resized(App *app)
 {
     int tw = 0, th = 0;
     sys_get_winsize(&tw, &th);
@@ -143,7 +143,7 @@ void App_run(App *app)
         }
         if (er < 0) { app->running = 0; }
         else if (er > 0) {
-            if (evt.type == EVT_RESIZE) handle_resize(app);
+            if (evt.type == EVT_RESIZE) App_resized(app);
             else if (evt.type == EVT_KEY) handle_key(app, &evt);
             else if (evt.type == EVT_MOUSE) handle_mouse(app, &evt);
         }

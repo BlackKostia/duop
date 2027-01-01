@@ -4,6 +4,7 @@
 #include "duop_app.h"
 #include "duop_classes.h"
 #include "duop_fs.h"
+#include "duop_line.h"
 #include "duop_pal.h"
 #include "duop_sftp.h"
 #include "duop_string.h"
@@ -305,16 +306,8 @@ static int BulkRenameDialog_on_key(Widget *self, void *event)
 
     uint8_t *buf = d->focus == 0 ? d->tmpl : (d->focus == 1 ? d->find : d->repl);
     uint32_t *len_p = d->focus == 0 ? &d->tlen : (d->focus == 1 ? &d->flen : &d->rlen);
-    if (key == KEY_BACKSPACE) {
-        if (*len_p > 0) { (*len_p)--; buf[*len_p] = '\0'; }
-        app->need_redraw = 1;
-        return 1;
-    }
-    if (key < 32 || key > 126) return 0;
-    if (*len_p < 126) {
-        buf[(*len_p)++] = (uint8_t)key;
-        buf[*len_p] = '\0';
-    }
+    if (key != KEY_BACKSPACE && !line_is_text(key, ((const Event *)event)->mods)) return 0;
+    (void)line_key(buf, len_p, 126, key);
     app->need_redraw = 1;
     return 1;
 }

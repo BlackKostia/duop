@@ -2,7 +2,7 @@
 
 **Duop** is a fast dual-pane terminal file manager (TUI) written in freestanding C23 over a
 compile-time assembly PAL layer (Linux `x86_64` and `aarch64`), with **no `libc` and no
-third-party libraries**. It ships as a single static ELF binary (≈593 KiB on `x86_64`,
+third-party libraries**. It ships as a single static ELF binary (≈601 KiB on `x86_64`,
 ≈705 KiB on `aarch64`) with zero runtime dependencies.
 
 The full key reference is in [HOTKEYS.md](HOTKEYS.md) or inside the program via
@@ -143,8 +143,10 @@ copies the current entry's full path to the clipboard.
   - `/` — live filename filter (`Esc` clears it or aborts a large directory's streaming load).
   - `.` or `Ctrl+H` — show/hide dotfiles.
 - **Search and commands**:
-  - `Ctrl+F` — recursive search by name mask and/or content (`grep`).
-  - `Alt+P` — fuzzy finder.
+  - `Ctrl+F` — recursive search by name mask and/or content (`grep`): whole files are read, upper and lower case are
+    the same (Cyrillic too), `Esc` stops it, and the status line says how many were found and whether all are
+    shown (up to 50,000 hits, 256 levels of folders). It works in the folders of this computer.
+  - `Alt+P` — fuzzy finder: up to 131,072 entries, near folders first.
   - `Ctrl+K` — command palette (run an action by name).
 - **Clipboard**: `Ctrl+Y` copies the current entry's full path to the system clipboard (OSC 52).
 
@@ -156,7 +158,7 @@ copies the current entry's full path to the clipboard.
   - `Space` / `Insert` — mark/unmark a file; `*` / `Ctrl+A` — all files.
   - `F2` — rename; `Ctrl+N` — create an empty file; `F7` — make a directory.
   - `F5` — copy; `F6` — move (including recursively and across filesystems, `-EXDEV`).
-  - `F8` / `Delete` — delete (with confirmation; safe recovery through `Ctrl+Z` for trash operations).
+  - `F8` / `Delete` — delete what is marked, or the entry under the cursor (with confirmation; safe recovery through `Ctrl+Z` for trash operations).
   - `F4` — edit a file in the built-in editor or in `$EDITOR` if set.
 - **Editor (`F4`)**: search and replace, unlimited undo, highlighting, keyboard and mouse selection;
   keys are listed in [HOTKEYS.md](HOTKEYS.md) and at the bottom of the window. `editor = internal`
@@ -328,7 +330,9 @@ copies the current entry's full path to the clipboard.
 ## 7. Terminal, user menu, and Git
 
 - **Embedded terminal (`Ctrl+\``)**: an interactive PTY pane inside Duop, synced to the active pane's
-  working directory.
+  working directory: the `cd` is sent only when the shell waits with an empty line. While a program runs or a
+  command is half typed, the terminal stays in its folder. After `exit`, `Enter` or opening the panel again starts
+  a new shell.
 - **External shell (`Ctrl+O`)**: hands the terminal to `$SHELL` (returns to Duop after `exit`).
 - **Package manager (`Alt+K`)**: install, verify (SHA-256), update, and run external extensions
   (`tool`), language packs (`lang`), and layouts (`layout`) — see

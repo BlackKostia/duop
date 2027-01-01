@@ -14,23 +14,7 @@ char *nav_strdup(const char *s)
     return p;
 }
 
-/* ASCII case-insensitive substring test; an empty needle matches */
-int nav_ci_contains(const char *hay, const char *needle)
-{
-    if (!*needle) return 1;
-    for (; *hay; hay++) {
-        size_t i = 0;
-        for (;; i++) {
-            if (!needle[i]) return 1;
-            if (!hay[i]) return 0;
-            char a = hay[i], b = needle[i];
-            if (a >= 'A' && a <= 'Z') a = (char)(a + 32);
-            if (b >= 'A' && b <= 'Z') b = (char)(b + 32);
-            if (a != b) break;
-        }
-    }
-    return 0;
-}
+int nav_ci_contains(const char *hay, const char *needle) { return str_contains_ci(hay, needle); }
 
 NavTab *nav_tabs_alloc(const char *init_path)
 {

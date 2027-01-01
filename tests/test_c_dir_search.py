@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """src/fs/dir_search.c and dir_search_match.c versus the frozen assembly: glob / substring masks on random names, content
-grep around the 32 KiB window edge and the 1 MiB cap, and whole searches (masks, grep, depth cap 16, 4096-hit cap, symlinks,
-fifos, unicode names, unreadable and missing roots) on real trees: the resulting DirModel must match entry for entry."""
+grep around the 32 KiB window edge, and whole searches (masks, grep, symlinks, fifos, unicode names, unreadable and missing roots) on real trees: the
+resulting DirModel must match entry for entry. C only, since 3.11.1: letters beyond ASCII, files over 1 MiB or with NUL bytes, deep trees, many hits."""
 
 import os
 import random
@@ -37,7 +37,7 @@ def run(exe: Path, *args: str, data: bytes = b"") -> str:
 
 def test_glob(exe: Path) -> None:
     rng = random.Random(3)
-    alpha = "abcABC.-_ xéЖ"
+    alpha = "abcABC.-_ x"
     lines = []
     for _ in range(20000):
         s = "".join(rng.choice(alpha) for _ in range(rng.randrange(0, 12)))
@@ -51,13 +51,15 @@ def test_glob(exe: Path) -> None:
     bad = [(l, o) for l, o in zip(lines, out) if o.split()[0] != o.split()[1]]
     assert not bad, bad[:3]
     assert sum(o == "1 1" for o in out) > 1500, "the generator must produce plenty of matches"
+    for name, mask, hit in (("Ж", "?", 1), ("é", "??", 0), ("ЖУК.md", "жук.*", 1), ("їжак", "Ї??К", 1), ("字a", "?a", 1), ("Звіт.TXT", "*віт.txt", 1), ("щ", "ш", 0)):
+        assert run(exe, "lines", data=f"G\t{name}\t{mask}\n".encode()).split()[1] == str(hit), (name, mask)
+    assert run(exe, "lines", data="M\tЗвіт\tЗВІ\t0\n".encode()).split()[1] == "1"
     print(f"[PASS] DS1. glob / substring masks identical to the asm on {len(lines)} random name/pattern pairs")
 
 
 def test_grep(exe: Path, t: Path) -> None:
     rng = random.Random(4)
-    for size, at in ((0, 0), (10, 3), (32766, 32760), (32767, 32763), (32768, 32767), (70000, 32766), (70000, 65530), (70000, 69990), (1048576 + 100, 1048570),
-                     (1048576 + 100, 1048000), (200000, 199990)):
+    for size, at in ((0, 0), (10, 3), (32766, 32760), (32767, 32763), (32768, 32767), (70000, 32766), (70000, 65530), (70000, 69990), (200000, 199990)):
         data = bytearray(rng.choice(b"abcdxyz \n") for _ in range(size))
         pat = b"NeEdLe"
         if size >= at + len(pat):
@@ -68,7 +70,13 @@ def test_grep(exe: Path, t: Path) -> None:
             out = run(exe, "grep", str(f), p).split()
             assert out[0] == out[1], (size, at, p, out)
     assert run(exe, "grep", str(t / "missing"), "x").split() == ["0", "0"]
-    print("[PASS] DS2. content grep identical across 32 KiB windows, carry-over matches and the 1 MiB cap")
+    for size, at in ((1048576 + 100, 1048570), (1048576 + 100, 1048590), (3 << 20, (3 << 20) - 6)):
+        for fill in (b"a", b"\0"):
+            f.write_bytes(fill * at + b"NeEdLe" + fill * (size - at - 6))
+            assert [run(exe, "grep", str(f), p).split()[1] for p in ("needle", "needles")] == ["1", "0"], (size, at, fill)
+    f.write_bytes("\0…ЩОСЬ ТУТ".encode())
+    assert run(exe, "grep", str(f), "щось").split()[1] == "1"
+    print("[PASS] DS2. content grep identical across 32 KiB windows and carry-over matches; files over 1 MiB, NUL bytes and other letters are searched")
 
 
 def make_tree(t: Path, rng: random.Random) -> Path:
@@ -92,7 +100,7 @@ def make_tree(t: Path, rng: random.Random) -> Path:
     (root / "empty_dir").mkdir()
     deep = root / "deep"
     cur = deep
-    for i in range(19):                                           # deeper than SEARCH_MAX_DEPTH (16)
+    for i in range(14):                                           # the asm ends at 16: test_limits
         cur.mkdir()
         (cur / f"f{i}.txt").write_text("needle")
         cur = cur / f"n{i}"
@@ -117,17 +125,27 @@ def test_runs(exe: Path, t: Path) -> None:
         for r in (str(root), str(root / "d1"), str(root / "empty_dir")):
             same(exe, r, mask, grep)
     deep_hits = [l for l in same(exe, str(root), "f*.txt", "").splitlines() if "/f" in l]
-    assert deep_hits and all(l.split()[1].count("/") <= 17 for l in deep_hits), "depth cap 16 holds"
-    for i in range(4300):                                         # more files than SEARCH_MAX_HITS
-        (root / "many" / f"f{i:05d}.txt").write_text("x")
-    c = same(exe, str(root), "f*.txt", "")
-    assert "ret=4096" in c.splitlines()[0], c.splitlines()[0]
+    assert any("/n12/f13.txt" in l for l in deep_hits), deep_hits
     r = same(exe, str(t / "does-not-exist"), "", "")
     assert "ret=-2" in r.splitlines()[0], r.splitlines()[0]
     nf = t / "plain_file"
     nf.write_text("x")
     assert "ret=-20" in same(exe, str(nf), "", "").splitlines()[0]
-    print("[PASS] DS3. 60+ real-tree searches (masks, grep, symlinks, fifo, unicode, depth and hit caps, bad roots) identical to the asm")
+    print("[PASS] DS3. 60+ real-tree searches (masks, grep, symlinks, fifo, unicode, bad roots) identical to the asm")
+
+
+def test_limits(exe: Path, t: Path) -> None:
+    cur = t / "limits"
+    cur.mkdir()
+    for i in range(5000):
+        (cur / f"m{i}").touch()
+    for i in range(60):
+        cur = cur / f"n{i}"
+        cur.mkdir()
+    (cur / "m_deep").touch()
+    c = run(exe, "run", str(t / "limits"), "m*", "").split("C ret=")[1].splitlines()
+    assert c[0].split()[0] == "5001" and sum("/m_deep" in l for l in c) == 1, c[0]
+    print("[PASS] DS3b. 5000 hits and one 60 folders down are all found")
 
 
 def test_append(exe: Path) -> None:
@@ -145,6 +163,7 @@ def main() -> None:
         test_glob(exe)
         test_grep(exe, t)
         test_runs(exe, t)
+        test_limits(exe, t)
         test_append(exe)
     print("ALL C DIR SEARCH TESTS PASSED.")
 

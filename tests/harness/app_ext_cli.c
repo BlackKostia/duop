@@ -57,6 +57,13 @@ static int g_diff_cnt;
 static int g_dlg_oom;
 static PkgAction g_pkg_act;
 
+/* the search is refused, started and reported by app_search.c, a server or an archive is opened by app_tabs.c: not part of the frozen assembly */
+static bool g_refuse;
+bool App_search_refuse(App *app, bool tell) { (void)app; (void)tell; return g_refuse; }
+void App_search_begin(App *app) { (void)app; }
+bool App_search_said(App *app, int hits) { (void)app; (void)hits; return false; }
+int App_place(App *app, FilePane *fp, const char *path, const char *sub, intptr_t why) { (void)app; (void)fp; (void)path; (void)sub; return (int)why; }
+
 const LangStrings *i18n_get(void) { return &lang_en_table; }
 
 intptr_t fake_FilePane_nav_to(FilePane *fp, const char *p)

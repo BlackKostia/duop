@@ -17,6 +17,8 @@
 #define FE_LINK_DIR 64
 #define FE_STAT_READY 128
 #define FE_DT_UNKNOWN 256
+#define FE_SHOWN 1024                                         /* and this one: it passes the filter */
+#define FE_NESTED 512                                         /* only inside dm_unmark_nested */
 
 /* 32 bytes: compact metadata; the name lives in DirModel.name_pool at name_off */
 typedef struct FileEntry {
@@ -59,17 +61,33 @@ typedef struct DirModel {
 /* the assembler's class size has no tail padding: this is what Object_alloc is given (sizeof would add 4 unused bytes) */
 #define DIRMODEL_SIZE (offsetof(DirModel, flt_applied) + FILTER_MAX)
 
+/* ---- a listing by name (name_index.c) ---- */
+#define NAME_HASH 0xCBF29CE484222325ull
+typedef struct NameIndex {
+    const DirModel *m;
+    uint32_t *slot;                                            /* entry + 1, 0 free; NULL without memory: every look goes through all */
+    uint64_t mask;
+} NameIndex;
+void name_index_open(NameIndex *t, const DirModel *m);
+const FileEntry *name_index_find(const NameIndex *t, const char *name);   /* the first raw entry of that name, or NULL */
+void name_index_close(NameIndex *t);
+void dm_unmark_nested(DirModel *m);                            /* search results, the stack: what lies in a marked folder on show goes with it and loses its own mark */
+
 int dir_diff_mark(DirModel *active, DirModel *other);   /* marks entries missing in / differing from `other`; their count */
 
 /* ---- recursive search into a virtual panel (dir_search*.c) ---- */
 int dir_search_run(DirModel *m, const char *root_path, const char *mask, const char *grep);   /* hits, or -errno when root cannot be opened */
 int ds_match_mask(const char *name, const char *mask, int has_glob);   /* empty mask matches; has_glob: '*' '?' pattern, else case-insensitive substring */
 int ds_glob_ci(const char *str, const char *pat);
-int ds_grep_file(int dirfd, const char *name, const char *pat, size_t pat_len, char *buf);   /* 1 when pat occurs in the first 1 MiB */
+int ds_grep_file(int dirfd, const char *name, const char *pat, size_t pat_len, char *buf);   /* 1 when pat occurs in the file, in any case */
+#define SEARCH_MAX_HITS 50000
+extern int (*g_search_poll)(int hits);                         /* asked about every 100 ms of a search: 1 stops it. NULL: nobody is there */
+extern enum SearchEnd { SEARCH_WHOLE, SEARCH_FULL, SEARCH_PARTLY, SEARCH_STOPPED } g_search_end;      /* of the last one: all seen; SEARCH_MAX_HITS; a folder could not be read or lies too deep; the user */
+bool ds_poll(int hits);                                        /* true: stop */
 int ds_ensure_model_cap(DirModel *m, size_t add_name_bytes);    /* room for one more entry and add_name_bytes of names: 0 / -1 */
 int ds_append_entry(DirModel *m, const char *rel_name, const FileStat *st);   /* 0, or -1 when the model cannot grow */
 int ds_append_parent(DirModel *m);                              /* ".." as the newest entry (FE_IS_PARENT); 0 or < 0 */
-void ds_join_rel(char *dst, const char *prefix, const char *name);
+void ds_join_rel(char *dst, const char *prefix, const char *name);    /* the caller has made sure that it fits PATH_MAX */
 
 /* ---- fuzzy finder backend (dir_fuzzy*.c, fs_write.c) ---- */
 typedef struct FuzzyItem {
@@ -77,7 +95,9 @@ typedef struct FuzzyItem {
     int32_t is_dir, pad;
 } FuzzyItem;
 int fuzzy_score(const char *query, const char *cand, uint64_t *out_mask);   /* <0 no match, else score >= 1 (0: empty query); out_mask = matched candidate positions < 64 */
-int dir_fuzzy_collect(const char *root, char *pool, int pool_cap, FuzzyItem *items, int max_items);   /* names collected (depth <= 8, no .git) */
+int dir_fuzzy_collect(const char *root, char *pool, int pool_cap, FuzzyItem *items, int max_items);   /* names collected (no .git) */
+#define FUZZY_MAX_MS 2000                                     /* it looks no longer than this: the user waits */
+extern bool g_fuzzy_cut;                                      /* the last collection is not whole */
 int fs_write_file(const char *path, const void *buf, uint64_t len);        /* atomic write (tmp + fsync + rename) keeping the mode of a regular target: 0 / -1 */
 
 /* ---- loading and streaming (dir_model_load.c, dir_model_stream.c) ---- */
@@ -145,6 +165,7 @@ int tu_write_info(const char *info_path, const char *orig_path);        /* atomi
 void tu_get_data_home(const char *const *envp, char *dst, size_t cap);  /* $XDG_DATA_HOME, else $HOME/.local/share, else /tmp */
 void tu_mkdir_p_base(const char *data_home);                            /* creates data_home, Trash, Trash/files and Trash/info (0700), errors ignored */
 int tu_pick_unique(const char *data_home, const char *base, char *out_files, char *out_info);   /* free "<base>[.N]" name in Trash/files: 0, or -EEXIST */
+int trash_one(const char *src_path, const char *const *envp, char *out_trash_path);   /* worker: begin and copy, noted in g_copy_notes: 0 or -errno */
 int trash_move_file(const char *src_path, const char *const *envp, char *out_trash_path, char *out_info_path);   /* 0, or -errno */
 int trash_begin(const char *src_path, const char *const *envp, char *out_trash_path, char *out_info_path);   /* 0 done, -EXDEV: copy needed */
 int trash_copy_move(const char *src_path, const char *trash_path);    /* the copy half of a move to the trash on another filesystem */
@@ -191,6 +212,7 @@ typedef struct CopyNotes {
     void (*leave)(bool made, const FileStat *sst, int sdir, const char *sname, int ddir, const char *dname);
     void (*renamed)(const char *orig, const char *cur);
     void (*moved)(uint32_t how);                               /* the end of a move by copying: UM_* (duop_undo.h) */
+    void (*trashed)(const char *orig, const char *cur);
 } CopyNotes;
 extern const CopyNotes *g_copy_notes;
 intptr_t fs_read_file_head(const char *path, void *buf, size_t max_bytes, size_t *out_read);   /* 0 or -errno of the open */
@@ -216,7 +238,8 @@ intptr_t copy_links_try(const FileStat *st, int ddir, const char *dname);    /* 
 typedef struct NavTab {                /* 4384 bytes; the pane code reads cursor and hist_len directly */
     char path[PATH_MAX];
     int32_t cursor, scroll, sort_mode, sort_desc, show_hidden;
-    int32_t hist_pos, hist_len, hist_pad;
+    int32_t hist_pos, hist_len;
+    int32_t waits;                     /* the place the pane shows until the server of this tab has answered (file_pane_tabs.c); 0: for nothing */
     char *hist[NAV_HIST_MAX];          /* heap strings, hist_len valid */
 } NavTab;
 #if UINTPTR_MAX == UINT64_MAX
@@ -224,7 +247,7 @@ _Static_assert(sizeof(NavTab) == 4384, "NavTab is shared with assembly");
 #endif
 
 char *nav_strdup(const char *s);                               /* heap copy, NULL when out of memory */
-int nav_ci_contains(const char *hay, const char *needle);      /* ASCII case-insensitive substring; an empty needle matches */
+int nav_ci_contains(const char *hay, const char *needle);      /* case-insensitive substring; an empty needle matches */
 NavTab *nav_tabs_alloc(const char *init_path);                 /* NAV_TAB_MAX zeroed tabs; tab 0 starts at init_path */
 void nav_tabs_free(NavTab *tabs, int tab_count);
 void nav_hist_push(NavTab *tab, const char *path);             /* new place: cuts the forward history, repeats are ignored */

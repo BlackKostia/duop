@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """src/fs/dir_fuzzy.c, dir_fuzzy_walk.c and fs_write.c versus the frozen assembly: the scorer on random query/candidate pairs
-(case folding, boundary and consecutive bonuses, the 64-bit match mask), the bounded tree collector on real trees (depth cap 8,
-.git and dot entries, symlinks, pool and item caps, over-long paths) and the atomic file writer (new / existing / refused targets)."""
+(case folding, boundary and consecutive bonuses, the 64-bit match mask), the bounded tree collector on real trees (the same
+entries as the asm down to its depth cap 8, and since 3.11.1 all below it, near folders first; .git and dot entries, symlinks, caps, over-long paths) and the atomic file writer (new / existing / refused targets)."""
 
 import os
 import random
@@ -38,7 +38,7 @@ def run(exe: Path, *args: str, data: bytes = b"", cwd: str | None = None) -> str
 
 def test_score(exe: Path) -> None:
     rng = random.Random(11)
-    alpha = "abcABC/_-. xyzXYZéЖ12"
+    alpha = "abcABC/_-. xyzXYZ12"
     lines = []
     for _ in range(30000):
         cand = "".join(rng.choice(alpha) for _ in range(rng.choice([0, 1, 3, 8, 20, 70, 130])))
@@ -56,6 +56,9 @@ def test_score(exe: Path) -> None:
     scores = [int(o.split()[0]) for o in out]
     assert sum(s > 0 for s in scores) > 5000 and sum(s < 0 for s in scores) > 3000, "the generator must produce matches and misses"
     assert any(o.split()[2] == "0" and o.split()[1] != "0" for o in out), "masks with high bits are exercised"
+    for q, c, ok, mask in (("жук", "ЖУК.md", 1, 7), ("ЇЖ", "a/їж", 1, 12), ("é", "xÉ", 1, 2), ("щ", "Ш", 0, 0), ("md", "Жук.md", 1, 48)):       # letters, not bytes
+        o = run(exe, "score", data=f"{q}\t{c}\n".encode()).split()[3:]
+        assert (int(o[0]) > 0) == bool(ok) and int(o[1]) == mask, (q, c, o)
     print(f"[PASS] FZ1. fuzzy_score + match mask identical to the asm on {len(lines)} random pairs")
 
 
@@ -87,25 +90,35 @@ def make_tree(t: Path, rng: random.Random) -> Path:
     return root
 
 
-def collect(exe: Path, root: str, cap: int, mx: int) -> list[str]:
-    out = run(exe, "collect", root, str(cap), str(mx)).splitlines()
-    assert out[0].startswith("CMP pool=1 items=1 ret="), (root, cap, mx, out[0], out[1:6])
-    return out[1:]
+def listing(exe: Path, impl: str, root: str, cap: int = 1 << 20, mx: int = 20000) -> tuple[list[str], bool]:
+    out = run(exe, "list", impl, root, str(cap), str(mx)).splitlines()
+    return (out, False) if impl == "ref" else (out[1:], out[0] == "cut=1")
+
+
+def same_entries(exe: Path, root: str) -> list[str]:
+    """Everything is there, near folders first; down to the depth cap of the asm the entries are the same."""
+    ref, _ = listing(exe, "ref", root)
+    got, cut = listing(exe, "c", root)
+    depth = [l.count("/") for l in got]
+    assert not cut and depth == sorted(depth), got[:10]
+    assert sorted(ref) == sorted(l for l, d in zip(got, depth) if d < 8), (root, set(ref) ^ set(got))
+    return got
 
 
 def test_collect(exe: Path, t: Path) -> None:
-    rng = random.Random(12)
-    root = make_tree(t, rng)
-    for cap, mx in ((65536, 1000), (65536, 5000), (262144, 5000), (65536, 7), (65536, 1), (65536, 0), (200, 1000), (40, 1000), (1, 1000), (0, 1000), (65536, 300)):
-        for r in (str(root), str(root / "src"), str(root / "empty"), str(root / "deep"), str(root / "link_dir"), str(root / "a.txt"), str(t / "missing")):
-            got = collect(exe, r, cap, mx)
-            if cap >= 65536 and mx >= 1000 and r == str(root):
-                paths = [l.split(" ", 2)[2] for l in got]
-                assert ".git" not in paths and ".git/config" not in paths and "src/.git" not in paths, "the .git directory is skipped"
-                assert "src/.gitignore" in paths and ".hidden" in paths and "link_dir" in paths and "link_dir/mod" not in paths, paths[:20]
-                assert "deep/n0/n1/n2/n3/n4/n5/d6.txt" in paths and "deep/n0/n1/n2/n3/n4/n5/n6" in paths and "deep/n0/n1/n2/n3/n4/n5/n6/d7.txt" not in paths, "depth cap 8"
-                assert all(l.split(" ")[1] in "01" for l in got)
-    print("[PASS] FZ2. dir_fuzzy_collect pool/items/return identical to the asm (depth cap, .git, symlinks, pool and item caps)")
+    root = make_tree(t, random.Random(12))
+    for r in (root, root / "src", root / "empty", root / "deep", root / "link_dir", root / "a.txt", t / "missing"):
+        same_entries(exe, str(r))
+    got = same_entries(exe, str(root))
+    paths = [l.split(" ", 1)[1] for l in got]
+    assert ".git" not in paths and ".git/config" not in paths and "src/.git" not in paths, "the .git directory is skipped"
+    assert "src/.gitignore" in paths and ".hidden" in paths and "link_dir" in paths and "link_dir/mod" not in paths, paths[:20]
+    assert "deep/" + "/".join(f"n{i}" for i in range(11)) + "/d11.txt" in paths, "no depth cap"
+    for cap, mx in ((1 << 20, 300), (1 << 20, 7), (1 << 20, 1), (1 << 20, 0), (200, 1000), (40, 1000), (1, 1000), (0, 1000)):
+        part, cut = listing(exe, "c", str(root), cap, mx)
+        assert cut and part == got[:len(part)] and len(part) <= mx and sum(len(p.encode()) - 1 for p in part) <= cap, (cap, mx, len(part))
+        assert cap < 1000 or len(part) == mx, (cap, mx, len(part))
+    print("[PASS] FZ2. dir_fuzzy_collect: the entries of the asm and all deeper ones, near folders first (.git, symlinks); pool and item caps are told")
 
 
 def test_long_paths(exe: Path, t: Path) -> None:
@@ -125,11 +138,9 @@ def test_long_paths(exe: Path, t: Path) -> None:
     finally:
         os.chdir(cwd)
     assert len(base) > 3700
-    got = collect(exe, base, 65536, 1000)
-    assert got, "entries are still collected below the long root"
+    assert same_entries(exe, base), "entries are still collected below the long root"
     for extra in range(0, 400, 37):                               # push the root length across the PATH_MAX join limits
-        r = base + "/" + "z" * extra
-        collect(exe, r, 65536, 1000)
+        same_entries(exe, base + "/" + "z" * extra)
     print("[PASS] FZ3. over-long roots: dfc_join limits and skipped entries identical to the asm")
 
 

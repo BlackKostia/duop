@@ -18,23 +18,6 @@ struct EditFind {
     char win[WINDOW];
 };
 
-static void small(char *text, size_t n)
-{
-    uint8_t *s = (uint8_t *)text;
-    for (size_t i = 0; i < n; i++) {
-        uint8_t c = s[i], d = i + 1 < n ? s[i + 1] : 0;
-        if (c >= 'A' && c <= 'Z') s[i] = (uint8_t)(c + 32);
-        if (c < 0xC3 || (d & 0xC0) != 0x80) continue;
-        if (c == 0xC3 && d <= 0x9E && d != 0x97) s[i + 1] = (uint8_t)(d + 32);
-        if (c == 0xD0 && d < 0xB0) {
-            s[i] = d >= 0x90 && d < 0xA0 ? 0xD0 : 0xD1;
-            s[i + 1] = (uint8_t)(d < 0x90 ? d + 16 : d < 0xA0 ? d + 32 : d - 32);
-        }
-        if (c == 0xD2 && d == 0x90) s[i + 1] = 0x91;
-        i++;
-    }
-}
-
 EditFind *edit_find_new(EditText *t, const char *what)
 {
     EditFind *f = mem_alloc(sizeof *f);
@@ -43,7 +26,7 @@ EditFind *edit_find_new(EditText *t, const char *what)
     f->base = f->got = 0;
     f->end = false;
     f->n = str_copy(f->what, what, sizeof f->what);
-    small(f->what, f->n);
+    str_small(f->what, f->n);
     f->nocase = !str_cmp(f->what, what);
     if (!f->nocase) f->n = str_copy(f->what, what, sizeof f->what);
     return f;
@@ -56,7 +39,7 @@ static void look(EditFind *f, uint64_t base)
     f->base = base;
     f->got = edit_read(f->t, base, f->win, WINDOW);
     f->end = f->got < WINDOW;
-    if (f->nocase) small(f->win, f->got);
+    if (f->nocase) str_small(f->win, f->got);
 }
 
 /* the first place in the window from `i` on, or SIZE_MAX */

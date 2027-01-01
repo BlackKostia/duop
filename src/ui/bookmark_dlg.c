@@ -3,6 +3,7 @@
  * tests/harness/bookmark_dlg{,_input}_reference.s). */
 #include "duop_classes.h"
 #include "duop_fs.h"
+#include "duop_line.h"
 #include "duop_string.h"
 #include "duop_tui.h"
 #include "duop_ui.h"
@@ -132,18 +133,10 @@ static void BookmarkDialog_render(Widget *self, void *screen, void *theme)
                                  d->base.base.y + d->base.base.h - 2, hint, 64);
 }
 
-static int bmd_frecency_key(BookmarkDialog *d, uint32_t key)
+static int bmd_frecency_key(BookmarkDialog *d, const Event *ev)
 {
-    if (key == KEY_BACKSPACE) {
-        if (d->filter_len == 0) return 0;
-        d->filter[--d->filter_len] = '\0';
-        d->cursor = 0;
-        bmd_refresh_matches(d);
-        return 1;
-    }
-    if (key < 32 || key > 126 || d->filter_len >= 62) return 0;
-    d->filter[d->filter_len++] = (uint8_t)key;
-    d->filter[d->filter_len] = '\0';
+    if (ev->key != KEY_BACKSPACE && !line_is_text(ev->key, ev->mods)) return 0;
+    if (!line_key(d->filter, &d->filter_len, 62, ev->key)) return 0;
     d->cursor = 0;
     bmd_refresh_matches(d);
     return 1;
@@ -165,7 +158,7 @@ static int BookmarkDialog_handle_key(Widget *self, void *event)
     } else if (key == KEY_DOWN) {
         if ((int)d->cursor + 1 < (int)d->match_cnt) d->cursor++;
     } else if (d->mode == 1) {
-        if (!bmd_frecency_key(d, key)) return 0;
+        if (!bmd_frecency_key(d, ev)) return 0;
     } else {
         switch (ev->lat) {
         case 'k': if ((int)d->cursor > 0) d->cursor--; break;

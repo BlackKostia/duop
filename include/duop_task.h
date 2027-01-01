@@ -111,7 +111,8 @@ extern intptr_t (*g_copy_verify)(int sdir, const char *sname, int ddir, const ch
 extern int g_copy_no_fifo;                                     /* 1: the copy engine refuses FIFOs in the worker too (trash_copy_move) */
 /* ops_log.c: the journal of file operations ($XDG_STATE_HOME/duop/ops.log, rotated to ops.log.1 above g_ops_log_max) */
 #define TASK_OP_SFTP 16                    /* TaskJob.op = this + TASK_OP_COPY / MOVE / DELETE: src_dir and dst, one or both an address, names as the pane has them */
-#define TASK_OP_TRASH 8          /* an item into the trash on another filesystem (job: src_dir + one name, dst = its free trash name, join_dst 0) */
+#define TASK_OP_TRASH 8          /* an item into the trash on another filesystem (job: src_dir + one name, dst = its free trash name, join_dst 0);
+                                  * or any number of entries (dst empty: the worker finds the trash names and notes them for Ctrl+Z) */
 #define TASK_OP_ARCEDIT 9        /* an archive changed (arc_edit.c; job: src_dir = the archive, names = folder + entries, dst = the new name / the archive folder, join_dst = ARC_EDIT_*) */
 bool fs_state_path(char *out, const char *name);                /* $XDG_STATE_HOME/duop/name; false without a home */
 intptr_t ops_log_item(uint32_t op, intptr_t result, uint64_t bytes, const char *src, const char *dst);   /* 0, or -errno (best effort) */

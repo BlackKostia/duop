@@ -217,6 +217,7 @@
 .equ POLLNVAL,                0x0020
 .equ CLOCK_MONOTONIC,         1
 .equ TIOCGWINSZ,              0x5413
+.equ TIOCGPGRP,               0x540F
 .equ OS_TIOCSWINSZ,           0x5414
 .equ OS_TIOCSCTTY,            0x540E
 .equ OS_TIOCGPTN,             0x80045430

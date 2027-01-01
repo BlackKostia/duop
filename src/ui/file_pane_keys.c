@@ -32,7 +32,13 @@ int FilePane_on_key(Widget *self, void *event)
     case ' ': case KEY_INSERT: DirModel_toggle_select(m, (int32_t)fp->cursor); fp->cursor++; break;
     case '*': DirModel_select_all_toggle(m); break;
     case KEY_ENTER: App_open_selected_entry(app, fp); goto handled;
-    case KEY_BACKSPACE: FilePane_enter_parent(fp); App_sync_preview(app); goto handled;
+    case KEY_BACKSPACE:
+        if (m->virtual_mode == 3) {                                    /* a server: Enter on its ".." asks for the folder above */
+            FileEntry *up = DirModel_get_entry(m, 0);
+            if (up && up->flags & FE_IS_PARENT) { fp->cursor = 0; App_open_selected_entry(app, fp); }
+            goto handled;
+        }
+        FilePane_enter_parent(fp); App_sync_preview(app); goto handled;
     case '~': {
         const char *home = env_getenv((char **)(uintptr_t)app->envp, "HOME");
         if (!home) goto handled;

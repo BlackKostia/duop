@@ -160,8 +160,8 @@ static void open_transfer_dlg(App *app, uint32_t op_tag)
         return;
     }
     if (refuse_in_archive(app, m)) return;
-    if (m->virtual_mode == DM_STACK && ((DirModel *)(uintptr_t)get_inactive_pane(app)->model)->virtual_mode == 2) {
-        (void)App_stack_refuse(app);                                 /* an archive takes files of one folder only */
+    if (dm_is_list(m) && ((DirModel *)(uintptr_t)get_inactive_pane(app)->model)->virtual_mode == 2) {
+        App_set_status(app, i18n_get()->s[LS_stack_not_here], MSG_WARN);                                /* an archive takes files of one folder only */
         return;
     }
     if (DirModel_count_selected(m, nullptr) == 0) {

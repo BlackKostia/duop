@@ -122,14 +122,13 @@ void handle_key(App *app, Event *evt)
         (void)WIDGET_CALL((Widget *)(uintptr_t)app->active_dialog, on_key, evt);
         return;
     }
+    int tr = term_on_key(app, evt);                                    /* before the user's own keys: in the terminal they are text */
+    if (tr == 2) { App_layout(app); return; }
+    if (tr != 0) return;
     int key = evt->lat;
     int mods = evt->mods;
     int act = config_lookup_bind(key, mods);
     if (act >= 0) { App_dispatch_action(app, act); return; }
-
-    int tr = term_on_key(app, evt);
-    if (tr == 2) { App_layout(app); return; }
-    if (tr != 0) return;
     Event named;                                                       /* a key of the user's: from here on it is the key of its command */
     CfgKey to;
     if (keymap_resolve(key, mods, &to)) {

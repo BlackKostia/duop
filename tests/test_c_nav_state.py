@@ -65,13 +65,16 @@ def test_history(exe: Path) -> None:
     print("[PASS] NV1. tab history: 4000 random push / back / forward operations (cuts, repeats, 32-entry overflow) identical to the asm")
 
 
+SWAP = str.maketrans({c: c.swapcase() for c in "abcABCxyZ"})
+
+
 def test_contains(exe: Path) -> None:
     rng = random.Random(62)
-    alpha = "abcABC xyZ/é.-_"
+    alpha = "abcABC xyZ/ї.-_"                                        # other letters, folded since 3.11.1: test_c_string.py, S3
     lines = []
     for _ in range(20000):
         hay = "".join(rng.choice(alpha) for _ in range(rng.randrange(0, 14)))
-        nd = "".join(rng.choice(alpha) for _ in range(rng.randrange(0, 5))) if rng.random() < 0.6 else hay[rng.randrange(0, len(hay) + 1):][:3].swapcase()
+        nd = "".join(rng.choice(alpha) for _ in range(rng.randrange(0, 5))) if rng.random() < 0.6 else hay[rng.randrange(0, len(hay) + 1):][:3].translate(SWAP)
         lines.append(f"CI\t{hay}\t{nd}")
     out = both(exe, "\n".join(lines) + "\n")
     assert 3000 < out.count("1") < 18000, "matches and misses are both common"

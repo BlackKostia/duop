@@ -160,7 +160,7 @@ def test_mutations(t: Path, baseline: str) -> None:
         ("TKEYS_SRC", "ctrl-hi", "key <= 0x7Eu", "key < 0x7Eu"),
         ("TINPUT_SRC", "vis-guard", "if (!g_term_visible) return 0;", "if (0 && !g_term_visible) return 0;"),
         ("TINPUT_SRC", "toggle-mod", "e->mods == MOD_CTRL", "(e->mods & MOD_CTRL) != 0"),
-        ("TINPUT_SRC", "fd-neg", "if (g_term_fd < 0) return 1;", "if (g_term_fd <= 0) return 1;"),
+        ("TINPUT_SRC", "fd-neg", "if (g_term_fd < 0) {", "if (g_term_fd <= 0) {"),
         ("TINPUT_SRC", "shut-inited", "if (!g_term_inited || g_term_fd < 0) return;", "if (g_term_fd < 0) return;"),
         ("TINPUT_SRC", "shut-reset", "g_term_fd = -1;", "g_term_fd = 0;"),
         ("PMOUSE_SRC", "wheel-kind", "e->mouse_kind != MACT_WHEEL", "e->mouse_kind == 0"),

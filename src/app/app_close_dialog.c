@@ -4,6 +4,7 @@
 #include "duop_app.h"
 #include "duop_app_int.h"
 #include "duop_classes.h"
+#include "duop_config.h"
 #include "duop_fs.h"
 #include "duop_oop.h"
 #include "duop_pal.h"
@@ -97,6 +98,11 @@ static intptr_t cd_goto(App *app, FilePane *pane, DirModel *m, const char *buf)
     StatusBar *sb = (StatusBar *)(uintptr_t)app->status_bar;
     sb->msg_expire_ms = 0;
     if (App_vfs_goto(app, pane, buf)) return 0;
+    char home[PATH_MAX];
+    if (buf[0] == '~' && (!buf[1] || buf[1] == '/')) {
+        const char *h = cfg_getenv((char **)(uintptr_t)app->envp, "HOME=");
+        if (h && h[0] == '/' && path_join(home, h, buf + 1, sizeof home) >= 0) buf = home;
+    }
     intptr_t rc = DirModel_chdir(m, buf);
     if (rc < 0) return rc;
     pane->cursor = 0; pane->scroll = 0;

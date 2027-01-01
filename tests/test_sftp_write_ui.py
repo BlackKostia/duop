@@ -5,6 +5,7 @@ SU1 F5 there and back, several marked entries, a conflict asked about; the pane 
 SU2 F6, F7, Ctrl+N, F2, Alt+A, F8 and Delete; the cursor goes to the new name and stays when an entry goes
 SU3 a password in the middle: the job waits for the login and then runs; "No" says why and drops it; what waited behind it runs too
 SU4 what cannot be done is said: links, many names at once, the list of servers, a provider for reading only, a server that refuses
+SU5 a tab and a bookmark of a folder of a server lead back to it, Backspace goes up; the search of files and contents is refused there and the pane stays
 """
 
 import os
@@ -178,9 +179,37 @@ def test_refused(top: Path) -> None:
     print("[PASS] SU4. what cannot be done is said")
 
 
+def test_places(top: Path) -> None:
+    ui = Work(top, "places")
+    ui.wait("hello.txt")
+    for key in (b"\x06", b"\x1bp"):
+        ui.keys(key)
+        ui.wait("The search works in the folders")
+        assert "hello.txt" in ui.names(), ui.screen()
+    ui.on("deep")
+    ui.keys(ENTER)
+    ui.until(lambda: "inner.txt" in ui.names(), "a folder of the server")
+    ui.keys(b"\x7f")
+    ui.until(lambda: "hello.txt" in ui.names(), "Backspace goes up on a server too")
+    ui.keys(b"\x04", b"a", b"\x1b")                                    # Ctrl+D, a: the folder is a bookmark now
+    ui.until(lambda: "File Bookmarks" not in ui.screen() and "hello.txt" in ui.names(), "the window of the bookmarks is closed")
+    (ui.dir / "near.txt").write_bytes(b"1")
+    ui.keys(b"\x14")
+    ui.goto(str(ui.dir))
+    ui.until(lambda: "near.txt" in ui.names() and "hello.txt" not in ui.names(), "a second tab on this computer")
+    ui.keys(b"\x1b[6;5~")
+    ui.until(lambda: "hello.txt" in ui.names() and "near.txt" not in ui.names(), "the tab of the server")
+    ui.keys(b"\x1b[6;5~")
+    ui.until(lambda: "near.txt" in ui.names(), "the tab of this computer")
+    ui.keys(b"\x04", ENTER)
+    ui.until(lambda: "hello.txt" in ui.names(), "the bookmark of the server")
+    ui.end()
+    print("[PASS] SU5. a tab and a bookmark of a server, no search in it")
+
+
 def main() -> None:
     with tempfile.TemporaryDirectory(prefix="su_") as d:
-        for test in (test_copy, test_changes, test_login, test_refused):
+        for test in (test_copy, test_changes, test_login, test_refused, test_places):
             if len(sys.argv) < 2 or test.__name__ in sys.argv[1:]:
                 test(Path(d).resolve())
     print("ALL SFTP WRITE UI TESTS PASSED.")

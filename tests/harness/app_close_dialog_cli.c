@@ -212,6 +212,8 @@ static void init_state(void)
     g_mkdir_rc = 0; g_touch_rc = 0; g_ren_rc = 0; g_chdir_rc = 0; g_ext_rc = 0; g_vfs_rc = -1;
 }
 
+const char *cfg_getenv(char **envp, const char *key) { (void)envp; (void)key; return nullptr; }       /* "~": tests/test_tabs_places_ui.py */
+
 int duop_main(int argc, char **argv, char **envp, const uintptr_t *auxv)
 {
     (void)envp; (void)auxv;

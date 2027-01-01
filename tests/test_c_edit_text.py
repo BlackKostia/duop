@@ -277,8 +277,7 @@ MUTANTS = [
     ("edit_text.c", "&& !t->sealed", ""),
     ("edit_text.c", "if (line > t->lines) return t->len;", "if (line > t->lines) return 0;"),
     ("edit_find.c", "f->base + f->got - f->n;", "f->base + f->got;"),
-    ("edit_find.c", "d != 0x97", "true"),
-    ("edit_find.c", "if (c == 0xD2 && d == 0x90) s[i + 1] = 0x91;", ""),
+    ("edit_find.c", "if (f->nocase) str_small(f->win, f->got);", ""),                 # the letters themselves: test_c_string.py
     ("edit_find.c", "&& f->base + i < before", ""),
     ("edit_find.c", "first = at = hit;", "first = hit;"),
 ]

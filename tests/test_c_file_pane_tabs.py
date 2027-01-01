@@ -106,6 +106,8 @@ def build_script() -> str:
         "X 2",
         # Drain down to 1 tab
         "X -1", "X -1", "X -1", "X -1",
+        # The tab that comes back has its own sort order
+        "M 1 0 3 1 1", "+", "M 2 0 1 0 0", "X -1",
     ]) + "\n"
 
 
@@ -134,7 +136,9 @@ def test_mutations(t: Path, baseline: str) -> None:
         ("sw-same", "if (idx == (int32_t)self->active_tab) return 1;",
          "if (idx == (int32_t)self->active_tab) return 0;"),
         ("sw-sort", "m->sort_mode = t->sort_mode;", "m->sort_mode = 0;"),
-        ("sw-cur", "self->cursor = (uint32_t)t->cursor;", "self->cursor = 0;"),
+        ("cl-show", "if (act >= (int32_t)self->tab_count) self->active_tab = self->tab_count - 1;\n        fp_show_tab(self);",
+         "if (act >= (int32_t)self->tab_count) self->active_tab = self->tab_count - 1;"),
+        ("sw-cur", "self->cursor = rc < 0 ? 0 : (uint32_t)t->cursor;", "self->cursor = 0;"),
         ("cl-last", "if ((int32_t)self->tab_count <= 1) return 0;",
          "if ((int32_t)self->tab_count <= 2) return 0;"),
         ("cl-before", "if (act > idx) {", "if (act >= idx) {"),

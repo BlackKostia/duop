@@ -345,6 +345,16 @@ LangStrings.cfg_e_missing:      .space 8
 LangStrings.cfg_e_keymap:       .space 8
 LangStrings.cfg_ok:             .space 8
 LangStrings.cfg_see_check:      .space 8
+LangStrings.term_busy:          .space 8
+LangStrings.term_ended:         .space 8
+LangStrings.search_not_here:    .space 8
+LangStrings.search_runs:        .space 8
+LangStrings.search_found:       .space 8
+LangStrings.search_stopped:     .space 8
+LangStrings.search_full:        .space 8
+LangStrings.search_partly:      .space 8
+LangStrings.fuz_cut:            .space 8
+LangStrings.link_arc:           .space 8
 .include "lang_remote.inc"
 LangStrings._size:
 .section .text

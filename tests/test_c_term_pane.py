@@ -116,7 +116,7 @@ def test_mutations(t: Path, baseline: str) -> None:
         ("wrap-lf", "if (g_term_cx >= w) { g_term_cx = 0; term_lf(); }", "if (0) { g_term_cx = 0; term_lf(); }"),
         ("scroll-up", "mem_copy(g_term_buf, g_term_buf + TERM_COLS, TERM_COLS * (TERM_ROWS - 1));",
          "(void)0;"),
-        ("cwd-quote", "if (ch == '\\'')", "if (0)"),
+        ("cwd-quote", "if (*p == '\\'')", "if (0)"),
         ("tog-aux", "input_set_aux_fd(3, g_term_fd);", "input_set_aux_fd(2, g_term_fd);"),
         ("ren-y0", "int y0 = (int)app->term_h - 2 - th;", "int y0 = (int)app->term_h - 1 - th;"),
         ("cur-inv", "ScreenBuffer_set_cell(scr, col, y0 + rel + 1, cp, theme->surface, theme->text);",

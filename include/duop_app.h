@@ -17,6 +17,10 @@ void App_set_active_pane(App *app, FilePane *pane);
 void App_sync_preview(App *app);                                  /* debounced: schedules the preview refresh */
 void App_open_selected_entry(App *app, FilePane *pane);           /* Enter / double-click on the cursor entry */
 
+/* a tab that shows no folder: a server (1: asked for, the pane changes later), an archive (sub: the folder in it; 1: unpacked first); else the nearest
+ * folder above path that is left, and the status line says why (-errno of the chdir) */
+int App_tab_place(App *app, FilePane *pane, const char *path, const char *sub, intptr_t why);
+
 /* ---- dialogs ---- */
 void App_close_dialog(App *app, int result);                      /* pops the modal dialog; result = DLG_* code */
 void App_sync_again(App *app, bool content);                      /* closes the window of the synchronisation and compares once more */

@@ -1,6 +1,8 @@
 /* src/ui/file_pane_tabs.c - FilePane tabs and navigation history helpers
  * (freestanding C23; replaces src/ui/file_pane_tabs.s,
  * kept as tests/harness/file_pane_tabs_reference.s). */
+#include "duop_app.h"
+#include "duop_arcvfs.h"
 #include "duop_classes.h"
 #include "duop_du.h"
 #include "duop_fs.h"
@@ -16,17 +18,49 @@ NavTab *fp_get_active_tab(FilePane *self)
     return &tabs[idx];
 }
 
+/* never 0, which is "nothing is waited for" */
+static int32_t fp_place(const DirModel *m)
+{
+    uint32_t h = 2166136261u;
+    for (const char *p = m->path; *p; p++) h = (h ^ (uint8_t)*p) * 16777619u;
+    return (int32_t)(h | 1);
+}
+
 static void fp_save_tab(FilePane *self)
 {
     NavTab *t = fp_get_active_tab(self);
     if (!t) return;
     DirModel *m = (DirModel *)(uintptr_t)self->model;
+    if (t->waits && t->waits == fp_place(m)) return;                   /* its server has not answered: the pane still shows what was there before */
+    t->waits = 0;
     t->cursor = (int32_t)self->cursor;
     t->scroll = (int32_t)self->scroll;
     t->sort_mode = m->sort_mode;
     t->sort_desc = m->sort_desc;
     t->show_hidden = m->show_hidden;
-    (void)str_copy(t->path, m->path, PATH_MAX);
+    size_t n = str_copy(t->path, m->path, PATH_MAX) + 1;
+    if (m->virtual_mode != 2) return;                                  /* an archive: its file, and behind the NUL the folder inside */
+    bool nested;
+    n = str_copy(t->path, arc_vfs_file(m, &nested), PATH_MAX) + 1;
+    if (n < PATH_MAX) (void)str_copy(t->path + n, nested ? "" : arc_vfs_sub(m), PATH_MAX - n);
+}
+
+/* the pane shows its active tab again, as it was left */
+static void fp_show_tab(FilePane *self)
+{
+    NavTab *t = fp_get_active_tab(self);
+    if (!t) return;
+    DirModel *m = (DirModel *)(uintptr_t)self->model;
+    m->sort_mode = t->sort_mode;
+    m->sort_desc = t->sort_desc;
+    m->show_hidden = t->show_hidden;
+    t->waits = 0;
+    intptr_t rc = DirModel_chdir(m, t->path);
+    self->cursor = rc < 0 ? 0 : (uint32_t)t->cursor;
+    self->scroll = rc < 0 ? 0 : (uint32_t)t->scroll;
+    size_t n = str_len(t->path) + 1;
+    if (rc < 0 && App_tab_place((App *)(uintptr_t)self->app, self, t->path, n < PATH_MAX ? t->path + n : "", rc)) t->waits = fp_place(m);
+    FilePane_ensure_visible(self);
 }
 
 intptr_t FilePane_nav_to(FilePane *self, const char *path)
@@ -82,17 +116,7 @@ int FilePane_tab_switch(FilePane *self, int idx)
     if (idx == (int32_t)self->active_tab) return 1;
     fp_save_tab(self);
     self->active_tab = (uint32_t)idx;
-    NavTab *t = fp_get_active_tab(self);
-    if (t) {
-        DirModel *m = (DirModel *)(uintptr_t)self->model;
-        m->sort_mode = t->sort_mode;
-        m->sort_desc = t->sort_desc;
-        m->show_hidden = t->show_hidden;
-        (void)DirModel_chdir(m, t->path);
-        self->cursor = (uint32_t)t->cursor;
-        self->scroll = (uint32_t)t->scroll;
-        FilePane_ensure_visible(self);
-    }
+    fp_show_tab(self);
     return 1;
 }
 
@@ -118,14 +142,7 @@ int FilePane_tab_close(FilePane *self, int idx)
         self->active_tab--;
     } else if (act == idx) {
         if (act >= (int32_t)self->tab_count) self->active_tab = self->tab_count - 1;
-        NavTab *t = fp_get_active_tab(self);
-        if (t) {
-            DirModel *m = (DirModel *)(uintptr_t)self->model;
-            (void)DirModel_chdir(m, t->path);
-            self->cursor = (uint32_t)t->cursor;
-            self->scroll = (uint32_t)t->scroll;
-            FilePane_ensure_visible(self);
-        }
+        fp_show_tab(self);
     }
     return 1;
 }

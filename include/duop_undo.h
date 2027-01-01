@@ -17,6 +17,7 @@
 #define UR_DIR 3                        /* the folder orig, with rights mode, went into one that was there: made again before what comes back into it */
 #define UR_MARK 4                       /* the end of an entry that was moved by copying: mode UM_* */
 #define UR_OVER 5                       /* a file was overwritten: this cannot be undone */
+#define UR_TRASHED 6                    /* orig lies in the trash as cur: like UR_RENAMED, and its .trashinfo goes once it is back */
 #define UM_KEPT 1                       /* orig is whole */
 #define UM_MOVED 2                      /* orig is gone */
 

@@ -2,6 +2,25 @@
 
 All notable changes of Duop, newest first. Versions follow [SemVer](https://semver.org); every version is a Git tag. The published releases are `v2.7.0`, `v2.11.0`, `v3.0.0`, `v3.1.0` and `v3.9.0`: the versions between them were steps of development.
 
+## 3.11.1 - 2027-01-01
+
+### Fixes
+- The terminal panel types its `cd` only when the shell waits at an empty prompt. After a half-typed command the `cd` and its Enter became part of it, so `rm -r old ` ran with the folder the pane had entered, and a program that was running took them for input. The status line says when the terminal stays in its folder. A folder whose name holds control characters is never typed. Regression: `tests/test_term_panel_ui.py` (TE1-TE3).
+- `Delete` moves all marked entries to the trash; it took the one under the cursor. One `Ctrl+Z` brings them all back. Regression: `tests/test_trash_marks_ui.py`.
+- `Alt+=` compares the sizes of all rows, not only of those that were on the screen, and loads both folders to the end first. Regression: `tests/test_search_ui.py` (SR7).
+- `Ctrl+F` looks for a text in whole files (it stopped at 1 MiB and at a NUL byte), goes 256 folders down (was 16) and lists 50,000 hits (was 4,096). The status line says how many were found and whether anything was left out, and `Esc` stops a search. Regression: SR1, SR4.
+- `F5`, `F6`, `Delete` and `Alt+F5` work on search results from subfolders; the copy and the move failed. What lies in a marked folder goes with it once. Regression: SR3.
+- `Ctrl+F` and `Alt+P` say that they work in folders of this computer only; in an archive or on a server they left an empty pane. Regression: SR5, `tests/test_sftp_write_ui.py` (SU5).
+- `Alt+P` lists up to 131,072 entries at any depth, near folders first (was 1,024), and says when there are more. Regression: SR6.
+- Cyrillic and accented letters can be typed in `Ctrl+K`, `Alt+P`, `z` and the bulk rename, and the search, the filter and `Alt+P` find them in either case. Regression: SR2, `tests/test_c_string.py`.
+- A tab that shows an archive or a server comes back there, and a tab whose folder was removed shows the nearest one that is left and says so. Closing a tab brings the sort order of the next one back. Regression: `tests/test_tabs_places_ui.py` (PL1-PL3), SU5.
+- The bookmark of a folder on a server or of an archive opens it. Regression: PL5, SU5.
+- `Backspace` in the pane of a server opens the folder above; it left an empty pane. Regression: SU5.
+- After `exit` in the terminal panel `Enter`, or showing the panel again, starts a new shell. Regression: TE4.
+- The keys of `bind` in `duoprc` are text in the terminal panel; they ran their commands there. Regression: TE5.
+- `Ctrl+G` takes `~` and `~/folder`. Regression: PL4.
+- `Alt+S` and `Alt+H` on a member of an archive are refused; they made a dead link. Regression: SR5.
+
 ## 3.11.0 - 2027-01-01
 
 ### Security

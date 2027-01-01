@@ -10,7 +10,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 HEADER = ROOT / "include/duop_app.h"
-DECL = re.compile(r"^void (App_\w+)\(([^)]*)\);", re.M)
+DECL = re.compile(r"^(?:void|int) (App_\w+)\(([^)]*)\);", re.M)
 CALLERS = [*ROOT.glob("src/ui/*.s"), *ROOT.glob("src/ui/*.c"), *ROOT.glob("src/fs/*.s"), *ROOT.glob("src/fs/*.c"),
            *ROOT.glob("src/tui/*.c"), *ROOT.glob("src/core/*.c")]
 ASM_REF = re.compile(r"\b(?:call|j[a-z]+|lea\s+\w+,\s*\[rip\s*\+|offset|adrp\s+\w+,|bl|b|\.quad)\s+(App_\w+)")
@@ -69,7 +69,7 @@ def test_signatures_match_asm_comments() -> None:
         for name, params in re.findall(r"^#\s*void (App_\w+)\(([^)]*)\)", f.read_text(), re.M):
             sigs[name] = [p.strip() for p in params.split(",")]
     for f in ROOT.glob("src/app/*.c"):
-        for name, params in re.findall(r"^void (App_\w+)\(([^)]*)\)", f.read_text(), re.M):
+        for name, params in re.findall(r"^(?:void|int) (App_\w+)\(([^)]*)\)", f.read_text(), re.M):
             sigs[name] = [p.strip() for p in params.split(",")]
     checked = 0
     for name, params in declared().items():

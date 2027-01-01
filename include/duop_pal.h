@@ -98,6 +98,7 @@
 #define SIGCONT 18                            /* pause / resume of the background worker */
 #define SIGSTOP 19
 #define WNOHANG 1
+#define TIOCGPGRP 0x540F                     /* os_ioctl: the process group in front of a terminal */
 #define PR_SET_DUMPABLE 4
 #define MADV_DONTDUMP 16
 #define PR_SET_NO_NEW_PRIVS 38                /* prctl: a previewer child gains no privileges by exec */

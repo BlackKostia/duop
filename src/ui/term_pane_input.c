@@ -8,6 +8,8 @@ extern int32_t g_term_visible;
 extern int32_t g_term_inited;
 extern int32_t g_term_fd;
 void term_toggle(App *app);
+void term_start(App *app);
+void term_typed(const char *keys, size_t n);
 
 int term_on_key(void *app, void *evt)
 {
@@ -17,12 +19,16 @@ int term_on_key(void *app, void *evt)
         term_toggle(app);
         return 2;
     }
-    if (g_term_fd < 0) return 1;
+    if (g_term_fd < 0) {                                               /* the shell has ended */
+        if (e->key == KEY_ENTER) term_start(app);
+        return 1;
+    }
     char buf[16];
     int n = term_key_encode(e, buf);
     if (n < 0) return 0;
     if (n == 0) return 1;
     (void)os_pty_write(g_term_fd, buf, (size_t)n);
+    term_typed(buf, (size_t)n);
     return 1;
 }
 

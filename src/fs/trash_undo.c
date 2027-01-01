@@ -81,6 +81,23 @@ int trash_copy_move(const char *src_path, const char *trash_path)
     return r;
 }
 
+/* one of several entries, in the worker: both halves, and a note for Ctrl+Z */
+int trash_one(const char *src_path, const char *const *envp, char *out_trash_path)
+{
+    static char info[PATH_MAX];
+    FileStat st;
+    int r = trash_begin(src_path, envp, out_trash_path, info);
+    const CopyNotes *notes = g_copy_notes;
+    if (r == -EXDEV) {
+        g_copy_notes = nullptr;                             /* the entry as a whole is noted below */
+        r = trash_copy_move(src_path, out_trash_path);
+        g_copy_notes = notes;
+        if (r < 0 && os_statat(AT_FDCWD, out_trash_path, &st, 0) < 0) (void)os_unlinkat(AT_FDCWD, info, 0);      /* fault-checked: no trash copy left */
+    }
+    if (r >= 0 && notes) notes->trashed(src_path, out_trash_path);
+    return r;
+}
+
 int trash_move_file(const char *src_path, const char *const *envp, char *out_trash_path, char *out_info_path)
 {
     int r = trash_begin(src_path, envp, out_trash_path, out_info_path);

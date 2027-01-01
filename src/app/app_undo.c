@@ -24,7 +24,8 @@ static bool g_records[TASK_LANES];
 void App_undo_record(const TaskJob *job)
 {
     g_recording = false;
-    if (job->op != TASK_OP_COPY && job->op != TASK_OP_MOVE) return;
+    bool trash = job->op == TASK_OP_TRASH && !job->dst[0];
+    if (job->op != TASK_OP_COPY && job->op != TASK_OP_MOVE && !trash) return;
     intptr_t fd = undo_log_open();
     if (fd < 0) return;                                                /* no place for the record: the job matters more */
     g_rec = (UndoGroup){.fd = (int)fd, .op = job->op, .count = job->count};
@@ -81,6 +82,7 @@ void App_undo_group(App *app)
 static const char *what(uint32_t op)
 {
     const LangStrings *l = i18n_get();
+    if (op == TASK_OP_TRASH) return l->s[LS_app_title_delete];
     return l->s[op == TASK_OP_COPY ? LS_app_title_copy : op == TASK_OP_MOVE ? LS_app_title_move : LS_app_title_rename];
 }
 

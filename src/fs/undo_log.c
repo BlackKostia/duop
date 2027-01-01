@@ -149,9 +149,16 @@ void undo_log_renamed(const char *orig, const char *cur)
     put((UndoRec){.kind = UR_RENAMED, .dev = st.dev, .ino = st.ino}, AT_FDCWD, orig, AT_FDCWD, cur);
 }
 
+static void note_trashed(const char *orig, const char *cur)
+{
+    FileStat st;
+    if (os_statat(AT_FDCWD, cur, &st, 0) < 0) return;
+    put((UndoRec){.kind = UR_TRASHED, .dev = st.dev, .ino = st.ino}, AT_FDCWD, orig, AT_FDCWD, cur);
+}
+
 void undo_log_use(int fd, bool move)
 {
-    static const CopyNotes notes = {note_file, note_over, note_enter, note_leave, undo_log_renamed, note_moved};
+    static const CopyNotes notes = {note_file, note_over, note_enter, note_leave, undo_log_renamed, note_moved, note_trashed};
     g_fd = fd;
     g_move = move;
     g_inside = 0;

@@ -40,6 +40,11 @@ void fake_nav_frecency_record(const char *path)
     sc_put("call nav_frecency_record |"); sc_esc(path); sc_put("|\n");
 }
 
+/* places that are no folders (a server, an archive) and removed folders: tests/test_tabs_places_ui.py */
+int App_tab_place(App *app, FilePane *pane, const char *path, const char *sub, intptr_t why) { (void)app; (void)pane; (void)path; (void)sub; (void)why; return 0; }
+const char *arc_vfs_file(const DirModel *m, bool *nested) { (void)m; *nested = false; return ""; }
+const char *arc_vfs_sub(const DirModel *m) { (void)m; return ""; }
+
 #define DirModel_chdir fake_DirModel_chdir
 #define dir_du_populate fake_dir_du_populate
 #define FilePane_ensure_visible fake_FilePane_ensure_visible
@@ -176,7 +181,12 @@ int duop_main(int argc, char **argv, char **envp, const uintptr_t *auxv)
         }
         case 'X': {
             int idx = (int)parse_i(&a);
+            bool shown = idx < 0 || idx == (int)g_fp.active_tab;
             int rc = CALL(FilePane_tab_close, &g_fp, idx);
+            if (g_ref && rc && shown) {                                /* the frozen asm kept the sort order of the closed tab */
+                const NavTab *t = &tabs[g_fp.active_tab];
+                g_dm.sort_mode = t->sort_mode; g_dm.sort_desc = t->sort_desc; g_dm.show_hidden = t->show_hidden;
+            }
             sc_put("X "); sc_num(idx); sc_put(" rc="); sc_num(rc); sc_put("\n");
             dump_state("X");
             break;

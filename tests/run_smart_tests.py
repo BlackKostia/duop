@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """Smart selective test runner for Duop.
 
-Selects and runs only the test suites affected by modified/staged files,
-falling back to the full Makefile `test` suite when core headers, runtime,
+Selects and runs only the test suites affected by modified/staged files, falling back to the full Makefile `test` suite when core headers, runtime,
 or build files change (or when --all is passed).
 """
 
@@ -26,8 +25,7 @@ FULL_SUITE_PATTERNS = (
     "src/os/*",
     "src/app/main.c",
     "src/app/app.c",
-    "src/app/app_loop.c",
-    "src/app/app_events.c",
+    "src/app/app_loop.c", "src/app/app_events.c",
 )
 
 # A module migration only *registers* itself in the Makefile (a source in SRCS / C_SRCS, a test in `test:`) and appends
@@ -44,7 +42,7 @@ PATH_TEST_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("src/fs/file_ops_read*", ("tests/test_c_fops_small.py", "tests/test_viewer_pro.py", "tests/test_fs_reliability.py")),
     ("src/fs/arc_7z*", ("tests/test_c_arc_7z.py", "tests/test_c_arc_7z_aes.py", "tests/test_c_arc_vfs.py", "tests/test_arc_enter_ui.py")),
     ("src/core/tz_local*", ("tests/test_c_tz_local.py", "tests/test_trash_spec.py", "tests/test_c_trash.py")),
-    ("src/app/app_trash*", ("tests/test_trash_worker_ui.py", "tests/test_trash_spec.py", "tests/test_trash_undo_attr.py")),
+    ("src/app/app_trash*", ("tests/test_trash_worker_ui.py", "tests/test_trash_marks_ui.py", "tests/test_trash_spec.py", "tests/test_trash_undo_attr.py")),
     ("src/fs/ops_log*", ("tests/test_c_ops_log.py", "tests/test_ops_log_ui.py")),
     ("src/fs/file_verify*", ("tests/test_c_file_ops_copy.py", "tests/test_copy_verify_ui.py")),
     ("src/fs/move_merge*", ("tests/test_small_fixes_ui.py", "tests/test_c_file_ops_delete.py", "tests/test_undo_ui.py")),
@@ -77,7 +75,7 @@ PATH_TEST_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("src/fs/dir_cache*", ("tests/test_c_dir_cache.py", "tests/test_nav_viewer.py", "tests/test_performance_dir.py")),
     ("src/fs/dir_watch*", ("tests/test_event_loop.py", "tests/test_c_dir_watch.py")),
     ("src/ui/file_pane_layout*", ("tests/test_c_file_pane_layout.py", "tests/test_pty.py", "tests/test_ui_visual.py")),
-    ("src/ui/file_pane_tabs*", ("tests/test_c_file_pane_tabs.py", "tests/test_nav_tabs.py", "tests/test_pty.py")),
+    ("src/ui/file_pane_tabs*", ("tests/test_c_file_pane_tabs.py", "tests/test_nav_tabs.py", "tests/test_tabs_places_ui.py", "tests/test_sftp_write_ui.py", "tests/test_pty.py")),
     ("src/ui/file_pane_keys*", ("tests/test_c_file_pane_keys.py", "tests/test_pty.py", "tests/test_pane_scrollbar.py")),
     ("src/ui/file_pane_mouse*", ("tests/test_c_file_pane_mouse.py", "tests/test_pty.py", "tests/test_pane_scrollbar.py", "tests/test_nav_tabs.py")),
     ("src/ui/file_pane_render*", ("tests/test_c_file_pane_render.py", "tests/test_ui_visual.py", "tests/test_pane_scrollbar.py", "tests/test_pty.py")),
@@ -219,8 +217,11 @@ PATH_TEST_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("src/fs/nav_persist*", ("tests/test_nav_tabs.py", "tests/test_nav_viewer.py", "tests/test_choosedir.py", "tests/test_c_nav_state.py", "tests/test_medium_fixes.py", "tests/test_small_fixes_ui.py")),
     ("src/app/app_start*", ("tests/test_c_main.py", "tests/test_start_faults.py")),
     ("src/app/app_choosedir*", ("tests/test_c_app_leaf1.py", "tests/test_choosedir.py")),
-    ("src/fs/dir_search*", ("tests/test_search_virtual.py", "tests/test_crash_regressions.py")),
-    ("src/fs/dir_fuzzy*", ("tests/test_fuzzy_palette.py", "tests/test_c_dir_fuzzy.py")),
+    ("src/app/app_search*", ("tests/test_search_ui.py", "tests/test_search_virtual.py", "tests/test_sftp_write_ui.py")),
+    ("src/fs/name_index*", ("tests/test_c_fs_small.py", "tests/test_search_ui.py")),
+    ("src/fs/dir_diff*", ("tests/test_c_fs_small.py", "tests/test_search_ui.py")),
+    ("src/fs/dir_search*", ("tests/test_c_dir_search.py", "tests/test_search_ui.py", "tests/test_search_virtual.py", "tests/test_crash_regressions.py")),
+    ("src/fs/dir_fuzzy*", ("tests/test_fuzzy_palette.py", "tests/test_c_dir_fuzzy.py", "tests/test_search_ui.py")),
     ("src/fs/fs_write*", ("tests/test_c_dir_fuzzy.py", "tests/test_audit_regressions_io.py")),
     ("src/ui/search_dialog*", ("tests/test_search_virtual.py",)),
     ("src/ui/fuzzy_dialog*", ("tests/test_fuzzy_palette.py",)),
@@ -229,7 +230,7 @@ PATH_TEST_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("src/ui/popup_menu*", ("tests/test_c_popup_menu.py", "tests/test_diff_menu_clip.py", "tests/test_pkg_extensions.py")),
     ("src/fs/undo_*", ("tests/test_undo_ui.py",)),
     ("src/app/app_undo*", ("tests/test_undo_ui.py",)),
-    ("src/fs/trash_*", ("tests/test_undo_ui.py", "tests/test_undo_rename_ui.py", "tests/test_trash_undo_attr.py", "tests/test_trash_spec.py", "tests/test_c_trash.py", "tests/test_trash_worker_ui.py", "tests/test_small_fixes_ui.py")),
+    ("src/fs/trash_*", ("tests/test_undo_ui.py", "tests/test_trash_marks_ui.py", "tests/test_undo_rename_ui.py", "tests/test_trash_undo_attr.py", "tests/test_trash_spec.py", "tests/test_c_trash.py", "tests/test_trash_worker_ui.py", "tests/test_small_fixes_ui.py")),
     ("src/app/app_attr*", ("tests/test_c_app_attr.py", "tests/test_trash_undo_attr.py")),
     ("src/ui/attr_dialogs*", ("tests/test_trash_undo_attr.py",)),
     ("src/ui/info_dialog*", ("tests/test_trash_undo_attr.py",)),
@@ -265,10 +266,9 @@ PATH_TEST_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("src/ui/elf_inspect*", ("tests/test_c_elf_inspect.py", "tests/test_c_elf_sections.py", "tests/test_viewer_pro.py", "tests/test_audit_regressions_parsers.py")),
     ("src/app/app_view*", ("tests/test_c_app_leaf1.py", "tests/test_viewer_pro.py", "tests/test_nav_viewer.py")),
     ("src/ui/bulk_rename*", ("tests/test_c_bulk_rename.py", "tests/test_bulk_rename.py", "tests/test_medium_fixes.py", "tests/test_pty.py", "tests/test_small_fixes_ui.py")),
-    ("src/ui/term_keys*", ("tests/test_c_ui_leaf1.py", "tests/test_term_pane.py")),
-    ("src/ui/term_pane_input*", ("tests/test_c_ui_leaf1.py", "tests/test_term_pane.py")),
-    ("src/ui/term_pane*", ("tests/test_c_term_pane.py", "tests/test_term_pane.py", "tests/test_crash_regressions.py")),
-    ("src/ui/term_*", ("tests/test_term_pane.py", "tests/test_crash_regressions.py")),
+    ("src/ui/term_keys*", ("tests/test_c_ui_leaf1.py", "tests/test_term_pane.py", "tests/test_crash_regressions.py")),
+    ("src/ui/term_pane_input*", ("tests/test_c_ui_leaf1.py", "tests/test_term_pane.py", "tests/test_term_panel_ui.py")),
+    ("src/ui/term_pane*", ("tests/test_c_term_pane.py", "tests/test_term_pane.py", "tests/test_term_panel_ui.py", "tests/test_crash_regressions.py")),
     ("src/ui/user_menu*", ("tests/test_config_usermenu.py",)),
     ("src/ui/bookmark*", ("tests/test_nav_tabs.py",)),
     ("src/tui/i18n*", ("tests/test_lang_packs.py", "tests/test_i18n_hook.py", "tests/test_c_i18n.py", "tests/test_c_i18n_table.py")),

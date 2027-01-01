@@ -1,8 +1,8 @@
 /* src/fs/dir_search.c - recursive directory search into a DirModel virtual panel (freestanding C23; replaces
  * dir_search.s, dir_search_reset.s and dir_search_walk.s).
  *
- * dir_search_run() walks the tree below root (depth <= 16, at most 4096 hits), keeping the names that match the
- * mask (glob or substring) and - when a grep text is given - regular files whose first MiB contains it. Symlinks and
+ * dir_search_run() walks the tree below root (at most SEARCH_MAX_HITS hits), keeping the names that match the
+ * mask (glob or substring) and - when a grep text is given - regular files that contain it. g_search_end says whether that was all. Symlinks and
  * special files are skipped, directories are entered without following links. Results are appended to the model with
  * their path relative to root. */
 #include "duop_fs.h"
@@ -10,13 +10,17 @@
 #include "duop_stack.h"
 #include "duop_string.h"
 
-#define SEARCH_MAX_DEPTH 16
-#define SEARCH_MAX_HITS 4096
+#define SEARCH_MAX_DEPTH 256                                           /* each folder on the way takes a descriptor and some stack */
+#define SEARCH_POLL_MS 100
 #define SEARCH_DENTS_SZ 16384
 #define SEARCH_GREP_SZ 32768
 
 int utf8_display_width(const char *s);
-void DirModel_cancel_load(DirModel *m);                    /* still assembly (dir_model_stream.s) */
+
+int (*g_search_poll)(int hits);
+enum SearchEnd g_search_end;
+static int64_t g_next_poll;
+static int g_hits;
 
 typedef struct {
     DirModel *model;
@@ -25,6 +29,17 @@ typedef struct {
     char *grep_buf;
     int32_t hits, has_glob;
 } Search;
+
+bool ds_poll(int hits)
+{
+    if (hits >= 0) g_hits = hits;
+    if (!g_search_poll || g_search_end == SEARCH_STOPPED) return g_search_end == SEARCH_STOPPED;
+    int64_t now = os_clock_ms();
+    if (now < g_next_poll) return false;
+    if (g_search_poll(g_hits)) g_search_end = SEARCH_STOPPED;
+    g_next_poll = os_clock_ms() + SEARCH_POLL_MS;
+    return g_search_end == SEARCH_STOPPED;
+}
 
 int ds_ensure_model_cap(DirModel *m, size_t add_name_bytes)
 {
@@ -126,18 +141,40 @@ static void ds_reset_model(DirModel *m, const char *root)
 
 static void ds_walk_dir(Search *s, int dirfd, const char *prefix, int depth);
 
+static void cut(enum SearchEnd why)
+{
+    if (g_search_end == SEARCH_WHOLE) g_search_end = why;
+}
+
+/* one more hit, or the end of the search: no room for it */
+static void hit(Search *s, const char *rel, const FileStat *st)
+{
+    if (s->hits >= SEARCH_MAX_HITS || ds_append_entry(s->model, rel, st) < 0) {
+        g_search_end = SEARCH_FULL;
+        return;
+    }
+    s->hits++;
+}
+
+static bool over(const Search *s) { return g_search_end == SEARCH_FULL || ds_poll(s->hits); }
+
 static void ds_handle_dir(Search *s, int dirfd, const char *name, const char *rel, int depth)
 {
     FileStat st;
     if (!s->grep_pat || !*s->grep_pat) {                                    /* name search also lists matching directories */
         if (ds_match_mask(name, s->name_mask, s->has_glob) && os_statat(dirfd, name, &st, 0) >= 0) {
-            (void)ds_append_entry(s->model, rel, &st);
-            s->hits++;
+            hit(s, rel, &st);
         }
     }
-    if (depth >= SEARCH_MAX_DEPTH) return;
+    if (depth >= SEARCH_MAX_DEPTH) {
+        cut(SEARCH_PARTLY);
+        return;
+    }
     intptr_t fd = os_openat(dirfd, name, O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW, 0);
-    if (os_is_err(fd)) return;
+    if (os_is_err(fd)) {
+        cut(SEARCH_PARTLY);
+        return;
+    }
     ds_walk_dir(s, (int)fd, rel, depth + 1);
     os_close((int)fd);
 }
@@ -151,8 +188,7 @@ static void ds_handle_reg(Search *s, int dirfd, const char *name, const char *re
     }
     if (!ds_match_mask(name, s->name_mask, s->has_glob)) return;
     if (s->grep_pat && *s->grep_pat && !ds_grep_file(dirfd, name, s->grep_pat, s->grep_len, s->grep_buf)) return;
-    (void)ds_append_entry(s->model, rel, st);
-    s->hits++;
+    hit(s, rel, st);
 }
 
 static void ds_walk_dir(Search *s, int dirfd, const char *prefix, int depth)
@@ -160,15 +196,23 @@ static void ds_walk_dir(Search *s, int dirfd, const char *prefix, int depth)
     char rel[PATH_MAX];
     FileStat st;
     char *dents = mem_alloc(SEARCH_DENTS_SZ);
-    if (!dents) return;
-    while (s->hits < SEARCH_MAX_HITS) {
+    if (!dents) {
+        cut(SEARCH_PARTLY);
+        return;
+    }
+    size_t room = PATH_MAX - 2 - str_len(prefix);
+    while (!over(s)) {
         intptr_t n = os_dir_read(dirfd, dents, SEARCH_DENTS_SZ);
         if (n <= 0) break;
         size_t pos = 0;
         uint8_t type;
         const char *name;
-        while (s->hits < SEARCH_MAX_HITS && (name = os_dir_next_ex(dents, (size_t)n, &pos, &type)) != nullptr) {
+        while (!over(s) && (name = os_dir_next_ex(dents, (size_t)n, &pos, &type)) != nullptr) {
             if (name[0] == '.' && (!name[1] || (name[1] == '.' && !name[2]))) continue;
+            if (str_len(name) > room) {
+                cut(SEARCH_PARTLY);
+                continue;
+            }
             ds_join_rel(rel, prefix, name);
             if (type == PAL_DT_DIR) { ds_handle_dir(s, dirfd, name, rel, depth); continue; }
             const FileStat *known = nullptr;
@@ -190,6 +234,9 @@ static void ds_walk_dir(Search *s, int dirfd, const char *prefix, int depth)
 int dir_search_run(DirModel *m, const char *root, const char *mask, const char *grep)
 {
     ds_reset_model(m, root);
+    g_search_end = SEARCH_WHOLE;
+    g_next_poll = os_clock_ms() + SEARCH_POLL_MS;
+    g_hits = 0;
     Search s = {.model = m, .name_mask = mask, .grep_pat = grep};
     for (const char *p = mask; p && *p; p++)
         if (*p == '*' || *p == '?') { s.has_glob = 1; break; }

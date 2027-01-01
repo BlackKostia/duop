@@ -11,20 +11,19 @@
 #include "duop_stack.h"
 #include "duop_string.h"
 
-/* DirModel.filter -> flt_lc (ASCII lower case, at most FILTER_MAX - 1 bytes) and flt_lc_len */
+/* DirModel.filter -> flt_lc (lower case, at most FILTER_MAX - 1 bytes) and flt_lc_len */
 void prepare_filter(DirModel *m)
 {
     int c = 0;
     for (;;) {
-        uint8_t b = (uint8_t)m->filter[c];
-        if (b >= 'A' && b <= 'Z') b += 32;
-        m->flt_lc[c] = (char)b;
-        if (!b) break;
+        m->flt_lc[c] = m->filter[c];
+        if (!m->flt_lc[c]) break;
         if (++c >= FILTER_MAX - 1) {
             m->flt_lc[c] = 0;
             break;
         }
     }
+    str_small(m->flt_lc, (size_t)c);
     m->flt_lc_len = c;
 }
 
@@ -36,7 +35,7 @@ int entry_passes_filter(const DirModel *m, uintptr_t unused, uint32_t flags, con
     if (flags & FE_IS_PARENT) return 1;
     if ((flags & FE_IS_HIDDEN) && !m->show_hidden) return 0;
     if (!m->flt_lc_len) return 1;
-    return os_str_contains_ci_fast(name, m->flt_lc, (size_t)m->flt_lc_len);
+    return str_contains_small(name, m->flt_lc, (size_t)m->flt_lc_len);
 }
 
 static void flt_count(DirModel *m, uint32_t flags)

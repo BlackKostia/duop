@@ -9,6 +9,8 @@
     "* -> sftp_str rdx": "sftp_str returns the 16-byte SftpStr in rax = p, rdx = n (System V pair return, duop_sftp.h)",
     "* -> sub_piece rdx": "sub_piece returns the 16-byte Piece in rax = off, rdx = len, lines (System V pair return, edit_text.c)",
     "* -> utf8_decode rdx": "utf8_decode returns the byte count in rdx (documented in utf8.c: Utf8Dec struct return)",
+    "? dm_unmark_nested -> find rdx": "gcc ipa-ra: find is static in name_index.c and leaves its two arguments alone, in_marked is inlined around it",
+    "? dm_unmark_nested -> find rsi": "gcc ipa-ra: find is static in name_index.c and leaves its two arguments alone, in_marked is inlined around it",
     "? walk -> sftp_open_local rcx": "gcc 13 pushes rcx only to move rsp by 8 (stack alignment before a call with a stack argument); nobody reads the value",
     "? walk -> sftp_rest_here rcx": "gcc 13 pushes rcx only to move rsp by 8 (stack alignment before a call with a stack argument); nobody reads the value"
   }

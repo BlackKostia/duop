@@ -1,20 +1,21 @@
-# Duop v3.11.0
+# Duop v3.11.1
 
-**Duop** (`duop`) is a dual-pane terminal file manager for Linux, one static binary without `libc`, `ncurses` or any shared library: `593 KiB` on `x86_64`, `705 KiB` on `aarch64`.
+**Duop** (`duop`) is a dual-pane terminal file manager for Linux, one static binary without `libc`, `ncurses` or any shared library: `601 KiB` on `x86_64`, `705 KiB` on `aarch64`.
 
-A security release: pictures and archives are now read by processes without rights, so a crafted file that breaks such a reader gets almost nothing. If you come from a version older than [`v3.10.9`](https://github.com/BlackKostia/duop/releases/tag/v3.10.9), please update: that one prevents the loss of files, and this one includes it.
+A bug-fix release. **Please update if you use the terminal panel (``Ctrl+` ``):** up to `v3.11.0` Duop could type its `cd` and an Enter into a command you had only half typed, and a half-typed `rm -r` then ran with the folder you had entered.
 
-## What is new since `v3.10.10`
+## What is new since `v3.11.0`
 
-- **Pictures and compressed text are decoded without rights.** The `F9` preview, `F3` and Properties use a separate process that can read that one file and answer. It cannot open another file, change the disk, start a program, or reach the network or the terminal (seccomp, and Landlock from Linux 5.13).
-- **Archives too:** entering, viewing, unpacking, testing and changing them, `duop x|t|l` and packages of extensions. The process that writes your files only copies bytes and checks what it is told.
-- **A decoder that crashes costs one member** of the archive, and the rest is unpacked.
-- **`Esc` stops the unpacking of a large compressed tar** while it is still being decompressed.
-- **A hardened binary.** It is loaded at a random address (static PIE), its tables are read-only after the start (RELRO), and an overflown buffer on the stack ends the program instead of letting it go on.
+- **The terminal panel** follows the pane only when the shell waits at an empty prompt. A half-typed command and a running program get nothing typed. After `exit`, `Enter` starts a new shell.
+- **`Delete` takes everything you marked,** not only the entry under the cursor, and one `Ctrl+Z` brings it all back.
+- **The search (`Ctrl+F`) reads whole files** and goes 256 folders deep. It says how many matches there are and whether any were left out, and `Esc` stops it. What it found in subfolders can be copied, moved, trashed and packed.
+- **Comparing folders (`Alt+=`) looks at every row,** also those that were never on the screen. `Alt+P` lists up to 131,072 entries instead of 1,024.
+- **Cyrillic and accented letters** can be typed in the palette, `Alt+P` and the bulk rename, and are found in upper and lower case alike.
+- **Tabs and bookmarks** of servers and archives open again, and `Backspace` goes up on a server.
 
 ## Before you update
 
-Settings, languages, layouts and packages of `3.10` keep working. The binary is about 13 % larger on `x86_64` and 17 % on `aarch64`. A zip of very many small files unpacks about a third slower; other archives are about as fast as before.
+Settings, languages, layouts and packages of `3.11` keep working. `Ctrl+F` and `Alt+P` now say that they do not work inside archives and on servers; before, they left an empty pane there.
 
 ## Known limits
 

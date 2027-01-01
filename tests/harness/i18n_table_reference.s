@@ -573,6 +573,16 @@ en_task_count: .asciz "Tasks: "
 en_sel_changed: .asciz "The files in the pane have changed since the question: nothing was done"
 en_err_left: .asciz "Not all was moved: what was added or changed meanwhile is still at the source"
 en_br_left: .asciz "Not renamed, the new name is taken or not possible: "
+en_term_busy: .asciz "The terminal stays in its folder: a command is running or half typed"
+en_term_ended: .asciz "The shell has ended: Enter starts a new one"
+en_search_not_here: .asciz "The search works in the folders of this computer only"
+en_search_runs: .asciz "Searching, Esc stops. Found: "
+en_search_found: .asciz "Found: "
+en_search_stopped: .asciz "The search was stopped. Found until then: "
+en_search_full: .asciz "There are more matches, only the first ones are shown: "
+en_search_partly: .asciz "Some folders could not be read. Found in the others: "
+en_fuz_cut: .asciz "Too many files: only the nearest ones are listed   Enter: Jump   Esc: Close"
+en_link_arc: .asciz "A link cannot lead into an archive"
 en_sftp_e_part: .asciz "The connection ended, what has arrived is kept: repeat to go on from there. %1"
 en_pal_sync: .asciz "Synchronise the folders of both panes"
 
@@ -651,6 +661,7 @@ lang_en_table:
     .quad en_reg_no_serial, en_reg_old, en_reg_big, en_vfs_err, en_start_nomem, en_start_term
     .quad en_cfg_e_word, en_cfg_e_value, en_cfg_e_key, en_cfg_e_action, en_cfg_e_full
     .quad en_cfg_e_twice, en_cfg_e_missing, en_cfg_e_keymap, en_cfg_ok, en_cfg_see_check
+    .quad en_term_busy, en_term_ended, en_search_not_here, en_search_runs, en_search_found, en_search_stopped, en_search_full, en_search_partly, en_fuz_cut, en_link_arc
     .quad en_ssh_usage, en_ssh_bad_use, en_ssh_no_program, en_ssh_copying, en_ssh_ask
     .quad en_ssh_download_bad, en_ssh_need_binary, en_ssh_binary_bad, en_ssh_e_system, en_ssh_no_answer
     .quad en_ssh_e_write, en_ssh_e_differs, en_ssh_e_tool, en_ssh_e_exec, en_ssh_e_owner
