@@ -8,7 +8,7 @@
  *   K <i> <j> <mode> <desc>                             cmp_indices(i, j), extract_radix_key(i), make_prefix_key(i)
  *   H <mode> <desc> <len> / I ... / R ...               heapsort_u32 / insertion_sort_u32 / radix_sort_u32 on order[0..len)
  *   O <n>                                               the n-th allocation fails
- *   T <mode> <desc> <reps>                              DirModel_sort timing (ms) on the current listing */
+ *   T <mode> <desc> <reps>                              DirModel_sort CPU time (us) on the current listing */
 #include "script_cli.h"
 #include "duop_fs.h"
 
@@ -231,6 +231,21 @@ static void cmd_keys(char **f)
     sc_put(" "); sc_num((int64_t)(CALL(make_prefix_key, i, g_ent, g_pool, mode, desc) >> 1));
 }
 
+/* the CPU time of this process: another program on the same core does not count */
+static int64_t cpu_us(void)
+{
+    int64_t ts[2] = {0, 0};
+#ifdef __x86_64__
+    long r;
+    __asm__ volatile("syscall" : "=a"(r) : "a"(228L), "D"(2L), "S"(ts) : "rcx", "r11", "memory");    /* clock_gettime(CLOCK_PROCESS_CPUTIME_ID) */
+#else
+    register long x8 __asm__("x8") = 113, x0 __asm__("x0") = 2;
+    register int64_t *x1 __asm__("x1") = ts;
+    __asm__ volatile("svc #0" : "+r"(x0) : "r"(x8), "r"(x1) : "memory");
+#endif
+    return ts[0] * 1000000 + ts[1] / 1000;
+}
+
 int duop_main(int argc, char **argv, char **envp, const uintptr_t *auxv)
 {
     (void)envp; (void)auxv;
@@ -253,9 +268,9 @@ int duop_main(int argc, char **argv, char **envp, const uintptr_t *auxv)
                 reset_order();
                 g_m.entries = g_ent; g_m.order = g_order; g_m.name_pool = g_pool; g_m.count = g_n; g_m.has_dotdot = 0;
                 g_m.sort_mode = (int32_t)num(f[1]); g_m.sort_desc = (int32_t)num(f[2]); g_m.stats_complete = 1;
-                int64_t t0 = os_clock_ms();
+                int64_t t0 = cpu_us();
                 CALL(DirModel_sort, &g_m);
-                int64_t dt = os_clock_ms() - t0;
+                int64_t dt = cpu_us() - t0;
                 if (dt < best) best = dt;
             }
             sc_put("T "); sc_num(best);
@@ -270,9 +285,9 @@ int duop_main(int argc, char **argv, char **envp, const uintptr_t *auxv)
                 g_m.sort_mode = mode; g_m.sort_desc = pre; g_m.stats_complete = 1;
                 CALL(DirModel_sort, &g_m);
                 g_m.sort_desc = desc;
-                int64_t t0 = os_clock_ms();
+                int64_t t0 = cpu_us();
                 CALL(DirModel_sort, &g_m);
-                int64_t dt = os_clock_ms() - t0;
+                int64_t dt = cpu_us() - t0;
                 if (dt < best) best = dt;
             }
             sc_put("P "); sc_num(best);

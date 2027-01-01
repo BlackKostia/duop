@@ -68,6 +68,7 @@ def test_key(exe: Path, arcs: dict[str, Path], cache: Path) -> None:
     def load() -> str:
         return run(exe, f"L {p}\n", cache)[0]
 
+    run(exe, f"O {p}\n", cache)                                         # an archive of another test can have taken the slot (32 of them, picked by the inode)
     assert load().startswith("L r=1 ")
     for delta in (2, 0.000001):
         utime_shift(p, delta)
@@ -161,6 +162,7 @@ def test_budget(exe: Path, arcs: dict[str, Path], cache: Path) -> None:
     b = [int(ln.split()[1]) for ln in out]
     assert b[:6] == [128 * MIB, 512 * MIB, 128 * MIB, 16 * MIB, 128 * MIB, 128 * MIB] and b[6:] == [MIB, MIB], b
     p = arcs["a.tar.gz"]
+    run(exe, f"O {p}\n", cache)
     out = run(exe, f"C 1048576\nL {p}\n", cache)
     xs = [ln for ln in out if ln.startswith(("I ", "X "))]
     pairs = [(xs[i], xs[i + 1]) for i in range(len(xs) - 1) if xs[i].startswith("I ") and xs[i + 1].startswith("X ")]

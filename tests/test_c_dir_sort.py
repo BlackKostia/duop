@@ -8,7 +8,7 @@ DS1 differential (x86_64): random listings of 0..60000 entries (short ASCII, lon
     (count < has_dotdot), stats complete or not; the resulting order must be identical index for index
 DS2 the pieces on their own: cmp_indices / extract_radix_key / make_prefix_key on random pairs, heapsort / insertion / radix on
     raw slices, OOM of the radix and prefix scratch arrays (introsort fallback)
-DS3 speed: DirModel_sort on 150000 entries in each mode within 10 % of the asm (the sort is a hot path of large directories)
+DS3 speed: the CPU time of DirModel_sort on 150000 entries in each mode within 10 % of the asm (the sort is a hot path of large directories)
 DS4 qemu-aarch64: the C modules give the x86_64 orders; DS5 mutation check
 """
 
@@ -116,23 +116,23 @@ def test_speed(exe: Path) -> None:
         + "E 150000 14 0 0 10\nP 0 0 0 5\nP 0 1 0 5\nP 1 0 0 5\n"
     )
     best = {impl: None for impl in ("ref", "c")}
-    for attempt in range(5):
+    for attempt in range(15):                                            # CPU time; a busy neighbour still takes cache: the best of many
         for impl in best:
             ts = [int(ln.split()[1]) for ln in run(exe, impl, s).splitlines() if ln[:2] in ("T ", "P ")]
             best[impl] = ts if best[impl] is None else [min(x, y) for x, y in zip(best[impl], ts)]
         ref_t, c_t = best["ref"], best["c"]
         if (attempt >= 1
-                and all(c <= r * 1.10 + 2 for r, c in zip(ref_t, c_t))
-                and all(c_t[idx] * 2 <= ref_t[idx] + 4 for idx in (1, 3, 5, 7, 8, 9, 10, 11))):
+                and all(c <= r * 1.10 + 2000 for r, c in zip(ref_t, c_t))
+                and all(c_t[idx] * 2 <= ref_t[idx] + 4000 for idx in (1, 3, 5, 7, 8, 9, 10, 11))):
             break
     for i, (r, c) in enumerate(zip(ref_t, c_t)):
-        assert c <= r * 1.10 + 2, f"DirModel_sort[{i}] slower than the asm: asm {ref_t} ms, C {c_t} ms"
+        assert c <= r * 1.10 + 2000, f"DirModel_sort[{i}] slower than the asm: asm {ref_t} us, C {c_t} us"
     # Optimal algorithms must be >= 2x faster on size (1,5), ext (3,7), long-prefix (8), and presorted/reversed (9,10,11)
     for idx in (1, 3, 5, 7, 8, 9, 10, 11):
-        assert c_t[idx] * 2 <= ref_t[idx] + 4, (
-            f"Expected >= 2x speedup on workload[{idx}]: asm {ref_t[idx]} ms, C {c_t[idx]} ms (all asm={ref_t}, C={c_t})"
+        assert c_t[idx] * 2 <= ref_t[idx] + 4000, (
+            f"Expected >= 2x speedup on workload[{idx}]: asm {ref_t[idx]} us, C {c_t[idx]} us (all asm={ref_t}, C={c_t})"
         )
-    print(f"[PASS] DS3. DirModel_sort on 150000 entries (k0/k3 name,size,mtime,ext + long-prefix + presorted/rev): asm {ref_t} ms, C {c_t} ms")
+    print(f"[PASS] DS3. DirModel_sort on 150000 entries (k0/k3 name,size,mtime,ext + long-prefix + presorted/rev): asm {ref_t} us, C {c_t} us")
 
 
 MUTANTS = [
