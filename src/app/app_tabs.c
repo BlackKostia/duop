@@ -1,7 +1,7 @@
 /* src/app/app_tabs.c - keyboard tab switching for the active pane (freestanding C23).
  *
  * Ctrl+T / Ctrl+W open and close tabs (src/app/app_keys.c); these cycle the active
- * tab with Ctrl+PgDn / Ctrl+PgUp so every tab is reachable without the mouse. */
+ * tab with Ctrl+PgDn / Ctrl+PgUp and go straight to one with Alt+1 .. Alt+9. */
 #include "duop_app.h"
 #include "duop_app_int.h"
 #include "duop_classes.h"
@@ -54,15 +54,20 @@ int App_tab_place(App *app, FilePane *pane, const char *path, const char *sub, i
     return 0;
 }
 
-static void app_tab_cycle(App *app, int dir)
+void App_cmd_tab_go(App *app, int idx)
 {
     FilePane *pane = (FilePane *)(uintptr_t)app->active_pane;
-    int count = (int32_t)pane->tab_count;
-    if (count <= 1) return;                                   /* nothing to switch to */
-    int idx = ((int32_t)pane->active_tab + dir + count) % count;
-    if (!FilePane_tab_switch(pane, idx)) return;
+    if (idx == (int32_t)pane->active_tab || !FilePane_tab_switch(pane, idx)) return;      /* there already, or no such tab */
     App_sync_preview(app);
     app->need_redraw = 1;
+}
+
+static void app_tab_cycle(App *app, int dir)
+{
+    const FilePane *pane = (const FilePane *)(uintptr_t)app->active_pane;
+    int count = (int32_t)pane->tab_count;
+    if (count == 0) return;
+    App_cmd_tab_go(app, ((int32_t)pane->active_tab + dir + count) % count);
 }
 
 void App_cmd_tab_next(App *app) { app_tab_cycle(app, 1); }

@@ -115,6 +115,10 @@ void App_cmd_edit(App *app)
     }
     char full[PATH_MAX];
     DirModel *m = (DirModel *)(uintptr_t)pane->model;
+    if (m->virtual_mode == 2) {
+        App_set_status(app, i18n_get()->s[LS_arc_no_edit], MSG_WARN);
+        return;
+    }
     if (entry_full_path(full, m, fe) < 0) {
         App_set_status(app, fs_errno_message(-ENAMETOOLONG), MSG_ERR);
         return;

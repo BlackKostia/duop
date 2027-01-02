@@ -32,6 +32,8 @@ LangStrings.sftp_e_replace:     .space 8
 LangStrings.sftp_noflush:       .space 8
 LangStrings.sftp_left:          .space 8
 LangStrings.remote_ro:          .space 8
+LangStrings.remote_not_here:    .space 8
+LangStrings.arc_no_edit:        .space 8
 LangStrings.edit_title:         .space 8
 LangStrings.edit_other:         .space 8
 LangStrings.edit_owner:         .space 8

@@ -8,9 +8,14 @@
 #include "duop_keymap.h"
 #include "duop_keys.h"
 #include "duop_oop.h"
+#include "duop_sys.h"
 #include "duop_tui.h"
 #include "duop_ui.h"
 #include "i18n_slots.h"
+
+#define ESC_DIGIT_MS 3000
+
+static int64_t g_esc_at;                                               /* Esc was the key before, at this time: a digit now is a function key */
 
 static void open_bookmarks(App *app, int mode)
 {
@@ -79,8 +84,8 @@ static int handle_ctrl_key(App *app, int key)
 
 static int handle_alt_key(App *app, int key)
 {
-    if (key >= '0' && key <= '9') {                 /* Esc+digit = Fn, for terminals that steal the F-keys */
-        App_dispatch_f_action(app, key == '0' ? 9 : key - '1');
+    if (key >= '1' && key <= '9') {
+        App_cmd_tab_go(app, key - '1');
         return 1;
     }
     switch (key | 0x20) {
@@ -111,13 +116,15 @@ static int handle_plain_key(App *app, int key)
     case '.': App_cmd_toggle_hidden(app); return 1;
     case 'z': open_bookmarks(app, 1); return 1;
     case KEY_DELETE: App_cmd_trash(app); return 1;
-    case KEY_ESC: handle_esc(app); return 1;
+    case KEY_ESC: g_esc_at = sys_clock_ms(); handle_esc(app); return 1;
     default: return 0;
     }
 }
 
 void handle_key(App *app, Event *evt)
 {
+    bool after_esc = g_esc_at && sys_clock_ms() - g_esc_at < ESC_DIGIT_MS;
+    g_esc_at = 0;
     if (app->active_dialog) {
         (void)WIDGET_CALL((Widget *)(uintptr_t)app->active_dialog, on_key, evt);
         return;
@@ -138,6 +145,10 @@ void handle_key(App *app, Event *evt)
         named.key = named.lat = key = (int)to.key;
         named.mods = mods = (int)to.mods;
         evt = &named;
+    }
+    if (after_esc && !mods && key >= '0' && key <= '9') {              /* Esc, then a digit = Fn, for terminals that keep the F keys */
+        App_dispatch_f_action(app, key == '0' ? 9 : key - '1');
+        return;
     }
     if (app_handle_ext_key(app, key, mods)) return;
 

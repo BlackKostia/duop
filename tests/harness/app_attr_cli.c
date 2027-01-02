@@ -264,6 +264,7 @@ int duop_main(int argc, char **argv, char **envp, const uintptr_t *auxv)
 }
 
 /* app_remote.c: no pane of these tests shows a server */
+void App_cmd_delete(App *app) { (void)app; sc_put("call App_cmd_delete\n"); }
 bool App_remote_refuse(App *app, bool both) { (void)app; (void)both; return false; }
 intptr_t App_root_step(App *app, uint32_t op, intptr_t err, const char *src, const void *dst, const char *focus) { (void)app; (void)op; (void)src; (void)dst; (void)focus; return err; }
 bool App_trash_marked(App *app) { (void)app; return false; }

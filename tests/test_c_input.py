@@ -8,6 +8,7 @@ import fcntl
 import os
 import pty
 import random
+import re
 import struct
 import subprocess
 import tempfile
@@ -98,9 +99,17 @@ def token(rng: random.Random) -> bytes:
     return csi(rng)
 
 
+def old_only(data: bytes) -> bytes:
+    """without the codes of rxvt and Alt + a sequence, which the asm did not know: tests/test_keys_ui.py (KT1)"""
+    data = data.translate(bytes.maketrans(b"$^@", b"%_X"))
+    while (less := re.sub(rb"\x1b(?=\x1b[\[O])|(?<=\x1b[\[O])[a-d]", b"", data)) != data:
+        data = less
+    return data
+
+
 def stream(rng: random.Random) -> bytes:
     out = b"".join(token(rng) for _ in range(rng.randrange(1, 220)))
-    return out[:rng.choice([len(out), len(out), rng.randrange(0, len(out) + 1)])]
+    return old_only(out[:rng.choice([len(out), len(out), rng.randrange(0, len(out) + 1)])])
 
 
 def test_event_streams(exe: Path) -> None:
@@ -109,7 +118,7 @@ def test_event_streams(exe: Path) -> None:
     for _ in range(260):
         data = stream(rng)
         if len(data) > 511:                                                         # with a full buffer the asm took letters apart: IN9
-            data = bytes(b & 0x7F for b in data)
+            data = old_only(bytes(b & 0x7F for b in data))
         out = both(exe, "events", data=data)
         total += out.count("\n")
     print(f"[PASS] IN1. {total} events from 260 random streams identical to the asm (incl. cut-off tails, 512-byte refills)")

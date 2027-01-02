@@ -1,23 +1,21 @@
-# Duop v3.12.0
+# Duop v3.13.0
 
 **Duop** (`duop`) is a dual-pane terminal file manager for Linux, one static binary without `libc`, `ncurses` or any shared library: `617 KiB` on `x86_64`, `705 KiB` on `aarch64`.
 
-The `F3` viewer can wrap long lines, 15 faults are put right, and the manuals are up to date. **Please update from `v3.11.1` and older** in any case: there a Git repository from elsewhere could start a program when one of its folders was opened, which `v3.11.2` put right.
+`Alt+1` to `Alt+9` go to a tab, all keys work in `rxvt-unicode`, and hidden files can be hidden on servers and in archives. Thanks to the user who wrote about all three. **Please update from `v3.11.1` and older** in any case: there a Git repository from elsewhere could start a program when one of its folders was opened, which `v3.11.2` put right.
 
-## What is new since `v3.11.3`
+## What is new since `v3.12.0`
 
-- **Wrapped lines in the `F3` viewer**: press `W`, and a line longer than the window goes on in the next row, broken between words. Only the beginning of a line has a number. It works together with the filter (`/`), the levels (`L`) and a followed file (`F`). The choice lasts until you leave Duop; to begin with wrapped lines every time, write `wrap_lines = on` in `~/.config/duop/duoprc`.
-- **Bookmarks with long paths are kept.** A list longer than 16 KB lost its end with the next change; the list of `z` too.
-- **Panes keep up:** a folder that is deleted and made again is watched again, and what changed while something was marked is shown when the last mark is gone.
-- **The cursor stays on its file** when the order changes or hidden files come and go.
-- **Bulk rename (`Alt+B`)** refuses a name longer than 255 bytes instead of cutting it with its extension.
-- **Disk usage** has the right sizes in every tab, and leaving it brings back the order from before.
-- **Small windows, emoji and long texts** work in `Ctrl+F`, `Alt+P`, `z` and the bookmarks. `Alt+A` shows setuid, setgid and sticky.
-- **The manuals** list every setting, and say plainly that `F8` deletes for good and `Delete` moves to the trash.
+- **`Alt+1` to `Alt+9`** open the first, second, third tab and so on, as in a browser. The commands for `bind` are `tab_1` to `tab_9`.
+- **`rxvt-unicode`**: `Ctrl+PgUp` and `Ctrl+PgDn` change the tab, `Shift` with the arrows, `Home` and `End` selects text in the editor, and `Ctrl`, `Alt` and the function keys work together.
+- **`st`, the Linux console and `xterm`** with its own settings: `Delete`, `Insert`, `F1`-`F5` and `Alt` with a letter work there.
+- **Hidden files** are hidden on servers and in archives too; `.` shows and hides them everywhere.
+- **In an archive** `Delete` asks and deletes, as `F8` does, and a command that does not work in an archive or on a server says so.
+- **`Alt+F5`** puts the cursor in the right place in a Cyrillic name.
 
 ## Before you update
 
-Nothing to do: settings, languages, layouts and packages of `3.11` keep working. `Ctrl+S` no longer moves the cursor to the top of the list: press `Home` for that.
+`Alt` with a digit opened `F1`-`F10` before. Now `Alt+1` to `Alt+9` go to a tab and `Alt+0` does nothing; for a function key press `Esc`, then the digit, with up to three seconds between them. Panes on servers and in archives follow `show_hidden` now, so a file that begins with a dot may be out of sight: press `.`. Everything else keeps working.
 
 ## Known limits
 

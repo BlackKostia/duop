@@ -96,6 +96,7 @@ void FilePane_cursor_to(FilePane *self, uint32_t entry) { (void)self; (void)entr
 /* a directory that has gone and comes back: tests/test_pane_upkeep_ui.py */
 bool dirwatch_renew(int slot) { (void)slot; return true; }
 bool dirwatch_lost(int slot) { (void)slot; return false; }
+void input_dialect(char **envp) { (void)envp; }
 #define term_caps_init fake_term_caps_init
 #define term_caps_query fake_term_caps_query
 #define term_caps_refresh fake_term_caps_refresh

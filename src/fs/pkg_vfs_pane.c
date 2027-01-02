@@ -103,7 +103,7 @@ static int pkvp_add_line(DirModel *m, const char *p, const char *eol)
             st.mode = (st.mode & S_IFMT) | ((uint32_t)pkvp_dec(&p, eol) & 07777);
         }
     }
-    return ds_append_entry(m, name, &st) < 0 ? -1 : 0;
+    return ds_append_child(m, name, &st) < 0 ? -1 : 0;
 }
 
 int pkg_vfs_fill(DirModel *model, const char *uri, const char *list, size_t len)
@@ -119,6 +119,8 @@ int pkg_vfs_fill(DirModel *model, const char *uri, const char *list, size_t len)
     model->dir_count = model->file_count = 0;
     model->virtual_mode = 3;
     model->stats_complete = 1;
+    model->flt_valid = 0;
+    if (str_cmp(model->path, uri)) model->filter[0] = 0;               /* another folder, as DirModel_chdir does it */
     (void)str_copy(model->path, uri, PATH_MAX);
     if (ds_append_parent(model) < 0) return -1;
     for (const char *p = list, *end = list + len; p < end;) {
@@ -127,7 +129,7 @@ int pkg_vfs_fill(DirModel *model, const char *uri, const char *list, size_t len)
         if (pkvp_add_line(model, p, eol) < 0) return -1;
         p = eol + 1;
     }
-    DirModel_sort(model);
+    DirModel_apply_filter(model);                                      /* hidden names too; sorts */
     return 0;
 }
 

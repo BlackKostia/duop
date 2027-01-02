@@ -229,7 +229,8 @@ bool App_remote_dialog(App *app, Dialog *dlg)
 bool App_remote_refuse(App *app, bool both)
 {
     bool there = model_of(app->active_pane)->virtual_mode == 3 || (both && model_of((uint64_t)(uintptr_t)get_inactive_pane(app))->virtual_mode == 3);
-    return there && read_only(app);
+    if (there) App_set_status(app, i18n_get()->s[LS_remote_not_here], MSG_WARN);
+    return there;
 }
 
 bool App_remote_trash(App *app)

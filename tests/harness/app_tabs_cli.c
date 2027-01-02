@@ -1,6 +1,6 @@
 /* tests/harness/app_tabs_cli.c - behavioural harness for src/app/app_tabs.c
  * (App_cmd_tab_next / App_cmd_tab_prev: cycle the active pane's tabs with wraparound).
- * Script lines: "T <n|p> <tab_count> <active_tab> <switch_rc>". */
+ * Script lines: "T <n|p|1..9> <tab_count> <active_tab> <switch_rc>". */
 #include "duop_app.h"
 #include "duop_app_int.h"
 #include "duop_classes.h"
@@ -63,7 +63,8 @@ int duop_main(int argc, char **argv, char **envp, const uintptr_t *auxv)
         g_lp.active_tab = (uint32_t)sc_tok_i64(&p);
         g_switch_rc = (int)sc_tok_i64(&p);
         if (dir == 'n') App_cmd_tab_next(&g_app);
-        else App_cmd_tab_prev(&g_app);
+        else if (dir == 'p') App_cmd_tab_prev(&g_app);
+        else App_cmd_tab_go(&g_app, dir - '1');
         sc_put("R active="); sc_num(g_lp.active_tab);
         sc_put(" nr="); sc_num(g_app.need_redraw); sc_nl();
     }

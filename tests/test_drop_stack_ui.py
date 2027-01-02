@@ -253,7 +253,7 @@ def test_ukrainian_and_archive(tmp: str) -> None:
         wait_for_text(e.s, "inner.txt")
         e.s.send(KEY_DOWN, wait=0.1)
         e.s.send(ALT_X, wait=0.2)
-        wait_for_text(e.s, "У стеку лише файли на диску")
+        wait_for_text(e.s, "У стеку лише файли цього комп")
         e.s.send(ALT_Z, wait=0.2)
         wait_for_text(e.s, "inner.txt")
     print("[PASS] DU7. Ukrainian badge and messages; inside an archive Alt+X and Alt+Z explain themselves")

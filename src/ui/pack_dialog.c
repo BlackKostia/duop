@@ -69,23 +69,6 @@ static void PackDialog_layout(Widget *self, int x, int y, int w, int h)
     dlg_layout_center_buttons((Dialog *)self, ls->s[LS_dlg_btn_ok], ls->s[LS_dlg_btn_cancel]);
 }
 
-/* one edit line: scrolled so the cursor shows, the cursor drawn when the row has the focus */
-static void draw_field(InputDialog *e, ScreenBuffer *scr, const Theme *th, int fx, int fy, int fw, bool focused)
-{
-    ScreenBuffer_set_pen(scr, th->text, th->surface_alt, ATTR_NONE);
-    ScreenBuffer_draw_hline(scr, fx, fy, fw, ' ');
-    int cur = (int)e->cursor, scroll = (int)e->scroll;
-    if (cur < scroll) scroll = cur;
-    else if (cur >= scroll + fw - 1) scroll = cur - fw + 2;
-    e->scroll = (uint32_t)(scroll < 0 ? 0 : scroll);
-    (void)ScreenBuffer_draw_text(scr, fx, fy, (const char *)(e->buf + e->scroll), fw);
-    int rel = cur - (int)e->scroll;
-    if (!focused || rel < 0 || rel >= fw) return;
-    uint32_t ch = e->buf[e->cursor];
-    ScreenBuffer_set_pen(scr, th->accent_fg, th->accent, ATTR_BOLD);
-    ScreenBuffer_set_cell_pen(scr, fx + rel, fy, ch ? ch : ' ');
-}
-
 static void PackDialog_render(Widget *self, void *screen, void *theme)
 {
     PackDialog *d = (PackDialog *)self;
@@ -105,8 +88,8 @@ static void PackDialog_render(Widget *self, void *screen, void *theme)
     vx += ScreenBuffer_draw_text(scr, vx, y + ROW_LEVEL, "\xe2\x97\x82 ", fw - lw);      /* ◂ value ▸ */
     vx += ScreenBuffer_draw_text(scr, vx, y + ROW_LEVEL, ls->s[names[d->level]], fx + fw - vx);
     (void)ScreenBuffer_draw_text(scr, vx, y + ROW_LEVEL, " \xe2\x96\xb8", fx + fw - vx);
-    draw_field(&d->in, scr, th, fx, y + ROW_NAME, fw, d->focus == 0);
-    draw_field(&d->ex, scr, th, fx, y + ROW_EX, fw, d->focus == 2);
+    InputDialog_draw_field(&d->in, scr, th, fx, y + ROW_NAME, fw, d->focus == 0);
+    InputDialog_draw_field(&d->ex, scr, th, fx, y + ROW_EX, fw, d->focus == 2);
 }
 
 static int PackDialog_on_key(Widget *self, void *event)

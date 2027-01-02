@@ -191,7 +191,7 @@ MUTANTS = [
     ("nameless", "    if (!n) return 0;\n", ""),
     ("dir flag", "st.mode = S_IFDIR | 0755;", "st.mode = S_IFREG | 0755;"),
     ("mtime", "st.mtime = pkvp_dec(&p, eol);", "(void)pkvp_dec(&p, eol);"),
-    ("sorted", "    DirModel_sort(model);\n", ""),
+    ("sorted", "    DirModel_apply_filter(model); ", ""),
     ("parent root", "    out[s] = 0;\n    return 1;", "    return 0;"),
     ("parent slash", "if (out[e] == '/') { out[e] = 0; return 1; }", "if (out[e] == '/') { out[e + 1] = 0; return 1; }"),
 ]

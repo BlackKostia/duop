@@ -86,7 +86,7 @@ en_hl_2:  .asciz "  Tab                            Switch between Left and Right
 en_hl_3:  .asciz "  Enter / Backspace / ~          Open item / Parent dir / Home dir"
 en_hl_4:  .asciz "  Space / Insert / * / Ctrl+A    Mark file / Toggle mark all"
 en_hl_5:  .asciz "  /                              Live filename filter (Esc clears)"
-en_hl_6:  .asciz "  . or Ctrl+H                    Toggle hidden (dot) files"
+en_hl_6:  .asciz "  .                              Toggle hidden (dot) files"
 en_hl_7:  .asciz "  Alt+T / Alt+L / Ctrl+P / G     Theme / Language / Preview / Go to path"
 en_hl_8:  .asciz "◆ FILE OPERATIONS (F-KEYS & SHORTCUTS)"
 en_hl_9:  .asciz "  F2 Rename   F3 View (Image/Hex/Text)   F4 Edit   Ctrl+N New File"
@@ -260,7 +260,7 @@ en_hi_1:  .asciz "◆ FUNCTION KEYS (F1-F10)"
 en_hi_2:  .asciz "  F1  Help / Instruction    F2  Rename          F3  View (Img/Hex/Txt)"
 en_hi_3:  .asciz "  F4  Edit                  F5  Copy            F6  Move"
 en_hi_4:  .asciz "  F7  Mkdir                 F8 / Del  Delete    F9  Toggle Preview"
-en_hi_5:  .asciz "  F10 Quit Duop"
+en_hi_5:  .asciz "  F10 Quit Duop             Esc, then a digit: F1-F9, 0 = F10"
 en_hi_6:  .asciz "◆ NAVIGATION & PANES"
 en_hi_7:  .asciz "  Up/Down, k/j, PgUp/PgDn   Move cursor / scroll page"
 en_hi_8:  .asciz "  Home/g, End/G             Jump to first / last entry"
@@ -273,11 +273,11 @@ en_hi_14: .asciz "◆ SELECTION, SEARCH & FILTER"
 en_hi_15: .asciz "  Space / Insert            Toggle mark on current file"
 en_hi_16: .asciz "  * / Ctrl+A                Toggle mark on all files"
 en_hi_17: .asciz "  /                         Live filename filter"
-en_hi_18: .asciz "  . / Ctrl+H                Show / hide dotfiles"
+en_hi_18: .asciz "  .                         Show / hide dotfiles"
 en_hi_19: .asciz "  z / Ctrl+F                Frecency jump / Search files & grep"
 en_hi_20: .asciz "  Ctrl+K / Alt+P            Command Palette / Fuzzy Finder"
 en_hi_21: .asciz "◆ TABS, UI & TOOLS"
-en_hi_22: .asciz "  Ctrl+T/W, Ctrl+PgUp/Dn    New tab / Close / Switch tabs"
+en_hi_22: .asciz "  Ctrl+T/W, Ctrl+PgUp/Dn    New tab / Close / Switch tabs; Alt+1..9: that tab"
 en_hi_23: .asciz "  Ctrl+G / Ctrl+D           Go to path / Bookmarks"
 en_hi_24: .asciz "  Ctrl+N / Ctrl+R / Ctrl+Z  New file / Refresh panes / Undo"
 en_hi_25: .asciz "  Ctrl+O / Ctrl+` / Ctrl+P  External $SHELL / Embedded terminal / Preview"
@@ -389,7 +389,7 @@ en_stack_removed:       .asciz "Removed from the stack: "
 en_stack_empty:         .asciz "The stack is empty: Alt+X adds the marked files"
 en_stack_full:          .asciz "The stack is full (at most 1024 entries); added: "
 en_stack_cleared:       .asciz "The stack is emptied; the files are untouched"
-en_stack_only_files:    .asciz "The stack holds files on disk only: leave the archive first"
+en_stack_only_files:    .asciz "The stack holds files of this computer only, not of an archive or a server"
 en_stack_not_here:      .asciz "Not available in the stack: its entries lie in different folders"
 en_stack_gone:          .asciz "Skipped, no longer there: "
 en_stack_no_base:       .asciz "These entries share no common folder: pack them separately"
@@ -489,6 +489,8 @@ en_sftp_e_replace: .asciz "This server cannot replace a file in one step: nothin
 en_sftp_noflush: .asciz "Done, but this server does not confirm that the files are on its disk"
 en_sftp_left: .asciz "Left out, no plain files: "
 en_remote_ro: .asciz "This pane is for reading only"
+en_remote_not_here: .asciz "This works in the folders of this computer only, not on a server or in an archive"
+en_arc_no_edit: .asciz "A file in an archive is not edited in place: F3 shows it, F5 unpacks it"
 en_edit_title: .asciz "Save on the server"
 en_edit_other: .asciz "The file on the server is not the one you opened: it has changed or is gone"
 en_edit_owner: .asciz "Saved, but the file could not keep its owner or rights"
@@ -673,7 +675,7 @@ lang_en_table:
     .quad en_vfs_wait, en_vfs_wait_end
     .quad en_sftp_e_addr, en_sftp_e_ended, en_sftp_e_proto, en_sftp_e_refused, en_sftp_e_notfile, en_sftp_e_big, en_sftp_e_changed, en_sftp_hidden
     .quad en_sftp_login_title, en_sftp_login_ask, en_sftp_login_hello, en_sftp_login_bye
-    .quad en_sftp_e_replace, en_sftp_noflush, en_sftp_left, en_remote_ro
+    .quad en_sftp_e_replace, en_sftp_noflush, en_sftp_left, en_remote_ro, en_remote_not_here, en_arc_no_edit
     .quad en_edit_title, en_edit_other, en_edit_owner, en_edit_ask, en_edit_saved, en_edit_same, en_edit_failed, en_edit_kept
     .quad en_sync_title, en_sync_compare, en_sync_need, en_sync_alike, en_sync_m0, en_sync_m1, en_sync_m2, en_sync_m3, en_sync_m4, en_sync_by_time, en_sync_by_bytes, en_sync_files, en_sync_link, en_sync_kind, en_sync_unread, en_sync_copy, en_sync_replace, en_sync_delete, en_sync_none, en_sync_same, en_sync_odd, en_sync_ask_del, en_sync_ask, en_sync_hint, en_sync_start, en_sync_cannot, en_sync_done, en_sync_stopped, en_sync_deleted, en_sync_changed, en_sync_failed, en_pal_sync, en_sftp_e_part, en_remote_mixed, en_root_title, en_root_ask, en_root_bye, en_root_failed, en_root_done
     .quad en_vw_filter, en_vw_filter_none, en_vw_filter_plain, en_vw_level_warn, en_vw_level_err, en_vw_unpacking, en_vw_unpacked, en_vw_packed, en_vw_unpack_ro, en_vw_damaged, en_vw_cut, en_undo_title, en_undo_part, en_undo_stale, en_undo_replaced

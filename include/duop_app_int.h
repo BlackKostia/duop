@@ -110,6 +110,7 @@ void App_sync_tick(App *app);                                 /* opens the windo
 
 /* app_diff.c */
 void App_cmd_diff_files(App *app);                            /* the files under the cursors of the two panes, side by side */
+void App_cmd_tab_go(App *app, int idx);                       /* Alt+1 .. Alt+9: tab idx (from 0) of the active pane, if there is one */
 void App_cmd_tab_next(App *app);                              /* Ctrl+PgDn: switch the active pane to the next tab (wraps) */
 void App_cmd_tab_prev(App *app);                              /* Ctrl+PgUp: switch the active pane to the previous tab (wraps) */
 

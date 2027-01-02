@@ -64,6 +64,20 @@ static int alt_key(Event *evt, uint32_t c2)
     return key_event(evt, (int32_t)d.cp, MOD_ALT);
 }
 
+/* ESC ESC [ x, all at once: Alt + that key, as rxvt, PuTTY and the Linux console send it. Not a report of the mouse, nor the mark of a paste */
+static bool alt_sequence(Event *evt)
+{
+    if (in_len - in_pos < 4) return false;
+    uint32_t kind = in_buf[in_pos + 2], c = in_buf[in_pos + 3];
+    if (kind != '[' && kind != 'O') return false;
+    if (kind == '[' && (c == '<' || c == 'M' || (c == '2' && in_len - in_pos > 4 && in_buf[in_pos + 4] == '0' && (in_len - in_pos < 6 || in_buf[in_pos + 5] != '~')))) return false;
+    in_pos++;
+    if (!(kind == '[' ? input_parse_csi(evt) : input_parse_ss3(evt))) evt->type = EVT_NONE;
+    else if (evt->key == KEY_ESC) in_pos--;                /* cut off: the second ESC is still to come */
+    else evt->mods |= MOD_ALT;
+    return true;
+}
+
 int input_poll_event(Event *evt, int timeout_ms)
 {
     mem_zero(evt, sizeof *evt);
@@ -89,6 +103,7 @@ int input_poll_event(Event *evt, int timeout_ms)
     uint32_t c2 = in_buf[in_pos + 1];
     if (c2 == '[') return input_parse_csi(evt);
     if (c2 == 'O') return input_parse_ss3(evt);
+    if (c2 == 0x1B && alt_sequence(evt)) return evt->type == EVT_KEY;
     if (c2 == 0x1B) { in_pos++; return key_event(evt, KEY_ESC, 0); }
     return alt_key(evt, c2);
 }

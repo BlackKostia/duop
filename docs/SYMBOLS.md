@@ -7,7 +7,7 @@
 - **Structs (`.struct`)**: 16
 - **OOP Classes (`CLASS_BEGIN`)**: 25
 - **Vtable Contracts (`VTBL_*`)**: 3
-- **Exported `.global` Symbols**: 1287
+- **Exported `.global` Symbols**: 1291
 
 ## Structs (`include/*.inc`)
 
@@ -438,6 +438,7 @@
 - **`src/tui/input_parse.c`**
   - `input_poll_event` — `int input_poll_event(Event *evt, int timeout_ms)`
 - **`src/tui/input_seq.c`**
+  - `input_dialect` — `void input_dialect(char **envp)`
   - `input_paste_keys` — `void input_paste_keys(bool on)`
 - **`src/tui/kbd_layout.c`**
   - `kbd_layout_load` — `void kbd_layout_load(char **envp)`
@@ -719,6 +720,7 @@
 - **`src/fs/dir_search.c`**
   - `ds_poll` — `bool ds_poll(int hits)`
   - `ds_ensure_model_cap` — `int ds_ensure_model_cap(DirModel *m, size_t add_name_bytes)`
+  - `ds_append_child` — `int ds_append_child(DirModel *m, const char *name, const FileStat *st)`
   - `ds_append_entry` — `int ds_append_entry(DirModel *m, const char *rel_name, const FileStat *st)`
   - `ds_append_parent` — `int ds_append_parent(DirModel *m)`
   - `ds_join_rel` — `void ds_join_rel(char *dst, const char *prefix, const char *name)`
@@ -1247,6 +1249,8 @@
   - `ConfirmDialog_render` — `void ConfirmDialog_render(Widget *self, void *screen, void *theme)`
 - **`src/ui/dialog_help.c`**
   - `HelpDialog_new` — `HelpDialog *HelpDialog_new(App *app)`
+- **`src/ui/dialog_input.c`**
+  - `InputDialog_draw_field` — `void InputDialog_draw_field(InputDialog *id, ScreenBuffer *scr, const Theme *th, int fx, int fy, int field_w, bool focused)`
 - **`src/ui/dialogs_input_keys.c`**
   - `InputDialog_on_key` — `int InputDialog_on_key(Widget *self, void *event)`
 - **`src/ui/diff_dialog.c`**
@@ -1654,6 +1658,7 @@
 - **`src/app/app_tabs.c`**
   - `App_place` — `int App_place(App *app, FilePane *pane, const char *path, const char *sub, intptr_t why)`
   - `App_tab_place` — `int App_tab_place(App *app, FilePane *pane, const char *path, const char *sub, intptr_t why)`
+  - `App_cmd_tab_go` — `void App_cmd_tab_go(App *app, int idx)`
 - **`src/app/app_task.c`**
   - `task_status_errno` — `void task_status_errno(App *app, int64_t neg_errno)`
   - `App_task_start` — `void App_task_start(App *app, int op, const char *dst_input)`

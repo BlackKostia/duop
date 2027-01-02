@@ -1,5 +1,10 @@
 /* src/tui/input_seq.c - CSI / SS3 key sequences and SGR / X10 mouse reports (freestanding C23; replaces input_seq.s).
- * Every parser starts at ESC (in_buf[in_pos]); an incomplete or oversized sequence degrades to a bare ESC key. */
+ * Every parser starts at ESC (in_buf[in_pos]); an incomplete or oversized sequence degrades to a bare ESC key.
+ *
+ * Besides the codes of xterm (ESC [ 5 ; 5 ~) it knows those of rxvt (ESC [ 5 ^, ESC [ a, ESC O a), of st and of the Linux console. Where the same
+ * code is another key in another terminal, $TERM decides: input_dialect(). */
+#include "duop_string.h"
+#include "duop_sys.h"
 #include "duop_tui.h"
 
 typedef struct { uint8_t ch; int32_t key; } KeyRow;
@@ -17,6 +22,35 @@ static const struct { uint8_t num; int32_t key; } csi_tilde[] = {
     {11, KEY_F1}, {12, KEY_F2}, {13, KEY_F3}, {14, KEY_F4}, {15, KEY_F5}, {17, KEY_F6}, {18, KEY_F7}, {19, KEY_F8},
     {20, KEY_F9}, {21, KEY_F10}, {23, KEY_F11}, {24, KEY_F12},
 };
+
+/* rxvt: ESC [ a .. d is an arrow with Shift, ESC O a .. d one with Ctrl */
+static const KeyRow rxvt_arrows[] = {{'a', KEY_UP}, {'b', KEY_DOWN}, {'c', KEY_RIGHT}, {'d', KEY_LEFT}};
+
+/* F keys with Shift: the numbers go on after F12, from F3 in rxvt and from F1 on the Linux console */
+static const uint8_t shifted_f[] = {25, 26, 28, 29, 31, 32, 33, 34};
+
+/* st, unless a program asks for the keypad mode */
+static const struct { char ch; uint8_t num; int32_t key, mods; } st_keys[] = {
+    {'P', 0, KEY_DELETE, 0}, {'h', 4, KEY_INSERT, 0}, {'J', 2, KEY_HOME, MOD_SHIFT}, {'K', 0, KEY_END, MOD_SHIFT}, {'J', 0, KEY_END, MOD_CTRL},
+    {'K', 2, KEY_DELETE, MOD_SHIFT}, {'M', 0, KEY_DELETE, MOD_CTRL}, {'L', 0, KEY_INSERT, MOD_CTRL},
+};
+
+static enum { XTERM, RXVT, ST, CONSOLE } g_dialect;
+
+void input_dialect(char **envp)
+{
+    const char *term = env_getenv(envp, "TERM");
+    if (!term) term = "";
+    g_dialect = str_starts_with(term, "rxvt") ? RXVT : !str_cmp(term, "st") || str_starts_with(term, "st-") ? ST : str_starts_with(term, "linux") ? CONSOLE : XTERM;
+}
+
+static int32_t row_key(const KeyRow *rows, size_t n, uint32_t ch)
+{
+    for (size_t i = 0; i < n; i++)
+        if (rows[i].ch == ch) return rows[i].key;
+    return 0;
+}
+#define ROW_KEY(rows, ch) row_key(rows, sizeof(rows) / sizeof((rows)[0]), ch)
 
 static bool g_paste_keys;
 bool g_in_paste;
@@ -49,9 +83,36 @@ int input_parse_ss3(Event *evt)                 /* ESC O x */
     uint32_t c = in_buf[in_pos + 2];
     in_pos += 3;
     evt->type = EVT_KEY;
-    for (size_t i = 0; i < sizeof ss3_keys / sizeof ss3_keys[0]; i++)
-        if (ss3_keys[i].ch == c) { evt->key = ss3_keys[i].key; return 1; }
+    if ((evt->key = ROW_KEY(ss3_keys, c))) return 1;
+    if ((evt->key = ROW_KEY(rxvt_arrows, c))) evt->mods = MOD_CTRL;
+    return evt->key != 0;
+}
+
+static int numbered(Event *evt, uint32_t num)
+{
+    for (size_t i = 0; i < sizeof csi_tilde / sizeof csi_tilde[0]; i++)
+        if (csi_tilde[i].num == num) { evt->key = csi_tilde[i].key; return 1; }
+    if (g_dialect != RXVT && g_dialect != CONSOLE) return 0;
+    for (size_t i = 0; i < sizeof shifted_f; i++)
+        if (shifted_f[i] == num) {
+            evt->key = (g_dialect == RXVT ? KEY_F3 : KEY_F1) + (int32_t)i;
+            evt->mods |= MOD_SHIFT;
+            return 1;
+        }
     return 0;
+}
+
+static int lettered(Event *evt, bool plain, uint32_t num, uint32_t ch)
+{
+    for (size_t i = 0; g_dialect == ST && i < sizeof st_keys / sizeof st_keys[0]; i++)
+        if ((uint32_t)st_keys[i].ch == ch && st_keys[i].num == num && !evt->mods) {
+            evt->key = st_keys[i].key;
+            evt->mods = st_keys[i].mods;
+            return 1;
+        }
+    if ((evt->key = ROW_KEY(csi_keys, ch))) return 1;
+    if (plain && (evt->key = ROW_KEY(rxvt_arrows, ch))) evt->mods = MOD_SHIFT;
+    return evt->key != 0;
 }
 
 /* ESC [ params final: params = [params, fin) is "n" or "n;modifier" */
@@ -76,13 +137,13 @@ static int csi_dispatch(Event *evt, const uint8_t *params, const uint8_t *fin, u
             evt->key = g_in_paste ? KEY_PASTE : KEY_PASTE_END;
             return 1;
         }
-        for (size_t i = 0; i < sizeof csi_tilde / sizeof csi_tilde[0]; i++)
-            if (csi_tilde[i].num == first) { evt->key = csi_tilde[i].key; return 1; }
-    } else {
-        for (size_t i = 0; i < sizeof csi_keys / sizeof csi_keys[0]; i++)
-            if (csi_keys[i].ch == final_ch) { evt->key = csi_keys[i].key; return 1; }
+        return numbered(evt, first);
     }
-    return 0;
+    if (params < fin && p == fin && !mod && (final_ch == '$' || final_ch == '^' || final_ch == '@')) {      /* rxvt: Shift, Ctrl, both */
+        evt->mods = (final_ch != '^' ? MOD_SHIFT : 0) | (final_ch != '$' ? MOD_CTRL : 0);
+        return numbered(evt, first);
+    }
+    return lettered(evt, params == fin, first, final_ch);
 }
 
 /* SGR 1006 report: button bits 4/8/16 = Shift/Alt/Ctrl, 32 = motion, 64 = wheel; 'm' final = release */
@@ -108,11 +169,14 @@ static int sgr_finish(Event *evt, uint32_t btn, int32_t col, int32_t row, uint32
  * unterminated/oversized (then the caller emits a bare ESC). Waits 15 ms per missing chunk. */
 static long find_final(uint32_t skip, bool mouse)
 {
+    bool digits = true;
     for (uint32_t i = skip;;) {
         uint32_t idx = in_pos + i;
         if (idx < in_len) {
             uint32_t b = in_buf[idx];
             if (mouse ? (b == 'M' || b == 'm') : (b >= 0x40 && b <= 0x7E)) return idx;
+            if (b == '$' && !mouse && digits && i > skip) return idx;               /* rxvt ends a key with Shift so */
+            digits = digits && b >= '0' && b <= '9';
             if (++i >= 510) return -1;
             continue;
         }
@@ -159,7 +223,15 @@ int input_parse_csi(Event *evt)                 /* ESC [ ... */
     if (!have_bytes(3)) return bare_esc(evt);
     uint32_t c = in_buf[in_pos + 2];
     if (c == '<') return parse_sgr_mouse(evt);
-    if (c == 'M') return parse_x10_mouse(evt);
+    if (c == 'M' && g_dialect != ST) return parse_x10_mouse(evt);
+    if (c == '[' && g_dialect == CONSOLE) {                      /* F1 .. F5 of the console: ESC [ [ A */
+        if (!have_bytes(4)) return bare_esc(evt);
+        uint32_t f = in_buf[in_pos + 3] - 'A';
+        in_pos += 4;
+        evt->type = EVT_KEY;
+        evt->key = f < 5 ? KEY_F1 + (int32_t)f : 0;
+        return f < 5;
+    }
     long at = find_final(2, false);
     if (at < 0) return bare_esc(evt);
     const uint8_t *params = in_buf + in_pos + 2, *fin = in_buf + at;

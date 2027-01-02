@@ -95,9 +95,9 @@ def test_refused(top: Path) -> None:
     ui.on("hello.txt")
     ui.dialog(F8, "Delete")
     ui.wait("the lid is closed")
-    for key in (b"\x1ba", b"\x1bs", b"\x1bb"):
+    for key, why in ((b"\x1ba", "reading only"), (b"\x1bs", "not on a server"), (b"\x1bb", "not on a server")):
         ui.keys(key)
-        ui.wait("reading only")
+        ui.wait(why)
         ui.dialog(F8, "Delete")
         ui.wait("the lid is closed")
     ui.dialog(F5, "Copy", "sftp://ok/home/me/x")

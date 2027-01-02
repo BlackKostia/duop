@@ -57,7 +57,8 @@ void sys_get_winsize(int *cols, int *rows) { os_get_winsize(cols, rows); }
 
 int term_enter_raw(void)
 {
-    static const char seq[] = "\x1b[?1049h\x1b[?25l\x1b[?1000h\x1b[?1002h\x1b[?1003h\x1b[?1006h";
+    /* 1036, 1039: xterm sends Alt + letter as ESC and the letter, not as another letter; how it was before is kept (s) and comes back (r) */
+    static const char seq[] = "\x1b[?1036;1039s\x1b[?1036;1039h\x1b[?1049h\x1b[?25l\x1b[?1000h\x1b[?1002h\x1b[?1003h\x1b[?1006h";
     int r = os_term_save_and_raw();
     (void)sys_write_all(1, seq, sizeof seq - 1);
     return r;
@@ -65,7 +66,7 @@ int term_enter_raw(void)
 
 void term_exit_raw(void)
 {
-    static const char seq[] = "\x1b[?1006l\x1b[?1003l\x1b[?1002l\x1b[?1000l\x1b[?25h\x1b[0m\x1b[?1049l";
+    static const char seq[] = "\x1b[?1036;1039r\x1b[?1006l\x1b[?1003l\x1b[?1002l\x1b[?1000l\x1b[?25h\x1b[0m\x1b[?1049l";
     (void)sys_write_all(1, seq, sizeof seq - 1);
     (void)os_term_restore();
 }

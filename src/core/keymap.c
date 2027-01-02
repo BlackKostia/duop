@@ -16,6 +16,8 @@ static const KmAction km_actions[] = {
     {"shell", 'o', MOD_CTRL},     {"terminal", '`', MOD_CTRL},  {"palette", 'k', MOD_CTRL},   {"search", 'f', MOD_CTRL},
     {"finder", 'p', MOD_ALT},     {"undo", 'z', MOD_CTRL},      {"tab_new", 't', MOD_CTRL},   {"tab_close", 'w', MOD_CTRL},
     {"tab_next", KEY_PGDN, MOD_CTRL}, {"tab_prev", KEY_PGUP, MOD_CTRL},
+    {"tab_1", '1', MOD_ALT},      {"tab_2", '2', MOD_ALT},      {"tab_3", '3', MOD_ALT},      {"tab_4", '4', MOD_ALT},
+    {"tab_5", '5', MOD_ALT},      {"tab_6", '6', MOD_ALT},      {"tab_7", '7', MOD_ALT},      {"tab_8", '8', MOD_ALT},      {"tab_9", '9', MOD_ALT},
     {"sort", 's', MOD_CTRL},      {"sort_rev", 'r', MOD_ALT},   {"copy_path", 'y', MOD_CTRL},
     {"preview_up", KEY_UP, MOD_ALT}, {"preview_down", KEY_DOWN, MOD_ALT},
     {"bookmarks", 'd', MOD_CTRL}, {"frecency", 'z', 0},         {"theme", 't', MOD_ALT},      {"lang", 'l', MOD_ALT},

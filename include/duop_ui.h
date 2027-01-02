@@ -272,6 +272,7 @@ void dlg_layout_right_buttons(Dialog *self, const char *btn0, const char *btn1);
 ConfirmDialog *ConfirmDialog_new(App *app, const char *title, const char *message, const char *detail, uint32_t op_tag);
 void ConfirmDialog_layout(Widget *self, int x, int y, int w, int h);
 void ConfirmDialog_render(Widget *self, void *screen, void *theme);
+void InputDialog_draw_field(InputDialog *id, ScreenBuffer *scr, const Theme *th, int fx, int fy, int field_w, bool focused);
 InputDialog *InputDialog_new(App *app, const char *title, const char *prompt, const char *initial_text, uint32_t op_tag);
 /* password_dialog.c: an InputDialog with OP_PASSWORD that shows asterisks; wrong: the last one did not fit, may_skip: an empty line means "without the encrypted files" */
 InputDialog *PasswordDialog_new(App *app, const char *name, bool wrong, bool may_skip);

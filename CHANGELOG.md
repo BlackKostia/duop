@@ -2,6 +2,20 @@
 
 All notable changes of Duop, newest first. Versions follow [SemVer](https://semver.org). The published ones are on the [releases page](https://github.com/BlackKostia/duop/releases); the other versions were steps of development.
 
+## 3.13.0 - 2027-01-02
+
+### Added
+- `Alt+1` to `Alt+9` go straight to the tab with that number, as in a browser; the commands for `bind` are `tab_1` to `tab_9`. They were a second way to `F1`-`F9` before: press `Esc`, then the digit, for that, and it works with up to three seconds between the two now, not only when the terminal sends them together. Regression: `tests/test_keys_ui.py` (KT3), `tests/test_c_app_keys.py`, `tests/test_c_app_tabs.py`.
+
+### Fixes
+- `rxvt-unicode`: `Ctrl+PgUp` / `Ctrl+PgDn`, `Shift`, `Ctrl` and `Alt` with the arrows, `Home`, `End` and the function keys do what they do elsewhere, in the panes and in the editor: text is selected with `Shift`. Duop did not know the codes of this terminal. It sends the same code for `Ctrl+Shift+Right` as for `Shift+Right`, so that one selects a letter, not a word. Regression: KT1, `tests/test_c_input.py`.
+- `st`: `Delete`, `Insert`, `Shift+Home` and `Shift+End`; the Linux console: `F1`-`F5`. Regression: KT2.
+- `xterm` with its own settings: `Alt` with a letter was typed as another letter. Duop asks xterm for `Esc` and the letter, and gives it its own way back at the end. Regression: KT5.
+- Hidden files are hidden on a server (`sftp://` and the other addresses) and in archives too: `.` and `show_hidden` had no effect there. Regression: KT6, `tests/test_sftp_write_ui.py` (SU7).
+- `Delete` in an archive asks and deletes, as `F8` does; nothing happened before. `F4`, `Alt+D`, `Alt+S`, `Alt+H` and `Alt+B` say why they do not work in an archive or on a server. Regression: KT7, SU4, SU7.
+- `Alt+F5`: the cursor stands at the end of a Cyrillic name, not behind it. Regression: KT8.
+- The help no longer names `Ctrl+H` for hidden files: most terminals send the same code for `Backspace`, and it goes to the folder above. The key is `.`.
+
 ## 3.12.0 - 2027-01-02
 
 ### Added

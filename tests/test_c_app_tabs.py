@@ -40,6 +40,9 @@ SCRIPT = "\n".join([
     "T n 1 0 1",   # single tab -> no-op
     "T p 1 0 1",   # single tab -> no-op
     "T n 3 0 0",   # switch refused -> no sync, no redraw
+    "T n 0 0 1",   # no tab -> no-op
+    "T 3 3 0 1",   # straight to the third
+    "T 2 3 1 1",   # there already -> no-op
 ]) + "\n"
 
 
@@ -51,6 +54,9 @@ EXPECT = "\n".join([
     "R active=0 nr=0",
     "R active=0 nr=0",
     "switch idx=1 p=1", "R active=0 nr=0",
+    "R active=0 nr=0",
+    "switch idx=2 p=1", "sync 1", "R active=2 nr=1",
+    "R active=1 nr=0",
 ]) + "\n"
 
 
@@ -66,11 +72,12 @@ def test_behaviour(exe: Path) -> str:
 def test_mutations(t: Path, baseline: str) -> None:
     txt = (ROOT / SRC).read_text()
     muts = [
-        ("count-le1", "if (count <= 1) return;", "if (count <= 0) return;"),
-        ("wrap-mod", "int idx = ((int32_t)pane->active_tab + dir + count) % count;",
-         "int idx = ((int32_t)pane->active_tab + dir + count);"),
-        ("switch-rc", "if (!FilePane_tab_switch(pane, idx)) return;",
-         "if (FilePane_tab_switch(pane, idx)) return;"),
+        ("count-0", "if (count == 0) return;", "if (count == -1) return;"),
+        ("wrap-mod", "((int32_t)pane->active_tab + dir + count) % count);",
+         "((int32_t)pane->active_tab + dir + count));"),
+        ("switch-rc", "!FilePane_tab_switch(pane, idx)) return;",
+         "FilePane_tab_switch(pane, idx)) return;"),
+        ("same-tab", "idx == (int32_t)pane->active_tab || ", ""),
         ("redraw", "app->need_redraw = 1;", "app->need_redraw = 0;"),
         ("next-dir", "void App_cmd_tab_next(App *app) { app_tab_cycle(app, 1); }",
          "void App_cmd_tab_next(App *app) { app_tab_cycle(app, -1); }"),

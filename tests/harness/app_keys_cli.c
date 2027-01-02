@@ -76,6 +76,8 @@ STUB0(App_cmd_usermenu)
 STUB0(App_sync_preview)
 
 void App_dispatch_action(App *app, int act) { sc_put("call App_dispatch_action "); sc_num(app != nullptr); sc_put(" a="); sc_num(act); sc_nl(); }
+int64_t sys_clock_ms(void) { static int64_t now; return now += 500; }
+void App_cmd_tab_go(App *app, int idx) { sc_put("call App_cmd_tab_go "); sc_num(app != nullptr); sc_put(" i="); sc_num(idx); sc_nl(); }
 void App_dispatch_f_action(App *app, int idx) { sc_put("call App_dispatch_f_action "); sc_num(app != nullptr); sc_put(" i="); sc_num(idx); sc_nl(); }
 void App_set_active_pane(App *app, FilePane *p) { sc_put("call App_set_active_pane "); sc_num(app != nullptr); sc_put(" p="); sc_num(p == &g_rp.fp ? 2 : 1); sc_nl(); }
 /* the provider panes (C side only; tests/test_vfs_async.py covers them) */

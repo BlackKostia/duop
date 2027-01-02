@@ -32,6 +32,7 @@ static void ev_watch_panes(const App *app)
 void App_events_init(App *app)
 {
     term_caps_init((char **)(uintptr_t)app->envp);
+    input_dialect((char **)(uintptr_t)app->envp);
     term_caps_query();
     term_caps_refresh((int)app->term_w, (int)app->term_h);
     (void)dirwatch_init();

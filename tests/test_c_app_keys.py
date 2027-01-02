@@ -127,15 +127,20 @@ def test_nomouse_keys(exe: Path) -> None:
     print("[PASS] AK1b. tab switch, sort, reverse, copy-path and preview scroll have keys")
 
 
-def test_fkey_alias(exe: Path) -> None:
-    """Esc+digit (arrives as Alt+digit) is a function-key alias, so F1..F10 keep
-    working in terminals that steal the real F-keys (e.g. Velocitty: F2/F3/F4/F10).
-    Esc 1..9 -> F1..F9, Esc 0 -> F10. C only (not in the frozen asm oracle)."""
-    seq = [(k(ord(d), MOD_ALT), (ord(d) - ord("1")) % 10) for d in "1234567890"]
-    out = H.run_impl("x86_64", exe, "c", stdin=("".join(s + "\n" for s, _ in seq)).encode()).stdout.decode()
-    for _, idx in seq:
-        assert f"call App_dispatch_f_action 1 i={idx}" in out, (idx, out)
-    print("[PASS] AK1c. Esc+digit works as F1..F10 (terminals that steal the F-keys)")
+def test_digits(exe: Path) -> None:
+    """Alt+1 .. Alt+9 go to a tab. Esc and then a digit is a function key, for terminals that keep the real ones (Velocitty: F2/F3/F4/F10), at
+    any speed of typing, but only right after the Esc. C only (not in the frozen asm oracle)."""
+    def run(keys: list[str]) -> str:
+        return H.run_impl("x86_64", exe, "c", stdin="".join(s + "\n" for s in keys).encode()).stdout.decode()
+
+    out = run([k(ord(d), MOD_ALT) for d in "123456789"])
+    assert [f"call App_cmd_tab_go 1 i={i}" in out for i in range(9)] == [True] * 9 and "App_dispatch_f_action" not in out, out
+    for d in "1234567890":
+        out = run([k(KEY_ESC), k(ord(d))])
+        assert f"call App_dispatch_f_action 1 i={(ord(d) - ord('1')) % 10}" in out, (d, out)
+    for keys in ([k(ord("3"))], [k(KEY_ESC), k(ord("j")), k(ord("3"))], [k(KEY_ESC), k(ord("3"), MOD_ALT)], [k(KEY_ESC), k(ord("3"), dlg=1), k(ord("3"))]):
+        assert "App_dispatch_f_action" not in run(keys), keys
+    print("[PASS] AK1c. Alt+1..9 go to a tab; Esc, then a digit works as F1..F10, a digit alone does not")
 
 
 def test_mutations(t: Path, baseline: str) -> None:
@@ -192,7 +197,7 @@ def main() -> None:
         exe = build("x86_64", t / "x86")
         out = test_differential(exe)
         test_nomouse_keys(exe)
-        test_fkey_alias(exe)
+        test_digits(exe)
         if H.available("aarch64"):
             exe_arm = build("aarch64", t / "arm64")
             r = H.run_impl("aarch64", exe_arm, "c", stdin=SCRIPT.encode())

@@ -88,6 +88,10 @@ void du_toggle(App *app)
 {
     FilePane *fp = (FilePane *)(uintptr_t)app->active_pane;
     DirModel *m = (DirModel *)(uintptr_t)fp->model;
+    if (m->virtual_mode == 2 || m->virtual_mode == 3) {
+        App_set_status(app, i18n_get()->s[LS_remote_not_here], MSG_WARN);
+        return;
+    }
     du_cache_cleanup();
     if (m->du_mode == 0) (void)dir_du_populate(m);
     else du_leave(m);

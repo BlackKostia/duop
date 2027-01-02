@@ -86,6 +86,7 @@ extern enum SearchEnd { SEARCH_WHOLE, SEARCH_FULL, SEARCH_PARTLY, SEARCH_STOPPED
 bool ds_poll(int hits);                                        /* true: stop */
 int ds_ensure_model_cap(DirModel *m, size_t add_name_bytes);    /* room for one more entry and add_name_bytes of names: 0 / -1 */
 int ds_append_entry(DirModel *m, const char *rel_name, const FileStat *st);   /* 0, or -1 when the model cannot grow */
+int ds_append_child(DirModel *m, const char *name, const FileStat *st);       /* the same for a name of the folder on show: one with a dot is hidden */
 int ds_append_parent(DirModel *m);                              /* ".." as the newest entry (FE_IS_PARENT); 0 or < 0 */
 void ds_join_rel(char *dst, const char *prefix, const char *name);    /* the caller has made sure that it fits PATH_MAX */
 

@@ -65,6 +65,13 @@ int ds_ensure_model_cap(DirModel *m, size_t add_name_bytes)
     return 0;
 }
 
+int ds_append_child(DirModel *m, const char *name, const FileStat *st)
+{
+    int r = ds_append_entry(m, name, st);
+    if (r >= 0 && name[0] == '.') m->entries[m->raw_count - 1].flags |= FE_IS_HIDDEN;
+    return r;
+}
+
 /* 0, or -1 when the model cannot grow (asm callers test the sign) */
 int ds_append_entry(DirModel *m, const char *rel_name, const FileStat *st)
 {

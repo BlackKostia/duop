@@ -71,7 +71,7 @@ static int populate_cb(void *ctx, const char *comp, size_t clen, bool is_dir, co
         st.size = (int64_t)it->size;
         st.mtime = it->mtime;
     }
-    return ds_append_entry(p->m, p->name, &st) < 0 ? -ENOMEM : 0;
+    return ds_append_child(p->m, p->name, &st) < 0 ? -ENOMEM : 0;
 }
 
 /* the listing of v->sub; filter and sort */

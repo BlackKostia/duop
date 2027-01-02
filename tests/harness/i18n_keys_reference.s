@@ -468,6 +468,8 @@ i18n_keys:
     LK sftp_noflush, LangStrings.sftp_noflush
     LK sftp_left, LangStrings.sftp_left
     LK remote_ro, LangStrings.remote_ro
+    LK remote_not_here, LangStrings.remote_not_here
+    LK arc_no_edit, LangStrings.arc_no_edit
     LK edit_title, LangStrings.edit_title
     LK edit_other, LangStrings.edit_other
     LK edit_owner, LangStrings.edit_owner

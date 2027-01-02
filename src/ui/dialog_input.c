@@ -66,6 +66,27 @@ static int id_cols(const InputDialog *id, uint32_t from, uint32_t to)
     return cols;
 }
 
+/* the line that is typed, scrolled so that the cursor shows; the cursor itself when the line has the focus */
+void InputDialog_draw_field(InputDialog *id, ScreenBuffer *scr, const Theme *th, int fx, int fy, int field_w, bool focused)
+{
+    ScreenBuffer_set_pen(scr, th->text, th->surface_alt, ATTR_NONE);
+    ScreenBuffer_draw_hline(scr, fx, fy, field_w, ' ');
+
+    if (id->cursor < id->scroll) id->scroll = id->cursor;
+    while (id_cols(id, id->scroll, id->cursor) > field_w - 2 && id->scroll < id->cursor)
+        do id->scroll++; while (id->scroll < id->cursor && (id->buf[id->scroll] & 0xC0) == 0x80);
+
+    (void)ScreenBuffer_draw_text(scr, fx, fy, (const char *)(id->buf + id->scroll), field_w);
+
+    if (!focused) return;
+    Utf8Dec under = utf8_decode((const char *)id->buf + id->cursor);
+    char ch[8] = " ";
+    if (under.len) mem_copy(ch, id->buf + id->cursor, (size_t)under.len);
+    ScreenBuffer_set_pen(scr, th->accent_fg, th->accent, ATTR_BOLD);
+    int rel = id_cols(id, id->scroll, id->cursor);
+    if (rel < field_w) (void)ScreenBuffer_draw_text(scr, fx + rel, fy, ch, field_w - rel);
+}
+
 static void InputDialog_render(Widget *self, void *screen, void *theme)
 {
     InputDialog *id = (InputDialog *)self;
@@ -83,19 +104,5 @@ static void InputDialog_render(Widget *self, void *screen, void *theme)
     (void)ScreenBuffer_draw_text(scr, fx, id->base.base.y + 2,
                                  (const char *)id->prompt, field_w);
 
-    ScreenBuffer_set_pen(scr, th->text, th->surface_alt, ATTR_NONE);
-    ScreenBuffer_draw_hline(scr, fx, fy, field_w, ' ');
-
-    if (id->cursor < id->scroll) id->scroll = id->cursor;
-    while (id_cols(id, id->scroll, id->cursor) > field_w - 2 && id->scroll < id->cursor)
-        do id->scroll++; while (id->scroll < id->cursor && (id->buf[id->scroll] & 0xC0) == 0x80);
-
-    (void)ScreenBuffer_draw_text(scr, fx, fy, (const char *)(id->buf + id->scroll), field_w);
-
-    Utf8Dec under = utf8_decode((const char *)id->buf + id->cursor);
-    char ch[8] = " ";
-    if (under.len) mem_copy(ch, id->buf + id->cursor, (size_t)under.len);
-    ScreenBuffer_set_pen(scr, th->accent_fg, th->accent, ATTR_BOLD);
-    int rel = id_cols(id, id->scroll, id->cursor);
-    if (rel < field_w) (void)ScreenBuffer_draw_text(scr, fx + rel, fy, ch, field_w - rel);
+    InputDialog_draw_field(id, scr, th, fx, fy, field_w, true);
 }

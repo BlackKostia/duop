@@ -7,6 +7,7 @@ SU3 a password in the middle: the job waits for the login and then runs; "No" sa
 SU4 what cannot be done is said: links, many names at once, the list of servers, a provider for reading only, a server that refuses
 SU6 in the viewer a file of a server is a copy, which the byte editor does not change
 SU5 a tab and a bookmark of a folder of a server lead back to it, Backspace goes up; the search of files and contents is refused there and the pane stays
+SU7 the key of the hidden files works there too, and a command that has no meaning on a server says so
 """
 
 import os
@@ -164,7 +165,7 @@ def test_refused(top: Path) -> None:
     ui.on("hello.txt")
     for key in (b"\x1bs", b"\x1bh", b"\x1bb"):
         ui.keys(key)
-        ui.wait("reading only")
+        ui.wait("not on a server")
         ui.keys(DOWN)
     ui.on("hello.txt")
     ui.dialog(F8, "Delete")
@@ -223,9 +224,35 @@ def test_viewer(top: Path) -> None:
     print("[PASS] SU6. the byte editor says that a file of a server is only a copy in the viewer")
 
 
+def test_hidden(top: Path) -> None:
+    ui = Work(top, "hidden")
+    put(ui.there / ".secret", b"1")
+    put(ui.there / "deep/.inside", b"1")
+    ui.keys(b"\x12")
+    ui.wait("hello.txt")
+    if "Dot:ON" not in ui.screen():
+        ui.keys(b".")
+    ui.until(lambda: "Dot:ON" in ui.screen() and ".secret" in ui.names(), "shown in the folder")
+    ui.keys(b".")
+    ui.until(lambda: ".secret" not in ui.names() and "hello.txt" in ui.names(), "hidden in the folder")
+    ui.on("deep")
+    ui.keys(ENTER)
+    ui.until(lambda: "inner.txt" in ui.names(), "a folder of the server")
+    assert ".inside" not in ui.names(), ui.screen()
+    ui.keys(b".")
+    ui.until(lambda: ".inside" in ui.names(), "shown in the folder")
+    for key in (b"\x1bs", b"\x1bh", b"\x1bb", b"\x1bd"):
+        ui.on("inner.txt")
+        ui.until(lambda: "not on a server" not in ui.screen(), "the next key takes the message away")
+        ui.keys(key)
+        ui.wait("not on a server")
+    ui.end()
+    print("[PASS] SU7. hidden files on a server, and what does not work there")
+
+
 def main() -> None:
     with tempfile.TemporaryDirectory(prefix="su_") as d:
-        for test in (test_copy, test_changes, test_login, test_refused, test_places, test_viewer):
+        for test in (test_copy, test_changes, test_login, test_refused, test_places, test_viewer, test_hidden):
             if len(sys.argv) < 2 or test.__name__ in sys.argv[1:]:
                 test(Path(d).resolve())
     print("ALL SFTP WRITE UI TESTS PASSED.")

@@ -81,6 +81,10 @@ void App_cmd_link(App *app, int is_hard)
 
 void App_cmd_trash(App *app)
 {
+    if (((DirModel *)(uintptr_t)((FilePane *)(uintptr_t)app->active_pane)->model)->virtual_mode == 2) {
+        App_cmd_delete(app);                                           /* no trash in an archive: it asks */
+        return;
+    }
     if (App_remote_trash(app) || App_trash_marked(app)) return;
     TrashBuf *tb = mem_alloc(sizeof *tb);
     if (!tb) {
