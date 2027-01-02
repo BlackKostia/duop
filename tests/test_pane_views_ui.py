@@ -19,7 +19,7 @@ from test_bg_tasks import wait_until
 from test_list_changes_ui import BULK, REFRESH, has, keys, rows, until
 from test_undo_ui import F7, Duop, write
 
-USAGE, DIFF, PACKAGES, HIDDEN, HOME, END = b"\x1bd", b"\x1b=", b"\x1bk", b".", b"\x1b[H", b"\x1b[F"
+USAGE, SORT, DIFF, PACKAGES, HIDDEN, HOME, END = b"\x1bd", b"\x13", b"\x1b=", b"\x1bk", b".", b"\x1b[H", b"\x1b[F"
 ALPHABET = "абвгґдеєжзиіїйклмнопрстуфхцчшщьюя"
 
 
@@ -51,6 +51,10 @@ def test_drag(tmp: str) -> None:
     print("[PASS] PV1. a drag takes the entry it began on")
 
 
+def names_shown(d: Duop) -> list[str]:
+    return [w for r in rows(d) for w in r.split() if w in ("a", "b", "big")]
+
+
 def size(d: Duop, name: str) -> str:
     row = next((r for r in rows(d) if f" {name} " in r), "").split()
     return " ".join(row[2:4]) if row else ""
@@ -72,7 +76,16 @@ def test_usage(tmp: str) -> None:
             f.write("y" * 100000)
         d.s.drain(1.2)
         assert (size(d, "a"), size(d, "b")) == (a, b) and d.s.vt.row_text(33).split()[0] == "a", d.s.vt.full_text()
-        print("[PASS] PV2. the sizes of folders stay in the Disk Usage view")
+        keys(d, SORT, SORT, SORT, SORT)
+        order = names_shown(d)
+        assert order == ["a", "b", "big"], d.s.vt.full_text()
+        with open(f"{d.l}/big", "a") as f:
+            f.write("y" * 300000)
+        was = size(d, "big")
+        until(d, lambda: size(d, "big") != was, "the new size")
+        assert names_shown(d) == order, d.s.vt.full_text()
+        keys(d, SORT)
+        print("[PASS] PV2. the sizes of folders and the order that was chosen stay in the Disk Usage view")
         os.unlink(f"{d.l}/b/c/deep")
         keys(d, REFRESH)
         until(d, lambda: size(d, "b") and size(d, "b") != b, "Ctrl+R measures again")

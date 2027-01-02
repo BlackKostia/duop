@@ -7,9 +7,9 @@ GS1 differential with the real git (x86_64): repositories with modified, staged,
     files, a detached HEAD, "No commits yet", sub-directories of the work tree, a non-repository, an untrusted repository (filter
     driver), virtual mode, deferral, OOM of each allocation; branch, entries, lookups
 GS2 differential with a stand-in git first on PATH: exact argv and environment, stdin and stderr on /dev/null, every porcelain
-    shape (R/C records with two names, more than 512 records, names longer than 255 bytes, records cut by the end of the output),
+    shape (R/C records with two names, more than 512 records (one entry for each name in C, one for each record in the asm), names longer than 255 bytes, records cut by the end of the output),
     exit status 1, a full buffer, the 2.5 s deadline through a scripted clock (poll gets the time left; a late git is killed, its
-    partial output dropped and git stays off for the session)
+    partial output dropped and its repository is left alone for the session, another one is not)
 GS3 git_parse_branch on hand-made records (".." upstream, newline, 63-byte limit, short and foreign records)
 GS4 two defects of the asm, fixed in C: a PATH entry longer than PATH_MAX - 8 was truncated and the truncated name executed; a
     "<dir>/.git" probe that did not fit PATH_MAX was truncated, matched "<dir>/." and ended the search (no git status there)
@@ -18,6 +18,7 @@ GS5 qemu-aarch64: the C module alone gives the x86_64 results (stand-in git); GS
 
 import os
 import random
+import re
 import shutil
 import subprocess
 import threading
@@ -203,6 +204,29 @@ def porcelain(rng: random.Random, n: int) -> bytes:
     return recs[0] + b"\x00" + data[len(recs[0]):]
 
 
+def by_name(out: str) -> str:
+    """The asm kept an entry for each record: of a name the first one counts."""
+    lines = out.splitlines()
+    head, _, tail = lines[0].partition(" n=")
+    if tail:
+        marks: dict[str, str] = {}
+        for name, status in re.findall(r" ([^:]*):(.)(?= |$)", tail.split(" polls=")[0]):
+            marks.setdefault(name, status)
+        lines[0] = f"{head} n={len(marks)}" + "".join(f" {n}:{s}" for n, s in marks.items())
+    return "\n".join(lines)
+
+
+def test_names(exe: Path, t: Path, bindir: Path) -> None:
+    path = f"{bindir}:/usr/bin:/bin"
+    data = b"## main\x00" + b"".join(b" M deep/file_%05d\x00" % i for i in range(10_000)) + b" M zed\x00?? deep/new\x00?? last\x00?? dee\x00"
+    d = fake_repo(t / "names", "deep", data)
+    assert run(exe, "c", f"R {d}\n", path=path).split(" polls=")[0].endswith(" n=4 deep:M zed:M last:? dee:?")
+    d = fake_repo(t / "names", "wide", b"## main\x00" + b"".join(b"?? file_%05d\x00" % i for i in range(5000)))
+    out = run(exe, "c", f"R {d}\n" + lookups("file_04095", "file_04096"), path=path).splitlines()
+    assert " n=4096 " in out[0] and out[1].endswith("=63") and out[2].endswith("=0"), (out[0][:80], out[1:])
+    say("[PASS] GS2c. 10,000 changes below one folder are one entry; at most 4096 names")
+
+
 def test_fake(exe: Path, t: Path, bindir: Path) -> list[str]:
     rng = random.Random(0x617)
     path = f"{bindir}:/usr/bin:/bin"
@@ -220,14 +244,18 @@ def test_fake(exe: Path, t: Path, bindir: Path) -> list[str]:
         (d / ".fake_log").unlink()
         b = run(exe, "c", script, path=path)
         log_b = (d / ".fake_log").read_text()
-        assert untimed(a) == untimed(b), f"{tag}: oracle and C differ:\n{untimed(a)}\n{untimed(b)}"
+        a, b = by_name(untimed(a)), by_name(untimed(b)) if tag == "many" else untimed(b).split(" polls=", 1)[0] + "\n" + untimed(b).split("\n", 1)[1]
+        if tag == "many":                                                  # the asm stopped at record 512
+            head = a.splitlines()[0].split(" n=")[1].split(" ", 1)[1]
+            assert head in b.splitlines()[0], "the names of the first records come first"
+        else:
+            assert a == b, f"{tag}: oracle and C differ:\n{a}\n{b}"
         assert log_a == log_b.replace(" -b -- . |", " -b |").replace(" --literal-pathspecs", "").replace(NO_FETCH, "") != log_b, (tag, log_a, log_b)
-        outs.append(untimed(b))
+        outs.append(b)
         logs.append(log_b)
     first = logs[0].splitlines()[0]
     assert first == ("git --no-optional-locks -c core.fsmonitor=false -C <dir> --literal-pathspecs status --porcelain=v1 --ignore-submodules=all "
                      f"-z -b -- . | PATH=/usr/bin:/bin LC_ALL=C{NO_FETCH} fd0=/dev/null fd2=/dev/null"), first
-    assert "n=512" in outs[list(cases).index("many")], "at most 512 entries"
     assert outs[list(cases).index("fail")].startswith("R r=0 ctx=1 branch= raw= n=0"), "a failing git leaves an empty listing"
     say(f"[PASS] GS2. {len(cases)} stand-in git outputs identical to the asm (argv, environment, fd 0/2 = /dev/null, R/C records, "
           ">512 records, >255-byte names, cut records, exit 1, full buffer)")
@@ -242,14 +270,19 @@ def test_deadline(exe: Path, t: Path, bindir: Path) -> None:
         script = f"R {d}\nR {d}\nP {d} 100\n"
         res[tag] = both(exe, script, step=step, poll=poll, path=path)
         runs = (d / ".fake_log").read_text().count("\n") if (d / ".fake_log").exists() else 0   # a git killed at once may not have logged yet
-        assert runs == (6 if tag == "ok_step" else 2) if mode == "o" else runs <= 2, (tag, runs, "a late git switches git off for good (one run per implementation)")
+        assert runs == (6 if tag == "ok_step" else 2) if mode == "o" else runs <= 2, (tag, runs, "a late git is not started again there (one run per implementation)")
     assert res["late_zero"].splitlines()[0] == "R r=0 ctx=1 branch= raw= n=0 polls=[ 2499 ]", res["late_zero"]
     assert res["late_clock"].splitlines()[0] == "R r=0 ctx=1 branch= raw= n=0 polls=[ ]", res["late_clock"]
     assert res["ok_step"].splitlines()[0].startswith("R r=0 ctx=1 branch=main raw=main n=1 a:M polls=[ 2493"), res["ok_step"]
     assert all(r.splitlines()[2] == "P r=-1 out=" for r in (res["late_zero"], res["late_clock"], res["partial"]))
     assert res["late_after_exit"].splitlines()[0] == "R r=0 ctx=1 branch= raw= n=0 polls=[ 1200 ]", ("late: a git that already exited "
                                                                                                       "still loses its output", res["late_after_exit"])
-    say("[PASS] GS2b. deadline: poll gets the 2.5 s budget left, a late git is killed, its output dropped, git stays off")
+    slow, good = fake_repo(t / "dl", "slow", b"", "h"), fake_repo(t / "dl", "good", b"## main\x00 M a\x00")
+    late = [fake_repo(t / "dl", f"late{i}", b"", "h") for i in range(7)]
+    script = f"R {slow}\n" + "".join(f"R {d}\n" for d in late) + f"R {slow}\nR {good}\n"
+    out = run(exe, "c", script, step=0, poll="q", path=path).splitlines()
+    assert all(" n=0 " in ln and " polls=[ 2" in ln for ln in out[:8]) and out[8].endswith("polls=[ ]") and "branch=main raw=main n=1 a:M" in out[9], out
+    say("[PASS] GS2b. deadline: poll gets the 2.5 s budget left, a late git is killed, its output dropped, its repository left alone, others not")
 
 
 def test_branch_parser(exe: Path) -> None:
@@ -305,7 +338,11 @@ def test_fixed_defects(exe: Path, t: Path) -> None:
 
 MUTANTS = [
     ("timeout", "#define GIT_TIMEOUT_MS 2500", "#define GIT_TIMEOUT_MS 2501"),
-    ("git stays on after a timeout", "g_git_off = 1;", "(void)0;"),
+    ("git stays on after a timeout", "g_git_slow[g_git_slow_n++ % GIT_SLOW_MAX] = git_slow_key(top);", "(void)0;"),
+    ("git off everywhere after a timeout", "if (g_git_slow[i] == key) return true;", "if (g_git_slow[i]) return true;"),
+    ("one slow repository remembered", "#define GIT_SLOW_MAX 8", "#define GIT_SLOW_MAX 1"),
+    ("an entry for each record", "if (git_has_entry(ctx, path, n)) continue;", ""),
+    ("the beginning of a name taken for it", " && !ctx->entries[i].name[n]", ""),
     ("partial output kept", "return 0;                                    /* drop partial output */", "return got;"),
     ("no NUL room", "(uint32_t)(buf_cap - 1)", "(uint32_t)buf_cap"),
     ("exit status ignored", "if (w < 0 || status) return -1;", "if (w < 0) return -1;"),
@@ -348,6 +385,7 @@ def test_mutants(t: Path, bindir: Path, expect: list[str]) -> None:
             try:
                 exe = build("x86_64", mt, str(mt / "git_status.c"))
                 test_fake(exe, mt, bindir)
+                test_names(exe, mt, bindir)
                 test_deadline(exe, mt, bindir)
                 test_branch_parser(exe)
                 test_fixed_defects(exe, mt)
@@ -372,6 +410,7 @@ def main() -> None:
         test_real(exe, t / "x86")
         test_below(exe, t / "x86")
         outs = test_fake(exe, t / "x86", bindir)
+        test_names(exe, t / "x86", bindir)
         test_deadline(exe, t / "x86", bindir)
         test_branch_parser(exe)
         test_fixed_defects(exe, t / "x86")

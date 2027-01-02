@@ -1,25 +1,20 @@
-# Duop v3.11.2
+# Duop v3.11.3
 
 **Duop** (`duop`) is a dual-pane terminal file manager for Linux, one static binary without `libc`, `ncurses` or any shared library: `613 KiB` on `x86_64`, `705 KiB` on `aarch64`.
 
-A security and bug-fix release. **Please update:** up to `v3.11.1` a Git repository from elsewhere, unpacked, copied or cloned, could start a program when one of its folders was opened. Update as well if you move files while the other pane shows an archive, or work with search results: up to `v3.11.1` a move could replace the whole archive, and after a deletion the results turned into the plain folder, so a second `Delete` took something else.
+A bug-fix release: seven faults found by a further analysis of `v3.11.2`, two of them crashes. **Please update from `v3.11.1` and older** in any case: there a Git repository from elsewhere could start a program when one of its folders was opened, which `v3.11.2` put right.
 
-## What is new since `v3.11.1`
+## What is new since `v3.11.2`
 
-- **Security.** Git gets only a repository that Duop has checked, and never fetches. Links from an archive cannot lead out of its folder through each other. Names from archives and folders cannot command the terminal or hide their extension.
-- **The terminal panel** follows the size of the window and erases lines properly. The installer says when it failed.
-- **Archives are safe from `F6`.** With an archive in the other pane the move is refused; `F5` still packs into it.
-- **Search results stay** after deleting, renaming and refreshing, and `F2` and `Alt+B` rename files in their own folders.
-- **The byte editor** shows its cursor, moves with the arrow keys and pages, and says when a file from an archive or a server is only a copy.
-- **The viewer** shows the end of long lines with `←` and `→`, and reads files of `/proc` and `/sys`.
-- **Cyrillic names** are sorted in the order of the alphabet, and long ones can be typed with the cursor in the right place.
-- **Folders:** `duop .` works like any other path, `Ctrl+G` and `~` are in the history, `F7` and `Ctrl+N` take whole paths, and git marks are right in subfolders.
-- **Disk usage** keeps its sizes when files change and measures again with `Ctrl+R`.
-- **The package list** scrolls and asks before it removes a package. An `$EDITOR` with options works.
+- **No more crashes** from `F3` and `/` in a very narrow window, and from `Alt+Y` when a symbolic link cannot be made in the other folder: it is counted as failed, and the rest is copied.
+- **The terminal panel** breaks Cyrillic lines at the edge of the window, not in the middle, and `Backspace` takes a whole letter. Wide characters have their two columns.
+- **Git marks** stay beside a subfolder with many changes, and one slow repository no longer turns them off everywhere.
+- **Disk usage** keeps the order you chose with `Ctrl+S` when a file changes.
+- **`duop l` and `duop x`** print `?` for signs that turn a name around, so `photo_<sign>gpj.exe` does not look like a picture.
 
 ## Before you update
 
-Settings, languages, layouts and packages of `3.11` keep working. To leave search results press `Backspace`; `Ctrl+R` now looks at the results again.
+Nothing to do: settings, languages, layouts and packages of `3.11` keep working.
 
 ## Known limits
 

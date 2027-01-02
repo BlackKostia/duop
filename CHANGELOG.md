@@ -2,6 +2,17 @@
 
 All notable changes of Duop, newest first. Versions follow [SemVer](https://semver.org); every version is a Git tag. The published releases are `v2.7.0`, `v2.11.0`, `v3.0.0`, `v3.1.0` and `v3.9.0`: the versions between them were steps of development.
 
+## 3.11.3 - 2027-01-02
+
+### Fixes
+- `F3` and `/` in a window of 22 columns or less no longer end Duop. Regression: `tests/test_viewer_filter_ui.py` (VL9).
+- `Alt+Y` between two local folders goes on after a symbolic link that cannot be made there. The sync stopped with "Filesystem operation failed", and the rest was not copied. Regression: `tests/test_sync_ui.py` (YU6).
+- In the terminal panel a line holds as many characters as the window has columns. Cyrillic lines were broken at half the width, and `Backspace` left half a letter. Wide characters take two columns. Regression: `tests/test_term_panel_ui.py` (TE7), `tests/test_c_term_pane.py` (TP4).
+- A subfolder with more than 512 changes no longer takes the git marks from the names after it. Regression: `tests/test_c_git_status.py` (GS2c), `tests/test_folder_places_ui.py` (FP6).
+- A repository where `git status` takes longer than 2.5 seconds loses only its own marks. Every other one lost them until the restart. Regression: GS2b, FP6.
+- The Disk Usage view (`Alt+D`) keeps the order chosen with `Ctrl+S` when a file changes. Regression: `tests/test_pane_views_ui.py` (PV2).
+- `duop l` and `duop x` print `?` for signs that turn the direction of the text or take no room, so `photo_<sign>gpj.exe` does not look like a picture there either. Accents and the joiners of letters and emoji stay. Regression: `tests/test_untrusted_names.py` (UN2).
+
 ## 3.11.2 - 2027-01-01
 
 ### Security

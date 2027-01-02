@@ -346,7 +346,7 @@ bool viewer_filter_draw(const ViewerDialog *v, ScreenBuffer *scr, const Theme *t
         put(&l, ls->s[LS_vw_filter], th->muted, ATTR_NONE);
         put(&l, ": ", th->muted, ATTR_NONE);
         size_t from = 0;                                               /* of a long one the end is shown */
-        while (utf8_display_width(g.text + from) > room / 2)
+        while (g.text[from] && utf8_display_width(g.text + from) > room / 2)
             do from++; while (((uint8_t)g.text[from] & 0xC0) == 0x80);
         put(&l, g.text + from, th->accent, ATTR_BOLD);
         if (g.editing) put(&l, "_", th->accent, ATTR_BOLD);

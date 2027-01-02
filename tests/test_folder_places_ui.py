@@ -6,6 +6,7 @@ FP2 in a pane that shows an archive --choosedir, Ctrl+O, Ctrl+K and the terminal
 FP3 Ctrl+G and ~ are in the history: Alt+Left goes back; a folder that is gone is passed over
 FP4 F7 and Ctrl+N take /whole/paths and ~/paths, and a name as before
 FP5 the git marks of a subfolder are those of its own files
+FP6 a subfolder with many changes takes no mark from the others; a repository where git is too slow takes none from other repositories
 """
 
 import os
@@ -143,8 +144,38 @@ def test_git(tmp: str) -> None:
     print("[PASS] FP5. git marks below the top of the repository")
 
 
+
+def test_git_many(tmp: str) -> None:
+    if not shutil.which("git"):
+        print("[SKIP] FP6: git is not installed")
+        return
+    with Duop(tmp) as d:
+        for repo in ("slow", "good"):
+            for i in range(700 if repo == "good" else 0):
+                write(f"{d.l}/{repo}/big/a_rather_long_name_of_a_file_{i:04}", "1")
+            write(f"{d.l}/{repo}/zed", "1")
+            for cmd in (["init", "-q"], ["add", "."], ["-c", "user.name=a", "-c", "user.email=b", "commit", "-qm", "x"]):
+                subprocess.run(["git", *cmd], cwd=f"{d.l}/{repo}", check=True, capture_output=True)
+            for root, _, files in os.walk(f"{d.l}/{repo}"):
+                for n in files if "/.git" not in root else ():
+                    write(f"{root}/{n}", "22")
+        os.mkfifo(f"{d.l}/slow/.gitignore")                             # git waits for somebody to write
+
+        def mark(name: str) -> str:
+            return next((r[0] for r in rows(d) if f" {name} " in r), "")
+
+        for repo, want in (("slow", ("", "")), ("good", ("M", "M"))):
+            keys(d, GOTO, CTRL_U + f"{d.l}/{repo}\r".encode())
+            until(d, lambda repo=repo: f"/{repo}" in title(d) and has(d, "zed"), repo)
+            if want[0]:
+                until(d, lambda want=want: (mark("big"), mark("zed")) == want, "the marks")
+            else:
+                assert mark("zed") != "M", rows(d)
+    print("[PASS] FP6. git marks beside many changes and after a slow repository")
+
+
 def main() -> None:
-    for test in (test_relative, test_in_archive, test_history, test_paths, test_git):
+    for test in (test_relative, test_in_archive, test_history, test_paths, test_git, test_git_many):
         with tempfile.TemporaryDirectory(prefix="duop_place_") as tmp:
             test(os.path.realpath(tmp))
     print("OK: folders and places")

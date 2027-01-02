@@ -8,6 +8,7 @@ VL4 leaving the filter shows the whole text around the line that was on top; Hex
 VL5 a followed file: new lines that match appear by themselves, an unfinished one is judged again, a cut file starts anew
 VL6 150 MB: keys are answered while it is read, the count is right; at rest the process does not wake up
 VL7 the Ukrainian layout and texts, a narrow window
+VL9 a window too narrow for the expression: it is not drawn, and the viewer goes on
 VL8 the colour of a line is that of its level; app.log.1 is a log too
 """
 
@@ -255,7 +256,19 @@ def colour_at(v: View, word: str) -> tuple[int, int, int]:
     return v.s.vt.fg[pos[1]][pos[0]]
 
 
-TESTS = [test_typing, test_plain, test_levels, test_place, test_follow, test_big, test_ukrainian, test_colour]
+
+def test_narrow(tmp: str) -> None:
+    with View(tmp, LEVELS) as v:
+        v.keys(b"/", b"o")
+        for cols in (40, 24, 22, 20, 16, 12, 8, 120):
+            v.s.resize(cols, ROWS)
+            v.keys(b"o", BACK)
+            assert os.waitpid(v.s.pid, os.WNOHANG) == (0, 0), f"ended at {cols} columns"
+        wait_for_text(v.s, "o_")
+    print("[PASS] VL9. the expression in a window of 8 to 40 columns")
+
+
+TESTS = [test_typing, test_plain, test_levels, test_place, test_follow, test_big, test_ukrainian, test_colour, test_narrow]
 
 
 def main() -> None:

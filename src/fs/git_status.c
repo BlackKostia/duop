@@ -4,24 +4,26 @@
  * git_refresh() runs `git status` once per directory change - only inside a trusted repository (git_trust.c), with
  * core.fsmonitor off, submodules ignored, no optional locks, stdin/stderr on /dev/null and a fixed environment - and keeps the
  * branch plus one status character per top-level name of the directory. A git that is not done within GIT_TIMEOUT_MS is killed
- * and switches the integration off for the rest of the session: a dead mount or a huge repository never freezes the UI. */
+ * and its repository is left alone for the rest of the session: a dead mount or a huge repository freezes the UI once at most. */
 #include "duop_fs.h"
 #include "duop_pal.h"
 #include "duop_string.h"
 #include "duop_sys.h"
 
-#define GIT_MAX_ENTRIES 512
-#define GIT_BUF_SIZE 65536
+#define GIT_MAX_ENTRIES 4096         /* names of one folder */
+#define GIT_BUF_SIZE (1 << 20)
 #define GIT_TIMEOUT_MS 2500
 #define GIT_NAME_MAX 255
 #define GIT_BRANCH_MAX 63
+#define GIT_SLOW_MAX 8
 
 typedef struct GitEntry { char name[GIT_NAME_MAX + 1]; uint8_t status, pad[3]; } GitEntry;
 typedef struct GitCtx { char branch[GIT_BRANCH_MAX + 1]; int32_t count, pad; GitEntry *entries; } GitCtx;
 _Static_assert(sizeof(GitEntry) == 260 && sizeof(GitCtx) == 80, "GENT_SIZE / GCTX_SIZE of the assembler");
 
 int g_git_defer;               /* 1 until the first frame is drawn: start-up never waits for git */
-static int g_git_off;          /* 1 after a git run exceeded its deadline: git integration stays off */
+static uint64_t g_git_slow[GIT_SLOW_MAX];     /* the repositories where git exceeded its deadline, by the hash of their path; 0: none */
+static uint32_t g_git_slow_n;
 
 static const char git_no_commits[] = "No commits yet on ";
 
@@ -76,8 +78,24 @@ static void git_exec_from_path(char *const argv[], char *const envp[])
     os_exit(127);
 }
 
+/* of the path of a repository, never 0 */
+static uint64_t git_slow_key(const char *top)
+{
+    uint64_t h = 0xCBF29CE484222325u;                    /* FNV-1a */
+    while (*top) h = (h ^ (uint8_t)*top++) * 0x100000001B3u;
+    return h ? h : 1;
+}
+
+static bool git_is_slow(const char *top)
+{
+    uint64_t key = git_slow_key(top);
+    for (int i = 0; i < GIT_SLOW_MAX; i++)
+        if (g_git_slow[i] == key) return true;
+    return false;
+}
+
 /* reads the child's stdout until EOF, a full buffer or the deadline (then the child is killed and nothing is kept) */
-static uint32_t git_read_all(int fd, int pid, char *buf, uint32_t room)
+static uint32_t git_read_all(const char *top, int fd, int pid, char *buf, uint32_t room)
 {
     uint32_t got = 0;
     int64_t deadline = os_clock_ms() + GIT_TIMEOUT_MS;
@@ -86,7 +104,7 @@ static uint32_t git_read_all(int fd, int pid, char *buf, uint32_t room)
         intptr_t r = left > 0 ? os_poll_in(fd, (int)left) : 0;
         if (r == -EINTR) continue;
         if (r == 0) {                                    /* nothing readable before the deadline */
-            g_git_off = 1;                               /* too slow once: leave git alone for the rest of the session */
+            g_git_slow[g_git_slow_n++ % GIT_SLOW_MAX] = git_slow_key(top);     /* too slow once: leave this repository alone */
             (void)os_kill(pid, SIGKILL);
             return 0;                                    /* drop partial output */
         }
@@ -103,7 +121,7 @@ static uint32_t git_read_all(int fd, int pid, char *buf, uint32_t room)
 int git_spawn_status(const char *top, const char *sub, char *out_buf, int buf_cap)
 {
     int pfd[2];
-    if (g_git_off || os_pipe2(pfd, O_CLOEXEC) < 0) return -1;
+    if (git_is_slow(top) || os_pipe2(pfd, O_CLOEXEC) < 0) return -1;
     intptr_t pid = os_fork();
     if (pid < 0) {
         (void)os_close(pfd[0]);
@@ -112,7 +130,7 @@ int git_spawn_status(const char *top, const char *sub, char *out_buf, int buf_ca
     }
     if (pid == 0) git_child(top, sub, pfd);
     (void)os_close(pfd[1]);
-    uint32_t got = git_read_all(pfd[0], (int)pid, out_buf, (uint32_t)(buf_cap - 1));
+    uint32_t got = git_read_all(top, pfd[0], (int)pid, out_buf, (uint32_t)(buf_cap - 1));
     (void)os_close(pfd[0]);
     int status = 0;
     intptr_t w;
@@ -170,7 +188,15 @@ static const char *git_below(const char *path, const char *sub)
     return i && !path[i] && path[i - 1] == '/' ? path + i : nullptr;
 }
 
-/* porcelain v1 -z output -> branch + one entry per record (the name up to its first '/', i.e. the name the folder sub shows) */
+/* whether the n bytes at name have an entry; git sorts its records, so mostly the last one */
+static bool git_has_entry(const GitCtx *ctx, const char *name, size_t n)
+{
+    for (int i = ctx->count - 1; i >= 0; i--)
+        if (!os_mem_cmp_fast(ctx->entries[i].name, name, n) && !ctx->entries[i].name[n]) return true;
+    return false;
+}
+
+/* porcelain v1 -z output -> branch + one entry per name the folder sub shows (the path up to its first '/'), with the status of its first record */
 static void git_parse_output(GitCtx *ctx, const char *buf, int len, const char *sub)
 {
     const char *cur = buf, *end = buf + len;
@@ -183,9 +209,11 @@ static void git_parse_output(GitCtx *ctx, const char *buf, int len, const char *
         if (found && (path[-3] == 'R' || path[-3] == 'C')) cur = git_skip_str(cur, end, &found);   /* the original name of a rename / copy */
         path = git_below(path, sub);
         if (!path || ctx->count >= GIT_MAX_ENTRIES) continue;
-        GitEntry *e = &ctx->entries[ctx->count++];
         size_t n = 0;
-        while (n < GIT_NAME_MAX && path[n] && path[n] != '/') { e->name[n] = path[n]; n++; }
+        while (n < GIT_NAME_MAX && path[n] && path[n] != '/') n++;
+        if (git_has_entry(ctx, path, n)) continue;
+        GitEntry *e = &ctx->entries[ctx->count++];
+        mem_copy(e->name, path, n);
         e->name[n] = 0;
         e->status = st;
     }

@@ -7,6 +7,7 @@ TE3 a folder whose name holds control characters is never typed
 TE4 after the end of the shell Enter or showing the panel again starts a new one, and no zombie is left
 TE5 the keys of duoprc are text in the terminal and commands outside it
 TE6 the shell learns the new size of the window, also of one that changed while the panel was away; CSI K, character sets and titles that end in ESC \\ are understood
+TE7 a line holds as many characters as the window has columns, in every alphabet; Backspace, CSI K, a character that comes in parts
 """
 
 import os
@@ -170,9 +171,32 @@ def test_size_and_escapes(tmp: str) -> None:
     print("[PASS] TE6. the size of the window and the sequences of the line editors reach the panel")
 
 
+
+def test_alphabets(tmp: str) -> None:
+    def shows(line: str, command: str) -> None:
+        d.s.send(command.encode() + b"\r", wait=0.1)
+        wait_until(lambda: any(r.strip("│ ") == line for r in screen(d).splitlines()), f"{line!r} after {command!r}", sess=d.s)
+
+    with Duop(tmp) as d:
+        up(d)
+        long = "абвгґ" * 23                                             # 115 of the 118 columns
+        shows(long, f"x={long}; clear; echo $x")
+        shows("їжак|", r"printf 'їжакю\b|\n'")
+        shows("їж|", r"printf 'їжак\b\b\033[K|\n'")
+        shows("ї       ж", r"printf 'ї\tж\n'")
+        shows("жé", r"printf '\320'; /bin/sleep 0.3; printf '\266é\n'")
+        shows("\ufffd|\ufffdz", r"printf '\320|\377z\n'")
+        d.s.send("echo ї".encode(), wait=0.2)
+        row = next(i for i in range(35) if d.s.vt.row_text(i).rstrip("│ ").endswith("echo ї"))
+        col = d.s.vt.row_text(row).index("echo ї") + 6
+        assert d.s.vt.bg[row][col] != d.s.vt.bg[row][col + 1] and d.s.vt.bg[row][col - 1] == d.s.vt.bg[row][col + 1], "the cursor after the letter"
+        d.s.send(CTRL_C + TERM, wait=0.1)
+    print("[PASS] TE7. Cyrillic letters take the room they have on the screen")
+
+
 def main() -> int:
     with tempfile.TemporaryDirectory(prefix="duop_te_") as tmp:
-        for i, test in enumerate((test_half_typed, test_programs, test_control_names, test_exit, test_own_keys, test_size_and_escapes), 1):
+        for i, test in enumerate((test_half_typed, test_programs, test_control_names, test_exit, test_own_keys, test_size_and_escapes, test_alphabets), 1):
             test(f"{tmp}/te{i}")
     print("SUCCESS: the terminal panel types only at an empty prompt")
     return 0

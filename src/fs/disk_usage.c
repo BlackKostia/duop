@@ -83,15 +83,17 @@ void du_leave(DirModel *m)               /* back to the normal name-sorted listi
     DirModel_reload(m);
 }
 
-/* 1: size-sorted Disk Usage view; 0 when the walk was canceled from the progress UI (back to the normal listing) */
+/* 1: the Disk Usage view, sorted by size at first; 0 when the walk was canceled from the progress UI (back to the normal listing) */
 static int du_finish(DirModel *m, uint64_t total)
 {
     if (du_progress()->cancel) { du_leave(m); return 0; }
     m->du_total = total;
     m->total_bytes = total;                                          /* pane summary: allocated space too */
+    if (!m->du_mode) {                                               /* measured again: the order chosen meanwhile stays */
+        m->sort_mode = SORT_SIZE;
+        m->sort_desc = 1;
+    }
     m->du_mode = 1;
-    m->sort_mode = SORT_SIZE;
-    m->sort_desc = 1;
     m->stats_complete = 1;
     m->is_unsorted = 0;
     DirModel_sort(m);

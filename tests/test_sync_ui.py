@@ -172,6 +172,25 @@ def test_broken(top: Path) -> None:
     print("[PASS] YU3b. a broken line: said, and the next time goes on")
 
 
+
+def test_refused(top: Path) -> None:
+    def fill(a: Path, b: Path) -> None:
+        for p in (a / "no/x", a / "yes1", a / "zz2", b / "no/old"):
+            write(p, "1")
+        (a / "no/link").symlink_to("x")
+        (b / "no").chmod(0o555)
+
+    ui = Two(top, "refused", fill=fill)
+    ui.keys(ALT_Y)
+    ui.wait(TITLE)
+    ui.keys(ENTER)
+    ui.wait("Synchronised. Copied: 3, failed: 2", TITLE)
+    assert (ui.r / "yes1").exists() and (ui.r / "zz2").exists() and "Permission denied" in ui.screen(), ui.screen()
+    (ui.r / "no").chmod(0o755)
+    ui.end()
+    print("[PASS] YU6. a link that cannot be made is one failure, the rest is copied")
+
+
 def test_hidden(top: Path) -> None:
     ui = Work(top, "hidden", "crawls")
     ui.wait("hello.txt")
@@ -218,7 +237,7 @@ def test_rest(top: Path) -> None:
 
 def main() -> None:
     with tempfile.TemporaryDirectory(prefix="yu_") as d:
-        for test in (test_window, test_run, test_server, test_broken, test_hidden, test_rest):
+        for test in (test_window, test_run, test_server, test_broken, test_hidden, test_refused, test_rest):
             if len(sys.argv) < 2 or test.__name__ in sys.argv[1:]:
                 test(Path(d).resolve())
     print("ALL SYNC UI TESTS PASSED.")

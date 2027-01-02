@@ -4,6 +4,7 @@
 #include "duop_app.h"
 #include "duop_classes.h"
 #include "duop_fs.h"
+#include "duop_oop.h"
 #include "duop_pal.h"
 #include "duop_stack.h"
 #include "duop_string.h"
@@ -11,9 +12,13 @@
 #include "duop_ui.h"
 #include "i18n_slots.h"
 
+typedef struct { uint64_t cp, len; } Utf8Dec;
+Utf8Dec utf8_decode(const char *s);
+int utf8_char_width(uint32_t cp);
+
 #define TERM_COLS 160
 #define TERM_ROWS 48
-#define TERM_BUF_SZ (TERM_COLS * TERM_ROWS)
+#define TERM_CELLS (TERM_COLS * TERM_ROWS)
 
 int32_t g_term_visible;
 int32_t g_term_inited;
@@ -25,10 +30,11 @@ static int32_t g_term_cy;
 static int32_t g_term_esc;
 static uint32_t g_term_arg;                                            /* the number of a CSI sequence */
 static int32_t g_term_vis_w;
-static uint8_t *g_term_buf;
+static uint32_t *g_term_buf;                                            /* a code point for each cell, CELL_WIDE_TAIL after a wide one */
+static uint8_t g_term_utf8[5], g_term_utf8_n;                          /* the bytes so far of a character that came in parts */
 static char g_term_last_cwd[4096];
 static bool g_term_used, g_term_line;                                  /* a key was sent; the line of the shell has something typed on it */
-static uint8_t g_term_prompt;                                          /* what its prompt ends with */
+static uint32_t g_term_prompt;                                         /* what its prompt ends with */
 
 int term_height(int main_h)
 {
@@ -37,11 +43,25 @@ int term_height(int main_h)
     return h >= 6 ? h : 6;
 }
 
+static void term_blank(uint32_t *cell, int n)
+{
+    while (n-- > 0) *cell++ = ' ';
+}
+
 static void term_scroll_up(void)
 {
     if (!g_term_buf) return;
-    mem_copy(g_term_buf, g_term_buf + TERM_COLS, TERM_COLS * (TERM_ROWS - 1));
-    os_mem_set_fast(g_term_buf + TERM_COLS * (TERM_ROWS - 1), ' ', TERM_COLS);
+    mem_move(g_term_buf, g_term_buf + TERM_COLS, TERM_COLS * (TERM_ROWS - 1) * sizeof *g_term_buf);
+    term_blank(g_term_buf + TERM_COLS * (TERM_ROWS - 1), TERM_COLS);
+}
+
+/* the cells [from, to) of the line of the cursor get new text: of a wide character that loses one half the other one goes as well */
+static uint32_t *term_cut(int from, int to)
+{
+    uint32_t *row = g_term_buf + g_term_cy * TERM_COLS;
+    if (row[from] == CELL_WIDE_TAIL) row[from - 1] = ' ';
+    if (to < TERM_COLS && row[to] == CELL_WIDE_TAIL) row[to] = ' ';
+    return row + from;
 }
 
 static void term_lf(void)
@@ -60,7 +80,7 @@ static void term_erase(uint32_t what)
     if (!g_term_buf || what > 2) return;
     int from = what ? 0 : g_term_cx, to = what == 1 ? g_term_cx + 1 : TERM_COLS;
     if (to > TERM_COLS) to = TERM_COLS;
-    if (from < to) os_mem_set_fast(g_term_buf + g_term_cy * TERM_COLS + from, ' ', (size_t)(to - from));
+    if (from < to) term_blank(term_cut(from, to), to - from);
 }
 
 /* the next byte of an escape sequence; g_term_esc: 1 after ESC, 2 CSI, 3 a string (a title) up to BEL or ESC \, 4 its ESC, 5 one more byte (the
@@ -93,8 +113,46 @@ static void term_escape(uint8_t b)
     }
 }
 
+/* a character at the cursor; one that takes no room is not shown, as everywhere */
+static void term_put_char(uint32_t cp)
+{
+    int cw = utf8_char_width(cp);
+    if (!g_term_buf || !cw) return;
+    int w = g_term_vis_w;
+    if (w < 10) w = 80;
+    if (w > TERM_COLS) w = TERM_COLS;
+    if (g_term_cx + cw > w) term_lf();                                 /* a wide one is never cut in two */
+    uint32_t *cell = term_cut(g_term_cx, g_term_cx + cw);
+    cell[0] = cp;
+    if (cw == 2) cell[1] = CELL_WIDE_TAIL;
+    g_term_cx += cw;
+    if (g_term_cx >= w) { g_term_cx = 0; term_lf(); }
+}
+
+/* the character that began does not go on */
+static void term_utf8_end(void)
+{
+    if (g_term_utf8_n) term_put_char(0xFFFD);
+    g_term_utf8_n = 0;
+}
+
+/* a byte of a character beyond ASCII; what is no UTF-8 shows as U+FFFD */
+static void term_put_utf8(uint8_t b)
+{
+    if ((b & 0xC0) != 0x80) term_utf8_end();
+    g_term_utf8[g_term_utf8_n++] = b;
+    uint8_t lead = g_term_utf8[0];
+    int need = lead < 0xC2 ? 1 : lead < 0xE0 ? 2 : lead < 0xF0 ? 3 : lead < 0xF5 ? 4 : 1;
+    if (g_term_utf8_n < need) return;
+    g_term_utf8[g_term_utf8_n] = 0;
+    g_term_utf8_n = 0;
+    term_put_char((uint32_t)utf8_decode((const char *)g_term_utf8).cp);
+}
+
 static void term_put_byte(uint8_t b)
 {
+    if (b >= 0x80 && !g_term_esc) { term_put_utf8(b); return; }
+    term_utf8_end();
     if (g_term_esc) {
         term_escape(b);
         return;
@@ -111,21 +169,13 @@ static void term_put_byte(uint8_t b)
         if (g_term_cx >= TERM_COLS) g_term_cx = TERM_COLS - 1;
         return;
     }
-    if (b < 0x20 || !g_term_buf) return;
-    int idx = g_term_cy * TERM_COLS + g_term_cx;
-    if (idx < 0 || idx >= TERM_BUF_SZ) return;
-    g_term_buf[idx] = b;
-    g_term_cx++;
-    int w = g_term_vis_w;
-    if (w < 10) w = 80;
-    if (w > TERM_COLS) w = TERM_COLS;
-    if (g_term_cx >= w) { g_term_cx = 0; term_lf(); }
+    if (b >= 0x20) term_put_char(b);
 }
 
 /* the last character before the cursor that is no space, 0 on an empty line: '$' at the prompt of a shell */
-static uint8_t term_prompt(void)
+static uint32_t term_prompt(void)
 {
-    const uint8_t *row = g_term_buf + g_term_cy * TERM_COLS;
+    const uint32_t *row = g_term_buf + g_term_cy * TERM_COLS;
     int x = g_term_cx;
     while (x > 0 && row[x - 1] == ' ') x--;
     return x > 0 ? row[x - 1] : 0;
@@ -225,7 +275,7 @@ void term_start(App *app)
     if (os_pty_spawn(&g_term_fd, &g_term_pid, dir, (char **)(uintptr_t)app->envp, cols, rows) == 0) {
         (void)str_copy(g_term_last_cwd, dir, sizeof g_term_last_cwd);
         g_term_used = g_term_line = false;
-        g_term_esc = 0;
+        g_term_esc = g_term_utf8_n = 0;
         input_set_aux_fd(3, g_term_fd);
     }
     app->need_redraw = 1;
@@ -248,7 +298,7 @@ void term_toggle(App *app)
     }
     g_term_inited = 1;
     g_term_fd = -1;
-    g_term_buf = mem_alloc(TERM_BUF_SZ);
+    g_term_buf = mem_alloc(TERM_CELLS * sizeof *g_term_buf);
     if (!g_term_buf) {
         g_term_visible = 0;
         g_term_inited = 0;
@@ -256,7 +306,7 @@ void term_toggle(App *app)
         app->need_redraw = 1;
         return;
     }
-    os_mem_set_fast(g_term_buf, ' ', TERM_BUF_SZ);
+    term_blank(g_term_buf, TERM_CELLS);
     term_start(app);
 }
 
@@ -290,14 +340,11 @@ static void term_draw_cursor(ScreenBuffer *scr, const Theme *theme, int y0, int 
 {
     int rel = g_term_cy - start_row;
     if (rel < 0 || rel >= inner_h || !g_term_buf) return;
-    const uint8_t *row = g_term_buf + g_term_cy * TERM_COLS;
-    char prefix[TERM_COLS + 1];
-    mem_copy(prefix, row, (size_t)g_term_cx);
-    prefix[g_term_cx] = 0;
-    int col = utf8_display_width(prefix) + 1;
+    const uint32_t *row = g_term_buf + g_term_cy * TERM_COLS;
+    int cx = row[g_term_cx] == CELL_WIDE_TAIL ? g_term_cx - 1 : g_term_cx;
+    int col = cx + 1;
     if (col >= max_x) return;
-    uint8_t ch = row[g_term_cx];
-    uint32_t cp = (ch >= 0x21 && ch < 0x7F) ? (uint32_t)ch : ' ';
+    uint32_t cp = row[cx];
     ScreenBuffer_set_cell(scr, col, y0 + rel + 1, cp, theme->surface, theme->text);
 }
 
@@ -322,11 +369,12 @@ void term_render(App *app, ScreenBuffer *scr, const Theme *theme)
 
     int copy_w = (int)app->term_w - 2;
     if (copy_w > TERM_COLS) copy_w = TERM_COLS;
-    char line[TERM_COLS + 1];
     for (int i = 0; i < inner_h && start_row + i < TERM_ROWS; i++) {
-        mem_copy(line, g_term_buf + (start_row + i) * TERM_COLS, (size_t)copy_w);
-        line[copy_w] = 0;
-        (void)ScreenBuffer_draw_text(scr, 1, y0 + i + 1, line, (int)app->term_w - 2);
+        const uint32_t *row = g_term_buf + (start_row + i) * TERM_COLS;
+        for (int x = 0; x < copy_w; x++) {
+            bool cut = x + 1 == copy_w && x + 1 < TERM_COLS && row[x + 1] == CELL_WIDE_TAIL;       /* the window became narrower */
+            ScreenBuffer_set_cell_pen(scr, x + 1, y0 + i + 1, cut ? ' ' : row[x]);
+        }
     }
     term_draw_cursor(scr, theme, y0, start_row, inner_h, (int)app->term_w - 1);
 }

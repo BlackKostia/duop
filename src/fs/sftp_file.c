@@ -62,12 +62,12 @@ void sftp_drop(SftpTree *t)
 {
     if (!t->tmp[0]) return;
     int err = g_sftp_errno;                                            /* the reason of the failure, not of this */
-    SftpConn *last = g_sftp_last;
+    SftpConn *last = g_sftp_last;                                      /* NULL between two folders here */
     char said[sizeof last->said];
-    (void)str_copy(said, last->said, sizeof said);
+    if (last) (void)str_copy(said, last->said, sizeof said);
     if (t->to) sftp_calm(t->to);
     (void)side_remove(t->to, t->tmp, false);                           /* best effort: the connection may be gone */
-    (void)str_copy(last->said, said, sizeof said);
+    if (last) (void)str_copy(last->said, said, sizeof said);
     g_sftp_last = last;
     g_sftp_errno = err;
     t->tmp[0] = 0;

@@ -54,6 +54,13 @@ static const char *dec(char *b, uint64_t v)
 
 typedef struct { uint64_t cp, len; } Utf8Dec;
 Utf8Dec utf8_decode(const char *s);
+int utf8_char_width(uint32_t cp);
+
+/* a sign nobody sees that turns the text around or hides in it: "photo_<sign>gpj.exe". Accents and the joiners of letters and emoji are no such signs */
+static bool hidden(uint32_t cp)
+{
+    return utf8_char_width(cp) == 0 && !(cp >= 0x300 && cp <= 0x36F) && !(cp >= 0xFE00 && cp <= 0xFE0F) && cp != 0x200C && cp != 0x200D;
+}
 
 /* s for a terminal: a name out of an archive can hold control characters, which would be obeyed there. Its length */
 static size_t shown(char *out, size_t cap, const char *s)
@@ -62,7 +69,7 @@ static size_t shown(char *out, size_t cap, const char *s)
     for (Utf8Dec d; (d = utf8_decode(s)).len && n + d.len < cap; s += d.len) {
         uint8_t c = (uint8_t)*s;                                       /* alone for a byte that is no UTF-8 */
         uint64_t v = d.len == 1 ? c : d.cp;
-        if (v < 0x20 || (v >= 0x7F && v < 0xA0)) {
+        if (v < 0x20 || (v >= 0x7F && v < 0xA0) || hidden((uint32_t)v)) {
             out[n++] = '?';
             continue;
         }

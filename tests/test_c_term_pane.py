@@ -13,6 +13,7 @@ TP1 differential (x86_64):
     - term_render: hidden/narrow/short no-op, box + title + visible rows + inverted cursor cell
 TP2 qemu-aarch64 matches x86_64 byte for byte
 TP3 mutation check across src/ui/term_pane.c
+TP4 wide characters: two cells, none cut in half (C only)
 """
 
 import subprocess
@@ -78,6 +79,9 @@ def build_script() -> str:
         # Feed 50 newlines -> scroll_up + render with cursor
         "P 2",
         "R",
+        # a full line and the one below it
+        "P 3",
+        "R",
         # Narrow term_w=3 skips render; short term_h=10 skips render
         "E 0 0 3 24",
         "R",
@@ -104,7 +108,21 @@ def test_differential(exe: Path) -> str:
     return out
 
 
-def test_mutations(t: Path, baseline: str) -> None:
+WIDE = b"E 0 0 60 24\nT\nP 4\nR\n"
+
+
+def test_wide(exe: Path) -> str:
+    """Wide characters have two cells; one that loses a half goes as a whole, and none is cut at the edge (C only: the asm kept bytes)."""
+    r = H.run_impl("x86_64", exe, "c", stdin=WIDE)
+    out = r.stdout.decode()
+    rows = [ln.strip()[1:-1].replace("\\xe2\\x94\\x82", "|").replace("\\xe6\\xbc\\xa2", "漢").replace("\\xe5\\xad\\x97", "字").strip("| ")
+            for ln in out.splitlines() if ln.startswith("  |\\xe2\\x94\\x82")]
+    assert r.returncode == 0 and rows == ["a 字", "漢 b", "0123456789" * 5 + "0123456", "漢", "字"], rows
+    assert "1-1 surface/text" in out, "the cursor on the second half shows the whole character"
+    return out
+
+
+def test_mutations(t: Path, baseline: str, wide: str) -> None:
     s = build_script().encode()
     muts = [
         ("ht-min9", "if (!g_term_visible || main_h < 9) return 0;", "if (!g_term_visible || main_h < 12) return 0;"),
@@ -114,8 +132,12 @@ def test_mutations(t: Path, baseline: str) -> None:
         ("tab-8", "g_term_cx = (g_term_cx + 8) & ~7;", "g_term_cx = (g_term_cx + 4) & ~3;"),
         ("bs-dec", "if (g_term_cx > 0) g_term_cx--;", "if (0) g_term_cx--;"),
         ("wrap-lf", "if (g_term_cx >= w) { g_term_cx = 0; term_lf(); }", "if (0) { g_term_cx = 0; term_lf(); }"),
-        ("scroll-up", "mem_copy(g_term_buf, g_term_buf + TERM_COLS, TERM_COLS * (TERM_ROWS - 1));",
+        ("scroll-up", "mem_move(g_term_buf, g_term_buf + TERM_COLS, TERM_COLS * (TERM_ROWS - 1) * sizeof *g_term_buf);",
          "(void)0;"),
+        ("wide-half-left", "if (row[from] == CELL_WIDE_TAIL) row[from - 1] = ' ';", ""),
+        ("wide-half-right", "if (to < TERM_COLS && row[to] == CELL_WIDE_TAIL) row[to] = ' ';", "(void)to;"),
+        ("wide-at-the-edge", "if (g_term_cx + cw > w) term_lf();", ""),
+        ("wide-cursor", "row[g_term_cx] == CELL_WIDE_TAIL ? g_term_cx - 1 : g_term_cx", "g_term_cx"),
         ("cwd-quote", "if (*p == '\\'')", "if (0)"),
         ("tog-aux", "input_set_aux_fd(3, g_term_fd);", "input_set_aux_fd(2, g_term_fd);"),
         ("ren-y0", "int y0 = (int)app->term_h - 2 - th;", "int y0 = (int)app->term_h - 1 - th;"),
@@ -132,7 +154,8 @@ def test_mutations(t: Path, baseline: str) -> None:
         mp.write_text(txt.replace(old, new, 1))
         exe = build("x86_64", t / f"mb{idx}", mp)
         r = H.run_impl("x86_64", exe, "c", stdin=s)
-        if r.returncode == 0 and r.stdout.decode() == baseline:
+        w = H.run_impl("x86_64", exe, "c", stdin=WIDE)
+        if r.returncode == w.returncode == 0 and r.stdout.decode() == baseline and w.stdout.decode() == wide:
             survivors.append(name)
 
     H.parallel([lambda i=i, m=m: check(i, *m) for i, m in enumerate(muts)])
@@ -150,7 +173,9 @@ def main() -> None:
             r = H.run_impl("aarch64", exe_arm, "c", stdin=build_script().encode())
             assert r.returncode == 0 and r.stdout.decode() == out, "aarch64 differs"
             print("[PASS] TP2. qemu-aarch64 matches x86_64 byte for byte")
-        test_mutations(t, out)
+        wide = test_wide(exe)
+        print("[PASS] TP4. wide characters are whole or gone")
+        test_mutations(t, out, wide)
 
 
 if __name__ == "__main__":

@@ -1,7 +1,7 @@
 /* A stand-in git for tests/test_c_git_status.py (found first on PATH). argv[5] is the directory after "-C"; it appends its argv,
  * its environment and what fds 0 / 2 are (readlink of /proc/self/fd/N) to <dir>/.fake_log, then acts on the first byte of
  * <dir>/.fake_mode:  o  print <dir>/.fake_out, exit 0     f  print it, exit 1     h  hang until killed
- *                    p  print it, then hang (output before the deadline is dropped)  b  write 256 KiB (fills the buffer) */
+ *                    p  print it, then hang (output before the deadline is dropped)  b  write 2 MiB (fills the buffer) */
 #include "duop_config.h"
 #include "duop_abi.h"
 #include "duop_pal.h"
@@ -55,8 +55,9 @@ int duop_main(int argc, char **argv, char **envp, const uintptr_t *auxv)
     if (mode == 'h') for (;;) (void)os_poll_in(-1, 1000);
     if (mode == 'b') {
         for (size_t i = 0; i < sizeof g_buf; i++) g_buf[i] = 'x';
-        intptr_t w = os_write(1, g_buf, sizeof g_buf);
-        return w < 0 ? 3 : 0;
+        for (int i = 0; i < 8; i++)
+            if (os_write(1, g_buf, sizeof g_buf) < 0) return 3;
+        return 0;
     }
     intptr_t n = slurp(dir, "/.fake_out");
     (void)os_write(1, g_buf, (size_t)n);

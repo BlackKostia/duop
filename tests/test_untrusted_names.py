@@ -2,7 +2,7 @@
 """Names that come from elsewhere (an archive, a download) must neither command the terminal nor lead out of a folder.
 
 UN1 a chain of links in an archive does not leave the folder it is unpacked into; good links are made
-UN2 `duop l` and `duop x` print the names of an archive without control characters
+UN2 `duop l` and `duop x` print the names of an archive without control characters and without signs that turn the text or hide in it
 UN3 no control character and no sign that turns the direction of the text goes from a name to the terminal, in the panes, Alt+P, F2 and F3
 UN4 the package duop-inspect cleans the names it prints
 UN5 install.sh says that it failed when it could not write
@@ -22,6 +22,7 @@ from test_undo_ui import BINARY, Duop, write
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CSI_C1, RTL = "\u009b31m", "\u202e"
+JOINED = "e\u0301-\u0645\u06cc\u200c\u062e\u0648-\u2764\ufe0f\u200d"                       # an accent, a Persian word and an emoji need theirs
 
 
 def tar(path: str, members: list[tuple[str, bytes, str]]) -> None:
@@ -58,10 +59,12 @@ def on_terminal(*args: str) -> bytes:
 
 
 def test_command_line(tmp: str) -> None:
-    tar(f"{tmp}/e.tar", [("n\x1b]0;T\x07\x7f" + CSI_C1 + "-їжак-漢", tarfile.REGTYPE, ""), ("ln", tarfile.SYMTYPE, "a\x1b[2Jb"), ("../\x1b]0;S\x07up", tarfile.REGTYPE, "")])
+    tar(f"{tmp}/e.tar", [("n\x1b]0;T\x07\x7f" + CSI_C1 + "-їжак-漢", tarfile.REGTYPE, ""), ("ln", tarfile.SYMTYPE, "a\x1b[2Jb"), ("../\x1b]0;S\x07up", tarfile.REGTYPE, ""),
+                            (f"photo_{RTL}gpj.exe", tarfile.REGTYPE, ""), ("ze\u200bro\ufeff", tarfile.REGTYPE, ""), (f"../{RTL}up", tarfile.REGTYPE, ""), (JOINED, tarfile.REGTYPE, "")])
     listed, unpacked = on_terminal("l", f"{tmp}/e.tar"), on_terminal("x", f"{tmp}/e.tar", f"{tmp}/out")
     for out in (listed, unpacked):
-        assert b"\x1b" not in out and b"\x07" not in out and CSI_C1[0].encode() not in out, out
+        assert b"\x1b" not in out and b"\x07" not in out and CSI_C1[0].encode() not in out and RTL.encode() not in out and "\u200b".encode() not in out, out
+    assert all(n.encode() in listed for n in ("photo_?gpj.exe", "ze?ro?", JOINED)), listed
     assert "n?]0;T???31m-їжак-漢".encode() in listed and b"-> a?[2Jb" in listed, listed
     assert "up" in unpacked.decode(), unpacked
     print("[PASS] UN2. duop l and duop x print clean names, letters of other alphabets stay")

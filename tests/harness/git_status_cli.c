@@ -1,9 +1,10 @@
 /* Freestanding harness: the frozen asm git integration (git_status_reference.s + git_status_query_reference.s, x86_64, ref_
  * prefix) or src/fs/git_status.c (compiled into this unit, path in GS_SRC); argv = <ref|c> <step_ms> <poll: r|z>, one
- * implementation per process (g_git_off / g_git_defer are global). Both call gs_clock / gs_poll instead of os_clock_ms /
+ * implementation per process (g_git_slow / g_git_defer are global). Both call gs_clock / gs_poll instead of os_clock_ms /
  * os_poll_in and gs_alloc instead of mem_alloc:
  *   step 0  the real clock            step k  each clock call returns k * (number of calls)
  *   poll r  a real poll (the timeout argument is recorded)     poll z  poll returns 0 at once (nothing readable)
+ *   poll q  nothing readable at once when the script of the stand-in git hangs: a real poll of at most 300 ms, late after that
  *   poll s  a real poll, then 300 ms of sleep (the stand-in git has exited by the next step)
  * Script on stdin, one command per line:
  *   R <path> [V]       git_refresh on a model at path (V: virtual mode); prints the branch and every entry
@@ -38,7 +39,7 @@ int gs_poll(int fd, int timeout_ms)
         for (size_t i = 0; i < k; i++) g_polls[g_polls_n++] = t[i];
     }
     if (g_poll_mode == 'z') return 0;
-    int r = os_poll_in(fd, timeout_ms);
+    int r = os_poll_in(fd, g_poll_mode == 'q' ? 300 : timeout_ms);
     if (g_poll_mode == 's') (void)os_poll_in(-1, 300);                 /* let a finished child exit before the next step */
     return r;
 }

@@ -347,7 +347,7 @@ copies the current entry's full path to the clipboard.
   cannot change the command.
 - **Git integration**: the pane header shows the current branch and the files show statuses
   (`M`, `A`, `?`). `git status` is run in isolation (`core.fsmonitor` off, stdin `/dev/null`, 2.5 s
-  limit) and only for trusted repositories (`.git` a real directory, no `[filter]`/`[include]` in the
+  limit; a slower repository is left alone until the restart) and only for trusted repositories (`.git` a real directory, no `[filter]`/`[include]` in the
   local config).
 
 ---

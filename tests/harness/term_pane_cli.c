@@ -208,6 +208,13 @@ int duop_main(int argc, char **argv, char **envp, const uintptr_t *auxv)
             } else if (pat == 1) {
                 /* wrap at term_w-2 + backspace at 0 + non-printable control */
                 g_read_chunks[0] = "\b\x01" "012345678901234567890123456789012345678901234567890123456789XY";
+            } else if (pat == 4) {
+                /* wide characters (the asm kept bytes: C only); the last one does not fit on its line */
+                g_read_chunks[0] = "\r\n\xe6\xbc\xa2\xe5\xad\x97\ra\n\xe6\xbc\xa2\xe5\xad\x97\b\x1b[Kb\n"
+                                   "012345678901234567890123456789012345678901234567890123456\xe6\xbc\xa2\n\xe5\xad\x97\b";
+            } else if (pat == 3) {
+                /* a line that fills the width to the last column, then a new one */
+                g_read_chunks[0] = "\r\n0123456789012345678901234567890123456789012345678901234567\nafter";
             } else {
                 /* trigger 50 newlines to test term_scroll_up (TERM_ROWS=48) */
                 g_read_chunks[0] = "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11\n12\n13\n14\n15\n16\n17\n18\n19\n20\n"
