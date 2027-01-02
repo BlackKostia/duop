@@ -2,12 +2,18 @@
 
 **Duop** (`duop`) is a dual-pane terminal file manager for Linux, one static binary without `libc`, `ncurses` or any shared library: `617 KiB` on `x86_64`, `705 KiB` on `aarch64`.
 
-The `F3` viewer can wrap long lines. **Please update from `v3.11.1` and older** in any case: there a Git repository from elsewhere could start a program when one of its folders was opened, which `v3.11.2` put right.
+The `F3` viewer can wrap long lines, 15 faults are put right, and the manuals are up to date. **Please update from `v3.11.1` and older** in any case: there a Git repository from elsewhere could start a program when one of its folders was opened, which `v3.11.2` put right.
 
-## What is new since `v3.11.4`
+## What is new since `v3.11.3`
 
-- **Wrapped lines in the `F3` viewer**: press `W`, and a line longer than the window goes on in the next row, broken between words. Only the beginning of a line has a number. It works together with the filter (`/`), the levels (`L`) and a followed file (`F`).
-- The choice lasts until you leave Duop. To begin with wrapped lines every time, write `wrap_lines = on` in `~/.config/duop/duoprc`.
+- **Wrapped lines in the `F3` viewer**: press `W`, and a line longer than the window goes on in the next row, broken between words. Only the beginning of a line has a number. It works together with the filter (`/`), the levels (`L`) and a followed file (`F`). The choice lasts until you leave Duop; to begin with wrapped lines every time, write `wrap_lines = on` in `~/.config/duop/duoprc`.
+- **Bookmarks with long paths are kept.** A list longer than 16 KB lost its end with the next change; the list of `z` too.
+- **Panes keep up:** a folder that is deleted and made again is watched again, and what changed while something was marked is shown when the last mark is gone.
+- **The cursor stays on its file** when the order changes or hidden files come and go.
+- **Bulk rename (`Alt+B`)** refuses a name longer than 255 bytes instead of cutting it with its extension.
+- **Disk usage** has the right sizes in every tab, and leaving it brings back the order from before.
+- **Small windows, emoji and long texts** work in `Ctrl+F`, `Alt+P`, `z` and the bookmarks. `Alt+A` shows setuid, setgid and sticky.
+- **The manuals** list every setting, and say plainly that `F8` deletes for good and `Delete` moves to the trash.
 
 ## Before you update
 

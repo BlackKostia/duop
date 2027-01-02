@@ -133,8 +133,8 @@ copies the current entry's full path to the clipboard.
   `Ctrl+PgDn` / `Ctrl+PgUp` switch to the next / previous tab, wrapping around (each tab keeps its
   own path, cursor, sort order, and filter).
 - **Sorting**: click a column header, or from the keyboard `Ctrl+S` cycles the sort column
-  (`Name` → `Size` → `Modified` → `Permissions`) and `Alt+R` reverses the order. The
-  cursor stays on its entry.
+  (`Name` → `Size` → `Modified` → extension; a click on `Permissions` sorts by extension too) and
+  `Alt+R` reverses the order. The cursor stays on its entry.
 - **History and jumps**:
   - `Alt+←` / `Alt+→` — back / forward through the active pane's directory history.
   - `Ctrl+G` — type a path (`Go to path`).
@@ -161,7 +161,9 @@ copies the current entry's full path to the clipboard.
   - `F2` — rename; `Ctrl+N` — create an empty file; `F7` — make a directory. Both take a name,
     `/a/whole/path` or `~/path`.
   - `F5` — copy; `F6` — move (including recursively and across filesystems, `-EXDEV`).
-  - `F8` / `Delete` — delete what is marked, or the entry under the cursor (with confirmation; safe recovery through `Ctrl+Z` for trash operations).
+  - `Delete` — move what is marked, or the entry under the cursor, to the trash; it does not ask,
+    because `Ctrl+Z` brings it back.
+  - `F8` — delete the same **for good**, after a confirmation; `Ctrl+Z` does not bring it back.
   - `F4` — edit a file in the built-in editor or in `$EDITOR` if set.
 - **Editor (`F4`)**: search and replace, unlimited undo, highlighting, keyboard and mouse selection;
   keys are listed in [HOTKEYS.md](HOTKEYS.md) and at the bottom of the window. `editor = internal`
@@ -182,13 +184,13 @@ copies the current entry's full path to the clipboard.
   parallel — three by default, or `parallel_jobs = 1..4` in `duoprc`. **Queue**: a task for the same
   disk or server, or one that would read or change what another is changing, waits (up to 64) and
   starts itself as soon as it can; the longest waiter goes first.
-- **Trash (`F8` / `Delete`, `Ctrl+Z`)**: files go to `~/.local/share/Trash` per the freedesktop.org
+- **Trash (`Delete`, `Ctrl+Z`)**: files go to `~/.local/share/Trash` per the freedesktop.org
   Trash 1.0 spec (`files/` + `info/*.trashinfo`), so the trash is compatible with other file
-  managers. `Ctrl+Z` restores the last deleted item; if a file of that name already exists at the
+  managers. `Ctrl+Z` restores what was deleted last (all marked entries at once); if a file of that name already exists at the
   old place, nothing is overwritten and the status bar says so. If the trash is on another
   filesystem, a background process does the copy and the delete.
 - **Undo (`Ctrl+Z`)**: undoes the last action, again the one before, up to 16 per session: move,
-  copy, rename (including bulk), a new directory or file, trash. Trash deletion (`F8`), permission
+  copy, rename (including bulk), a new directory or file, trash. Permanent deletion (`F8`), permission
   changes, links, archives, server actions, and root actions are not undoable. The undo list is
   cleared on exit.
 - **Safe overwrite**: "Overwrite" first writes the new version to a temporary file in the
@@ -314,8 +316,7 @@ copies the current entry's full path to the clipboard.
   `.zip` can be changed: the archive is rewritten in the background into a temporary neighbour and
   swapped in atomically only when the old file is still the same.
 - **Testing an archive (`Alt+Shift+F9`)**: full decode of every entry with checksum verification,
-  writing nothing to disk. Inside an archive the pane is **read-only**: `F5`/`F6`/`F8` show
-  "Archive is read-only".
+  writing nothing to disk.
 - **Disk usage (`Alt+D`)**: recursively counts the space each subdirectory really occupies on disk
   (like `du`), sorts descending, and draws fill bars. Pseudo-filesystems, FUSE, `squashfs`,
   `overlay`, and network filesystems are not descended into; `tmpfs` is counted. A scan longer than
@@ -335,7 +336,7 @@ copies the current entry's full path to the clipboard.
 
 ## 7. Terminal, user menu, and Git
 
-- **Embedded terminal (`Ctrl+\``)**: an interactive PTY pane inside Duop, synced to the active pane's
+- **Embedded terminal (``Ctrl+` ``)**: an interactive PTY pane inside Duop, synced to the active pane's
   working directory: the `cd` is sent only when the shell waits with an empty line. While a program runs or a
   command is half typed, the terminal stays in its folder. After `exit`, `Enter` or opening the panel again starts
   a new shell.
@@ -350,8 +351,11 @@ copies the current entry's full path to the clipboard.
   cannot change the command.
 - **Git integration**: the pane header shows the current branch and the files show statuses
   (`M`, `A`, `?`). `git status` is run in isolation (`core.fsmonitor` off, stdin `/dev/null`, 2.5 s
-  limit; a slower repository is left alone until the restart) and only for trusted repositories (`.git` a real directory, no `[filter]`/`[include]` in the
-  local config).
+  limit; a slower repository is left alone until the restart, the others are not affected), fetches
+  nothing, and runs only for trusted repositories: `.git` has to be a real, complete directory, and
+  `config` and `config.worktree` must name no `[filter]`, `[include]` or partial clone, which can
+  start programs. A repository with a shared or incomplete `.git` (a `git worktree`, a submodule)
+  therefore shows no branch and no marks, and a folder from elsewhere is safe to open.
 
 ---
 
@@ -372,8 +376,102 @@ copies the current entry's full path to the clipboard.
   `~/.local/state/duop/ops.log`). View it with `F3`.
 - **Your own keys**: `bind <key> <command>` and `keymap = mc | vim | <own file>` in `duoprc`; the
   command names are in [HOTKEYS.md](HOTKEYS.md) §7. `duop --check-config` reports what is wrong.
-- **Configuration**: settings are read from `~/.config/duop/duoprc` (or `DUOP_CONFIG`). The file is
-  applied in full up to 1 MiB; a larger file is truncated at the last complete line with a warning.
+- **Archive limits in `duoprc`**: `arc_open_max_mb = 1024` — how many MiB a compressed archive may
+  unpack to for browsing (a larger one is unpacked with `Alt+F9`); `arc_mem_limit_mb = 0` — the
+  largest `xz` dictionary and `zstd` window in MiB (0: 256 for xz, 128 for zstd);
+  `arc_bomb_ratio = 1000` — how many times larger than the archive its contents may be (above 1 GiB)
+  before unpacking is refused.
+- **Configuration**: every setting of `~/.config/duop/duoprc` is in §9.
+
+---
+
+## 9. Settings (`duoprc`)
+
+Duop reads `~/.config/duop/duoprc` when it starts (to be exact, the first of `DUOP_CONFIG`,
+`$XDG_CONFIG_HOME/duop/duoprc`, `~/.config/duop/duoprc`). The file is optional. One line is one
+setting; lines that start with `#` or `;` are comments.
+
+```text
+# Looks
+theme = catppuccin
+color accent #ffb454
+sort = mtime
+show_hidden = off
+
+# Work
+editor = internal
+verify_copy = on
+parallel_jobs = 2
+wrap_lines = on
+
+# What Enter opens files with
+open pdf xdg-open %p
+open .mp4 mpv %p
+
+# Your own menu, Alt+U
+menu "Space taken" du -sh %F | less
+
+# Keys
+keymap = mc
+bind Alt+N parent
+```
+
+| Setting | Values | Default |
+| :-- | :-- | :-- |
+| `theme` | `tokyo`, `catppuccin`, `emerald` (or `0`, `1`, `2`) | `tokyo` |
+| `color <field> #RRGGBB` | your colour instead of the theme's | — |
+| `lang` | interface language: `en`, `uk`, or the `<id>` of your own pack | from `LC_ALL` / `LC_MESSAGES` / `LANG` |
+| `sort` | `name`, `size`, `mtime`, `ext` | `name` |
+| `show_hidden` | `on` / `off` — dotfiles | `on` |
+| `editor` | `internal` — the built-in editor, `external` — `$EDITOR` or `vi` | `$EDITOR` if it is set, else the built-in one |
+| `wrap_lines` | `on` / `off` — the `F3` viewer starts with long lines wrapped | `off` |
+| `verify_copy` | `on` / `off` — compare every copy by SHA-256 | `off` |
+| `parallel_jobs` | `1`…`4` — how many jobs run at the same time | `3` |
+| `arc_open_max_mb`, `arc_mem_limit_mb`, `arc_bomb_ratio` | archive limits, §8 | `1024`, `0`, `1000` |
+| `open <extension> <command>` | what `Enter` opens files of this extension with; up to 32 rules | the `F3` viewer |
+| `menu "<label>" <command>` | an entry of the user menu (`Alt+U`); up to 24 | — |
+| `keymap` | `default`, `mc`, `vim`, or the name of your own profile | `default` |
+| `bind <key> <command>` | your own key, see Appendix A | — |
+
+- The macros `%f`, `%p`, `%d`, `%D`, `%F`, `%%` (§7) work in `open` and `menu` commands. The command
+  runs in the folder of the active pane. Put a label with spaces in quotes.
+- **Fields of `color`**: `bg` `surface` `surface_alt` `header_bg` `header_fg` `accent` `accent_fg`
+  `border_active` `border_inactive` `text` `muted` `dir_fg` `exec_fg` `link_fg` `hidden_fg`
+  `selected_fg` `selected_bg` `cursor_active_bg` `cursor_inactive_bg` `badge_bg` `badge_hover_bg`
+  `badge_fg` `dialog_bg` `dialog_border` `ok_fg` `warn_fg` `err_fg` `scroll_track` `scroll_thumb`.
+  Your colours apply in every theme.
+- **Check**: `duop --check-config` names the line and the reason of every mistake (exit status 1 if
+  there are any). A wrong line is skipped, the rest applies.
+- The file is applied in full up to 1 MiB; a larger one is cut at the last complete line, and the
+  status bar says so.
+
+### Environment variables
+
+| Variable | What it sets |
+| :-- | :-- |
+| `DUOP_CONFIG` | another settings file |
+| `DUOP_LANGS`, `DUOP_LAYOUTS`, `DUOP_KEYMAPS` | folders with languages, layouts and key profiles (separated by `:`), instead of the usual ones |
+| `DUOP_IMG_MODE` | how images are shown: `kitty`, `sixel`, `halfblock`, `blocks` |
+| `DUOP_DU_PROGRESS_MS` | after how many milliseconds `Alt+D` shows its progress window (300 by default) |
+| `DUOP_PKG_DIR`, `DUOP_PKG_REGISTRY`, `DUOP_PKG_REGISTRY_KEY` | the package folder, the registry and its key ([EXTENSIONS_GUIDE.md](EXTENSIONS_GUIDE.md)) |
+| `EDITOR`, `SHELL` | the external editor (`F4`) and the shell (`Ctrl+O`, the embedded terminal) |
+| `TMPDIR` | where compressed archives are unpacked for browsing |
+
+---
+
+## 10. Files from elsewhere
+
+- **Decoding without rights**: pictures, compressed text and archives (listing, viewing, unpacking,
+  testing, changing, `duop x|t|l`, packages) are taken apart by a separate process. It can read that
+  one file and answer; it cannot open another one, change anything on the disk, start a program or
+  reach the network (seccomp, and Landlock from Linux 5.13). On a kernel without them it is just a
+  separate process. If a decoder crashes on one member of an archive, the rest is unpacked.
+- **Names**: control characters of a name never reach the terminal, and signs that turn the direction
+  of the text or take no room are not drawn (`duop l` and `duop x` print `?` for them), so
+  `photo_<sign>gpj.exe` cannot pass for a picture.
+- **Links from an archive** cannot lead out of the folder you unpack into, not even through one another.
+- **Git repositories** from elsewhere start no programs when you open their folders (§7).
+- **Not covered**: preview programs that you install as a package or name in `open` run with your rights.
 
 ---
 
@@ -390,7 +488,8 @@ copies the current entry's full path to the clipboard.
 | `F5` | Copy; in an archive pane — unpack; from a real folder towards an archive pane — add to the archive |
 | `F6` | Move; in an archive pane — rename the entry |
 | `F7` | Make a directory |
-| `F8` / `Delete` | Delete; in an archive pane — delete from the archive |
+| `F8` | Delete for good, after a confirmation; in an archive pane — delete from the archive |
+| `Delete` | Move to the trash (`Ctrl+Z` restores); on a server it asks and deletes for good |
 | `F9` | Toggle the live Preview pane |
 | `F10` | Quit |
 
@@ -407,7 +506,7 @@ copies the current entry's full path to the clipboard.
 | `Tab` / `Shift+Tab` | Switch the active pane |
 | `Ctrl+T` / `Ctrl+W` | New / close tab |
 | `Ctrl+PgDn` / `Ctrl+PgUp` | Next / previous tab (wraps) |
-| `Ctrl+S` | Cycle the sort column (Name → Size → Modified → Permissions) |
+| `Ctrl+S` | Cycle the sort column (Name → Size → Modified → extension) |
 | `Alt+R` | Reverse the sort order |
 | `Ctrl+Y` | Copy the current entry's full path (OSC 52) |
 | `Alt+↑` / `Alt+↓` | Scroll the Preview pane |
@@ -433,7 +532,7 @@ copies the current entry's full path to the clipboard.
 | :-- | :-- |
 | `Ctrl+G` / `Ctrl+D` | Go to path / Bookmarks |
 | `Ctrl+N` / `Ctrl+R` / `Ctrl+Z` | New file / Refresh / Undo |
-| `Ctrl+O` / `Ctrl+\`` / `Ctrl+P` | External `$SHELL` / Embedded terminal / Preview |
+| `Ctrl+O` / ``Ctrl+` `` / `Ctrl+P` | External `$SHELL` / Embedded terminal / Preview |
 | `Ctrl+Q` / `Ctrl+C` / `q` | Quit |
 | `Alt+T` / `Alt+L` / `Alt+V` | Cycle Theme / Language / Preview mode |
 | `Alt+D` / `Alt+=` / `Alt+Y` | Disk Usage / Dir Diff / Sync |

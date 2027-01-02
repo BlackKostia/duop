@@ -24,7 +24,7 @@ Thank you for your interest in contributing to **Duop**! Duop is an ultra-fast, 
 Before modifying `src/` or `include/`, review [`AGENTS.md`](AGENTS.md):
 
 1. **Zero `libc`, Zero External Runtime Libraries**:
-   - Static ELF64 verified by `.agents/skills/duop-reliability-audit/scripts/audit_elf_hardening.py` (no `.dynamic`, no `INTERP`, no W+X segments).
+   - Static ELF64 verified by `.agents/skills/duop-reliability-audit/scripts/audit_elf_hardening.py` (a static PIE: no `INTERP`, no `NEEDED`, no `TEXTREL`, no W+X segments).
    - Application layers (`src/core/`, `src/tui/`, `src/fs/`, `src/ui/`, `src/app/`) are **100% portable freestanding C23** (`-ffreestanding`, compiler headers `<stdint.h>`, `<stddef.h>`, `<stdbool.h>`, `<stdarg.h>`, and `include/duop_*.h` only).
    - Platform-specific syscalls, kernel structs, and SIMD live exclusively in the compile-time assembly PAL (`src/os/<os>/<arch>/` and `include/os/<os>/<arch>/pal_target.inc`).
 2. **Strict Downward Layering** (enforced by `check_modularity.py`):
