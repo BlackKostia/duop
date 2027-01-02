@@ -30,7 +30,7 @@ h_items:  .space 1024
 .section .text
 .global _start
 .extern mem_alloc, mem_realloc, mem_free, ScreenBuffer_new, ScreenBuffer_dtor
-.extern dir_fuzzy_collect, alloc_initial_arrays
+.extern fuzzy_walk_new, fuzzy_walk_step, alloc_initial_arrays
 
 _start:
     # 1. mem_realloc wraparound must return NULL (0) instead of old ptr
@@ -54,7 +54,7 @@ _start:
     test rax, rax
     jnz .Lfail
 
-    # 3. dir_fuzzy_collect on deeply nested argv[1] (~4000B root + 200B dir) must not smash stack
+    # 3. the walk of the finder on deeply nested argv[1] (~4000B root + 200B dir) must not smash stack
     mov rax, [rsp]
     cmp rax, 2
     jl .Lok
@@ -63,7 +63,12 @@ _start:
     mov edx, 16384
     lea rcx, [rip + h_items]
     mov r8d, 64
-    call dir_fuzzy_collect
+    call fuzzy_walk_new
+    test rax, rax
+    jz .Lfail
+    mov rdi, rax
+    mov esi, 2000
+    call fuzzy_walk_step
 .Lok:
     xor edi, edi
     mov eax, 60

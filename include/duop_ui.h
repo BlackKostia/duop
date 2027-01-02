@@ -302,6 +302,8 @@ void panes_renamed(App *app, const char *from, const char *to);    /* the lists 
 void fp_draw_search_badge(FilePane *pane, ScreenBuffer *scr);
 FuzzyDialog *FuzzyDialog_new(App *app, int mode, const char *base_path);
 uintptr_t FuzzyDialog_get_selected(FuzzyDialog *self);
+int fuzzy_dialog_timeout(const App *app, int ms);              /* 0 while an open finder still reads folders */
+void fuzzy_dialog_tick(App *app);                              /* its next step */
 UserMenuDialog *UserMenuDialog_new(App *app);
 BulkRenameDialog *BulkRenameDialog_new(App *app, FilePane *pane);
 ProgressDialog *ProgressDialog_new(App *app);

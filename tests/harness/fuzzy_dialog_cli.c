@@ -66,11 +66,29 @@ void *fake_object_alloc(const ObjectVtbl *vtbl, size_t size)
     return Object_alloc(vtbl, size);
 }
 
+/* 'S 1': every step of the walk is the smallest one, so the window is open while folders are still to be read */
+static bool g_slow;
+static bool slow_walk_step(FuzzyWalk *w, int ms) { return fuzzy_walk_step(w, g_slow ? 0 : ms); }
+
+/* what the frozen asm calls */
+int dir_fuzzy_collect(const char *root, char *pool, int pool_cap, FuzzyItem *items, int max_items);
+int dir_fuzzy_collect(const char *root, char *pool, int pool_cap, FuzzyItem *items, int max_items)
+{
+    FuzzyWalk *w = fuzzy_walk_new(root, pool, pool_cap, items, max_items);
+    if (!w) return 0;
+    while (fuzzy_walk_step(w, 1000)) {}
+    int n = w->count;
+    fuzzy_walk_free(w);
+    return n;
+}
+
 #define mem_alloc fake_mem_alloc
+#define fuzzy_walk_step slow_walk_step
 #define mem_free fake_mem_free
 #define Object_alloc fake_object_alloc
 #include FZ_SRC
 #undef mem_alloc
+#undef fuzzy_walk_step
 #undef mem_free
 #undef Object_alloc
 
@@ -107,10 +125,10 @@ static int run_oom_checks(void)
     ui_app_reset(&g_app);
     g_app.term_w = 80;
     g_app.term_h = 24;
-    for (int k = 1; k <= 3; k++) {
+    for (int k = 1; k <= 7; k++) {
         g_live_allocs = 0;
-        g_fail_alloc = k;
-        FuzzyDialog *d = FuzzyDialog_new(&g_app, 0, nullptr);
+        g_fail_alloc = k <= 3 ? k : k - 3;                       /* the palette, then the finder with its pool */
+        FuzzyDialog *d = FuzzyDialog_new(&g_app, k > 3, k > 3 ? "/" : nullptr);
         sc_put("OOM k="); sc_num(k);
         sc_put(" null="); sc_num(d == nullptr);
         sc_put(" live="); sc_num(g_live_allocs);
@@ -180,6 +198,18 @@ int duop_main(int argc, char **argv, char **envp, const uintptr_t *auxv)
                 sc_put(" res="); sc_num(d->base.result);
                 sc_put(" "); dump_state("S", d);
             }
+            break;
+        }
+        case 'S': g_slow = ui_parse_num(&a) != 0; continue;
+        case 'T': {                                                          /* one turn of the loop, late enough to show what was found */
+            if (!d) break;
+            d->shown_ms = 0;
+            g_app.active_dialog = (uintptr_t)d;
+            g_app.need_redraw = 0;
+            sc_put("T wait="); sc_num(fuzzy_dialog_timeout(&g_app, 500));
+            fuzzy_dialog_tick(&g_app);
+            sc_put(" redr="); sc_num(g_app.need_redraw); sc_put(" ");
+            dump_state("S", d);
             break;
         }
         default: continue;

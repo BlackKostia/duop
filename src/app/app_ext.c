@@ -130,11 +130,7 @@ static int app_open_fuzzy(App *app, int mode)
     FilePane *pane = (FilePane *)(uintptr_t)app->active_pane;
     DirModel *m = (DirModel *)(uintptr_t)pane->model;
     if (mode && App_search_refuse(app, true)) return 1;
-    FuzzyDialog *d = FuzzyDialog_new(app, mode, m->path);
-    if (d) {
-        app->active_dialog = (uint64_t)(uintptr_t)d;
-        app->need_redraw = 1;
-    }
+    App_show_dialog(app, FuzzyDialog_new(app, mode, m->path));
     return 1;
 }
 

@@ -354,6 +354,7 @@ LangStrings.search_stopped:     .space 8
 LangStrings.search_full:        .space 8
 LangStrings.search_partly:      .space 8
 LangStrings.fuz_cut:            .space 8
+LangStrings.fuz_reading:        .space 8
 LangStrings.link_arc:           .space 8
 LangStrings.arc_only_copies:    .space 8
 LangStrings.arc_no_new:         .space 8

@@ -51,6 +51,8 @@ CLASS_BEGIN FuzzyDialog
     FIELD FuzzyDialog.items_ptr,   8   # { char *label (8), uint32_t score (4), uint32_t payload (4) }
     FIELD FuzzyDialog.pool_ptr,    8   # string pool for Fuzzy Finder paths
     FIELD FuzzyDialog.matches_ptr, 8   # { uint32_t item_idx (4), int32_t score (4), uint64_t mask (8) }
+    FIELD FuzzyDialog.walk_ptr,    8   # the FuzzyWalk that still fills items (Fuzzy Finder)
+    FIELD FuzzyDialog.shown_ms,    8   # when the list last took what it found
     FIELD FuzzyDialog.query_buf,   128
     FIELD FuzzyDialog.base_path,   PATH_MAX
 CLASS_END FuzzyDialog

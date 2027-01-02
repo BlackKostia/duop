@@ -2,6 +2,15 @@
 
 All notable changes of Duop, newest first. Versions follow [SemVer](https://semver.org). The published ones are on the [releases page](https://github.com/BlackKostia/duop/releases); the other versions were steps of development.
 
+## 3.16.1 - 2027-01-02
+
+### Changed
+- `Alt+P` opens at once and reads the subfolders while letters are typed. Before, the window came only when all was read, up to two seconds later. New names join the list with the best one first, a cursor that was moved stays on its name, the bottom line counts the names, and `Esc` closes the window at any moment. Regression: `tests/test_c_fuzzy_dialog.py` (FZ5), `tests/test_search_ui.py` (SR8).
+- `Alt+P` reads to the end, up to 131,072 entries. It gave up after two seconds before, so on a slow disk files deep down were missing from the list.
+
+### Fixes
+- `Alt+P` and `Ctrl+K` without memory for their window say so in the status line.
+
 ## 3.16.0 - 2027-01-02
 
 ### Added

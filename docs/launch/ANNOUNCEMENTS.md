@@ -1,12 +1,12 @@
-# Готові тексти анонсів для релізу Duop `v3.16.0`
+# Готові тексти анонсів для релізу Duop `v3.16.1`
 
-Публікувати після виходу `v3.16.0` на GitHub і запуску `scripts/release_checksums.sh`: він вписує версію та суму в `packaging/aur/` і `Formula/`, а до того вони ставлять старішу. Решта робиться з ваших акаунтів.
+Публікувати після виходу `v3.16.1` на GitHub і запуску `scripts/release_checksums.sh`: він вписує версію та суму в `packaging/aur/` і `Formula/`, а до того вони ставлять старішу. Решта робиться з ваших акаунтів.
 
 ---
 
 ## Порядок публікації
 
-1. **Образ контейнера**: [Actions → «Publish the container image»](https://github.com/BlackKostia/duop/actions/workflows/oci-publish.yml) → Run workflow → версія `3.16.0`, позначити `latest`. Після першого запуску зробити пакунок публічним: Packages → duop → Package settings → Change visibility.
+1. **Образ контейнера**: [Actions → «Publish the container image»](https://github.com/BlackKostia/duop/actions/workflows/oci-publish.yml) → Run workflow → версія `3.16.1`, позначити `latest`. Після першого запуску зробити пакунок публічним: Packages → duop → Package settings → Change visibility.
 2. **AUR** (потрібні акаунт і SSH-ключ на [aur.archlinux.org](https://aur.archlinux.org); імені `duop` там ще немає). З кореня репозиторію:
    ```bash
    git clone ssh://aur@aur.archlinux.org/duop.git /tmp/aur-duop
@@ -15,7 +15,7 @@
    cp packaging/aur/PKGBUILD packaging/aur/.SRCINFO /tmp/aur-duop/
    ```
    ```bash
-   git -C /tmp/aur-duop add PKGBUILD .SRCINFO && git -C /tmp/aur-duop commit -m "duop 3.16.0"
+   git -C /tmp/aur-duop add PKGBUILD .SRCINFO && git -C /tmp/aur-duop commit -m "duop 3.16.1"
    ```
    ```bash
    git -C /tmp/aur-duop push origin HEAD:master
@@ -65,7 +65,7 @@
 ## 2. Reddit (`r/linux`, `r/commandline`)
 
 **Title:**
-`Duop v3.16.0 – A 645 KiB zero-libc dual-pane TUI file manager for Linux (x86_64 & aarch64): SFTP panes, one-command start on a server, image preview, and 30 ms open time on 4.8M files`
+`Duop v3.16.1 – A 645 KiB zero-libc dual-pane TUI file manager for Linux (x86_64 & aarch64): SFTP panes, one-command start on a server, image preview, and 30 ms open time on 4.8M files`
 
 **Body:**
 > **Repository & Screenshots:** https://github.com/BlackKostia/duop
@@ -100,7 +100,7 @@
 ## 3. Українська спільнота (DOU / Telegram / Habr)
 
 **Заголовок:**
-`Duop v3.16.0 — двопанельний файловий менеджер для термінала Linux розміром 645 КіБ без libc (x86_64 та ARM64)`
+`Duop v3.16.1 — двопанельний файловий менеджер для термінала Linux розміром 645 КіБ без libc (x86_64 та ARM64)`
 
 **Текст:**
 > Вітаю спільноту! Хочу поділитися власним open-source проєктом **Duop** (`duop`) — ультрашвидким двопанельним файловим менеджером для термінала Linux (`x86_64` та `aarch64`), який постачається як єдиний статичний ELF64-бінарник розміром **645 КіБ** без жодних зовнішніх залежностей (без `libc`, без `ncurses`, лише прямі системні виклики ядра).

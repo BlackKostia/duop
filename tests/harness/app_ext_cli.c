@@ -111,6 +111,11 @@ SearchDialog *SearchDialog_new(App *app)
     return g_dlg_oom ? nullptr : (SearchDialog *)(uintptr_t)0x7001;
 }
 
+void App_show_dialog(App *app, void *dlg)
+{
+    app->active_dialog = (uint64_t)(uintptr_t)dlg;
+    if (dlg) app->need_redraw = 1;
+}
 FuzzyDialog *FuzzyDialog_new(App *app, int mode, const char *base)
 {
     sc_put("call FuzzyDialog_new "); sc_num(app != nullptr); sc_put(" m="); sc_num(mode);

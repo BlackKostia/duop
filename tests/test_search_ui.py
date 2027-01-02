@@ -7,6 +7,7 @@ SR3 hits in subfolders are copied, moved, trashed and packed by their own names;
 SR4 Esc stops a search, and the status line says that it was stopped
 SR5 in an archive Ctrl+F and Alt+P are refused and the pane stays; a link to a member is refused
 SR6 Alt+P finds a file behind 2000 others, the near folders first
+SR8 Alt+P in a large tree: the window takes letters at once, and an Enter that comes too early does not close it
 SR7 Alt+= sees differences of rows that were never on the screen
 """
 
@@ -193,6 +194,24 @@ def test_finder(tmp: str) -> None:
     print("[PASS] SR6. Alt+P sees more than 1024 entries")
 
 
+def test_finder_large(tmp: str) -> None:
+    with Duop(tmp) as d:
+        for i in range(6000):
+            os.makedirs(f"{d.l}/a{i % 20:02}/b{i:04}")
+        write(f"{d.l}/zz/deep/er/needle.txt")
+        d.s.send(b"\x12", wait=0.3)
+        d.seen("zz")
+        d.s.send(FUZZY + b"needle\r", wait=0)                          # in one go: the name is not there yet, or just so
+        wait_until(lambda: "er/needle.txt" in d.s.vt.full_text() or "needle.txt" in left(d), "the name", 10, d.s)
+        if "er/needle.txt" in d.s.vt.full_text():
+            d.s.send(b"\r", wait=0.2)
+        shown(d, "needle.txt", "deep/er")
+        d.s.send(FUZZY + b"b0", wait=0)
+        d.s.send(KEY_ESC, wait=0.3)                                    # and Esc ends it at any time
+        wait_until(lambda: "Fuzzy Finder" not in d.s.vt.full_text(), "the window is gone", 5, d.s)
+    print("[PASS] SR8. Alt+P is there at once in a large tree")
+
+
 def test_diff(tmp: str) -> None:
     with Duop(tmp) as d:
         for i in range(300):
@@ -207,7 +226,7 @@ def test_diff(tmp: str) -> None:
 
 def main() -> int:
     with tempfile.TemporaryDirectory(prefix="duop_sr_") as tmp:
-        for i, test in enumerate((test_reach, test_letters, test_results, test_stop, test_archive, test_finder, test_diff), 1):
+        for i, test in enumerate((test_reach, test_letters, test_results, test_stop, test_archive, test_finder, test_finder_large, test_diff), 1):
             test(f"{tmp}/sr{i}")
     print("SUCCESS: the searches see everything, and their results can be worked with")
     return 0

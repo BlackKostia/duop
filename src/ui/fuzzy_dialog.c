@@ -5,6 +5,7 @@
 #include "duop_line.h"
 #include "duop_pkg.h"
 #include "duop_string.h"
+#include "duop_sys.h"
 #include "duop_tui.h"
 #include "duop_ui.h"
 #include "i18n_slots.h"
@@ -20,6 +21,9 @@ enum {
     FUZ_VIS_ROWS  = 14,
     FUZ_DLG_W     = 74,
     FUZ_DLG_H     = 21,
+    FUZ_FIRST_MS  = 30,                                                /* a small tree is read before the window is drawn */
+    FUZ_STEP_MS   = 8,                                                 /* between two looks at the keyboard */
+    FUZ_SHOW_MS   = 60,                                                /* how often new names join the list */
 };
 
 typedef struct FuzMatch {
@@ -66,16 +70,13 @@ static void fuz_sort(FuzMatch *m, uint32_t n)
     mem_copy(m, by, n * sizeof *m);
 }
 
-static void fuz_refilter(FuzzyDialog *d)
+/* the items from first on that fit the query join the matches */
+static void fuz_match_from(FuzzyDialog *d, uint32_t first)
 {
-    d->match_cnt = 0;
-    d->cursor = 0;
-    d->scroll = 0;
     const FuzzyItem *items = (const FuzzyItem *)(uintptr_t)d->items_ptr;
     FuzMatch *matches = (FuzMatch *)(uintptr_t)d->matches_ptr;
-    if (!items || !matches) return;
-
-    for (uint32_t i = 0; i < d->total_cnt; i++) {
+    uint32_t had = d->match_cnt;
+    for (uint32_t i = first; i < d->total_cnt; i++) {
         uint64_t mask = 0;
         int sc = fuzzy_score((const char *)d->query_buf, items[i].path, &mask);
         if (sc < 0) continue;
@@ -83,7 +84,55 @@ static void fuz_refilter(FuzzyDialog *d)
         matches[d->match_cnt++] = (FuzMatch){i, sc, mask};
     }
 
-    if (d->query_buf[0]) fuz_sort(matches, d->match_cnt);
+    if (d->query_buf[0] && d->match_cnt > had) fuz_sort(matches, d->match_cnt);
+}
+
+static void fuz_refilter(FuzzyDialog *d)
+{
+    d->match_cnt = 0;
+    d->cursor = 0;
+    d->scroll = 0;
+    fuz_match_from(d, 0);
+}
+
+static FuzzyWalk *fuz_walk(const FuzzyDialog *d) { return (FuzzyWalk *)(uintptr_t)d->walk_ptr; }
+static bool fuz_reading(const FuzzyDialog *d) { return d->walk_ptr && fuz_walk(d)->busy; }
+
+/* What the walk has found since the last time joins the list. The first row is always the best name; a cursor that was moved stays on its
+ * name and its line, however many better ones come before it. */
+static void fuz_take_new(FuzzyDialog *d)
+{
+    const FuzMatch *m = (const FuzMatch *)(uintptr_t)d->matches_ptr;
+    uint32_t first = d->total_cnt, line = d->cursor - d->scroll;
+    uint32_t own = d->cursor ? m[d->cursor].item_idx : 0;
+    d->total_cnt = (uint32_t)fuz_walk(d)->count;
+    d->shown_ms = (uint64_t)sys_clock_ms();
+    fuz_match_from(d, first);
+    if (!d->cursor) return;
+    while (m[d->cursor].item_idx != own) d->cursor++;                  /* new names only push it down */
+    d->scroll = d->cursor - line;
+}
+
+static FuzzyDialog *fuz_open(const App *app)
+{
+    Dialog *dlg = (Dialog *)(uintptr_t)app->active_dialog;
+    return dlg && dlg->op_tag == OP_FUZZY && DUOP_IS_INSTANCE(dlg, FuzzyDialog_vtbl) ? (FuzzyDialog *)dlg : nullptr;
+}
+
+int fuzzy_dialog_timeout(const App *app, int ms)
+{
+    const FuzzyDialog *d = fuz_open(app);
+    return d && fuz_reading(d) ? 0 : ms;
+}
+
+void fuzzy_dialog_tick(App *app)
+{
+    FuzzyDialog *d = fuz_open(app);
+    if (!d || !fuz_reading(d)) return;
+    bool more = fuzzy_walk_step(fuz_walk(d), FUZ_STEP_MS);
+    if (more && (uint64_t)sys_clock_ms() - d->shown_ms < FUZ_SHOW_MS) return;
+    fuz_take_new(d);
+    app->need_redraw = 1;
 }
 
 static void fuz_populate_palette(FuzzyDialog *d, App *app)
@@ -137,10 +186,15 @@ FuzzyDialog *FuzzyDialog_new(App *app, int mode, const char *base_path)
         (void)str_copy((char *)d->base_path, base_path, sizeof d->base_path);
         void *pool = mem_alloc(FUZ_POOL_CAP);
         d->pool_ptr = (uintptr_t)pool;
-        if (pool) {
-            d->total_cnt = (uint32_t)dir_fuzzy_collect(
-                base_path, pool, FUZ_POOL_CAP, items, FUZ_MAX_ITEMS);
+        FuzzyWalk *w = pool ? fuzzy_walk_new((const char *)d->base_path, pool, FUZ_POOL_CAP, items, FUZ_MAX_ITEMS) : nullptr;
+        d->walk_ptr = (uintptr_t)w;
+        if (!w) {
+            DUOP_DELETE(d);
+            return nullptr;
         }
+        (void)fuzzy_walk_step(w, FUZ_FIRST_MS);
+        fuz_take_new(d);
+        return d;
     }
 
     fuz_refilter(d);
@@ -150,6 +204,7 @@ FuzzyDialog *FuzzyDialog_new(App *app, int mode, const char *base_path)
 static void FuzzyDialog_dtor(Object *self)
 {
     FuzzyDialog *d = (FuzzyDialog *)self;
+    fuzzy_walk_free(fuz_walk(d));
     if (d->items_ptr) mem_free((void *)(uintptr_t)d->items_ptr);
     if (d->pool_ptr) mem_free((void *)(uintptr_t)d->pool_ptr);
     if (d->matches_ptr) mem_free((void *)(uintptr_t)d->matches_ptr);
@@ -206,6 +261,22 @@ static void fuz_draw_row(const FuzzyDialog *d, ScreenBuffer *scr, const Theme *t
     }
 }
 
+/* the keys; while the folders are read how many names there are, and that not all fitted */
+static void fuz_draw_foot(const FuzzyDialog *d, ScreenBuffer *scr, const Theme *th, int y)
+{
+    const LangStrings *ls = i18n_get();
+    char buf[192], num[32];
+    const char *s = ls->s[d->mode && fuz_walk(d)->cut ? LS_fuz_cut : LS_fuz_hint];
+    if (fuz_reading(d)) {
+        (void)str_copy(buf, ls->s[LS_fuz_reading], sizeof buf);
+        num[u64_to_dec(d->total_cnt, num)] = '\0';
+        (void)str_cat(buf, num, sizeof buf);
+        s = buf;
+    }
+    ScreenBuffer_set_pen(scr, th->muted, th->dialog_bg, ATTR_NONE);
+    (void)ScreenBuffer_draw_text(scr, d->base.base.x + 2, y, s, fuz_width(d) - 4);
+}
+
 static void FuzzyDialog_render(Widget *self, void *screen, void *theme)
 {
     FuzzyDialog *d = (FuzzyDialog *)self;
@@ -229,9 +300,7 @@ static void FuzzyDialog_render(Widget *self, void *screen, void *theme)
         fuz_draw_row(d, scr, th, row);
     }
 
-    ScreenBuffer_set_pen(scr, th->muted, th->dialog_bg, ATTR_NONE);
-    (void)ScreenBuffer_draw_text(scr, x + 2, y + rows + (FUZ_DLG_H - FUZ_VIS_ROWS) - 2,
-                                 i18n_get()->s[d->mode && g_fuzzy_cut ? LS_fuz_cut : LS_fuz_hint], w - 4);
+    fuz_draw_foot(d, scr, th, y + rows + (FUZ_DLG_H - FUZ_VIS_ROWS) - 2);
 }
 
 static int FuzzyDialog_handle_key(Widget *self, void *event)
@@ -240,6 +309,7 @@ static int FuzzyDialog_handle_key(Widget *self, void *event)
     uint32_t key = ((const Event *)event)->key;
 
     if (key == KEY_ESC) { Dialog_on_cancel(&d->base); return 1; }
+    if (key == KEY_ENTER && fuz_reading(d) && !d->match_cnt) return 1;  /* the name may still come */
     if (key == KEY_ENTER) { Dialog_on_confirm(&d->base); return 1; }
 
     if (key == KEY_UP) {

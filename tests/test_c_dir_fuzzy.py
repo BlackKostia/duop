@@ -114,11 +114,13 @@ def test_collect(exe: Path, t: Path) -> None:
     assert ".git" not in paths and ".git/config" not in paths and "src/.git" not in paths, "the .git directory is skipped"
     assert "src/.gitignore" in paths and ".hidden" in paths and "link_dir" in paths and "link_dir/mod" not in paths, paths[:20]
     assert "deep/" + "/".join(f"n{i}" for i in range(11)) + "/d11.txt" in paths, "no depth cap"
+    steps, cut, *slow = run(exe, "list", "slow", str(root), str(1 << 20), "20000").splitlines()
+    assert slow == got and cut == "cut=0" and int(steps[6:]) > 2 * sum(l[0] == "1" for l in got), (steps, cut, len(slow))
     for cap, mx in ((1 << 20, 300), (1 << 20, 7), (1 << 20, 1), (1 << 20, 0), (200, 1000), (40, 1000), (1, 1000), (0, 1000)):
         part, cut = listing(exe, "c", str(root), cap, mx)
         assert cut and part == got[:len(part)] and len(part) <= mx and sum(len(p.encode()) - 1 for p in part) <= cap, (cap, mx, len(part))
         assert cap < 1000 or len(part) == mx, (cap, mx, len(part))
-    print("[PASS] FZ2. dir_fuzzy_collect: the entries of the asm and all deeper ones, near folders first (.git, symlinks); pool and item caps are told")
+    print("[PASS] FZ2. fuzzy_walk, at once and in small steps: the entries of the asm and all deeper ones, near folders first (.git, symlinks); pool and item caps are told")
 
 
 def test_long_paths(exe: Path, t: Path) -> None:

@@ -96,9 +96,24 @@ typedef struct FuzzyItem {
     int32_t is_dir, pad;
 } FuzzyItem;
 int fuzzy_score(const char *query, const char *cand, uint64_t *out_mask);   /* <0 no match, else score >= 1 (0: empty query); out_mask = matched candidate positions < 64 */
-int dir_fuzzy_collect(const char *root, char *pool, int pool_cap, FuzzyItem *items, int max_items);   /* names collected (no .git) */
-#define FUZZY_MAX_MS 2000                                     /* it looks no longer than this: the user waits */
-extern bool g_fuzzy_cut;                                      /* the last collection is not whole */
+/* the collector of the finder: fuzzy_walk_step reads for about ms (at least one piece of a folder) and says whether there is more */
+typedef struct FuzzyWalk {
+    const char *root;              /* the caller's, like pool and items: they stay until fuzzy_walk_free */
+    char *pool;
+    FuzzyItem *items;
+    uint32_t used, cap;            /* bytes of the pool */
+    int32_t count, max;            /* items */
+    int32_t cur;                   /* the next item to look at for a folder; -1: the root itself */
+    int fd;                        /* the open folder, -1: none */
+    const char *pfx;               /* its name from the root */
+    size_t pos, got;               /* in dents */
+    bool busy, cut;                /* there is more to read; it ended because there was no room for more */
+    char dents[32768];
+    char abs[PATH_MAX], rel[PATH_MAX];
+} FuzzyWalk;
+FuzzyWalk *fuzzy_walk_new(const char *root, char *pool, int pool_cap, FuzzyItem *items, int max_items);      /* nullptr: no memory; reads nothing yet */
+bool fuzzy_walk_step(FuzzyWalk *w, int ms);
+void fuzzy_walk_free(FuzzyWalk *w);
 int fs_write_file(const char *path, const void *buf, uint64_t len);        /* atomic write (tmp + fsync + rename) keeping the mode of a regular target: 0 / -1 */
 
 /* ---- loading and streaming (dir_model_load.c, dir_model_stream.c) ---- */

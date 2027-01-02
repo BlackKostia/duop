@@ -430,6 +430,7 @@ i18n_keys:
     LK search_full, LangStrings.search_full
     LK search_partly, LangStrings.search_partly
     LK fuz_cut, LangStrings.fuz_cut
+    LK fuz_reading, LangStrings.fuz_reading
     LK link_arc, LangStrings.link_arc
     LK arc_only_copies, LangStrings.arc_only_copies
     LK arc_no_new, LangStrings.arc_no_new

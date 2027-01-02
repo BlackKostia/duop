@@ -131,6 +131,9 @@ void App_quick_end(App *app) { (void)app; }
 void viewer_unpack_tick(void) {}
 int locks_timeout(int timeout_ms) { return timeout_ms; }
 void App_secret_tick(App *app) { (void)app; }
+/* the finder that still reads folders (C side only; tests/test_c_fuzzy_dialog.py covers it) */
+int fuzzy_dialog_timeout(const App *app, int ms) { (void)app; return ms; }
+void fuzzy_dialog_tick(App *app) { (void)app; }
 void locks_tick(void) {}
 /* the provider panes (C side only; tests/test_vfs_async.py covers them) */
 int App_vfs_timeout(App *app, int timeout_ms) { (void)app; return timeout_ms; }

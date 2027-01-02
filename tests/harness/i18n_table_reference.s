@@ -584,6 +584,7 @@ en_search_stopped: .asciz "The search was stopped. Found until then: "
 en_search_full: .asciz "There are more matches, only the first ones are shown: "
 en_search_partly: .asciz "Some folders could not be read. Found in the others: "
 en_fuz_cut: .asciz "Too many files: only the nearest ones are listed   Enter: Jump   Esc: Close"
+en_fuz_reading: .asciz "Reading the folders, you can type already. Names so far: "
 en_link_arc: .asciz "A link cannot lead into an archive"
 en_arc_only_copies: .asciz "An open archive only takes copies: F5 from a folder of this computer"
 en_arc_no_new: .asciz "Nothing new can be made inside an archive: make it in a folder and add it with F5"
@@ -679,7 +680,7 @@ lang_en_table:
     .quad en_reg_no_serial, en_reg_old, en_reg_big, en_vfs_err, en_start_nomem, en_start_term
     .quad en_cfg_e_word, en_cfg_e_value, en_cfg_e_key, en_cfg_e_action, en_cfg_e_full
     .quad en_cfg_e_twice, en_cfg_e_missing, en_cfg_e_keymap, en_cfg_ok, en_cfg_see_check
-    .quad en_term_busy, en_term_ended, en_search_not_here, en_search_runs, en_search_found, en_search_stopped, en_search_full, en_search_partly, en_fuz_cut, en_link_arc
+    .quad en_term_busy, en_term_ended, en_search_not_here, en_search_runs, en_search_found, en_search_stopped, en_search_full, en_search_partly, en_fuz_cut, en_fuz_reading, en_link_arc
     .quad en_arc_only_copies, en_arc_no_new, en_vw_copy_ro, en_pkg_ask
     .quad en_quit_stay, en_quit_keep, en_quit_stop, en_quit_waiting, en_quit_kills, en_quit_kills2, en_keep_running, en_keep_done, en_keep_failed
     .quad en_ssh_usage, en_ssh_bad_use, en_ssh_no_program, en_ssh_copying, en_ssh_ask

@@ -1,6 +1,7 @@
 /* Freestanding harness: frozen asm fuzzy finder (ref_ prefix) next to src/fs/dir_fuzzy*.c and fs_write.c.
  *   score                        stdin lines "<query>\t<candidate>" -> "ref_score ref_mask c_score c_mask" per line
- *   list <ref|c> <root> <cap> <max>   one walker on a tree: "<is_dir> <path>" per item; "cut=0|1" of the C first
+ *   list <ref|c|slow> <root> <cap> <max>   one walker on a tree: "<is_dir> <path>" per item; "cut=0|1" of the C first. slow: in the smallest
+ *                                steps, with "steps=<n>" before; the list may only grow and the handle of the folder is closed at the end
  *   write <ref|c> <path>         fs_write_file of stdin into path: prints the return value */
 #include "duop_fs.h"
 #include "duop_pal.h"
@@ -47,13 +48,30 @@ static int dec(const char *s)
     return v;
 }
 
+static int walk(const char *root, char *pool, int cap, FuzzyItem *items, int max, bool slow)
+{
+    FuzzyWalk *w = fuzzy_walk_new(root, pool, cap, items, max);
+    if (!w) return -1;
+    int steps = 1, n = 0;
+    while (fuzzy_walk_step(w, slow ? 0 : 1000)) {
+        if (w->count < n) put("SHRUNK\n");
+        n = w->count;
+        steps++;
+    }
+    n = w->count;
+    if (w->fd >= 0 || fuzzy_walk_step(w, 1000) || w->count != n) put("NOT ENDED\n");
+    if (slow) { put("steps="); num(steps); put("\n"); }
+    put("cut="); num(w->cut); put("\n");
+    fuzzy_walk_free(w);
+    return n;
+}
+
 /* one walker alone: "<is_dir> <path>" per item, "cut=<n>" of the C first */
-static void list(bool ref, const char *root, int cap, int max)
+static void list(bool ref, bool slow, const char *root, int cap, int max)
 {
     static char pool[1 << 20];
     static FuzzyItem items[20000];
-    int n = ref ? ref_dir_fuzzy_collect(root, pool, cap, items, max) : dir_fuzzy_collect(root, pool, cap, items, max);
-    if (!ref) { put("cut="); num(g_fuzzy_cut); put("\n"); }
+    int n = ref ? ref_dir_fuzzy_collect(root, pool, cap, items, max) : walk(root, pool, cap, items, max, slow);
     for (int i = 0; i < n; i++) { num(items[i].is_dir); put(" "); put(items[i].path); put("\n"); }
 }
 
@@ -73,7 +91,7 @@ int duop_main(int argc, char **argv, char **envp, const uintptr_t *auxv)
             if (a == b && ref_fuzzy_score(q, c, nullptr) != fuzzy_score(q, c, nullptr)) put("NULLMASK MISMATCH\n");
         }
     } else if (!str_cmp(argv[1], "list") && argc >= 6) {
-        list(argv[2][0] == 'r', argv[3], dec(argv[4]), dec(argv[5]));
+        list(argv[2][0] == 'r', argv[2][0] == 's', argv[3], dec(argv[4]), dec(argv[5]));
     } else if (!str_cmp(argv[1], "write") && argc >= 4) {
         static char in[1 << 22];
         size_t n = slurp(in, sizeof in);

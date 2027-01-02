@@ -92,6 +92,7 @@ static void stream_step(App *app, uint64_t *last_ms)
     viewer_unpack_tick();
     viewer_filter_tick();
     locks_tick();
+    fuzzy_dialog_tick(app);
     App_secret_tick(app);
     App_vfs_tick(app);
 
@@ -139,7 +140,7 @@ void App_run(App *app)
     if (app->need_redraw) App_render(app);
     while (app->running && !g_sigterm && !App_keep_hangup()) {
         App_keep_arm(app);
-        int to = (lm->is_loading || rm->is_loading) ? 0 : App_vfs_timeout(app, locks_timeout(viewer_filter_timeout(viewer_follow_timeout(App_keep_timeout(App_events_timeout(app))))));
+        int to = (lm->is_loading || rm->is_loading) ? 0 : App_vfs_timeout(app, fuzzy_dialog_timeout(app, locks_timeout(viewer_filter_timeout(viewer_follow_timeout(App_keep_timeout(App_events_timeout(app)))))));
         Event evt;
         int er = input_next_event(&evt, to);
 

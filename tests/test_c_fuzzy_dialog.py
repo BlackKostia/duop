@@ -14,6 +14,8 @@ FZ2 real asm bug fixes proven in C:
     - Render uses Dialog_draw_frame(d, scr, th, nullptr, nullptr), theme argument, and
       ScreenBuffer_set_cell_pen -> highlights selected row (accent_fg/cursor_active_bg) and
       matched query characters (accent/... a=1)
+FZ5 the window while the folders are still read: names join the list, the best one is first, a cursor that was moved stays on its name,
+    Enter without a match waits, the foot tells how many names there are, and the loop does not sleep until the end
 FZ3 qemu-aarch64: matches x86_64 byte for byte (diff + render + OOM)
 FZ4 mutation check across src/ui/fuzzy_dialog.c
 """
@@ -104,7 +106,7 @@ def test_differential(exe: Path, tree: Path) -> tuple[str, str]:
     print(f"[PASS] FZ1. fuzzy_dialog state/sort/keys/selection match frozen asm ({len(out.splitlines())} lines)")
 
     r_oom = H.run_impl("x86_64", exe, "oom")
-    assert r_oom.returncode == 0 and "OOM k=3 null=1 live=0" in r_oom.stdout.decode(), r_oom.stdout.decode()
+    assert r_oom.returncode == 0 and "OOM k=7 null=1 live=0" in r_oom.stdout.decode(), r_oom.stdout.decode()
     r_ren = H.run_impl("x86_64", exe, "R", stdin=s)
     assert r_ren.returncode == 0
     ro = r_ren.stdout.decode()
@@ -115,12 +117,47 @@ def test_differential(exe: Path, tree: Path) -> tuple[str, str]:
     return out, ro
 
 
-def test_mutations(t: Path, tree: Path, base_diff: str, base_ren: str) -> None:
+def slow_script(tree: Path, down: bool) -> str:
+    """the finder with the smallest steps: Enter at once, "main", what the root holds, then the folder below"""
+    return "\n".join(["S 1", f"N 1 {tree}", f"K 0x{KEY_ENTER:x} 0", *[f"K 0x{ord(c):x} 0" for c in "main"], "T", "R",
+                      *([f"K 0x{KEY_DOWN:x} 0"] if down else []), *["T"] * 8, "R", f"K 0x{KEY_ENTER:x} 0"]) + "\n"
+
+
+def slow_states(exe: Path, arch: str, tree: Path, down: bool) -> list[dict[str, str]]:
+    r = H.run_impl(arch, exe, "c", stdin=slow_script(tree, down).encode())
+    assert r.returncode == 0, r
+    return [dict(w.split("=", 1) for w in ln.split() if "=" in w) for ln in r.stdout.decode().splitlines() if " tot=" in ln]
+
+
+def test_while_reading(exe: Path, arch: str, t: Path) -> None:
+    tree = t / f"slow_{arch}"
+    (tree / "sub").mkdir(parents=True)
+    for n in ("xmain1", "xmain2", "sub/main", "sub/other"):
+        (tree / n).write_text("x")
+    for down in (False, True):
+        st = slow_states(exe, arch, tree, down)
+        enter, typed, root, end = st[1], st[5], st[6], st[-1]
+        assert enter["res"] == "0" and enter["tot"] == "0", ("Enter waits for the first match", enter)
+        assert typed["q"] == "main" and typed["tot"] == "0", typed
+        assert root["tot"] == "3" and root["mc"] == "2" and root["wait"] == "0" and root["redr"] == "1", root
+        assert end["tot"] == "5" and end["mc"] == "3" and end["res"] == "1" and end["cur"] == ("2" if down else "0"), end
+        assert end["sel"] == (st[7]["sel"] if down else "sub/main"), (down, st[7], end)
+        last = st[-2]
+        assert last["wait"] == "500" and last["redr"] == "0", ("at the end the loop sleeps again", last)
+    r = H.run_impl(arch, exe, "R", stdin=slow_script(tree, False).encode()).stdout.decode()
+    first, last = r.split("\nR\n")[1:3]
+    assert "Names so far: 3" in first and "Names so far" not in last and "Esc: Close" in last, r
+    print(f"[PASS] FZ5. names come in while the window is open ({arch})")
+
+
+def test_mutations(t: Path, exe0: Path, tree: Path, base_diff: str, base_ren: str) -> None:
+    slow = slow_script(t / "slow_x86_64", True).encode()
+    base_slow = H.run_impl("x86_64", exe0, "c", stdin=slow).stdout.decode()
     s = build_script(tree).encode()
     muts = [
         ("pkg-base", "items[d->total_cnt].pad = (int32_t)(0x1000 + i);",
                      "items[d->total_cnt].pad = (int32_t)(0x2000 + i);", "c", base_diff),
-        ("sort-skip", "if (d->query_buf[0]) fuz_sort(matches, d->match_cnt);", "(void)fuz_sort;", "c", base_diff),
+        ("sort-skip", "if (d->query_buf[0] && d->match_cnt > had) fuz_sort(matches, d->match_cnt);", "(void)fuz_sort, (void)had;", "c", base_diff),
         ("sort-dir", "by[at[rank]++] = m[i];", "by[n - 1 - at[rank]++] = m[i];", "c", base_diff),
         ("score-neg", "if (sc < 0) continue;", "if (sc <= 0) continue;", "c", base_diff),
         ("row-mask", "if (ch_idx < 64 && (mask & (1ULL << ch_idx)))",
@@ -138,6 +175,10 @@ def test_mutations(t: Path, tree: Path, base_diff: str, base_ren: str) -> None:
                       "if (self->mode == 9) return (uintptr_t)(uint32_t)it->pad;", "c", base_diff),
         ("sel-empty", "if ((int)self->match_cnt <= 0 || self->cursor >= self->match_cnt) return 0;",
                       "if (0 && ((int)self->match_cnt <= 0 || self->cursor >= self->match_cnt)) return 0;", "c", base_diff),
+        ("new-follow", "while (m[d->cursor].item_idx != own) d->cursor++;", "(void)own;", "slow", base_slow),
+        ("new-line", "d->scroll = d->cursor - line;", "d->scroll = d->cursor; (void)line;", "slow", base_slow),
+        ("new-wait", "if (key == KEY_ENTER && fuz_reading(d) && !d->match_cnt) return 1;", "", "slow", base_slow),
+        ("new-sleep", "return d && fuz_reading(d) ? 0 : ms;", "return d ? 0 : ms;", "slow", base_slow),
     ]
     survivors: list[str] = []
     txt = (ROOT / SRC).read_text()
@@ -148,7 +189,7 @@ def test_mutations(t: Path, tree: Path, base_diff: str, base_ren: str) -> None:
         mp.parent.mkdir(parents=True, exist_ok=True)
         mp.write_text(txt.replace(old, new, 1))
         exe = build("x86_64", t / f"mb{idx}", mp)
-        r = H.run_impl("x86_64", exe, mode, stdin=s)
+        r = H.run_impl("x86_64", exe, "c" if mode == "slow" else mode, stdin=slow if mode == "slow" else s)
         if r.returncode == 0 and r.stdout.decode() == base:
             survivors.append(name)
 
@@ -168,17 +209,19 @@ def main() -> None:
 
         exe = build("x86_64", t / "x86")
         out, ren = test_differential(exe, tree)
+        test_while_reading(exe, "x86_64", t)
         if H.available("aarch64"):
             exe_arm = build("aarch64", t / "arm64")
+            test_while_reading(exe_arm, "aarch64", t)
             s = build_script(tree).encode()
             r1 = H.run_impl("aarch64", exe_arm, "c", stdin=s)
             r2 = H.run_impl("aarch64", exe_arm, "R", stdin=s)
             r3 = H.run_impl("aarch64", exe_arm, "oom")
             assert r1.returncode == 0 and r1.stdout.decode() == out, "aarch64 diff mismatch"
             assert r2.returncode == 0 and r2.stdout.decode() == ren, "aarch64 render mismatch"
-            assert r3.returncode == 0 and "OOM k=3 null=1 live=0" in r3.stdout.decode(), "aarch64 oom mismatch"
+            assert r3.returncode == 0 and "OOM k=7 null=1 live=0" in r3.stdout.decode(), "aarch64 oom mismatch"
             print("[PASS] FZ3. qemu-aarch64 matches x86_64 byte for byte (diff + render + OOM)")
-        test_mutations(t, tree, out, ren)
+        test_mutations(t, exe, tree, out, ren)
 
 
 if __name__ == "__main__":
