@@ -127,6 +127,7 @@ int viewer_follow_timeout(int timeout_ms) { return timeout_ms; }
 void viewer_follow_tick(void) {}
 int viewer_filter_timeout(int timeout_ms) { return timeout_ms; }
 void viewer_filter_tick(void) {}
+void App_quick_end(App *app) { (void)app; }
 void viewer_unpack_tick(void) {}
 int locks_timeout(int timeout_ms) { return timeout_ms; }
 void App_secret_tick(App *app) { (void)app; }

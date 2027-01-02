@@ -1,4 +1,4 @@
-# Duop v3.15.1
+# Duop v3.16.0
 
 **Duop** (`duop`) is a dual-pane terminal file manager for Linux, one static binary without `libc`, `ncurses` or any shared library: `645 KiB` on `x86_64`, `769 KiB` on `aarch64`.
 
@@ -12,6 +12,7 @@ The mouse can be switched off, and the permissions window (`Alt+A`) can set setu
 
 ## What is new since `v3.14.0`
 
+- **`Alt+F` jumps to a name by its beginning** (`v3.16.0`): type the first letters and the cursor goes to that file, in this folder only, with all files still on the screen. `Enter`, `F3`, `F4` or `F5` then act on it at once. `Alt+F` or `↓` goes to the next such name. `bind Alt+S quick_search` in `duoprc` gives it the key of Midnight Commander, which makes a symlink otherwise.
 - **`mouse = off`** in `duoprc` leaves the mouse to the terminal: you select text without `Shift`, and a click does nothing.
 - **Nothing needs the mouse any more.** `Alt+M` opens the menu of the right click. `Alt+W` moves the keys between the terminal panel and the panes while both are on show.
 - **`Ctrl+U` swaps the panes**, as in Midnight Commander and FAR, with their tabs and marks. In the `vim` profile the key stays a page up; the palette (`Ctrl+K`) has the swap there.

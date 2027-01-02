@@ -315,7 +315,7 @@ PATH_TEST_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("src/tui/screen*", ("tests/test_ui_visual.py", "tests/test_event_loop.py")),
     ("src/tui/input*", ("tests/test_pty.py", "tests/test_kbd_layout.py", "tests/test_keys_ui.py")),
     ("src/app/app_[tp]a[bn]*", ("tests/test_keys_ui.py", "tests/test_swap_ui.py")),          # app_tabs, app_pane_cmds
-    ("src/app/app_cmds*", ("tests/test_c_app_cmds.py", "tests/test_pty.py", "tests/test_fs_reliability.py")),
+    ("src/app/app_quick*", ("tests/test_quick_search_ui.py",)), ("src/app/app_cmds*", ("tests/test_c_app_cmds.py", "tests/test_pty.py", "tests/test_fs_reliability.py")),
     ("src/app/app_keys*", ("tests/test_c_app_keys.py", "tests/test_pty.py", "tests/test_kbd_layout.py", "tests/test_keys_ui.py")),
     ("src/app/app_events*", ("tests/test_c_app_events.py", "tests/test_swap_ui.py", "tests/test_event_loop.py", "tests/test_pty.py")),
     ("src/app/app_loop*", ("tests/test_c_app_loop.py", "tests/test_event_loop.py", "tests/test_pty.py")),

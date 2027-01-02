@@ -121,11 +121,12 @@ def test_nomouse_keys(exe: Path) -> None:
         (k(KEY_UP, MOD_ALT), 28),      # Alt+Up     -> ACT_PREVIEW_UP
         (k(KEY_DOWN, MOD_ALT), 29),    # Alt+Down   -> ACT_PREVIEW_DOWN
         (k(ord("u"), MOD_CTRL), 30),   # Ctrl+U     -> ACT_SWAP
+        (k(ord("f"), MOD_ALT), 31),    # Alt+F      -> ACT_QSEARCH
     ]
     out = H.run_impl("x86_64", exe, "c", stdin=("".join(s + "\n" for s, _ in seq)).encode()).stdout.decode()
     for _, act in seq:
         assert f"call App_dispatch_action 1 a={act}" in out, (act, out)
-    print("[PASS] AK1b. tab switch, sort, reverse, copy-path, preview scroll and the swap of the panes have keys")
+    print("[PASS] AK1b. tab switch, sort, reverse, copy-path, preview scroll, the swap of the panes and the quick search have keys")
 
 
 def test_digits(exe: Path) -> None:

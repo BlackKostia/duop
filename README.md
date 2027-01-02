@@ -48,7 +48,7 @@ One static binary — no `libc`, no `ncurses`, no runtime dependencies. Opens a 
   - Command Palette (`Ctrl+K`), Recursive Fuzzy Finder (`Alt+P`), Recursive Name/Grep Virtual Panel (`Ctrl+F`), Bookmarks (`Ctrl+D`), Frecency (`z`), Tabs (`Ctrl+T`/`Ctrl+W`), History (`Alt+Left`/`Alt+Right`), Package Manager (`Alt+K`) & User Menu (`Alt+U`).
   - Archive VFS and packer (browse, unpack `Alt+F9`, test `Alt+Shift+F9`, pack `Alt+F5`, change in place: `.tar`, `.zip`, `.7z`, `.iso`, `.rpm`, `.deb`, `.gz`, `.xz`, `.bz2`, `.zst` and the `.tar.*` forms; encrypted zip and 7z are read), Git branch/status badges, Disk Usage analyzer (`Alt+D`), Bulk Rename (`Alt+B`), Dir Diff (`Alt+=`), Right-click Context Menu + `OSC 52` clipboard.
   - Syntax highlighting (22 languages and formats: C, C++, Rust, Go, Python, JS/TS, Java, SQL, YAML, TOML, HTML, CSS, shell, asm, diff, logs…), ELF64 inspector, logs (only the lines that match an expression, only warnings and errors, whole lines in the colour of their level; `.gz`, `.zst`, `.xz`, `.bz2` shown unpacked while they are being unpacked), following a growing file (`F` in the `F3` viewer, like `tail -F`), wrapping long lines (`W`), Text editor (`F4`: undo, find and replace, highlighting, atomic saving; or your `$EDITOR`), In-place Hex editor (`e`, `Ctrl+Z`, `Ctrl+S`), Pixel-exact image preview — Kitty graphics (`f=32`) or Sixel (auto-detected via DA1, cell size from `TIOCGWINSZ` / `CSI 16 t`), 2×2 quadrant blocks elsewhere, `DUOP_IMG_MODE=kitty|sixel|blocks|halfblock` to force (PNG incl. palette/16-bit/Adam7, baseline JPEG, GIF, BMP, TGA, PNM, QOI; `Alt+V` and the `F3` "Open as" dialog switch Image / Hex / Text), and Embedded PTY Terminal (``Ctrl+` ``).
-- **Hybrid Zero-`libc` Architecture**: 100% portable freestanding C23 (`src/core/`, `src/tui/`, `src/fs/`, `src/ui/`, `src/app/`, 350 `.c` files) over a compile-time assembly PAL + SIMD layer (`src/os/`, 32 `.s` files across `linux/x86_64` and `linux/aarch64`), verified by **325 automated test suites**, fault-injection (`tools/faultlab/`), SEU bit-flip tests, and real PTY sessions ([HYBRID_PORTABILITY_PLAN.md](docs/HYBRID_PORTABILITY_PLAN.md)).
+- **Hybrid Zero-`libc` Architecture**: 100% portable freestanding C23 (`src/core/`, `src/tui/`, `src/fs/`, `src/ui/`, `src/app/`, 351 `.c` files) over a compile-time assembly PAL + SIMD layer (`src/os/`, 32 `.s` files across `linux/x86_64` and `linux/aarch64`), verified by **325 automated test suites**, fault-injection (`tools/faultlab/`), SEU bit-flip tests, and real PTY sessions ([HYBRID_PORTABILITY_PLAN.md](docs/HYBRID_PORTABILITY_PLAN.md)).
 
 ---
 
@@ -82,7 +82,7 @@ Requires Linux (`x86_64` or `aarch64`), `binutils`, `make`, `python3`, and `gcc 
 make release                        # Stripped static Linux x86-64 ELF64 (./duop)
 make ARCH=aarch64 release           # Cross-compile static Linux AArch64 ELF64 (clang + aarch64-linux-gnu-binutils)
 make ARCH=aarch64 AS=as LD=ld release  # Native build on an AArch64 host
-make verify                         # Run modularity, lean-gate, ELF hardening, and 325 test suites
+make verify                         # Run modularity, lean-gate, ELF hardening, and 326 test suites
 ```
 
 Optional shell integration: `dcd` starts Duop and leaves the shell in the last directory on exit:
@@ -141,7 +141,7 @@ Measured on Linux Mint 22.3 (`Linux 7.0.0-43-generic x86_64`, Intel Core 5 120U,
 | Key | Action | Key | Action |
 | --- | --- | --- | --- |
 | `Tab` / `Ctrl+U` | Switch active pane / swap the panes | `Space` | Mark / unmark entry |
-| `F1`–`F10` | Help, Rename, View, Edit, Copy, Move, Mkdir, Delete for good (asks), Preview, Quit | `Alt+P` | Recursive Fuzzy Finder |
+| `F1`–`F10` | Help, Rename, View, Edit, Copy, Move, Mkdir, Delete for good (asks), Preview, Quit | `Alt+F` / `Alt+P` | Quick search: jump to a name by its beginning / Recursive Fuzzy Finder |
 | `Ctrl+K` | Command Palette | `Ctrl+F` | Recursive Search / Grep |
 | `Delete` | Move to the trash (`Ctrl+Z` brings it back) | `Ctrl+S` / `Alt+R` | Sort by the next column / reverse the order |
 | `Ctrl+T` / `Ctrl+W` | New / Close Tab (`Ctrl+PgUp` / `Ctrl+PgDn` switch, `Alt+1`…`Alt+9` go to that tab) | `Ctrl+D` / `z` | Bookmarks / Frecency |

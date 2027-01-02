@@ -92,6 +92,7 @@ static int handle_alt_key(App *app, int key)
     switch (key | 0x20) {
     case 't': App_cmd_cycle_theme(app); return 1;
     case 'l': App_cmd_toggle_lang(app); return 1;
+    case 'f': App_dispatch_action(app, ACT_QSEARCH); return 1;
     case 'j': App_task_show(app); return 1;
     case 'u': App_cmd_usermenu(app); return 1;
     case 'r': App_dispatch_action(app, ACT_SORT_REV); return 1;
@@ -126,6 +127,7 @@ void handle_key(App *app, Event *evt)
 {
     bool after_esc = g_esc_at && sys_clock_ms() - g_esc_at < ESC_DIGIT_MS;
     g_esc_at = 0;
+    if (App_quick_key(app, evt)) return;
     if (app->active_dialog) {
         (void)WIDGET_CALL((Widget *)(uintptr_t)app->active_dialog, on_key, evt);
         return;

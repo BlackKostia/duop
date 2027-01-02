@@ -221,6 +221,7 @@
 .equ ACT_PREVIEW_UP,      28
 .equ ACT_PREVIEW_DOWN,    29
 .equ ACT_SWAP,            30
+.equ ACT_QSEARCH,         31
 
 # --- Unicode Codepoints for Modern UI ---
 .equ CH_BOX_TL,           0x256D   # ╭

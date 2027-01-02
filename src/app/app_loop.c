@@ -23,6 +23,7 @@ static void handle_mouse(App *app, Event *evt)
         (void)WIDGET_CALL((Widget *)(uintptr_t)app->active_dialog, on_mouse, evt);
         return;
     }
+    if (evt->mouse_kind == MACT_PRESS) App_quick_end(app);
     FilePane *lp = (FilePane *)(uintptr_t)app->left_pane;
     if (lp->dragging_scroll) {
         (void)WIDGET_CALL((Widget *)lp, on_mouse, evt);

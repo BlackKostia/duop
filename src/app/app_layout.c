@@ -45,6 +45,7 @@ void App_render(App *app)
     WIDGET_CALL((Widget *)(uintptr_t)app->left_pane, render, scr, th);
     Widget *right = (Widget *)(uintptr_t)(app->right_mode == RIGHT_MODE_PREVIEW ? app->preview_pane : app->right_pane);
     WIDGET_CALL(right, render, scr, th);
+    App_quick_draw(app, scr, th);
     WIDGET_CALL((Widget *)(uintptr_t)app->status_bar, render, scr, th);
     WIDGET_CALL((Widget *)(uintptr_t)app->func_bar, render, scr, th);
     term_render(app, scr, th);

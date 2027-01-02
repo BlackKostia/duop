@@ -12,7 +12,7 @@ static const KmAction km_actions[] = {
     {"help", KEY_F1, 0},          {"rename", KEY_F2, 0},        {"view", KEY_F3, 0},          {"edit", KEY_F4, 0},
     {"copy", KEY_F5, 0},          {"move", KEY_F6, 0},          {"mkdir", KEY_F7, 0},         {"delete", KEY_F8, 0},
     {"preview", KEY_F9, 0},       {"quit", KEY_F10, 0},         {"trash", KEY_DELETE, 0},     {"newfile", 'n', MOD_CTRL},
-    {"hidden", '.', 0},           {"filter", '/', 0},           {"goto", 'g', MOD_CTRL},      {"refresh", 'r', MOD_CTRL},
+    {"hidden", '.', 0},           {"filter", '/', 0},           {"quick_search", 'f', MOD_ALT},           {"goto", 'g', MOD_CTRL},      {"refresh", 'r', MOD_CTRL},
     {"shell", 'o', MOD_CTRL},     {"terminal", '`', MOD_CTRL},  {"terminal_focus", 'w', MOD_ALT}, {"context_menu", 'm', MOD_ALT},
     {"palette", 'k', MOD_CTRL},   {"search", 'f', MOD_CTRL},
     {"finder", 'p', MOD_ALT},     {"undo", 'z', MOD_CTRL},      {"tab_new", 't', MOD_CTRL},   {"tab_close", 'w', MOD_CTRL},

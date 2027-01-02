@@ -90,6 +90,7 @@ int fake_term_height(int main_h)
     return g_term_h;
 }
 
+void App_quick_draw(const App *app, ScreenBuffer *s, const Theme *th) { (void)app; (void)s; (void)th; }      /* C only */
 void fake_term_render(App *app, ScreenBuffer *s, const Theme *th)
 {
     sc_put("call term_render "); sc_num(app != nullptr && s != nullptr && th != nullptr); sc_nl();

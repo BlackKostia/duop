@@ -272,7 +272,7 @@ en_hi_13: .asciz "  Esc                       Cancel loading or clear live filte
 en_hi_14: .asciz "◆ SELECTION, SEARCH & FILTER"
 en_hi_15: .asciz "  Space / Insert            Toggle mark on current file"
 en_hi_16: .asciz "  * / Ctrl+A                Toggle mark on all files"
-en_hi_17: .asciz "  /                         Live filename filter"
+en_hi_17: .asciz "  / or Alt+F                Live filename filter / Jump to a name by its beginning"
 en_hi_18: .asciz "  .                         Show / hide dotfiles"
 en_hi_19: .asciz "  z / Ctrl+F                Frecency jump / Search files & grep"
 en_hi_20: .asciz "  Ctrl+K / Alt+P            Command Palette / Fuzzy Finder"
@@ -601,6 +601,8 @@ en_keep_failed: .asciz "failed: "
 en_sftp_e_part: .asciz "The connection ended, what has arrived is kept: repeat to go on from there. %1"
 en_pal_sync: .asciz "Synchronise the folders of both panes"
 en_pal_swap: .asciz "Swap the Panes (Ctrl+U)"
+en_qs_tag: .asciz " quick search: "
+en_pal_qsearch: .asciz "Quick Search: Jump to a Name by Its Beginning (Alt+F)"
 
 .align 8
 .global lang_en_table
@@ -688,7 +690,7 @@ lang_en_table:
     .quad en_sftp_login_title, en_sftp_login_ask, en_sftp_login_hello, en_sftp_login_bye
     .quad en_sftp_e_replace, en_sftp_noflush, en_sftp_left, en_remote_ro, en_remote_not_here, en_arc_no_edit
     .quad en_edit_title, en_edit_other, en_edit_owner, en_edit_ask, en_edit_saved, en_edit_same, en_edit_failed, en_edit_kept
-    .quad en_sync_title, en_sync_compare, en_sync_need, en_sync_alike, en_sync_m0, en_sync_m1, en_sync_m2, en_sync_m3, en_sync_m4, en_sync_by_time, en_sync_by_bytes, en_sync_files, en_sync_link, en_sync_kind, en_sync_unread, en_sync_copy, en_sync_replace, en_sync_delete, en_sync_none, en_sync_same, en_sync_odd, en_sync_ask_del, en_sync_ask, en_sync_hint, en_sync_start, en_sync_cannot, en_sync_done, en_sync_stopped, en_sync_deleted, en_sync_changed, en_sync_failed, en_pal_sync, en_pal_swap, en_sftp_e_part, en_remote_mixed, en_root_title, en_root_ask, en_root_bye, en_root_failed, en_root_done
+    .quad en_sync_title, en_sync_compare, en_sync_need, en_sync_alike, en_sync_m0, en_sync_m1, en_sync_m2, en_sync_m3, en_sync_m4, en_sync_by_time, en_sync_by_bytes, en_sync_files, en_sync_link, en_sync_kind, en_sync_unread, en_sync_copy, en_sync_replace, en_sync_delete, en_sync_none, en_sync_same, en_sync_odd, en_sync_ask_del, en_sync_ask, en_sync_hint, en_sync_start, en_sync_cannot, en_sync_done, en_sync_stopped, en_sync_deleted, en_sync_changed, en_sync_failed, en_pal_sync, en_pal_swap, en_qs_tag, en_pal_qsearch, en_sftp_e_part, en_remote_mixed, en_root_title, en_root_ask, en_root_bye, en_root_failed, en_root_done
     .quad en_vw_filter, en_vw_filter_none, en_vw_filter_plain, en_vw_level_warn, en_vw_level_err, en_vw_unpacking, en_vw_unpacked, en_vw_packed, en_vw_unpack_ro, en_vw_damaged, en_vw_cut, en_undo_title, en_undo_part, en_undo_stale, en_undo_replaced
     .quad en_ed_find, en_ed_with, en_ed_each, en_ed_line, en_ed_close, en_ed_stale, en_ed_hint, en_ed_saved, en_ed_failed, en_ed_kept, en_ed_none, en_ed_wrapped, en_ed_replaced, en_ed_copied, en_ed_no_undo, en_ed_no_redo, en_ed_readonly, en_ed_binary, en_ed_big
     .quad en_task_switch, en_task_count, en_sel_changed, en_err_left, en_br_left

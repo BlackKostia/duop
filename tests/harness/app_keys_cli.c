@@ -74,6 +74,7 @@ STUB0(App_cmd_trash)
 STUB0(App_task_show)
 STUB0(App_cmd_usermenu)
 STUB0(App_sync_preview)
+bool App_quick_key(App *app, const Event *e) { (void)app; (void)e; return false; }       /* C only: tests/test_quick_search_ui.py */
 
 void App_dispatch_action(App *app, int act) { sc_put("call App_dispatch_action "); sc_num(app != nullptr); sc_put(" a="); sc_num(act); sc_nl(); }
 int64_t sys_clock_ms(void) { static int64_t now; return now += 500; }

@@ -385,6 +385,7 @@ C_SRCS := \
 	src/app/app_undo.c \
 	src/app/app_edit.c \
 	src/app/app_menu.c \
+	src/app/app_quick.c \
 	src/app/app_tabs.c \
 	src/app/app_pane_cmds.c \
 	src/app/app_open.c \
@@ -808,6 +809,7 @@ test-serial: $(TARGET)
 	python3 tests/test_no_mouse_ui.py
 	python3 tests/test_swap_ui.py
 	python3 tests/test_width_ui.py
+	python3 tests/test_quick_search_ui.py
 	python3 tests/test_viewer_edit_ui.py
 	python3 tests/test_trash_undo_attr.py
 	python3 tests/test_fuzzy_palette.py

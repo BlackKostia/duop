@@ -144,7 +144,7 @@ The trash is shared with other programs: what you delete in Duop appears in your
 
 `*` stands for any characters, `?` for one character. Upper and lower case are the same.
 
-**You remember only a piece of the name?** `Alt+P` searches loosely: `rpdec` finds `report-december.txt`. **The file is in this very folder?** Press `/` and type a part of its name: only such files stay in the list.
+**You remember only a piece of the name?** `Alt+P` searches loosely: `rpdec` finds `report-december.txt`. **The file is in this very folder?** Press `/` and type a part of its name: only such files stay in the list. **You know how the name begins?** `Alt+F` and the first letters: the cursor goes to that file, and the list stays as it is.
 
 ### 2.5. Rename a hundred photos
 
@@ -344,10 +344,13 @@ To select text on the screen with the terminal itself, hold `Shift` in most term
 
 | Way | Key | Where it looks | When it is handy |
 | :-- | :-- | :-- | :-- |
+| Quick search | `Alt+F` | in this folder, the beginning of the name | you know the first letters of the name |
 | Filter | `/` | in this folder | the file is here somewhere, there is too much to see |
 | Fuzzy finder | `Alt+P` | the folder and its subfolders, up to 131,072 entries, near ones first | you remember a few letters of the name |
 | Full search | `Ctrl+F` | the folder and its subfolders, names and contents | you need every match, or a word inside |
 
+- The **quick search** shows what you type at the bottom of the pane and moves the cursor to the first name that begins with it. `Alt+F` or `↓` goes to the next such name, `↑` to the one before. A letter that no name goes on with is not taken, and the line turns red. Upper and lower case are the same, in Cyrillic too; `*` stands for any characters and `?` for one, so `*.pdf` leads to the first PDF. `Enter` opens what was found, `Esc` closes the search and leaves the cursor there. Any other key closes the search and does its own work: `F5` copies what was found at once.
+- Some terminals open their own File menu on `Alt+F`. Switch that off in the settings of the terminal, or give the search another key in `duoprc`, for example `bind Ctrl+X quick_search`. It is in the palette (`Ctrl+K`) too.
 - `Esc` removes the **filter**. While a big folder is still being read, `Esc` stops the reading.
 - The **full search** reads files completely and ignores case, in Cyrillic too. `Esc` stops it. The status line says how many were found and whether all are shown: up to 50,000 matches, up to 256 levels of folders. It works only in the folders of this computer. The list stays after deleting, renaming, and `Ctrl+R`; `Backspace` or `..` leaves it.
 
@@ -1106,6 +1109,7 @@ Write on the [project page](https://github.com/BlackKostia/duop/issues). Add the
 | `Space` / `Insert` | Mark / unmark the file under the cursor |
 | `*` / `Ctrl+A` | Mark / unmark all files |
 | `/` | Live filename filter |
+| `Alt+F` | Quick search: jump to a name by its beginning (`Alt+F` / `↓` next, `↑` previous) |
 | `.` | Show / hide dotfiles |
 | `z` | Frecency jump |
 | `Ctrl+F` | Recursive search / grep |

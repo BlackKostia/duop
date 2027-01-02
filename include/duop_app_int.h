@@ -270,6 +270,14 @@ void App_events_tick(App *app);
 void App_events_shutdown(App *app);
 void App_events_swap(App *app);                               /* the panes have changed places: what is kept per side goes with them */
 
+/* app_quick.c: the quick search */
+typedef struct ScreenBuffer ScreenBuffer;
+typedef struct Theme Theme;
+void App_cmd_quick_search(App *app);                          /* Alt+F: starts it; once more: the next name */
+bool App_quick_key(App *app, const Event *evt);               /* every key goes through here first: true when it was one of the search */
+void App_quick_end(App *app);                                 /* a click ends it */
+void App_quick_draw(const App *app, ScreenBuffer *scr, const Theme *th);
+
 /* app_loop.c */
 void App_run(App *app);
 

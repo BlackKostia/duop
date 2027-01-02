@@ -2,6 +2,11 @@
 
 All notable changes of Duop, newest first. Versions follow [SemVer](https://semver.org). The published ones are on the [releases page](https://github.com/BlackKostia/duop/releases); the other versions were steps of development.
 
+## 3.16.0 - 2027-01-02
+
+### Added
+- `Alt+F` is the quick search: the cursor jumps to the first name of the pane that begins with what is typed, and all files stay on the list. `Alt+F` or `Down` goes to the next one, `Up` to the one before, `*` and `?` work, either case of Latin and Cyrillic letters is the same. `Enter` opens what was found with one press, `Esc` leaves the cursor there, and every other key (`F3`, `F4`, `F5` and so on) closes the search and does its own work on that file. It is in the palette (`Ctrl+K`) too, and `bind <key> quick_search` gives it another key. Regression: `tests/test_quick_search_ui.py`.
+
 ## 3.15.1 - 2027-01-02
 
 ### Fixes

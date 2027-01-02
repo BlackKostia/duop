@@ -49,6 +49,7 @@
 | **`Space`** / **`Insert`** | Позначити / зняти позначення з файлу під курсором |
 | **`*`** / **`Ctrl+A`** | Позначити / зняти позначення з усіх файлів у панелі |
 | **`/`** | Увімкнути живий фільтр списку в активній панелі |
+| **`Alt+F`** | Швидкий пошук: курсор стрибає на назву, що починається з набраного, усі файли лишаються на екрані. `Alt+F` або `↓` — наступний збіг, `↑` — попередній, `Enter` — відкрити, `Esc` — закрити пошук. `*` — будь-які символи, `?` — один |
 | **`.`** | Показати / приховати приховані файли (dotfiles) |
 | **`z`** | Швидкий перехід за частотою використання (Frecency) |
 | **`Ctrl+F`** | Пошук файлів / вмісту (`SearchDialog`); `Esc` зупиняє пошук; зі списку знайденого виводить `Backspace` |
@@ -192,7 +193,7 @@ bind Q        none        # вимкнути клавішу
 | Позначення | `select` `select_all` `stack` `stack_show` `stack_clear` |
 | Рух | `up` `down` `page_up` `page_down` `top` `bottom` `enter` `parent` `home` `back` `forward` `goto` `bookmarks` `frecency` `other_pane` `swap_panes` `tab_new` `tab_close` `tab_next` `tab_prev` `tab_1` `tab_2` `tab_3` `tab_4` `tab_5` `tab_6` `tab_7` `tab_8` `tab_9` `preview_up` `preview_down` |
 | Вигляд панелі | `sort` `sort_rev` `copy_path` |
-| Пошук і порівняння | `filter` `search` `finder` `compare_dirs` `compare_files` `sync_dirs` `disk_usage` |
+| Пошук і порівняння | `filter` `quick_search` `search` `finder` `compare_dirs` `compare_files` `sync_dirs` `disk_usage` |
 | Архіви | `pack` `unpack` `archive_test` |
 | Інтерфейс | `help` `palette` `context_menu` `usermenu` `packages` `tasks` `preview` `view_mode` `hidden` `theme` `lang` `refresh` `shell` `terminal` `terminal_focus` `cancel` `quit` `none` |
 

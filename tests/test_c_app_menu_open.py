@@ -203,15 +203,15 @@ def test_archive_first(exe: Path) -> None:
 
 
 def test_compare(exe: Path) -> None:
-    """Actions 20-30 (compare, who-uses, sync, next/prev tab, sort, reverse sort,
-    copy path, preview up/down, the swap of the panes) exist only in the C version"""
-    ids = "".join(f"M 1 {i}\n" for i in range(20, 31))
+    """Actions 20-31 (compare, who-uses, sync, next/prev tab, sort, reverse sort,
+    copy path, preview up/down, the swap of the panes, the quick search) exist only in the C version"""
+    ids = "".join(f"M 1 {i}\n" for i in range(20, 32))
     out = H.run_impl("x86_64", exe, "c", stdin=ids.encode()).stdout.decode()
     for cmd in ("App_cmd_diff_files", "App_cmd_locks", "App_cmd_sync", "App_cmd_tab_next",
                 "App_cmd_tab_prev", "App_cmd_sort", "App_cmd_sort_rev", "App_cmd_copy_path",
-                "App_cmd_preview_up", "App_cmd_preview_down", "App_cmd_swap"):
+                "App_cmd_preview_up", "App_cmd_preview_down", "App_cmd_swap", "App_cmd_quick_search"):
         assert f"call {cmd} 1" in out, (cmd, out)
-    print("[PASS] AM1c. actions 20-30 reach their App_cmd_* handlers")
+    print("[PASS] AM1c. actions 20-31 reach their App_cmd_* handlers")
 
 
 def main() -> None:

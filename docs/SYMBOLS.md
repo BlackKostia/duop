@@ -7,7 +7,7 @@
 - **Structs (`.struct`)**: 16
 - **OOP Classes (`CLASS_BEGIN`)**: 25
 - **Vtable Contracts (`VTBL_*`)**: 3
-- **Exported `.global` Symbols**: 1339
+- **Exported `.global` Symbols**: 1343
 
 ## Structs (`include/*.inc`)
 
@@ -1651,6 +1651,11 @@
   - `App_pin_holds` — `bool App_pin_holds(const App *app)`
   - `App_pin_later` — `bool App_pin_later(const App *app)`
   - `App_pin_answer` — `bool App_pin_answer(App *app, const Dialog *dlg)`
+- **`src/app/app_quick.c`**
+  - `App_cmd_quick_search` — `void App_cmd_quick_search(App *app)`
+  - `App_quick_end` — `void App_quick_end(App *app)`
+  - `App_quick_key` — `bool App_quick_key(App *app, const Event *evt)`
+  - `App_quick_draw` — `void App_quick_draw(const App *app, ScreenBuffer *scr, const Theme *th)`
 - **`src/app/app_remote.c`**
   - `App_is_address` — `bool App_is_address(const char *text)`
   - `App_remote_adopt` — `bool App_remote_adopt(App *app, TaskJob *job)`

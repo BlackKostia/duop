@@ -61,6 +61,7 @@ void App_dispatch_action(App *app, int act_id)
     case ACT_PREVIEW_UP: App_cmd_preview_up(app); break;
     case ACT_PREVIEW_DOWN: App_cmd_preview_down(app); break;
     case ACT_SWAP: App_cmd_swap(app); break;
+    case ACT_QSEARCH: App_cmd_quick_search(app); break;
     default: break;
     }
 }
