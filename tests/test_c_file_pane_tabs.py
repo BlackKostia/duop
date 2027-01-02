@@ -133,6 +133,14 @@ def test_gone(exe: Path) -> None:
     print("[PASS] FPT1b. the history passes over folders that are gone and keeps its place when none is left")
 
 
+def test_filter(exe: Path) -> None:
+    """The filter is that of the tab, also in one folder; only a pane whose filter differs is filtered again."""
+    s = "f ab\n+\nf\nS 0\nS 1\nS 0\nX 0\n"
+    out = H.run_impl("x86_64", exe, "c", stdin=s.encode()).stdout.decode()
+    assert [ln for ln in out.splitlines() if "apply_filter" in ln] == ["call apply_filter |ab|"] * 2, out
+    print("[PASS] FPT1c. each tab has its own filter")
+
+
 def test_mutations(t: Path, baseline: str) -> None:
     s = build_script().encode()
     muts = [
@@ -180,6 +188,7 @@ def main() -> None:
         exe = build("x86_64", t / "x86")
         out = test_differential(exe)
         test_gone(exe)
+        test_filter(exe)
         if H.available("aarch64"):
             exe_arm = build("aarch64", t / "arm64")
             r = H.run_impl("aarch64", exe_arm, "c", stdin=build_script().encode())

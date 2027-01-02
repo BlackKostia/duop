@@ -237,15 +237,16 @@ intptr_t copy_links_try(const FileStat *st, int ddir, const char *dname);    /* 
 #define NAV_BM_MAX 64
 #define NAV_FRE_MAX 128
 
-typedef struct NavTab {                /* 4384 bytes; the pane code reads cursor and hist_len directly */
+typedef struct NavTab {                /* 4448 bytes; the pane code reads cursor and hist_len directly */
     char path[PATH_MAX];
     int32_t cursor, scroll, sort_mode, sort_desc, show_hidden;
     int32_t hist_pos, hist_len;
     int32_t waits;                     /* the place the pane shows until the server of this tab has answered (file_pane_tabs.c); 0: for nothing */
     char *hist[NAV_HIST_MAX];          /* heap strings, hist_len valid */
+    char filter[FILTER_MAX];
 } NavTab;
 #if UINTPTR_MAX == UINT64_MAX
-_Static_assert(sizeof(NavTab) == 4384, "NavTab is shared with assembly");
+_Static_assert(sizeof(NavTab) == 4448, "TAB_SIZE of the frozen assembly in tests/harness");
 #endif
 
 char *nav_strdup(const char *s);                               /* heap copy, NULL when out of memory */

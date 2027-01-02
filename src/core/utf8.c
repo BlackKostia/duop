@@ -4,9 +4,10 @@
  *   utf8_decode      -> {codepoint, bytes consumed}; {0,0} only on NUL, {U+FFFD,1} on any malformed byte.
  *                       The pair is returned in rax:rdx (x0:x1 on AArch64), which the asm callers rely on.
  *   utf8_encode      -> byte count 1..4 (>U+10FFFF becomes U+FFFD); buf needs 4 bytes.
- *   utf8_char_width  -> 0 (control/combining), 1, or 2 (wide CJK/Emoji).
+ *   utf8_char_width  -> 0 (control/combining), 1, or 2 (wide CJK/Emoji); the tables are in duop_width.h.
  */
 #include "duop_abi.h"
+#include "duop_width.h"
 
 typedef struct { uint64_t cp, len; } Utf8Dec;
 
@@ -62,20 +63,44 @@ int utf8_encode(uint32_t cp, char *out)
 
 static inline bool in_range(uint32_t v, uint32_t lo, uint32_t hi) { return v >= lo && v <= hi; }
 
+/* invisible signs: joiners, the direction of the text, tags */
+bool utf8_char_hidden(uint32_t cp)
+{
+    return cp == 0x061C || in_range(cp, 0x200B, 0x200F) || in_range(cp, 0x2028, 0x202E) || in_range(cp, 0x2060, 0x206F) || cp == 0xFEFF ||
+           in_range(cp, 0xFFF9, 0xFFFB) || in_range(cp, 0xE0000, 0xE0FFF);
+}
+
+static bool in_table(const uint32_t *t, size_t n, uint32_t cp)
+{
+    size_t lo = 0;
+    while (n) {                                                                /* the last range that begins at cp or before it */
+        size_t half = n / 2;
+        if (t[lo + half] >> 11 > cp) { n = half; continue; }
+        lo += half + 1;
+        n -= half + 1;
+    }
+    return lo && cp - (t[lo - 1] >> 11) <= (t[lo - 1] & 2047);
+}
+
 int utf8_char_width(uint32_t cp)
 {
     if (cp < 0x20) return 0;
     if (cp < 0x7F) return 1;
     if (cp < 0xA0) return 0;
-    if (in_range(cp, 0x0300, 0x036F) || in_range(cp, 0xFE00, 0xFE0F)) return 0;   /* combining, variation selectors */
-    if (cp == 0x061C || in_range(cp, 0x200B, 0x200F) || in_range(cp, 0x2028, 0x202E) || in_range(cp, 0x2060, 0x206F) || cp == 0xFEFF ||
-        in_range(cp, 0xFFF9, 0xFFFB) || in_range(cp, 0xE0000, 0xE0FFF))
-        return 0;                                                              /* invisible: joiners, the direction of the text, tags */
-    if (in_range(cp, 0x1100, 0x115F) || in_range(cp, 0x2E80, 0xA4CF) || in_range(cp, 0xAC00, 0xD7A3) ||
-        in_range(cp, 0xF900, 0xFAFF) || in_range(cp, 0xFF00, 0xFF60) || in_range(cp, 0x1F300, 0x1FAFF) ||
-        in_range(cp, 0x20000, 0x2FFFD))
+    if (cp < 0x300 || in_range(cp, 0x370, 0x482) || in_range(cp, 0x2500, 0x25FC) || cp > 0x10FFFF) return 1;      /* most of what is drawn */
+    if (in_range(cp, 0x3250, 0x4DBF) || in_range(cp, 0x4E00, 0xA48C) || in_range(cp, 0xAC00, 0xD7A3) || in_range(cp, 0x17000, 0x187F7) ||
+        in_range(cp, 0x20000, 0x2FFFD) || in_range(cp, 0x30000, 0x3FFFD))
         return 2;
-    return 1;
+    if (utf8_char_hidden(cp) || in_table(k_width_0, sizeof k_width_0 / sizeof k_width_0[0], cp)) return 0;
+    return in_table(k_width_2, sizeof k_width_2 / sizeof k_width_2[0], cp) ? 2 : 1;
+}
+
+/* Every terminal gives it the columns of utf8_char_width(). Others depend on the Unicode version and the font of the terminal. */
+bool utf8_width_sure(uint32_t cp)
+{
+    return (cp < 0x300 && cp != 0xAD) || in_range(cp, 0x370, 0x482) || in_range(cp, 0x48A, 0x52F) || in_range(cp, 0x2010, 0x2027) ||
+           in_range(cp, 0x2190, 0x2193) || in_range(cp, 0x2500, 0x25FC) || in_range(cp, 0x2800, 0x28FF) || in_range(cp, 0x3041, 0x3096) ||
+           in_range(cp, 0x30A0, 0x30FF) || in_range(cp, 0x4E00, 0x9FFF) || in_range(cp, 0xAC00, 0xD7A3) || in_range(cp, 0xFF01, 0xFF60) || cp == 0xFFFD || cp > 0x10FFFF;
 }
 
 int utf8_display_width(const char *s)

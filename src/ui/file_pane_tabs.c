@@ -6,6 +6,7 @@
 #include "duop_classes.h"
 #include "duop_du.h"
 #include "duop_fs.h"
+#include "duop_stack.h"
 #include "duop_string.h"
 #include "duop_ui.h"
 
@@ -38,12 +39,31 @@ static void fp_save_tab(FilePane *self)
     t->sort_mode = m->du_mode ? m->du_back >> 1 : m->sort_mode;        /* Disk Usage is a view of the pane with an order of its own */
     t->sort_desc = m->du_mode ? m->du_back & 1 : m->sort_desc;
     t->show_hidden = m->show_hidden;
+    (void)str_copy(t->filter, dm_is_list(m) ? "" : m->filter, FILTER_MAX);      /* hits and the stack come back as the folder they were made in */
     size_t n = str_copy(t->path, m->path, PATH_MAX) + 1;
     if (m->virtual_mode != 2) return;                                  /* an archive: its file, and behind the NUL the folder inside */
     bool nested;
     n = str_copy(t->path, arc_vfs_file(m, &nested), PATH_MAX) + 1;
     if (n < PATH_MAX) (void)str_copy(t->path + n, nested ? "" : arc_vfs_sub(m), PATH_MAX - n);
 }
+
+/* DirModel_chdir has cleared the one of the tab before */
+static void fp_put_filter(DirModel *m, const NavTab *t)
+{
+    if (!str_cmp(m->filter, t->filter)) return;
+    (void)str_copy(m->filter, t->filter, FILTER_MAX);
+    DirModel_apply_filter(m);
+}
+
+const NavTab *FilePane_tab_due(FilePane *self)
+{
+    NavTab *t = fp_get_active_tab(self);
+    if (!t || !t->waits || t->waits != fp_place((DirModel *)(uintptr_t)self->model)) return nullptr;
+    t->waits = 0;
+    return t;
+}
+
+void FilePane_tab_came(FilePane *self, const NavTab *t) { fp_put_filter((DirModel *)(uintptr_t)self->model, t); }
 
 /* the pane shows its active tab again, as it was left */
 static void fp_show_tab(FilePane *self)
@@ -60,11 +80,13 @@ static void fp_show_tab(FilePane *self)
     m->show_hidden = t->show_hidden;
     t->waits = 0;
     intptr_t rc = DirModel_chdir(m, t->path);
+    if (rc >= 0) fp_put_filter(m, t);
     if (rc >= 0 && m->du_mode) (void)dir_du_populate(m);
     self->cursor = rc < 0 ? 0 : (uint32_t)t->cursor;
     self->scroll = rc < 0 ? 0 : (uint32_t)t->scroll;
     size_t n = str_len(t->path) + 1;
     if (rc < 0 && App_tab_place((App *)(uintptr_t)self->app, self, t->path, n < PATH_MAX ? t->path + n : "", rc)) t->waits = fp_place(m);
+    else if (rc < 0 && m->virtual_mode == 2) fp_put_filter(m, t);      /* an archive; a folder that is gone gave way to another one */
     FilePane_ensure_visible(self);
 }
 

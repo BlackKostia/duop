@@ -7,7 +7,7 @@
 - **Structs (`.struct`)**: 16
 - **OOP Classes (`CLASS_BEGIN`)**: 25
 - **Vtable Contracts (`VTBL_*`)**: 3
-- **Exported `.global` Symbols**: 1335
+- **Exported `.global` Symbols**: 1339
 
 ## Structs (`include/*.inc`)
 
@@ -415,7 +415,9 @@
 - **`src/core/utf8.c`**
   - `utf8_decode` — `Utf8Dec utf8_decode(const char *s)`
   - `utf8_encode` — `int utf8_encode(uint32_t cp, char *out)`
+  - `utf8_char_hidden` — `bool utf8_char_hidden(uint32_t cp)`
   - `utf8_char_width` — `int utf8_char_width(uint32_t cp)`
+  - `utf8_width_sure` — `bool utf8_width_sure(uint32_t cp)`
   - `utf8_display_width` — `int utf8_display_width(const char *s)`
 
 ### TUI Engine (`src/tui/`)
@@ -1338,6 +1340,7 @@
   - `FilePane_render` — `void FilePane_render(Widget *self, void *screen, void *theme)`
 - **`src/ui/file_pane_tabs.c`**
   - `fp_get_active_tab` — `NavTab *fp_get_active_tab(FilePane *self)`
+  - `FilePane_tab_due` — `const NavTab *FilePane_tab_due(FilePane *self)`
   - `FilePane_nav_to` — `intptr_t FilePane_nav_to(FilePane *self, const char *path)`
   - `FilePane_tab_new` — `int FilePane_tab_new(FilePane *self)`
   - `FilePane_tab_switch` — `int FilePane_tab_switch(FilePane *self, int idx)`
@@ -1570,6 +1573,7 @@
   - `App_run_expanded_cmd` — `void App_run_expanded_cmd(App *app, const char *tmpl, const char *cur_name, const char *cur_path)`
 - **`src/app/app_cmds.c`**
   - `refuse_in_archive` — `bool refuse_in_archive(App *app)`
+  - `App_show_dialog` — `void App_show_dialog(App *app, void *dlg)`
   - `App_cmd_newfile` — `void App_cmd_newfile(App *app)`
   - `App_cmd_start_filter` — `void App_cmd_start_filter(App *app)`
   - `App_cmd_goto` — `void App_cmd_goto(App *app)`

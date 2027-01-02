@@ -22,10 +22,16 @@ bool refuse_in_archive(App *app)
     return true;
 }
 
+void App_show_dialog(App *app, void *dlg)
+{
+    app->active_dialog = (uint64_t)(uintptr_t)dlg;
+    app->need_redraw = 1;
+    if (!dlg) App_set_status(app, fs_errno_message(-ENOMEM), MSG_ERR);      /* the next key goes to the pane: say that no window asks */
+}
+
 static void open_input_dlg(App *app, const char *title, const char *prompt, const char *init, uint32_t op_tag)
 {
-    app->active_dialog = (uint64_t)(uintptr_t)InputDialog_new(app, title, prompt, init, op_tag);
-    app->need_redraw = 1;
+    App_show_dialog(app, InputDialog_new(app, title, prompt, init, op_tag));
 }
 
 void App_cmd_newfile(App *app)
@@ -210,9 +216,7 @@ void App_cmd_delete(App *app)
         char buf[128];
         buf[u64_to_dec((uint64_t)cnt, buf)] = '\0';
         (void)str_cat(buf, lang->s[LS_app_sel_items_sfx], sizeof buf);
-        app->active_dialog = (uint64_t)(uintptr_t)ConfirmDialog_new(
-            app, lang->s[LS_app_title_delete], lang->s[LS_app_msg_del_many], buf, OP_DELETE);
-        app->need_redraw = 1;
+        App_show_dialog(app, ConfirmDialog_new(app, lang->s[LS_app_title_delete], lang->s[LS_app_msg_del_many], buf, OP_DELETE));
         return;
     }
     FileEntry *fe = FilePane_get_selected_entry(pane);
@@ -222,7 +226,5 @@ void App_cmd_delete(App *app)
         return;
     }
     const char *name = DirModel_entry_name(m, fe);
-    app->active_dialog = (uint64_t)(uintptr_t)ConfirmDialog_new(
-        app, lang->s[LS_app_title_delete], lang->s[LS_app_msg_del_one], name, OP_DELETE);
-    app->need_redraw = 1;
+    App_show_dialog(app, ConfirmDialog_new(app, lang->s[LS_app_title_delete], lang->s[LS_app_msg_del_one], name, OP_DELETE));
 }

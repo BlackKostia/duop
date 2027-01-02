@@ -130,8 +130,7 @@ void App_cmd_arc_delete(App *app)
     } else {
         (void)str_copy(what, DirModel_entry_name(m, FilePane_get_selected_entry(p)), sizeof what);
     }
-    app->active_dialog = (uint64_t)(uintptr_t)ConfirmDialog_new(app, ls->s[LS_arc_edit_title_del], ls->s[LS_arc_edit_msg_del], what, OP_ARCDEL);
-    app->need_redraw = 1;
+    App_show_dialog(app, ConfirmDialog_new(app, ls->s[LS_arc_edit_title_del], ls->s[LS_arc_edit_msg_del], what, OP_ARCDEL));
 }
 
 void App_cmd_arc_rename(App *app)
@@ -141,8 +140,7 @@ void App_cmd_arc_rename(App *app)
     FileEntry *fe = editable(app, m) ? cursor_entry(app, p) : nullptr;
     if (!fe) return;
     const LangStrings *ls = i18n_get();
-    app->active_dialog = (uint64_t)(uintptr_t)InputDialog_new(app, ls->s[LS_arc_edit_title_ren], ls->s[LS_arc_edit_prm_ren], DirModel_entry_name(m, fe), OP_ARCREN);
-    app->need_redraw = 1;
+    App_show_dialog(app, InputDialog_new(app, ls->s[LS_arc_edit_title_ren], ls->s[LS_arc_edit_prm_ren], DirModel_entry_name(m, fe), OP_ARCREN));
 }
 
 void App_cmd_arc_add(App *app)
@@ -157,8 +155,7 @@ void App_cmd_arc_add(App *app)
         where[n++] = '/';
         (void)str_copy(where + n, arc_vfs_sub(am), sizeof where - n);
     }
-    app->active_dialog = (uint64_t)(uintptr_t)ConfirmDialog_new(app, ls->s[LS_arc_edit_title_add], ls->s[LS_arc_edit_msg_add], where, OP_ARCADD);
-    app->need_redraw = 1;
+    App_show_dialog(app, ConfirmDialog_new(app, ls->s[LS_arc_edit_title_add], ls->s[LS_arc_edit_msg_add], where, OP_ARCADD));
 }
 
 void App_arc_delete_confirm(App *app)

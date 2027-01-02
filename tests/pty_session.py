@@ -9,6 +9,7 @@ import signal
 import struct
 import termios
 import time
+import unicodedata
 
 
 def _private_cache() -> None:
@@ -75,6 +76,10 @@ class VtScreen:
 
 class VirtualTerminal(VtScreen):
     """Minimal ANSI/UTF-8 virtual terminal: feed() decodes the byte stream (SGR colours, cursor moves, erase, alternate screen) into the grid."""
+
+    @staticmethod
+    def columns(ch: str) -> int:
+        return 2 if ch > "\u10ff" and unicodedata.east_asian_width(ch) in "WF" else 1
 
     def feed(self, data: bytes):
         self._buf += data
@@ -147,12 +152,14 @@ class VirtualTerminal(VtScreen):
                                 k += 1
                     i = j + 1
                     continue
-            elif ch >= " ":
+            elif ch >= " " and (cols := self.columns(ch)):
                 if 0 <= self.cy < self.rows and 0 <= self.cx < self.cols:
                     self.grid[self.cy][self.cx] = ch
                     self.fg[self.cy][self.cx] = self.cur_fg
                     self.bg[self.cy][self.cx] = self.cur_bg
-                self.cx += 1
+                    if cols == 2 and self.cx + 1 < self.cols:
+                        self.grid[self.cy][self.cx + 1] = ""            # the second half of a wide character adds nothing to row_text()
+                self.cx += cols
             i += 1
 
 class PtySession:

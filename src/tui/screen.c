@@ -10,6 +10,7 @@
 
 int utf8_encode(uint32_t cp, char *out);
 int utf8_char_width(uint32_t cp);
+bool utf8_width_sure(uint32_t cp);
 
 const ObjectVtbl ScreenBuffer_vtbl = { &Object_vtbl, "ScreenBuffer", sizeof(ScreenBuffer), (void (*)(Object *))ScreenBuffer_dtor };
 
@@ -109,17 +110,20 @@ static void out_attrs(ScreenBuffer *s, uint32_t a)
 
 typedef struct { uint32_t fg, bg, attrs; int32_t last_x, last_y; } Pen;
 
+static void out_goto(ScreenBuffer *s, int x, int y)
+{
+    out_byte(s, 0x1B); out_byte(s, '[');
+    out_u32(s, (uint32_t)y + 1);
+    out_byte(s, ';');
+    out_u32(s, (uint32_t)x + 1);
+    out_byte(s, 'H');
+}
+
 /* Emits one changed cell: cursor move when not adjacent, SGR for what differs, then the character. */
 static void flush_cell(ScreenBuffer *s, const Cell *c, int x, int y, Pen *p)
 {
-    (void)out_ensure(s, 128);                                /* cursor move + SGR + two RGB sequences + UTF-8 <= 96 B */
-    if (y != p->last_y || p->last_x + 1 != x) {
-        out_byte(s, 0x1B); out_byte(s, '[');
-        out_u32(s, (uint32_t)y + 1);
-        out_byte(s, ';');
-        out_u32(s, (uint32_t)x + 1);
-        out_byte(s, 'H');
-    }
+    (void)out_ensure(s, 128);                                /* two cursor moves + SGR + two RGB sequences + UTF-8 <= 128 B */
+    if (y != p->last_y || p->last_x + 1 != x) out_goto(s, x, y);
     if (c->attrs != p->attrs) {
         out_attrs(s, c->attrs);
         p->attrs = c->attrs;
@@ -128,9 +132,14 @@ static void flush_cell(ScreenBuffer *s, const Cell *c, int x, int y, Pen *p)
     if (c->fg != p->fg && (c->fg & 0x01000000u)) { out_rgb_sgr(s, c->fg, false); p->fg = c->fg; }
     if (c->bg != p->bg && (c->bg & 0x01000000u)) { out_rgb_sgr(s, c->bg, true); p->bg = c->bg; }
     int w = utf8_char_width(c->ch);                          /* 0: a control character, or one that changes its neighbours */
+    bool sure = !w || utf8_width_sure(c->ch);
+    if (!sure) {                                             /* the terminal may give it fewer columns: nothing old shows through */
+        out_cstr(s, "  ", (size_t)w);
+        out_goto(s, x, y);
+    }
     if (s->out_len + 4 > s->out_cap) return;
     s->out_len += (size_t)utf8_encode(w ? c->ch : ' ', s->out_buf + s->out_len);
-    p->last_x = x + (w ? w : 1) - 1;
+    p->last_x = sure ? x + (w ? w : 1) - 1 : -2;             /* and the next cell is at its place whatever the terminal took */
     p->last_y = y;
 }
 

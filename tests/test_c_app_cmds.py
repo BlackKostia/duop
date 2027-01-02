@@ -113,6 +113,13 @@ def test_archive_pane_commands(exe: Path) -> None:
     print("[PASS] AC1c. in an archive pane F5 is the unpack command, F6 renames and F8 deletes in the archive")
 
 
+def test_no_memory(exe: Path) -> None:
+    """Without memory for the window of F8 (one file, several) or F5 the status line says so: the next Enter goes to the pane."""
+    out = H.run_impl("x86_64", exe, "c", stdin=b"O d\nO m\nO c\n").stdout.decode()
+    assert out.count("m=|E_NOMEM|") == 3 and out.count("NM d=0 rd=1") == 3, out
+    print("[PASS] AC1d. a window that finds no memory is reported")
+
+
 def test_asm_abi_bug(exe: Path) -> None:
     s = b"B 0\nB 1\n"
     r_ref = H.run_impl("x86_64", exe, "r", stdin=s).stdout.decode()
@@ -168,6 +175,7 @@ def main() -> None:
         out = test_differential(exe, t)
         test_archive_member_errors(exe)
         test_archive_pane_commands(exe)
+        test_no_memory(exe)
         test_asm_abi_bug(exe)
         if H.available("aarch64"):
             exe_arm = build("aarch64", t / "arm64")

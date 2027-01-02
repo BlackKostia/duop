@@ -18,7 +18,7 @@
 .equ TAB_HIST_LEN,      4120
 .equ TAB_HIST_PAD,      4124
 .equ TAB_HIST_PTRS,     4128
-.equ TAB_SIZE,          4384
+.equ TAB_SIZE,          4448
 
 .section .text
 .global nav_hist_push

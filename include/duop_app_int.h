@@ -162,6 +162,7 @@ void App_cmd_usermenu(App *app);
 void App_dispatch_action(App *app, int act_id);
 void App_exec_menu_tmpl(App *app, const char *tmpl);
 void App_cmd_start_filter(App *app);
+void App_show_dialog(App *app, void *dlg);                    /* opens it; nullptr: there was no memory for it, and the status line says so */
 void App_cmd_goto(App *app);
 void App_cmd_newfile(App *app);
 void App_cmd_shell(App *app);

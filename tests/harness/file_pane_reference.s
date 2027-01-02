@@ -12,7 +12,7 @@
 .equ FP_TAB_SORT_MODE, 4104
 .equ FP_TAB_SORT_DESC, 4108
 .equ FP_TAB_SHOW_HID,  4112
-.equ FP_TAB_SIZE,      4384
+.equ FP_TAB_SIZE,      4448
 
 .section .rodata
 str_FilePane:    .asciz "FilePane"

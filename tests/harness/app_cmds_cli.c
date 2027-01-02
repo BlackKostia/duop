@@ -61,6 +61,7 @@ FilePane *get_inactive_pane(App *app)
 const char *fs_errno_message(int neg_errno)
 {
     if (neg_errno == -ENAMETOOLONG) return "E_NAMETOOLONG";
+    if (neg_errno == -ENOMEM) return "E_NOMEM";
     return "E_OTHER";
 }
 
@@ -81,6 +82,8 @@ void App_open_viewer(App *app, const char *path)
 }
 void App_view_temp_adopt(App *app, const char *path) { (void)app; (void)path; }   /* silent: temp-file ownership, no asm counterpart */
 
+static bool g_no_mem;                       /* the windows find no memory */
+
 InputDialog *InputDialog_new(App *app, const char *title, const char *prompt, const char *init, uint32_t tag)
 {
     sc_put("call InputDialog_new "); sc_num(app != nullptr);
@@ -88,6 +91,7 @@ InputDialog *InputDialog_new(App *app, const char *title, const char *prompt, co
     sc_put("| p=|"); sc_put(prompt ? prompt : "-");
     sc_put("| i=|"); sc_put(init ? init : "-");
     sc_put("| tag="); sc_num(tag); sc_nl();
+    if (g_no_mem) return nullptr;
     return (InputDialog *)(uintptr_t)(0x4000 + tag);
 }
 
@@ -98,6 +102,7 @@ ConfirmDialog *ConfirmDialog_new(App *app, const char *title, const char *msg, c
     sc_put("| m=|"); sc_put(msg ? msg : "-");
     sc_put("| d=|"); sc_put(detail ? detail : "-");
     sc_put("| tag="); sc_num(tag); sc_nl();
+    if (g_no_mem) return nullptr;
     return (ConfirmDialog *)(uintptr_t)(0x5000 + tag);
 }
 
@@ -256,7 +261,13 @@ int duop_main(int argc, char **argv, char **envp, const uintptr_t *auxv)
         char *p = line;
         char tag = *p++;
         init_state();
-        if (tag == 'N') { CALL(App_cmd_newfile, &g_app); dump_st("NF"); }
+        if (tag == 'O') {                                              /* O <command>: no memory for its window */
+            g_no_mem = true;
+            g_sel_cnt = *p == ' ' && p[1] == 'm' ? 3 : 0;
+            (p[1] == 'c' ? App_cmd_copy : App_cmd_delete)(&g_app);
+            dump_st("NM");
+            g_no_mem = false;
+        } else if (tag == 'N') { CALL(App_cmd_newfile, &g_app); dump_st("NF"); }
         else if (tag == 'F') { CALL(App_cmd_start_filter, &g_app); dump_st("FL"); }
         else if (tag == 'G') { CALL(App_cmd_goto, &g_app); dump_st("GT"); }
         else if (tag == 'R') {

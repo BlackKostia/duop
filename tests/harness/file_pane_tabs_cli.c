@@ -18,6 +18,7 @@ intptr_t fake_DirModel_chdir(DirModel *m, const char *target)
     sc_put("call DirModel_chdir |"); sc_esc(target ? target : ""); sc_put("| err="); sc_num(g_chdir_err); sc_put("\n");
     if (g_chdir_err < 0) return g_chdir_err;
     (void)str_copy(m->path, target, PATH_MAX);
+    m->filter[0] = 0;
     return 0;
 }
 
@@ -44,6 +45,8 @@ void fake_nav_frecency_record(const char *path)
 int App_tab_place(App *app, FilePane *pane, const char *path, const char *sub, intptr_t why) { (void)app; (void)pane; (void)path; (void)sub; (void)why; return 0; }
 const char *arc_vfs_file(const DirModel *m, bool *nested) { (void)m; *nested = false; return ""; }
 const char *arc_vfs_sub(const DirModel *m) { (void)m; return ""; }
+
+void DirModel_apply_filter(DirModel *m) { sc_put("call apply_filter |"); sc_esc(m->filter); sc_put("|\n"); }
 
 #define DirModel_chdir fake_DirModel_chdir
 #define dir_du_populate fake_dir_du_populate
@@ -127,6 +130,7 @@ int duop_main(int argc, char **argv, char **envp, const uintptr_t *auxv)
         const char *a = line + (line[0] ? 1 : 0);
         switch (line[0]) {
         case 'E': g_chdir_err = (intptr_t)parse_i(&a); break;
+        case 'f': (void)str_copy(g_dm.filter, a + (*a == ' '), FILTER_MAX); break;      /* C only: the asm forgot the filter */
         case 'D': g_dm.du_mode = (int32_t)parse_i(&a); break;
         case 'M': {
             g_fp.cursor = (uint32_t)parse_i(&a);

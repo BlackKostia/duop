@@ -129,7 +129,7 @@ LAYOUTS = [  # (C header, C expression, assembler symbol)
                                      "IMG_FMT_WEBP", "IMG_MAX_DIM", "IMG_MAX_PIXELS", "IMG_E_FORMAT", "IMG_E_UNSUP", "IMG_E_CORRUPT", "IMG_E_NOMEM")],
     ("duop_fs.h", "sizeof(FileEntry)", "FileEntry._size"),
     *[("duop_fs.h", f"offsetof(FileEntry, {f})", f"FileEntry.{f}") for f in ("size", "mtime", "mode", "flags", "name_off", "name_len", "disp_width", "ext_offset")],
-    ("duop_fs.h", "sizeof(NavTab)", "4384"),                              # TAB_SIZE of the pane code (file_pane*.s FP_TAB_*)
+    ("duop_fs.h", "sizeof(NavTab)", "4448"),                              # TAB_SIZE of the pane code (file_pane*.s FP_TAB_*)
     ("duop_fs.h", "offsetof(NavTab, cursor)", "4096"),
     ("duop_fs.h", "offsetof(NavTab, scroll)", "4100"),
     ("duop_fs.h", "offsetof(NavTab, sort_mode)", "4104"),
@@ -138,6 +138,7 @@ LAYOUTS = [  # (C header, C expression, assembler symbol)
     ("duop_fs.h", "offsetof(NavTab, hist_pos)", "4116"),
     ("duop_fs.h", "offsetof(NavTab, hist_len)", "4120"),
     ("duop_fs.h", "offsetof(NavTab, hist)", "4128"),
+    ("duop_fs.h", "offsetof(NavTab, filter)", "4384"),
     ("duop_du.h", "sizeof(DuProgress)", "DuProgress._size"),
     *[("duop_du.h", f"offsetof(DuProgress, {f})", f"DuProgress.{f}") for f in ("start_ms", "dirs", "files", "bytes", "done", "total", "cancel", "phase")],
     ("duop_du.h", "DU_PHASE_RUN", "DU_PHASE_RUN"),

@@ -1,5 +1,5 @@
 /* src/fs/nav_state.c - per-tab navigation history (freestanding C23; replaces nav_state.s and nav_state_history.s). A tab
- * block (NavTab, 4384 bytes, eight per pane) keeps the directory, cursor and sort state of the tab and up to 32 visited
+ * block (NavTab, 4448 bytes, eight per pane) keeps the directory, cursor, sort state and filter of the tab and up to 32 visited
  * paths; going to a new place cuts the "forward" part of the history, repeating the current place records nothing, and a full
  * history drops its oldest entry. nav_tabs_alloc / nav_tabs_free own the block and the strings of the history. */
 #include "duop_fs.h"

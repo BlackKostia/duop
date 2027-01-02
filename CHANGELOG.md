@@ -2,6 +2,13 @@
 
 All notable changes of Duop, newest first. Versions follow [SemVer](https://semver.org). The published ones are on the [releases page](https://github.com/BlackKostia/duop/releases); the other versions were steps of development.
 
+## 3.15.1 - 2027-01-02
+
+### Fixes
+- A tab forgot its filter when another one was shown in between, although the manuals promise to keep it. It comes back with the tab now, in a folder, in an archive and on a server, with the cursor on the same file. Regression: `tests/test_tabs_places_ui.py` (PL6), `tests/test_sftp_write_ui.py` (SU5).
+- A row of the file panel stood one column off, with a digit left over at its end, when the name had a character that takes no column of the terminal, such as a Hebrew point. Such names come from broken UTF-8 too. The widths are those of Unicode 15.1 now (`tools/gen_width.py`), and after a character that terminals count differently Duop says where the next one goes. Marks of this kind are left out on the screen, as accents written separately were before; that changes how Thai, Hindi and vocalized Arabic names look, not the names. Regression: `tests/test_width_ui.py`, `tests/test_c_utf8.py` (U4).
+- `F8` without memory for its window showed nothing, and the `Enter` meant for it went to the panel. The status line says so now, also for `F2`, `F5`, `F6`, `F7`, `/` and `Ctrl+G`. Nothing was deleted in that case. Regression: `tests/test_c_app_cmds.py` (AC1d).
+
 ## 3.15.0 - 2027-01-02
 
 ### Added

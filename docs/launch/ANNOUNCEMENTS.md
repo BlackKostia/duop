@@ -1,12 +1,12 @@
-# Готові тексти анонсів для релізу Duop `v3.15.0`
+# Готові тексти анонсів для релізу Duop `v3.15.1`
 
-Публікувати після виходу `v3.15.0` на GitHub і запуску `scripts/release_checksums.sh`: він вписує версію та суму в `packaging/aur/` і `Formula/`, а до того вони ставлять старішу. Решта робиться з ваших акаунтів.
+Публікувати після виходу `v3.15.1` на GitHub і запуску `scripts/release_checksums.sh`: він вписує версію та суму в `packaging/aur/` і `Formula/`, а до того вони ставлять старішу. Решта робиться з ваших акаунтів.
 
 ---
 
 ## Порядок публікації
 
-1. **Образ контейнера**: [Actions → «Publish the container image»](https://github.com/BlackKostia/duop/actions/workflows/oci-publish.yml) → Run workflow → версія `3.15.0`, позначити `latest`. Після першого запуску зробити пакунок публічним: Packages → duop → Package settings → Change visibility.
+1. **Образ контейнера**: [Actions → «Publish the container image»](https://github.com/BlackKostia/duop/actions/workflows/oci-publish.yml) → Run workflow → версія `3.15.1`, позначити `latest`. Після першого запуску зробити пакунок публічним: Packages → duop → Package settings → Change visibility.
 2. **AUR** (потрібні акаунт і SSH-ключ на [aur.archlinux.org](https://aur.archlinux.org); імені `duop` там ще немає). З кореня репозиторію:
    ```bash
    git clone ssh://aur@aur.archlinux.org/duop.git /tmp/aur-duop
@@ -15,7 +15,7 @@
    cp packaging/aur/PKGBUILD packaging/aur/.SRCINFO /tmp/aur-duop/
    ```
    ```bash
-   git -C /tmp/aur-duop add PKGBUILD .SRCINFO && git -C /tmp/aur-duop commit -m "duop 3.15.0"
+   git -C /tmp/aur-duop add PKGBUILD .SRCINFO && git -C /tmp/aur-duop commit -m "duop 3.15.1"
    ```
    ```bash
    git -C /tmp/aur-duop push origin HEAD:master
@@ -30,13 +30,13 @@
 ## 1. Hacker News (`Show HN`)
 
 **Title:**
-`Show HN: Duop – A 637 KiB zero-libc file manager that runs on any server via ssh`
+`Show HN: Duop – A 645 KiB zero-libc file manager that runs on any server via ssh`
 
 **URL:**
 `https://github.com/BlackKostia/duop`
 
 **First Comment (авторський коментар відразу після публікації):**
-> Hi HN! I built **Duop** (`duop`), a dual-pane terminal file manager for Linux (`x86_64` and `aarch64`) that ships as a single ~637 KiB static ELF binary with zero external dependencies — no `libc`, no `ncurses`, no dynamic linker.
+> Hi HN! I built **Duop** (`duop`), a dual-pane terminal file manager for Linux (`x86_64` and `aarch64`) that ships as a single ~645 KiB static ELF binary with zero external dependencies — no `libc`, no `ncurses`, no dynamic linker.
 >
 > **Why build another TUI file manager?**
 > Two reasons:
@@ -65,12 +65,12 @@
 ## 2. Reddit (`r/linux`, `r/commandline`)
 
 **Title:**
-`Duop v3.15.0 – A 637 KiB zero-libc dual-pane TUI file manager for Linux (x86_64 & aarch64): SFTP panes, one-command start on a server, image preview, and 30 ms open time on 4.8M files`
+`Duop v3.15.1 – A 645 KiB zero-libc dual-pane TUI file manager for Linux (x86_64 & aarch64): SFTP panes, one-command start on a server, image preview, and 30 ms open time on 4.8M files`
 
 **Body:**
 > **Repository & Screenshots:** https://github.com/BlackKostia/duop
 >
-> **Duop** (`duop`) is an MIT-licensed dual-pane terminal file manager for Linux built with **zero external runtime dependencies** (no `libc`, no `ncurses` — a single static ELF64 binary of **637 KiB** on `x86_64` and **769 KiB** on `aarch64`).
+> **Duop** (`duop`) is an MIT-licensed dual-pane terminal file manager for Linux built with **zero external runtime dependencies** (no `libc`, no `ncurses` — a single static ELF64 binary of **645 KiB** on `x86_64` and **769 KiB** on `aarch64`).
 >
 > ### Highlights
 > - **Drop-in static binary**: works anywhere on Linux (`scp` / `docker cp` into scratch/alpine/distroless containers or embedded ARM64 boards).
@@ -100,15 +100,15 @@
 ## 3. Українська спільнота (DOU / Telegram / Habr)
 
 **Заголовок:**
-`Duop v3.15.0 — двопанельний файловий менеджер для термінала Linux розміром 637 КіБ без libc (x86_64 та ARM64)`
+`Duop v3.15.1 — двопанельний файловий менеджер для термінала Linux розміром 645 КіБ без libc (x86_64 та ARM64)`
 
 **Текст:**
-> Вітаю спільноту! Хочу поділитися власним open-source проєктом **Duop** (`duop`) — ультрашвидким двопанельним файловим менеджером для термінала Linux (`x86_64` та `aarch64`), який постачається як єдиний статичний ELF64-бінарник розміром **637 КіБ** без жодних зовнішніх залежностей (без `libc`, без `ncurses`, лише прямі системні виклики ядра).
+> Вітаю спільноту! Хочу поділитися власним open-source проєктом **Duop** (`duop`) — ультрашвидким двопанельним файловим менеджером для термінала Linux (`x86_64` та `aarch64`), який постачається як єдиний статичний ELF64-бінарник розміром **645 КіБ** без жодних зовнішніх залежностей (без `libc`, без `ncurses`, лише прямі системні виклики ядра).
 >
 > 🔗 **GitHub (MIT License, українська локалізація з коробки):** https://github.com/BlackKostia/duop
 >
 > ### Чим Duop відрізняється від `mc`, `yazi` та `lf`?
-> 1. **Один статичний файл (`637 КіБ` на x86_64 / `769 КіБ` на ARM64)**: можна закинути через `scp` або `docker cp` на будь-який сервер, у мінімальний контейнер чи на одноплатник — нічого встановлювати не потрібно. `duop ssh user@host` зробить це сам: скопіює бінарник через ваш `ssh`, звірить SHA-256 і запустить; `--clean` прибере його після роботи.
+> 1. **Один статичний файл (`645 КіБ` на x86_64 / `769 КіБ` на ARM64)**: можна закинути через `scp` або `docker cp` на будь-який сервер, у мінімальний контейнер чи на одноплатник — нічого встановлювати не потрібно. `duop ssh user@host` зробить це сам: скопіює бінарник через ваш `ssh`, звірить SHA-256 і запустить; `--clean` прибере його після роботи.
 > 2. **Швидкість на мільйонах файлів**: на тестовому каталозі з **4 798 976 файлів** перший інтерактивний кадр з'являється за **30 мс** при споживанні **3,2 МіБ ОЗП** на цей момент (у цьому ж тесті `mc`, `yazi`, `lf`, `nnn` та `vifm` не вкладаються у 60-секундний таймаут).
 > 3. **Все всередині без сторонніх утиліт**:
 >    - власні декодери зображень (**PNG, JPEG, GIF, BMP, TGA, PNM, QOI**) з виводом піксель-у-піксель через **Kitty graphics**, **Sixel** або Unicode-блоки;

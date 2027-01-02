@@ -3,7 +3,7 @@
 [![CI](https://github.com/BlackKostia/duop/actions/workflows/ci.yml/badge.svg)](https://github.com/BlackKostia/duop/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/BlackKostia/duop?label=release)](https://github.com/BlackKostia/duop/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Static ELF](https://img.shields.io/badge/static_ELF-637_KiB_(x86__64)_%7C_769_KiB_(aarch64)-success)](#порівняння-та-бенчмарки)
+[![Static ELF](https://img.shields.io/badge/static_ELF-645_KiB_(x86__64)_%7C_769_KiB_(aarch64)-success)](#порівняння-та-бенчмарки)
 
 [English](README.md) | **Українська**
 
@@ -61,9 +61,9 @@ curl -fsSL https://raw.githubusercontent.com/BlackKostia/duop/main/scripts/insta
 
 ```bash
 make                        # Зібрати ./duop для Linux x86-64 (з DWARF debug-інформацією)
-make release                # Зібрати оптимізований stripped-бінарник x86-64 (637 КіБ)
+make release                # Зібрати оптимізований stripped-бінарник x86-64 (645 КіБ)
 make ARCH=aarch64 release   # Крос-компіляція статичного бінарника Linux AArch64 (769 КіБ)
-make test                   # Запустити всі 324 тестових сюїт (PTY, диференційні, AArch64, ФС)
+make test                   # Запустити всі 325 тестових сюїт (PTY, диференційні, AArch64, ФС)
 make verify                 # Повна перевірка (модульність + release + debug + аудит ELF + PTY)
 make hooks                  # Активувати Git-хуки з .githooks/
 ```
@@ -76,7 +76,7 @@ make hooks                  # Активувати Git-хуки з .githooks/
 
 | Характеристика / Метрика | **Duop** | `mc` 4.8.30 | `yazi` 26.9.1 | `lf` 31 | `nnn` 4.9 | `far2l` 2.9 |
 | --- | --- | --- | --- | --- | --- | --- |
-| **Бінарник (`x86_64`)** | **637 КіБ**, статичний | 1,1 МіБ + бібліотеки | 23 МіБ, статичний | 3,5 МіБ | 126 КіБ + бібліотеки | не міряли |
+| **Бінарник (`x86_64`)** | **645 КіБ**, статичний | 1,1 МіБ + бібліотеки | 23 МіБ, статичний | 3,5 МіБ | 126 КіБ + бібліотеки | не міряли |
 | **Залежності** | **немає** | `glib2`, `slang` / `ncurses` | немає; програми для прев'ю та архівів за бажанням | `libc` | `libc`, `ncurses`, `readline` | кілька, для GUI більше |
 | **Компонування** | Дві панелі, вкладки, прев'ю | Дві панелі | Колонки Міллера, вкладки | Колонки Міллера | Одна панель | Дві панелі |
 | **4 798 976 файлів, перший кадр** | **30 мс** | > 60 с | > 60 с | > 60 с | > 60 с | не міряли |
@@ -99,7 +99,7 @@ make hooks                  # Активувати Git-хуки з .githooks/
 
 ## Чому гібрид (Asm PAL + Freestanding C23)
 
-> **Архітектура та статус платформ:** Поетапну міграцію з чистого x86-64 GNU Assembler на гібрид **Asm PAL + freestanding `no-libc` C23** ([HYBRID_PORTABILITY_PLAN.md](docs/HYBRID_PORTABILITY_PLAN.md)) **завершено** (`v2.6.90+`, поза `src/os/` не лишилося жодного `.s`-файлу). І **Linux x86-64**, і **Linux AArch64** збирають повний статичний ELF64-бінарник `duop` (NX-safe), перевірений **324 тестовими сюїтами** включно з реальними PTY-сесіями на x86-64 та під `qemu-aarch64`.
+> **Архітектура та статус платформ:** Поетапну міграцію з чистого x86-64 GNU Assembler на гібрид **Asm PAL + freestanding `no-libc` C23** ([HYBRID_PORTABILITY_PLAN.md](docs/HYBRID_PORTABILITY_PLAN.md)) **завершено** (`v2.6.90+`, поза `src/os/` не лишилося жодного `.s`-файлу). І **Linux x86-64**, і **Linux AArch64** збирають повний статичний ELF64-бінарник `duop` (NX-safe), перевірений **325 тестовими сюїтами** включно з реальними PTY-сесіями на x86-64 та під `qemu-aarch64`.
 
 - **Мінімальний статичний ELF64 без `libc`**: у C23 використовується режим `-ffreestanding -nostdlib` (лише компіляторні заголовки `stdint.h`/`stddef.h` та `include/duop_abi.h`), без динамічних чи сторонніх бібліотек.
 - **Низькорівнева швидкість там, де вона критична**: прямі системні виклики, `io_uring`, обробники сигналів (`SIGBUS`), PTY та SSE2/NEON SIMD залишаються на чистому асемблері у `src/os/<os>/<arch>/` (`32` файли `.s` під `344` файлами `.c`).

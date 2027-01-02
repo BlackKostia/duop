@@ -1,8 +1,14 @@
-# Duop v3.15.0
+# Duop v3.15.1
 
-**Duop** (`duop`) is a dual-pane terminal file manager for Linux, one static binary without `libc`, `ncurses` or any shared library: `637 KiB` on `x86_64`, `769 KiB` on `aarch64`.
+**Duop** (`duop`) is a dual-pane terminal file manager for Linux, one static binary without `libc`, `ncurses` or any shared library: `645 KiB` on `x86_64`, `769 KiB` on `aarch64`.
 
 The mouse can be switched off, and the permissions window (`Alt+A`) can set setuid, setgid and sticky. **Please update from `v3.11.1` and older** in any case: there a Git repository from elsewhere could start a program when one of its folders was opened, which `v3.11.2` put right.
+
+## Fixed in `v3.15.1`
+
+- **A tab keeps its filter** when you go to another tab and back.
+- **Rows stay straight** when a name has damaged or unusual characters. Combining marks are not drawn, which changes the look of Thai, Hindi and vocalized Arabic names.
+- **`F8` and other windows that find no memory** say so, instead of leaving the next key to the panel.
 
 ## What is new since `v3.14.0`
 

@@ -91,6 +91,8 @@ void App_vfs_list(App *app, FilePane *pane, const char *uri, const char *focus)
 {
     const DirModel *m = (const DirModel *)(uintptr_t)pane->model;
     if (g.job.state != VFS_IDLE && !g.done && g.pane == pane && !str_cmp(g.uri, uri)) return;
+    NavTab *tab = fp_get_active_tab(pane);
+    if (tab) tab->waits = 0;                                       /* what it waited for is not asked for any more; fp_show_tab sets it after this */
     if (!ask(app, uri, false)) return;
     g.pane = pane;
     g.from_mode = (int32_t)m->virtual_mode;
@@ -147,10 +149,12 @@ static void show_folder(App *app)
     DirModel *m = (DirModel *)(uintptr_t)pane->model;
     if ((int32_t)m->virtual_mode != g.from_mode || str_cmp((const char *)m->path, g.from)) return;      /* it shows something else by now */
     bool same = !str_cmp((const char *)m->path, g.uri);
+    const NavTab *tab = FilePane_tab_due(pane);
     if (pkg_vfs_fill(m, g.uri, g.job.buf, g.job.len) < 0) {
         task_status_errno(app, -ENOMEM);
         return;
     }
+    if (tab) FilePane_tab_came(pane, tab);
     intptr_t at = g.focus[0] ? DirModel_find_by_name(m, g.focus) : 0;
     if (at > 0) pane->cursor = (uint32_t)at;
     else if (!same || !m->count) pane->cursor = 0;

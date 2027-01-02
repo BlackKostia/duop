@@ -60,12 +60,12 @@ static uint32_t color(uint32_t r)
 }
 static uint32_t glyph(uint32_t r)
 {
-    static const uint32_t g[] = {' ', 'a', 'Z', '~', 0x7F, 0x1B, 0x0A, 0, 0x410, 0x44F, 0x4E2D, 0x6587, 0xFF21, 0x300, 0x200B, 0x1F600, 0x2500, 0x256D, 0xFFFD, 0x110000, CELL_WIDE_TAIL};
+    static const uint32_t g[] = {' ', 'a', 'Z', '~', 0x7F, 0x1B, 0x0A, 0, 0x410, 0x44F, 0x4E2D, 0x6587, 0xFF21, 0x300, 0x200B, 0x3042, 0x2500, 0x256D, 0xFFFD, 0x110000, CELL_WIDE_TAIL};
     return g[r % (sizeof g / sizeof g[0])];
 }
 static size_t text(char *o)
 {
-    static const char *const bits[] = {"a", "Hello", " ", "й", "Файл", "中", "文件", "\x01", "\x7f", "\xcc\x81", "\xf0\x9f\x98\x80", "\xff", "\xc3", "ab\xe2\x82", "─", "ｗ"};
+    static const char *const bits[] = {"a", "Hello", " ", "й", "Файл", "中", "文件", "\x01", "\x7f", "\xcc\x81", "あ", "\xff", "\xc3", "ab\xe2\x82", "─", "ｗ"};
     size_t n = 0;
     for (uint32_t k = pick(12); k; k--) for (const char *s = bits[pick(sizeof bits / sizeof bits[0])]; *s; s++) o[n++] = *s;
     o[n] = 0;

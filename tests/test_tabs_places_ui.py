@@ -6,6 +6,7 @@ PL2 the folder of a tab is removed meanwhile: the nearest folder that is left is
 PL3 the tab that comes back has its own sort order and hidden files
 PL4 Ctrl+G takes ~ and ~/folder
 PL5 the bookmark of an archive opens the archive, and one of a removed folder leaves the pane as it is
+PL6 a tab comes back with its filter and the cursor on its file, in a folder, in Disk Usage and in an archive; the other tab has none of it
 """
 
 import os
@@ -22,7 +23,7 @@ HOME = b"\x1b[H"
 
 
 def left(d: Duop) -> str:
-    return "\n".join(d.s.vt.row_text(y)[:60] for y in range(0, 32))
+    return "\n".join(d.s.vt.row_text(y)[:60] for y in range(0, 33))
 
 
 def shown(d: Duop, *want: str, not_: str = "\0") -> None:
@@ -121,9 +122,51 @@ def test_bookmarks(tmp: str) -> None:
     print("[PASS] PL5. bookmarks of an archive and of a removed folder")
 
 
+def set_filter(d: Duop, text: str) -> None:
+    d.s.send(b"/", wait=0.2)
+    d.s.send(text.encode() + b"\r", wait=0.3)
+
+
+def test_filter(tmp: str) -> None:
+    with Duop(tmp) as d:
+        for n in ("aa1", "bb1", "bb2", "cc1"):
+            write(f"{d.l}/{n}")
+        with zipfile.ZipFile(f"{d.l}/z.zip", "w") as z:
+            for n in ("bbin", "ccin"):
+                z.writestr(n, "x")
+        d.seen("aa1")
+        set_filter(d, "bb")
+        shown(d, "bb1", "bb2", "filter:bb", not_="aa1")
+        d.s.send(HOME + KEY_DOWN * 2, wait=0.2)
+        on = d.s.vt.row_text(32) + d.s.vt.row_text(33)
+        assert "bb2" in on, on
+        d.s.send(NEW_TAB + b"\x1b", wait=0.4)                           # the same folder, without a filter
+        shown(d, "aa1", "cc1", not_="filter:")
+        for _ in range(2):
+            d.s.send(NEXT_TAB, wait=0.3)
+            shown(d, "bb1", "bb2", "filter:bb", not_="aa1")
+            assert d.s.vt.row_text(32) + d.s.vt.row_text(33) == on
+            d.s.send(NEXT_TAB, wait=0.3)
+            shown(d, "aa1", "cc1", not_="filter:")
+        write(f"{d.l}/bb3")                                            # the folder has changed: it is read again
+        d.s.send(NEXT_TAB, wait=0.3)
+        shown(d, "bb3", "filter:bb", not_="aa1")
+        d.s.send(b"\x1b", wait=0.4)
+        shown(d, "aa1", not_="filter:")
+        d.s.send(HOME + b"\x1b[F\r", wait=0.4)
+        shown(d, "bbin", "ccin")
+        set_filter(d, "cc")
+        shown(d, "ccin", "filter:cc", not_="bbin")
+        d.s.send(NEXT_TAB, wait=0.3)
+        shown(d, "aa1", "bb3", not_="filter:")
+        d.s.send(CLOSE_TAB, wait=0.3)
+        shown(d, "ccin", "filter:cc", not_="bbin")
+    print("[PASS] PL6. the filter belongs to the tab")
+
+
 def main() -> int:
     with tempfile.TemporaryDirectory(prefix="duop_pl_") as tmp:
-        for i, test in enumerate((test_archive, test_removed, test_order, test_home, test_bookmarks), 1):
+        for i, test in enumerate((test_archive, test_removed, test_order, test_home, test_bookmarks, test_filter), 1):
             test(f"{tmp}/pl{i}")
     print("SUCCESS: tabs and bookmarks lead to their places")
     return 0

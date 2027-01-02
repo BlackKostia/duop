@@ -6,7 +6,7 @@ SU2 F6, F7, Ctrl+N, F2, Alt+A, F8 and Delete; the cursor goes to the new name an
 SU3 a password in the middle: the job waits for the login and then runs; "No" says why and drops it; what waited behind it runs too
 SU4 what cannot be done is said: links, many names at once, the list of servers, a provider for reading only, a server that refuses
 SU6 in the viewer a file of a server is a copy, which the byte editor does not change
-SU5 a tab and a bookmark of a folder of a server lead back to it, Backspace goes up; the search of files and contents is refused there and the pane stays
+SU5 a tab (with its filter) and a bookmark of a folder of a server lead back to it, Backspace goes up; the search of files and contents is refused there and the pane stays
 SU7 the key of the hidden files works there too, and a command that has no meaning on a server says so
 """
 
@@ -196,13 +196,17 @@ def test_places(top: Path) -> None:
     ui.keys(b"\x04", b"a", b"\x1b")                                    # Ctrl+D, a: the folder is a bookmark now
     ui.until(lambda: "File Bookmarks" not in ui.screen() and "hello.txt" in ui.names(), "the window of the bookmarks is closed")
     (ui.dir / "near.txt").write_bytes(b"1")
+    ui.keys(b"/", b"hello", ENTER)
+    ui.until(lambda: "filter:hello" in ui.screen() and "deep" not in ui.names(), "a filter on the server")
     ui.keys(b"\x14")
     ui.goto(str(ui.dir))
     ui.until(lambda: "near.txt" in ui.names() and "hello.txt" not in ui.names(), "a second tab on this computer")
     ui.keys(b"\x1b[6;5~")
     ui.until(lambda: "hello.txt" in ui.names() and "near.txt" not in ui.names(), "the tab of the server")
+    ui.until(lambda: "filter:hello" in ui.screen() and "deep" not in ui.names(), "its filter is there again")
     ui.keys(b"\x1b[6;5~")
     ui.until(lambda: "near.txt" in ui.names(), "the tab of this computer")
+    assert "filter:" not in ui.screen(), ui.screen()
     ui.keys(b"\x04", ENTER)
     ui.until(lambda: "hello.txt" in ui.names(), "the bookmark of the server")
     ui.end()

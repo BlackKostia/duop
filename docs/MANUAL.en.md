@@ -1,6 +1,6 @@
 # Duop — User Manual
 
-**Duop** is a dual-pane file manager for the Linux terminal (`x86_64` and `aarch64`). It is a single static file (637 KiB on `x86_64`, 769 KiB on `aarch64`) that needs neither `libc` nor any other library. It copies and moves files, shows and edits them, opens archives as folders, works with servers over `ssh`, and synchronises folders.
+**Duop** is a dual-pane file manager for the Linux terminal (`x86_64` and `aarch64`). It is a single static file (645 KiB on `x86_64`, 769 KiB on `aarch64`) that needs neither `libc` nor any other library. It copies and moves files, shows and edits them, opens archives as folders, works with servers over `ssh`, and synchronises folders.
 
 **How to read this manual**
 

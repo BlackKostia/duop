@@ -47,10 +47,34 @@ def test_aarch64_object_matches_x86_semantics() -> None:
     print("[PASS] U3. utf8.c compiles for aarch64 without external symbols")
 
 
+def test_widths_of_unicode() -> None:
+    """Every character that was in Unicode 3.2 already: what has been added since depends on the Python that runs this."""
+    import ctypes
+    import sys
+    import unicodedata
+    sys.path.insert(0, str(ROOT / "tools"))
+    import gen_width
+    with tempfile.TemporaryDirectory() as tmp:
+        so = Path(tmp) / "u.so"
+        subprocess.run(["gcc", "-std=gnu2x", "-O2", "-fPIC", "-shared", "-funsigned-char", "-I", str(ROOT / "include"),
+                        str(ROOT / "src/core/utf8.c"), "-o", str(so)], check=True)
+        lib = ctypes.CDLL(str(so))
+        later = {*range(0x2630, 0x2638), *range(0x268A, 0x2690), *range(0x4DC0, 0x4E00)}      # two columns since Unicode 16
+        n = 0
+        for cp in range(0x110000):
+            if unicodedata.ucd_3_2_0.category(chr(cp)) == "Cn" and not 0xE0000 <= cp <= 0xE0FFF or cp in later:
+                continue
+            assert lib.utf8_char_width(cp) == gen_width.width(cp), f"U+{cp:04X}: {lib.utf8_char_width(cp)}, not {gen_width.width(cp)}"
+            n += 1
+        assert [lib.utf8_char_width(c) for c in (0x5BF, 0x483, 0x64B, 0xE31, 0x1F6E0, 0x2705, 0x1F600, 0x3099, 0x303F, 0x4E2D)] == [0, 0, 0, 0, 1, 2, 2, 0, 1, 2]
+    print(f"[PASS] U4. the widths of {n} characters are those of Unicode")
+
+
 def main() -> None:
     test_matches_reference_asm()
     test_object_is_libc_free_and_data_free()
     test_aarch64_object_matches_x86_semantics()
+    test_widths_of_unicode()
     print("ALL C UTF-8 TESTS PASSED.")
 
 

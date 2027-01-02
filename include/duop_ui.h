@@ -106,6 +106,8 @@ int FilePane_hist_fwd(FilePane *self);
 int FilePane_tab_new(FilePane *self);
 int FilePane_tab_switch(FilePane *self, int idx);
 int FilePane_tab_close(FilePane *self, int idx);
+const NavTab *FilePane_tab_due(FilePane *self);                /* the active tab when it waits for the folder that is about to be shown */
+void FilePane_tab_came(FilePane *self, const NavTab *t);               /* and now it is: the filter of the tab */
 int get_list_h(FilePane *self);
 void FilePane_enter_parent(FilePane *self);
 int FilePane_on_key(Widget *self, void *event);

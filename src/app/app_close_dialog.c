@@ -184,7 +184,5 @@ void App_cmd_mkdir(App *app)
 {
     if (refuse_in_archive(app)) return;
     const LangStrings *lang = i18n_get();
-    app->active_dialog = (uint64_t)(uintptr_t)InputDialog_new(
-        app, lang->s[LS_app_title_mkdir], lang->s[LS_app_prm_mkdir], nullptr, OP_MKDIR);
-    app->need_redraw = 1;
+    App_show_dialog(app, InputDialog_new(app, lang->s[LS_app_title_mkdir], lang->s[LS_app_prm_mkdir], nullptr, OP_MKDIR));
 }
