@@ -12,6 +12,8 @@
 - **Hidden files** are hidden on servers and in archives too; `.` shows and hides them everywhere.
 - **In an archive** `Delete` asks and deletes, as `F8` does, and a command that does not work in an archive or on a server says so.
 - **`Alt+F5`** puts the cursor in the right place in a Cyrillic name.
+- **The help** no longer names `Ctrl+H` for hidden files: most terminals send `Backspace` for it. The key is `.`.
+- **A longer manual**, in English and Ukrainian: a quick start, 14 worked examples with pictures, the reference in tables, and answers to common troubles. It also says that jobs end together with Duop, and how to keep a long copy running with `tmux`.
 
 ## Before you update
 

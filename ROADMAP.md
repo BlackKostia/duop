@@ -6,15 +6,15 @@
 
 ---
 
-## Поточна база (`v1.0` — `v3.12.0` — реалізовано; зміни за версіями: [CHANGELOG.md](CHANGELOG.md))
+## Поточна база (`v1.0` — `v3.13.0` — реалізовано; зміни за версіями: [CHANGELOG.md](CHANGELOG.md))
 
-- **Кодова база**: `v1.0` починалася з `13 356` рядків і ~50 КБ (`text=45445, data=0, bss=680`); актуальний `v3.12.0` (344 C23-модулі + 32 асемблерні PAL-модулі, **0 не-PAL `.s` файлів**) із декодерами зображень (JPEG/PNG/GIF/BMP/PNM/TGA/QOI), Kitty/Sixel, Package Manager, `io_uring` повним архівним шаром (перегляд, розпакування, перевірка, створення, зміна на місці), текстовим редактором, `sftp://`, `duop ssh`, синхронізацією тек і скасуванням дій — stripped static PIE **631 840 Б (617 КіБ) на `x86_64`** та **721 976 Б (705 КіБ) на `aarch64`** (повний static ELF64 без `libc`).
+- **Кодова база**: `v1.0` починалася з `13 356` рядків і ~50 КБ (`text=45445, data=0, bss=680`); актуальний `v3.13.0` (344 C23-модулі + 32 асемблерні PAL-модулі, **0 не-PAL `.s` файлів**) із декодерами зображень (JPEG/PNG/GIF/BMP/PNM/TGA/QOI), Kitty/Sixel, Package Manager, `io_uring` повним архівним шаром (перегляд, розпакування, перевірка, створення, зміна на місці), текстовим редактором, `sftp://`, `duop ssh`, синхронізацією тек і скасуванням дій — stripped static PIE **631 840 Б (617 КіБ) на `x86_64`** та **721 976 Б (705 КіБ) на `aarch64`** (повний static ELF64 без `libc`).
 - **ООП-рантайм** ([duop_oop.h](include/duop_oop.h), [duop_ui.h](include/duop_ui.h), [oop_rt.c](src/core/oop_rt.c), [classes.inc](include/classes.inc)): `Object`, `ScreenBuffer`, `DirModel`, `App`, `Widget` → `HeaderBar`, `FunctionBar`, `StatusBar`, `FilePane`, `PreviewPane`, `Dialog` → `ConfirmDialog`, `InputDialog`, `ViewerDialog`, `HelpDialog`, `ProgressDialog`, `ConflictDialog`, `ChmodDialog`, `InfoDialog`, `ViewAsDialog`, `BookmarkDialog`, `SearchDialog`, `FuzzyDialog`, `UserMenuDialog`, `BulkRenameDialog`, `PkgDialog`.
 - **Графіка та ввід**: 24-біт TrueColor diff-рендер ([screen.c](src/tui/screen.c)), 3 теми ([theme.c](src/tui/theme.c)), повний декодер клавіатури (включно з `Alt + UTF-8`) і миші `SGR 1006` ([input.c](src/tui/input.c)).
 - **Двомовність (UA / EN)** ([i18n_en.lang](src/tui/i18n_en.lang)): `--lang ua|en`, автовизначення `LC_ALL`/`LC_MESSAGES`/`LANG`, миттєве перемикання `Alt+L` (`Alt+д`) або кнопкою у шапці, динамічні UTF-8 хіт-зони (`utf8_display_width`).
 - **Файлова підсистема** ([dir_model.c](src/fs/dir_model.c), [file_ops.c](src/fs/file_ops.c)): `getdents64`, `newfstatat`, Introsort + LSD Radix Sort, живий фільтр, рекурсивні `copy`/`move`/`delete`, Text/Hex viewer і live preview.
 - **Захист від чужих файлів** (`v3.11.0`–`v3.11.2`; [isolate.c](src/fs/isolate.c), [arc_box.c](src/fs/arc_box.c), [git_trust.c](src/fs/git_trust.c)): декодери працюють в окремому процесі під seccomp і Landlock, бінарник — static PIE з RELRO і захистом стека, чужий Git-репозиторій не запускає програм.
-- **Автотести** ([test_pty.py](tests/test_pty.py), [test_aarch64_full.py](tests/test_aarch64_full.py)): 318 тестових сюїт у `tests/` (PTY, диференційні тести C vs frozen asm + мутації, повний AArch64 під `qemu-aarch64`, ФС-надійність, `io_uring`, продуктивність, fault-injection, PAL).
+- **Автотести** ([test_pty.py](tests/test_pty.py), [test_aarch64_full.py](tests/test_aarch64_full.py)): 319 тестових сюїт у `tests/` (PTY, диференційні тести C vs frozen asm + мутації, повний AArch64 під `qemu-aarch64`, ФС-надійність, `io_uring`, продуктивність, fault-injection, PAL).
 
 ---
 

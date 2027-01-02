@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 948 452" font-family="'JetBrains Mono','DejaVu Sans Mono',Menlo,Consolas,monospace" font-size="14">
+<title>Duop — editor</title>
+<rect width="100%" height="100%" rx="10" fill="#16161e"/>
+<circle cx="18" cy="15" r="5" fill="#ff5f57"/><circle cx="36" cy="15" r="5" fill="#febc2e"/><circle cx="54" cy="15" r="5" fill="#28c840"/>
+<g transform="translate(12,32)">
+<rect x="0.0" y="0" width="924.0" height="17" fill="#13141c"/>
+<text x="0.0" y="13" fill="#c0caf5" textLength="924.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  /tmp/duop-manual/Документи/звіт.txt                                                                     1:1 </text>
+<rect x="0.0" y="17" width="42.0" height="17" fill="#1a1b26"/>
+<rect x="42.0" y="17" width="8.4" height="17" fill="#7aa2f7"/>
+<text x="0.0" y="30" fill="#7aa2f7" textLength="42.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve">   1 </text>
+<text x="42.0" y="30" fill="#15161e" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">З</text>
+<text x="50.4" y="30" fill="#c0caf5" textLength="873.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve">віт за грудень                                                                                          </text>
+<rect x="0.0" y="34" width="42.0" height="17" fill="#1a1b26"/>
+<text x="0.0" y="47" fill="#565f89" textLength="42.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve">   2 </text>
+<rect x="0.0" y="51" width="42.0" height="17" fill="#1a1b26"/>
+<text x="0.0" y="64" fill="#565f89" textLength="42.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve">   3 </text>
+<text x="42.0" y="64" fill="#c0caf5" textLength="882.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve">Бюджет проєкту: 12 000 грн.                                                                              </text>
+<rect x="0.0" y="68" width="42.0" height="17" fill="#1a1b26"/>
+<text x="0.0" y="81" fill="#565f89" textLength="42.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve">   4 </text>
+<text x="42.0" y="81" fill="#c0caf5" textLength="882.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve">Витрачено: 9 450 грн.                                                                                    </text>
+<rect x="0.0" y="85" width="42.0" height="17" fill="#1a1b26"/>
+<text x="0.0" y="98" fill="#565f89" textLength="42.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve">   5 </text>
+<rect x="0.0" y="374" width="924.0" height="17" fill="#1a1b26"/>
+<rect x="0.0" y="391" width="924.0" height="17" fill="#1f2335"/>
+<text x="0.0" y="404" fill="#565f89" textLength="924.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> ^S Зберегти  ^F Знайти  F3 Далі  ^R Замінити  ^G Рядок  ^Z Скасувати  ^Y Повторити  ^C ^X ^V  Esc Закрити    </text>
+</g></svg>

@@ -16,6 +16,9 @@ All notable changes of Duop, newest first. Versions follow [SemVer](https://semv
 - `Alt+F5`: the cursor stands at the end of a Cyrillic name, not behind it. Regression: KT8.
 - The help no longer names `Ctrl+H` for hidden files: most terminals send the same code for `Backspace`, and it goes to the folder above. The key is `.`.
 
+### Documentation
+- The manuals in Ukrainian and English are longer: a quick start, 14 worked examples with pictures, the reference in short sections and tables, troubleshooting and questions. They say that jobs end together with Duop, and how to use `tmux` for a long copy. Both PDFs are made again.
+
 ## 3.12.0 - 2027-01-02
 
 ### Added
