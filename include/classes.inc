@@ -127,7 +127,7 @@ CLASS_BEGIN DirModel
     FIELD DirModel.dir_ino,        8   # (validates LRU dir-cache snapshots)
     FIELD DirModel.dir_mtime,      8
     FIELD DirModel.dir_mtime_ns,   4
-    FIELD DirModel.dir_pad,        4
+    FIELD DirModel.du_back,        4   # order before Disk Usage: sort_mode * 2 + sort_desc
     FIELD DirModel.flt_raw,        8   # raw_count when order[] was last filtered
     FIELD DirModel.flt_lc_len,     4   # byte length of flt_lc
     FIELD DirModel.flt_valid,      4   # 1: order[] == filter(flt_applied) over all raw entries

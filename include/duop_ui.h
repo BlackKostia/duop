@@ -127,6 +127,8 @@ void FilePane_render(Widget *self, void *screen, void *theme);
 extern const WidgetVtbl FilePane_vtbl;
 FilePane *FilePane_new(App *app, const char *initial_path, int id);
 void FilePane_dtor(Widget *self);
+uint32_t FilePane_cursor_entry(const FilePane *self);          /* the entry under the cursor, as its number in entries[]; 0 in an empty list */
+void FilePane_cursor_to(FilePane *self, uint32_t entry);       /* back to it after another order or filter */
 void FilePane_reload_keep_cursor(FilePane *self, const char *focus_name);
 typedef struct ImgPlace ImgPlace;
 void img_overlay_show(const ImgPlace *p);

@@ -17,9 +17,9 @@ void App_cmd_sort(App *app)
     DirModel *m = (DirModel *)(uintptr_t)pane->model;
     m->sort_mode = (m->sort_mode + 1) % (SORT_EXT + 1);          /* NAME -> SIZE -> MTIME -> EXT -> NAME */
     m->sort_desc = 0;
+    uint32_t at = FilePane_cursor_entry(pane);
     DirModel_sort(m);
-    pane->cursor = 0;
-    pane->scroll = 0;
+    FilePane_cursor_to(pane, at);
     App_sync_preview(app);
     app->need_redraw = 1;
 }
@@ -29,7 +29,9 @@ void App_cmd_sort_rev(App *app)
     FilePane *pane = (FilePane *)(uintptr_t)app->active_pane;
     DirModel *m = (DirModel *)(uintptr_t)pane->model;
     m->sort_desc ^= 1;
+    uint32_t at = FilePane_cursor_entry(pane);
     DirModel_sort(m);
+    FilePane_cursor_to(pane, at);
     App_sync_preview(app);
     app->need_redraw = 1;
 }

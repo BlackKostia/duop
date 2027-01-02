@@ -11,6 +11,10 @@ int drop_stack_populate(DirModel *m)
     close_stream_resources(m);
     m->count = m->raw_count = m->name_used = m->total_bytes = 0;
     m->dir_count = m->file_count = m->has_dotdot = 0;
+    if (m->du_mode) {                                                  /* no sizes of folders here: the order from before them */
+        m->sort_mode = m->du_back >> 1;
+        m->sort_desc = m->du_back & 1;
+    }
     m->flt_valid = m->is_loading = m->load_aborted = m->huge_mode = m->is_unsorted = m->du_mode = 0;
     m->stats_complete = 1;
     m->virtual_mode = DM_STACK;

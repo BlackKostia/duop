@@ -68,9 +68,9 @@ static int fpm_press_hdr(FilePane *fp, DirModel *m, int mx, int my)
             m->sort_mode = id;
             m->sort_desc = 0;
         }
+        uint32_t at = FilePane_cursor_entry(fp);
         DirModel_sort(m);
-        fp->cursor = 0;
-        fp->scroll = 0;
+        FilePane_cursor_to(fp, at);
         App_sync_preview((App *)(uintptr_t)fp->app);
         break;
     }

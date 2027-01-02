@@ -35,8 +35,8 @@ static void fp_save_tab(FilePane *self)
     t->waits = 0;
     t->cursor = (int32_t)self->cursor;
     t->scroll = (int32_t)self->scroll;
-    t->sort_mode = m->sort_mode;
-    t->sort_desc = m->sort_desc;
+    t->sort_mode = m->du_mode ? m->du_back >> 1 : m->sort_mode;        /* Disk Usage is a view of the pane with an order of its own */
+    t->sort_desc = m->du_mode ? m->du_back & 1 : m->sort_desc;
     t->show_hidden = m->show_hidden;
     size_t n = str_copy(t->path, m->path, PATH_MAX) + 1;
     if (m->virtual_mode != 2) return;                                  /* an archive: its file, and behind the NUL the folder inside */
@@ -51,11 +51,16 @@ static void fp_show_tab(FilePane *self)
     NavTab *t = fp_get_active_tab(self);
     if (!t) return;
     DirModel *m = (DirModel *)(uintptr_t)self->model;
-    m->sort_mode = t->sort_mode;
-    m->sort_desc = t->sort_desc;
+    if (m->du_mode) {
+        m->du_back = t->sort_mode * 2 + t->sort_desc;
+    } else {
+        m->sort_mode = t->sort_mode;
+        m->sort_desc = t->sort_desc;
+    }
     m->show_hidden = t->show_hidden;
     t->waits = 0;
     intptr_t rc = DirModel_chdir(m, t->path);
+    if (rc >= 0 && m->du_mode) (void)dir_du_populate(m);
     self->cursor = rc < 0 ? 0 : (uint32_t)t->cursor;
     self->scroll = rc < 0 ? 0 : (uint32_t)t->scroll;
     size_t n = str_len(t->path) + 1;

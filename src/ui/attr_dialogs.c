@@ -64,7 +64,7 @@ static void ChmodDialog_layout(Widget *self, int x, int y, int w, int h)
 
 static void cd_format_octal(uint32_t mode, char out[5])
 {
-    out[0] = '0';
+    out[0] = (char)('0' + ((mode >> 9) & 7));                          /* setuid, setgid, sticky */
     out[1] = (char)('0' + ((mode >> 6) & 7));
     out[2] = (char)('0' + ((mode >> 3) & 7));
     out[3] = (char)('0' + (mode & 7));

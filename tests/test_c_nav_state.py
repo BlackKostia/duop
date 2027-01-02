@@ -102,6 +102,20 @@ def persist(exe: Path, t: Path, name: str, files: dict[str, bytes], ops: list[st
     return res[1][0]
 
 
+def test_long(exe: Path, t: Path) -> None:
+    """the asm read 16383 bytes, and what it had not read was lost with the next change"""
+    paths = [f"/w/{i:03d}/{'ї' * 1800}" for i in range(128)]
+    data = t / "long/xdg/duop"
+    data.mkdir(parents=True)
+    (data / "bookmarks").write_text("".join(p + "\n" for p in paths[:63]))
+    (data / "frecency").write_text("".join(f"{200 - i} {p}\n" for i, p in enumerate(paths)))
+    out = run(exe, "c", f"E\tXDG_DATA_HOME={t}/long/xdg\nINIT\nBC\nFC\nBA\t/new\nFR\t{paths[0]}\nCLEAN\n")
+    assert "63" in out and "128" in out, out
+    assert (data / "bookmarks").read_text() == "".join(p + "\n" for p in [*paths[:63], "/new"])
+    assert (data / "frecency").read_text() == "".join(f"{200 - i + (not i)} {p}\n" for i, p in enumerate(paths))
+    print("[PASS] NV4. lists with long paths are read and written whole")
+
+
 def test_persistence(exe: Path, t: Path) -> None:
     rng = random.Random(63)
     bm_file = b"/home/a\n\n/home/b\n/home/a\n/x y/\xc3\xa9\n" + b"".join(f"/many/{i}\n".encode() for i in range(80))
@@ -119,9 +133,7 @@ def test_persistence(exe: Path, t: Path) -> None:
         elif r < 0.7: ops.append(f"FS\t{rng.randrange(-1, 140)}")
         elif r < 0.85: ops.append(f"FM\t{rng.choice(['', 'F', '/f/', 'NEW', 'zzz', 'e'])}\t{rng.choice([0, 1, 5, 200])}")
         else: ops.append("BC\nFC")
-    wide = b"".join(f"/w/{i:03d}/{'y' * 270}\n".encode() for i in range(130))                 # the 16383-byte read window cuts the 59th line
-    cases = {"wide": ({"bookmarks": wide, "frecency": b"".join(f"{i + 1} /w/{i:03d}/{'y' * 270}\n".encode() for i in range(130))}, ["BC", "FC", "BG\t57", "BG\t58", "FG\t57", "FG\t58"]),
-             "empty": ({}, ops[:80]), "odd": ({"bookmarks": bm_file, "frecency": fre_file}, ops), "big": ({"bookmarks": big, "frecency": big}, ops[:120]),
+    cases = {"empty": ({}, ops[:80]), "odd": ({"bookmarks": bm_file, "frecency": fre_file}, ops), "big": ({"bookmarks": big, "frecency": big}, ops[:120]),
              "nonl": ({"bookmarks": b"/only", "frecency": b"2 /only"}, ["BA\t/only", "BA\t/two", "FR\t/only", "FR\t/two", "BC", "FC", "FG\t0", "BG\t1"])}
     for name, (files, o) in cases.items():
         persist(exe, t, name, files, o)
@@ -139,6 +151,7 @@ def main() -> None:
         test_history(exe)
         test_contains(exe)
         test_persistence(exe, t)
+        test_long(exe, t)
     print("ALL C NAV STATE TESTS PASSED.")
 
 

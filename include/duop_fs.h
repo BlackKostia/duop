@@ -47,7 +47,7 @@ typedef struct DirModel {
     int32_t dir_count, file_count, sort_mode, sort_desc, show_hidden, has_dotdot;
     uint64_t dir_dev, dir_ino;     /* identity + mtime of the listed directory at load (validates dir-cache snapshots) */
     int64_t dir_mtime;
-    int32_t dir_mtime_ns, dir_pad;
+    int32_t dir_mtime_ns, du_back;     /* du_back: the order before Disk Usage (sort_mode * 2 + sort_desc) */
     uint64_t flt_raw;              /* raw_count when order[] was last filtered */
     int32_t flt_lc_len, flt_valid, flt_hidden, virtual_mode, du_mode;
     uint64_t du_total;
@@ -273,6 +273,8 @@ int git_repo_trusted(const char *dotgit);                      /* "<worktree>/.g
 int dirwatch_init(void);                                       /* 0, or -errno (the feature stays off) */
 int dirwatch_fd(void);                                         /* pollable watch fd or -1 */
 void dirwatch_set(int slot, const char *path);                 /* slot 0 / 1 = left / right pane directory */
+bool dirwatch_renew(int slot);                                 /* watches what is at the path of the slot now; false: nothing is there */
+bool dirwatch_lost(int slot);                                  /* the directory has gone: renew from time to time */
 uint32_t dirwatch_poll(void);                                  /* 1/2 = slot 0 structural/content, 4/8 = slot 1 */
 void dirwatch_cleanup(void);
 

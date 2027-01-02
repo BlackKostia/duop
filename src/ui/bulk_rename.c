@@ -141,15 +141,18 @@ static int br_match_tok(const char *s, const char *tok)
     return i;
 }
 
-static void br_append(char *out, int *pos, int max, const char *s)
+/* false: no room for all of it, a name that is cut would lose its extension */
+static bool br_append(char *out, int *pos, int max, const char *s)
 {
     while (*s && *pos < max) out[(*pos)++] = *s++;
+    return !*s;
 }
 
-static void br_expand_tmpl(const BulkRenameDialog *d, int idx, const char *old, char *out, int cap)
+static bool br_expand_tmpl(const BulkRenameDialog *d, int idx, const char *old, char *out, int cap)
 {
     int max = cap - 1;
     int pos = 0;
+    bool fits = true;
     int dot = (int)str_len(old) - 1;
     while (dot >= 0 && old[dot] != '.') dot--;
     if (!dot) dot = -1;                                                /* .bashrc is a name without an extension */
@@ -161,33 +164,38 @@ static void br_expand_tmpl(const BulkRenameDialog *d, int idx, const char *old, 
             if ((n = br_match_tok(p, "{n}")) > 0) {
                 char num[24];
                 (void)u64_to_dec((uint64_t)(idx + 1), num);
-                br_append(out, &pos, max, num);
+                fits &= br_append(out, &pos, max, num);
                 p += n;
                 continue;
             }
             if ((n = br_match_tok(p, "{name}")) > 0) {
-                for (int i = 0; (dot < 0 || i < dot) && old[i] && pos < max; i++)
-                    out[pos++] = old[i];
+                int i = 0;
+                for (; (dot < 0 || i < dot) && old[i] && pos < max; i++) out[pos++] = old[i];
+                fits &= i == dot || !old[i];
                 p += n;
                 continue;
             }
             if ((n = br_match_tok(p, "{ext}")) > 0) {
-                if (dot >= 0) br_append(out, &pos, max, old + dot + 1);
+                if (dot >= 0) fits &= br_append(out, &pos, max, old + dot + 1);
                 else if (pos && p > (const char *)d->tmpl && p[-1] == '.') pos--;      /* no extension, no dot */
                 p += n;
                 continue;
             }
         }
         if (pos < max) out[pos++] = *p;
+        else fits = false;
         p++;
     }
     out[pos] = '\0';
+    return fits;
 }
 
-static void br_compute_name(const BulkRenameDialog *d, int idx, const char *old, char *out, int cap)
+/* false: the new name is longer than a name can be, out holds its beginning */
+static bool br_compute_name(const BulkRenameDialog *d, int idx, const char *old, char *out, int cap)
 {
+    bool fits = true;
     if ((int)d->tlen > 0)
-        br_expand_tmpl(d, idx, old, out, cap);
+        fits = br_expand_tmpl(d, idx, old, out, cap);
     else
         (void)str_copy(out, old, (size_t)cap);
 
@@ -199,15 +207,16 @@ static void br_compute_name(const BulkRenameDialog *d, int idx, const char *old,
             int n = br_match_tok(p, (const char *)d->find);
             if (n > 0) {
                 p += n;
-                br_append(tmp, &len, 255, (const char *)d->repl);
+                fits &= br_append(tmp, &len, 255, (const char *)d->repl);
             } else {
-                if (len >= 255) break;
+                if (len >= 255) { fits = false; break; }
                 tmp[len++] = *p++;
             }
         }
         tmp[len] = '\0';
         (void)str_copy(out, tmp, (size_t)cap);
     }
+    return fits;
 }
 
 static void br_draw_field(const BulkRenameDialog *d, ScreenBuffer *scr, const Theme *th, int field_idx)
@@ -231,7 +240,7 @@ static void br_draw_field(const BulkRenameDialog *d, ScreenBuffer *scr, const Th
         ScreenBuffer_set_pen(scr, th->text, th->surface, ATTR_NONE);
 
     ScreenBuffer_draw_hline(scr, d->base.base.x + 14, ry, fw, ' ');
-    (void)ScreenBuffer_draw_text(scr, d->base.base.x + 14, ry, val, fw);
+    (void)ScreenBuffer_draw_text(scr, d->base.base.x + 14, ry, line_end(val, fw), fw);
 }
 
 static void BulkRenameDialog_render(Widget *self, void *screen, void *theme)
@@ -246,13 +255,13 @@ static void BulkRenameDialog_render(Widget *self, void *screen, void *theme)
     br_draw_field(d, scr, th, 1);
     br_draw_field(d, scr, th, 2);
 
-    ScreenBuffer_set_pen(scr, th->muted, th->dialog_bg, ATTR_NONE);
     int max_rows = d->base.base.h - 9;
     const char *names = (const char *)(uintptr_t)d->names;
     char new_name[256], line[256];
     for (int i = 0; i < max_rows && i < (int)d->count; i++) {
         const char *old = names + (size_t)i * 256;
-        br_compute_name(d, i, old, new_name, sizeof new_name);
+        bool fits = br_compute_name(d, i, old, new_name, sizeof new_name);
+        ScreenBuffer_set_pen(scr, fits ? th->muted : th->err_fg, th->dialog_bg, ATTR_NONE);
         (void)str_copy(line, old, sizeof line);
         (void)str_cat(line, " -> ", sizeof line);
         (void)str_cat(line, new_name, sizeof line);
@@ -290,12 +299,12 @@ static void br_apply(BulkRenameDialog *d)
             int i = back ? (int)d->count - 1 - k : k;
             char *old = names + (size_t)i * 256;
             if (!old[0]) continue;                                     /* done */
-            br_compute_name(d, i, old, new_name, sizeof new_name);
-            if (str_cmp(new_name, old) == 0) {
+            bool fits = br_compute_name(d, i, old, new_name, sizeof new_name);
+            if (fits && str_cmp(new_name, old) == 0) {
                 old[0] = '\0';
                 continue;
             }
-            if (new_name[0] == '\0' || br_waits(d, i) || br_rename(app, br_dir(d, i), old, new_name) < 0) {
+            if (!fits || new_name[0] == '\0' || br_waits(d, i) || br_rename(app, br_dir(d, i), old, new_name) < 0) {
                 left++;
                 continue;
             }

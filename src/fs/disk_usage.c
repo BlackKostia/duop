@@ -75,11 +75,13 @@ static uint64_t du_top_file(int dfd, const char *name, FileEntry *e)
     return (uint64_t)usage;
 }
 
-void du_leave(DirModel *m)               /* back to the normal name-sorted listing */
+void du_leave(DirModel *m)               /* back to the normal listing in the order it had */
 {
+    if (m->du_mode) {
+        m->sort_mode = m->du_back >> 1;
+        m->sort_desc = m->du_back & 1;
+    }
     m->du_mode = 0;
-    m->sort_mode = SORT_NAME;
-    m->sort_desc = 0;
     DirModel_reload(m);
 }
 
@@ -90,6 +92,7 @@ static int du_finish(DirModel *m, uint64_t total)
     m->du_total = total;
     m->total_bytes = total;                                          /* pane summary: allocated space too */
     if (!m->du_mode) {                                               /* measured again: the order chosen meanwhile stays */
+        m->du_back = m->sort_mode * 2 + m->sort_desc;
         m->sort_mode = SORT_SIZE;
         m->sort_desc = 1;
     }

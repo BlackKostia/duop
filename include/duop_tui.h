@@ -138,6 +138,7 @@ static inline uint32_t parse_uint_adv(const uint8_t **p)   /* the same, advancin
     while ((d = (uint32_t)**p - '0') <= 9) { v = v * 10 + d; (*p)++; }
     return v;
 }
+extern bool g_in_paste;                        /* between the two, while input_paste_keys is on */
 void input_paste_keys(bool on);                /* ESC [ 200 ~ and 201 ~ become KEY_PASTE and KEY_PASTE_END */
 int input_parse_csi(Event *evt);              /* ESC [ ... at in_buf[in_pos] */
 int input_parse_ss3(Event *evt);              /* ESC O x */

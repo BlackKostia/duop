@@ -77,6 +77,13 @@ const char *BookmarkDialog_get_selected(BookmarkDialog *self)
     return nav_bookmarks_get(cur);
 }
 
+/* rows of the list: the window without its frame, the line of the filter and the hint */
+static int bmd_rows(const BookmarkDialog *d)
+{
+    int n = d->base.base.h - 5 - (d->mode == 1 ? 1 : 0);
+    return n > 1 ? n : 1;
+}
+
 static void bmd_render_rows(BookmarkDialog *d, ScreenBuffer *scr, const Theme *th, int y0, int vis)
 {
     if ((int)d->cursor < (int)d->scroll) d->scroll = d->cursor;
@@ -95,7 +102,7 @@ static void bmd_render_rows(BookmarkDialog *d, ScreenBuffer *scr, const Theme *t
         const char *s = d->mode == 1 ? nav_frecency_get(((const int *)d->matches)[idx])
                                      : nav_bookmarks_get(idx);
         if (s)
-            (void)ScreenBuffer_draw_text(scr, d->base.base.x + 2, y0 + r, s, 64);
+            (void)ScreenBuffer_draw_text(scr, d->base.base.x + 2, y0 + r, s, d->base.base.w - 4);
     }
 }
 
@@ -110,27 +117,26 @@ static void BookmarkDialog_render(Widget *self, void *screen, void *theme)
     Dialog_draw_frame(&d->base, scr, th, nullptr, nullptr);
 
     int y0 = d->base.base.y + 2;
-    int vis = 13;
+    int room = d->base.base.w - 4;
     if (d->mode == 1) {
         ScreenBuffer_set_pen(scr, th->accent, th->surface_alt, ATTR_BOLD);
-        (void)ScreenBuffer_draw_text(scr, d->base.base.x + 2, y0, "> ", 64);
-        (void)ScreenBuffer_draw_text(scr, d->base.base.x + 4, y0, (const char *)d->filter, 60);
+        (void)ScreenBuffer_draw_text(scr, d->base.base.x + 2, y0, "> ", room);
+        (void)ScreenBuffer_draw_text(scr, d->base.base.x + 4, y0, line_end((const char *)d->filter, room - 2), room - 2);
         y0++;
-        vis--;
     }
 
     if (d->match_cnt == 0) {
         ScreenBuffer_set_pen(scr, th->muted, th->surface, ATTR_NONE);
-        (void)ScreenBuffer_draw_text(scr, d->base.base.x + 3, y0, "(empty)", 40);
+        (void)ScreenBuffer_draw_text(scr, d->base.base.x + 3, y0, "(empty)", room - 1);
     } else {
-        bmd_render_rows(d, scr, th, y0, vis);
+        bmd_render_rows(d, scr, th, y0, bmd_rows(d));
     }
 
     const LangStrings *ls = i18n_get();
     const char *hint = d->mode == 1 ? ls->s[LS_fre_hint] : ls->s[LS_bm_hint];
     ScreenBuffer_set_pen(scr, th->muted, th->surface, ATTR_NONE);
     (void)ScreenBuffer_draw_text(scr, d->base.base.x + 2,
-                                 d->base.base.y + d->base.base.h - 2, hint, 64);
+                                 d->base.base.y + d->base.base.h - 2, hint, room);
 }
 
 static int bmd_frecency_key(BookmarkDialog *d, const Event *ev)
@@ -191,7 +197,8 @@ static int BookmarkDialog_handle_mouse(Widget *self, void *event)
 
     int base_y = d->base.base.y + 2 + (d->mode == 1 ? 1 : 0);
     int row = ev->mouse_y - base_y;
-    if (row < 0) return 0;
+    if (row < 0 || row >= bmd_rows(d)) return 0;
+    if (ev->mouse_x <= self->x || ev->mouse_x >= self->x + self->w - 1) return 0;      /* beside the window */
 
     int idx = row + (int)d->scroll;
     if (idx >= (int)d->match_cnt) return 0;

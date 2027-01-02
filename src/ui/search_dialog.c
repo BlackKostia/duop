@@ -3,6 +3,7 @@
  * tests/harness/search_dialog{,_input}_reference.s). */
 #include "duop_classes.h"
 #include "duop_fs.h"
+#include "duop_line.h"
 #include "duop_stack.h"
 #include "duop_string.h"
 #include "duop_tui.h"
@@ -95,7 +96,7 @@ static void sd_draw_field(const SearchDialog *d, ScreenBuffer *scr, const Theme 
         ScreenBuffer_set_pen(scr, th->text, th->surface_alt, ATTR_NONE);
 
     ScreenBuffer_draw_hline(scr, x + 2, y + 1, w - 4, ' ');
-    (void)ScreenBuffer_draw_text(scr, x + 3, y + 1, val, w - 6);
+    (void)ScreenBuffer_draw_text(scr, x + 3, y + 1, line_end(val, w - 6), w - 6);
 }
 
 static void SearchDialog_render(Widget *self, void *screen, void *theme)
@@ -117,38 +118,10 @@ static void SearchDialog_render(Widget *self, void *screen, void *theme)
                                  ls->s[LS_srch_hint], hw);
 }
 
-static void sd_edit_char(SearchDialog *d, uint32_t key, int is_bs)
+static void sd_edit_char(SearchDialog *d, uint32_t key)
 {
-    uint8_t *buf = d->focus_field == 0 ? d->name_buf : d->grep_buf;
-    uint32_t *len_p = d->focus_field == 0 ? &d->name_len : &d->grep_len;
-    uint32_t len = *len_p;
-
-    if (is_bs) {
-        if (len == 0) return;
-        len--;
-        while (len > 0 && (buf[len] & 0xC0U) == 0x80U) len--;
-        buf[len] = '\0';
-        *len_p = len;
-        return;
-    }
-
-    if (key < 0x80U) {
-        if (len >= 126) return;
-        buf[len++] = (uint8_t)key;
-    } else if (key < 0x800U) {
-        if (len >= 125) return;
-        buf[len++] = (uint8_t)(0xC0U | (key >> 6));
-        buf[len++] = (uint8_t)(0x80U | (key & 0x3FU));
-    } else if (key < 0x10000U) {
-        if (len >= 124) return;
-        buf[len++] = (uint8_t)(0xE0U | (key >> 12));
-        buf[len++] = (uint8_t)(0x80U | ((key >> 6) & 0x3FU));
-        buf[len++] = (uint8_t)(0x80U | (key & 0x3FU));
-    } else {
-        return;
-    }
-    buf[len] = '\0';
-    *len_p = len;
+    if (line_key(d->focus_field ? d->grep_buf : d->name_buf, d->focus_field ? &d->grep_len : &d->name_len, 126, key))
+        ((App *)(uintptr_t)d->base.app)->need_redraw = 1;
 }
 
 static int SearchDialog_on_key(Widget *self, void *event)
@@ -166,11 +139,9 @@ static int SearchDialog_on_key(Widget *self, void *event)
     } else if (key == KEY_ESC) {
         Dialog_on_cancel(&d->base);
     } else if (key == KEY_BACKSPACE || key == 8) {
-        sd_edit_char(d, 0, 1);
-        app->need_redraw = 1;
-    } else if ((ev->mods & (MOD_CTRL | MOD_ALT)) == 0 && (int)key >= 32) {
-        sd_edit_char(d, key, 0);
-        app->need_redraw = 1;
+        sd_edit_char(d, KEY_BACKSPACE);
+    } else if (line_is_text(key, ev->mods)) {
+        sd_edit_char(d, key);
     }
     return 1;
 }

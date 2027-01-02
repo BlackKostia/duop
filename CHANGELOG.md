@@ -2,6 +2,21 @@
 
 All notable changes of Duop, newest first. Versions follow [SemVer](https://semver.org); every version is a Git tag. The published releases are `v2.7.0`, `v2.11.0`, `v3.0.0`, `v3.1.0` and `v3.9.0`: the versions between them were steps of development.
 
+## 3.11.4 - 2027-01-02
+
+### Fixes
+- Bookmarks with long paths are no longer lost. Duop read the first 16 KB of its list and wrote back only those when a bookmark was added or removed; the list of `z` was cut the same way. Regression: `tests/test_c_nav_state.py` (NV4).
+- `Alt+B` keeps the old name of an entry whose new name would be longer than 255 bytes, shows it in red and counts it. The name was cut without a word, and the extension with it. Regression: `tests/test_pane_upkeep_ui.py` (PU5).
+- A folder that is deleted and made again, by a build or `git checkout`, is watched again, and changes are seen from the start: nothing was watched before the first key. Regression: `tests/test_pane_upkeep_ui.py` (PU1).
+- What comes or goes while something is marked is shown when the last mark is gone; it stayed unseen until the next change. Regression: `tests/test_pane_upkeep_ui.py` (PU2).
+- Disk Usage (`Alt+D`) has the right sizes in every tab, and leaving it brings back the order from before. Regression: `tests/test_pane_upkeep_ui.py` (PU3).
+- The cursor stays on its entry when the order changes (`Ctrl+S`, `Alt+R`, a click on a column) and when hidden files come and go. Regression: `tests/test_pane_upkeep_ui.py` (PU4).
+- `Alt+P` draws names with wide letters and emoji whole, and fits in a small window. Regression: `tests/test_pane_upkeep_ui.py` (PU8).
+- `Ctrl+F` takes an emoji, and `Ctrl+F`, `Alt+P`, `Alt+B` and `z` show the end of a long text while it is typed. Regression: `tests/test_pane_upkeep_ui.py` (PU6).
+- The bookmarks and `z` stay inside their window when the terminal is small, and a click beside it opens nothing. Regression: `tests/test_pane_upkeep_ui.py` (PU7).
+- `Alt+A` shows setuid, setgid and sticky: `4755`, not `0755`. Regression: `tests/test_pane_upkeep_ui.py` (PU9).
+- CR LF that the terminal pastes as it is makes one line end in the editor, not two. Regression: `tests/test_pane_upkeep_ui.py` (PU10).
+
 ## 3.11.3 - 2027-01-02
 
 ### Fixes

@@ -36,6 +36,8 @@ static LangStrings g_ls;
 
 /* fakes */
 void DirModel_sort(DirModel *m) { (void)m; sc_put("sort\n"); }
+uint32_t FilePane_cursor_entry(const FilePane *self) { (void)self; sc_put("entry\n"); return 7; }
+void FilePane_cursor_to(FilePane *self, uint32_t entry) { (void)self; sc_put("back "); sc_num(entry); sc_nl(); }
 const char *DirModel_entry_name(const DirModel *m, const FileEntry *e) { (void)m; (void)e; return "file.txt"; }
 void osc52_copy_text(const char *s) { sc_put("osc |"); sc_put(s ? s : "-"); sc_put("|\n"); }
 void App_set_status(App *app, const char *m, int k) { (void)app; (void)m; (void)k; sc_put("status\n"); }

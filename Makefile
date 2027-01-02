@@ -793,6 +793,7 @@ test-serial: $(TARGET)
 	python3 tests/test_list_changes_ui.py
 	python3 tests/test_folder_places_ui.py
 	python3 tests/test_pane_views_ui.py
+	python3 tests/test_pane_upkeep_ui.py
 	python3 tests/test_viewer_edit_ui.py
 	python3 tests/test_trash_undo_attr.py
 	python3 tests/test_fuzzy_palette.py

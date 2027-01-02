@@ -19,8 +19,13 @@ static const struct { uint8_t num; int32_t key; } csi_tilde[] = {
 };
 
 static bool g_paste_keys;
+bool g_in_paste;
 
-void input_paste_keys(bool on) { g_paste_keys = on; }
+void input_paste_keys(bool on)
+{
+    g_paste_keys = on;
+    g_in_paste = false;
+}
 
 static int bare_esc(Event *evt)
 {
@@ -66,7 +71,11 @@ static int csi_dispatch(Event *evt, const uint8_t *params, const uint8_t *fin, u
     evt->mods = mods;
     evt->type = EVT_KEY;
     if (final_ch == '~') {
-        if (g_paste_keys && (first == 200 || first == 201)) { evt->key = first == 200 ? KEY_PASTE : KEY_PASTE_END; return 1; }
+        if (g_paste_keys && (first == 200 || first == 201)) {
+            g_in_paste = first == 200;
+            evt->key = g_in_paste ? KEY_PASTE : KEY_PASTE_END;
+            return 1;
+        }
         for (size_t i = 0; i < sizeof csi_tilde / sizeof csi_tilde[0]; i++)
             if (csi_tilde[i].num == first) { evt->key = csi_tilde[i].key; return 1; }
     } else {

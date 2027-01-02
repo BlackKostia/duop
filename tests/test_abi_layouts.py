@@ -146,7 +146,7 @@ LAYOUTS = [  # (C header, C expression, assembler symbol)
     *[("duop_fs.h", f"offsetof(DirModel, {f})", f"DirModel.{f}")
       for f in ("entries", "order", "name_pool", "count", "raw_count", "raw_cap", "name_used", "name_cap", "total_bytes", "load_buf", "load_pos", "load_bytes",
                 "load_dirfd", "is_loading", "load_aborted", "huge_mode", "is_unsorted", "stats_complete", "dir_count", "file_count", "sort_mode", "sort_desc",
-                "show_hidden", "has_dotdot", "dir_dev", "dir_ino", "dir_mtime", "dir_mtime_ns", "dir_pad", "flt_raw", "flt_lc_len", "flt_valid", "flt_hidden",
+                "show_hidden", "has_dotdot", "dir_dev", "dir_ino", "dir_mtime", "dir_mtime_ns", "du_back", "flt_raw", "flt_lc_len", "flt_valid", "flt_hidden",
                 "virtual_mode", "du_mode", "du_total", "arc_ctx", "git_ctx", "path", "filter", "flt_lc", "flt_applied")],
     *[("duop_fs.h", k, k) for k in ("FE_IS_DIR", "FE_IS_LINK", "FE_IS_EXEC", "FE_IS_HIDDEN", "FE_SELECTED", "FE_IS_PARENT", "FE_LINK_DIR", "FE_STAT_READY",
                                     "FE_DT_UNKNOWN", "FILTER_MAX", "DIRENTS_BUF_SIZE", "HUGE_DIR_THRESHOLD")],

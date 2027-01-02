@@ -20,20 +20,31 @@ void App_cmd_toggle_preview(App *app)
     app->need_redraw = 1;
 }
 
+/* hidden names come or go and the cursor stays on its entry; one that is hidden itself leaves it to the next one on show */
+static void show_hidden(FilePane *p, int on)
+{
+    DirModel *m = (DirModel *)(uintptr_t)p->model;
+    uint64_t at = p->cursor;
+    m->show_hidden = on;
+    if (!on) {
+        while (at < m->count && m->entries[m->order[at]].flags & FE_IS_HIDDEN) at++;
+        if (at >= m->count)
+            for (at = p->cursor; at && (at >= m->count || m->entries[m->order[at]].flags & FE_IS_HIDDEN);) at--;
+        p->cursor = (uint32_t)at;
+    }
+    uint32_t entry = FilePane_cursor_entry(p);
+    DirModel_apply_filter(m);
+    FilePane_cursor_to(p, entry);
+}
+
 void App_cmd_toggle_hidden(App *app)
 {
     FilePane *lp = (FilePane *)(uintptr_t)app->left_pane;
     FilePane *rp = (FilePane *)(uintptr_t)app->right_pane;
     DirModel *lm = (DirModel *)(uintptr_t)lp->model;
-    DirModel *rm = (DirModel *)(uintptr_t)rp->model;
-
-    lm->show_hidden ^= 1;
-    rm->show_hidden = lm->show_hidden;
-
-    DirModel_apply_filter(lm);
-    FilePane_ensure_visible(lp);
-    DirModel_apply_filter(rm);
-    FilePane_ensure_visible(rp);
+    int on = lm->show_hidden ^ 1;
+    show_hidden(lp, on);
+    show_hidden(rp, on);
 
     App_sync_preview(app);
     app->need_redraw = 1;

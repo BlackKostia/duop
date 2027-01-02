@@ -147,7 +147,7 @@ def test_mutations(t: Path, base_out: str, base_fs: dict[str, str]) -> None:
         ("lay-max20", "if (dh > 20) dh = 20;", "if (dh > 16) dh = 16;"),
         ("lay-min12", "if (dh < 12) dh = 12;", "if (dh < 14) dh = 14;"),
         ("tok-n1", "u64_to_dec((uint64_t)(idx + 1), num);", "u64_to_dec((uint64_t)idx, num);"),
-        ("tok-ext", "if (dot >= 0) br_append", "if (dot > 9) br_append"),
+        ("tok-ext", "if (dot >= 0) fits &=", "if (dot > 9) fits &="),
         ("find-repl", "if (d->flen > 0)", "if (0 && d->flen > 0)"),
         ("noreplace", "RENAME_NOREPLACE", "0"),
         ("key-tab5", "d->focus = (d->focus + 1) % 5;", "d->focus = (d->focus + 1) % 4;"),

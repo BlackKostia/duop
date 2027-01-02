@@ -7,7 +7,7 @@
 - **Structs (`.struct`)**: 16
 - **OOP Classes (`CLASS_BEGIN`)**: 25
 - **Vtable Contracts (`VTBL_*`)**: 3
-- **Exported `.global` Symbols**: 1273
+- **Exported `.global` Symbols**: 1277
 
 ## Structs (`include/*.inc`)
 
@@ -437,6 +437,8 @@
   - `wait_and_read_fd` — `int wait_and_read_fd(int timeout_ms, int use_aux)`
 - **`src/tui/input_parse.c`**
   - `input_poll_event` — `int input_poll_event(Event *evt, int timeout_ms)`
+- **`src/tui/input_seq.c`**
+  - `input_paste_keys` — `void input_paste_keys(bool on)`
 - **`src/tui/kbd_layout.c`**
   - `kbd_layout_load` — `void kbd_layout_load(char **envp)`
 - **`src/tui/kbd_map.c`**
@@ -744,6 +746,7 @@
 - **`src/fs/dir_watch.c`**
   - `dirwatch_init` — `int dirwatch_init(void)`
   - `dirwatch_set` — `void dirwatch_set(int slot, const char *path)`
+  - `dirwatch_renew` — `bool dirwatch_renew(int slot)`
   - `dirwatch_poll` — `uint32_t dirwatch_poll(void)`
 - **`src/fs/disk_usage.c`**
   - `dir_du_populate` — `int dir_du_populate(DirModel *m)`
@@ -1291,6 +1294,8 @@
   - `get_list_h` — `int get_list_h(FilePane *self)`
   - `FilePane_ensure_visible` — `void FilePane_ensure_visible(FilePane *self)`
   - `FilePane_get_selected_entry` — `FileEntry *FilePane_get_selected_entry(FilePane *self)`
+  - `FilePane_cursor_entry` — `uint32_t FilePane_cursor_entry(const FilePane *self)`
+  - `FilePane_cursor_to` — `void FilePane_cursor_to(FilePane *self, uint32_t entry)`
   - `FilePane_reload_keep_cursor` — `void FilePane_reload_keep_cursor(FilePane *self, const char *focus_name)`
   - `FilePane_enter_parent` — `void FilePane_enter_parent(FilePane *self)`
 - **`src/ui/file_pane_keys.c`**

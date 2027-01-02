@@ -1,20 +1,21 @@
-# Duop v3.11.3
+# Duop v3.11.4
 
 **Duop** (`duop`) is a dual-pane terminal file manager for Linux, one static binary without `libc`, `ncurses` or any shared library: `613 KiB` on `x86_64`, `705 KiB` on `aarch64`.
 
-A bug-fix release: seven faults found by a further analysis of `v3.11.2`, two of them crashes. **Please update from `v3.11.1` and older** in any case: there a Git repository from elsewhere could start a program when one of its folders was opened, which `v3.11.2` put right.
+A bug-fix release: fifteen faults found by a further analysis of `v3.11.3`, two of which lost something without a word. **Please update from `v3.11.1` and older** in any case: there a Git repository from elsewhere could start a program when one of its folders was opened, which `v3.11.2` put right.
 
-## What is new since `v3.11.2`
+## What is new since `v3.11.3`
 
-- **No more crashes** from `F3` and `/` in a very narrow window, and from `Alt+Y` when a symbolic link cannot be made in the other folder: it is counted as failed, and the rest is copied.
-- **The terminal panel** breaks Cyrillic lines at the edge of the window, not in the middle, and `Backspace` takes a whole letter. Wide characters have their two columns.
-- **Git marks** stay beside a subfolder with many changes, and one slow repository no longer turns them off everywhere.
-- **Disk usage** keeps the order you chose with `Ctrl+S` when a file changes.
-- **`duop l` and `duop x`** print `?` for signs that turn a name around, so `photo_<sign>gpj.exe` does not look like a picture.
+- **Nothing is lost silently.** Bookmarks with long paths stay when another one is added, and `Alt+B` refuses a name that would be longer than 255 bytes instead of cutting its extension off.
+- **Panes keep up** with a folder that was deleted and made again, with changes made before the first key, and with those that came while something was marked.
+- **The cursor stays on its entry** when you change the order or show and hide hidden files.
+- **Disk usage** has the right sizes in every tab, and leaving it brings your order back.
+- **Windows:** `Alt+P` shows Chinese, Japanese and Korean names and emoji whole; bookmarks and `Alt+P` fit in a small terminal; long texts can be seen while they are typed; `Ctrl+F` takes emoji; `Alt+A` shows setuid, setgid and sticky.
+- **The editor** makes one line end of a pasted CR LF.
 
 ## Before you update
 
-Nothing to do: settings, languages, layouts and packages of `3.11` keep working.
+Nothing to do: settings, languages, layouts and packages of `3.11` keep working. `Ctrl+S` no longer moves the cursor to the top of the list: press `Home` for that.
 
 ## Known limits
 

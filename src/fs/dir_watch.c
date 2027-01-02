@@ -4,7 +4,9 @@
  * pane. Both panes on the same directory share the kernel watch descriptor. dirwatch_poll drains the pending events and
  * classifies them per slot:
  *   structural (entries created / deleted / renamed, overflow) -> the listing must be reloaded
- *   content    (file data or attributes changed)               -> cached stats are stale */
+ *   content    (file data or attributes changed)               -> cached stats are stale
+ * A watch belongs to the directory, not to its path: one that is deleted or renamed and made again at the same place needs a
+ * new one (dirwatch_renew). */
 #include "duop_fs.h"
 #include "duop_oop.h"
 #include "duop_pal.h"
@@ -22,6 +24,7 @@ typedef struct {
 static DWState *g_dw_state;
 static int32_t g_dw_fd1;               /* watch fd + 1 (0 = not initialized) */
 static int32_t g_dw_wd[2];             /* kernel watch descriptor per slot (-1 = none once initialized; .data must stay empty) */
+static bool g_dw_lost[2];              /* there was a directory, and it has gone */
 
 /* 0, or -errno (the feature simply stays off on failure) */
 int dirwatch_init(void)
@@ -54,7 +57,23 @@ void dirwatch_set(int slot, const char *path)
     str_copy(cur, path, PATH_MAX);
     int wd = os_watch_add(g_dw_fd1 - 1, path, DW_MASK);
     g_dw_wd[slot] = wd < 0 ? -1 : wd;
+    g_dw_lost[slot] = false;
 }
+
+/* the kernel gives the same descriptor for the same directory */
+bool dirwatch_renew(int slot)
+{
+    slot &= 1;
+    int old = g_dw_wd[slot];
+    if (!g_dw_fd1 || (old < 0 && !g_dw_lost[slot])) return false;
+    int wd = os_watch_add(g_dw_fd1 - 1, g_dw_state->path[slot], DW_MASK);
+    g_dw_lost[slot] = wd < 0;
+    g_dw_wd[slot] = wd < 0 ? -1 : wd;
+    if (old >= 0 && old != g_dw_wd[0] && old != g_dw_wd[1]) (void)os_watch_rm(g_dw_fd1 - 1, old);
+    return wd >= 0;
+}
+
+bool dirwatch_lost(int slot) { return g_dw_lost[slot & 1]; }
 
 /* Drains all pending events. Bits: 1 = slot 0 structural, 2 = slot 0 content, 4 = slot 1 structural, 8 = slot 1 content. */
 uint32_t dirwatch_poll(void)
@@ -87,4 +106,5 @@ void dirwatch_cleanup(void)                                  /* closes the watch
     g_dw_state = nullptr;
     mem_free(st);
     g_dw_wd[0] = g_dw_wd[1] = -1;
+    g_dw_lost[0] = g_dw_lost[1] = false;
 }

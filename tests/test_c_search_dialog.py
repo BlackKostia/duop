@@ -73,12 +73,11 @@ def build_diff_script() -> str:
         "L 0 0 50 24",               # dw=46
         "L 0 0 36 24",               # dw=36
         "L 0 0 80 24",
-        # Type ASCII + 2B UTF-8 (U+041F) + 3B UTF-8 (U+25C6) + ignored 4B (U+1F600) + ignored Ctrl
+        # Type ASCII + 2B UTF-8 (U+041F) + 3B UTF-8 (U+25C6) + ignored Ctrl; 4B, which the asm refused: tests/test_pane_upkeep_ui.py (PU6)
         f"K 0x{ord('*'):x} 0",
         f"K 0x{ord('.'):x} 0",
         "K 0x041F 0",
         "K 0x25C6 0",
-        "K 0x1F600 0",
         f"K 0x{ord('z'):x} 2",       # MOD_CTRL -> ignored
         f"K 0x{ord('z'):x} 4",       # MOD_ALT -> ignored
         "K 0x1B 0",                  # < 32 -> ignored
@@ -157,12 +156,10 @@ def test_mutations(t: Path, base_diff: str, base_fix: str) -> None:
         ("badge-du", "if (dm->virtual_mode == 0) fp_draw_du_badge(pane, scr);",
                      "if (dm->virtual_mode == 9) fp_draw_du_badge(pane, scr);", "c", ds, base_diff),
         ("badge-arc", "if (!dm_is_list(dm)) return;", "if (!dm->virtual_mode) return;", "c", ds, base_diff),
-        ("utf8-2b", "if (key < 0x800U)", "if (key < 0x80U)", "c", ds, base_diff),
-        ("utf8-3b", "if (key < 0x10000U)", "if (key < 0x800U)", "c", ds, base_diff),
-        ("bs-cont", "while (len > 0 && (buf[len] & 0xC0U) == 0x80U)",
-                    "while (0 && len > 0 && (buf[len] & 0xC0U) == 0x80U)", "c", ds, base_diff),
-        ("key-mods", "if ((ev->mods & (MOD_CTRL | MOD_ALT)) == 0 && (int)key >= 32)",
-                     "if ((int)key >= 32)", "c", ds, base_diff),
+        ("edit-field", "d->focus_field ? &d->grep_len : &d->name_len", "&d->name_len", "c", ds, base_diff),
+        ("edit-draw", "app)->need_redraw = 1;\n}", "app)->need_redraw = 0;\n}", "c", ds, base_diff),
+        ("bs", "sd_edit_char(d, KEY_BACKSPACE);", "(void)0;", "c", ds, base_diff),
+        ("key-mods", "if (line_is_text(key, ev->mods))", "if ((int)key >= 32)", "c", ds, base_diff),
         ("mouse-f0", "if (rel == 3)", "if (rel == 2)", "c", ds, base_diff),
         ("mouse-f1", "else if (rel == 6)", "else if (rel == 5)", "c", ds, base_diff),
     ]

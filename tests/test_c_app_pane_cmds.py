@@ -42,10 +42,10 @@ SCRIPT = "\n".join([
 ]) + "\n"
 
 EXPECT = "\n".join([
-    "sort", "sync", "R mode=1 desc=0 cur=0 scr=0 nr=1",
-    "sort", "sync", "R mode=0 desc=0 cur=0 scr=0 nr=1",
-    "sort", "sync", "R desc=1 nr=1",
-    "sort", "sync", "R desc=0 nr=1",
+    "entry", "sort", "back 7", "sync", "R mode=1 desc=0 cur=0 scr=0 nr=1",
+    "entry", "sort", "back 7", "sync", "R mode=0 desc=0 cur=0 scr=0 nr=1",
+    "entry", "sort", "back 7", "sync", "R desc=1 nr=1",
+    "entry", "sort", "back 7", "sync", "R desc=0 nr=1",
     "osc |/dir/file.txt|", "status", "R nr=1",
     "R nr=0",
     "scroll d=-3", "R nr=1",
@@ -68,7 +68,7 @@ def test_mutations(t: Path, baseline: str) -> None:
     muts = [
         ("sort-cycle", "m->sort_mode = (m->sort_mode + 1) % (SORT_EXT + 1);",
          "m->sort_mode = (m->sort_mode + 0) % (SORT_EXT + 1);"),
-        ("sort-descreset", "m->sort_desc = 0;\n    DirModel_sort(m);", "m->sort_desc = 1;\n    DirModel_sort(m);"),
+        ("sort-descreset", "m->sort_desc = 0;", "m->sort_desc = 1;"),
         ("rev-xor", "m->sort_desc ^= 1;", "m->sort_desc ^= 0;"),
         ("copy-guard", "if ((uint64_t)pane->cursor >= m->count) return;",
          "if ((uint64_t)pane->cursor > m->count) return;"),

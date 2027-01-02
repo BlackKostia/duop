@@ -131,6 +131,7 @@ def test_lazy_stat_and_visible_refresh() -> None:
             sess.send_mouse(0, sx + 1, sy, "M")
             sess.send_mouse(0, sx + 1, sy, "m")
             wait_for(sess, lambda: "Size ▼" in sess.vt.row_text(sy), desc="Size descending indicator")
+            sess.send(b"\x1b[H")                                  # the cursor has stayed on its entry
             assert "entry_1499.txt" in sess.vt.full_text(), f"Largest file missing after batch stat sort:\n{sess.vt.full_text()}"
             # First file row under '..' (row 4 is '..') should be entry_1499.txt at row 5
             row5 = sess.vt.row_text(5)

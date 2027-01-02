@@ -9,7 +9,7 @@
 #include "duop_string.h"
 #include "duop_sys.h"
 
-#define NAV_FILE_MAX 16383                          /* bytes of a state file that are read */
+#define NAV_FILE_MAX (NAV_FRE_MAX * (PATH_MAX + 16))  /* bytes of a state file that are read: the longer of the two lists, full */
 
 static char g_data_dir[PATH_MAX];
 static int32_t g_data_ready;
@@ -40,20 +40,27 @@ static void nav_mkdir_p(const char *path)           /* every missing component, 
     (void)os_mkdirat(AT_FDCWD, p, 0755);
 }
 
-/* reads <data dir>/<name> into a heap block whose text starts at PATH_MAX (NUL-terminated); NULL when absent, empty or out of memory */
+/* reads <data dir>/<name>, all of it, into a heap block whose text begins with the block; NULL when absent, empty or out of memory. What is
+ * read here is written back after a change: a line left out would be lost */
 static char *nav_read_state(const char *name)
 {
-    char *blk = mem_alloc(PATH_MAX + NAV_FILE_MAX + 1);
-    if (!blk) return nullptr;
-    char *data = blk + PATH_MAX;
-    (void)path_join(blk, g_data_dir, name, PATH_MAX);
-    intptr_t fd = os_openat(AT_FDCWD, blk, O_RDONLY | O_CLOEXEC, 0);
-    if (fd < 0) { mem_free(blk); return nullptr; }
-    intptr_t n = sys_read_retry((int)fd, data, NAV_FILE_MAX);
+    char path[PATH_MAX];
+    if (path_join(path, g_data_dir, name, PATH_MAX) < 0) return nullptr;
+    intptr_t fd = os_openat(AT_FDCWD, path, O_RDONLY | O_CLOEXEC, 0);
+    if (fd < 0) return nullptr;
+    FileStat st;
+    size_t size = os_fstat((int)fd, &st) < 0 || st.size > NAV_FILE_MAX ? NAV_FILE_MAX : (size_t)st.size;
+    char *data = mem_alloc(size + 1);
+    size_t at = 0;
+    while (data && at < size) {
+        intptr_t n = sys_read_retry((int)fd, data + at, size - at);
+        if (n <= 0) break;
+        at += (size_t)n;
+    }
     os_close((int)fd);
-    if (n <= 0) { mem_free(blk); return nullptr; }
-    data[n] = 0;
-    return blk;
+    if (data && at) return data;
+    mem_free(data);
+    return nullptr;
 }
 
 static char *nav_next_line(char **pp)               /* NUL-terminates the next line and advances *pp */
@@ -99,7 +106,7 @@ static void nav_bookmarks_load(void)
     char *blk = nav_read_state("bookmarks");
     if (!blk) return;
     nav_drop(g_bm_ptrs, &g_bm_cnt);
-    for (char *p = blk + PATH_MAX; *p && g_bm_cnt < NAV_BM_MAX;) {
+    for (char *p = blk; *p && g_bm_cnt < NAV_BM_MAX;) {
         char *line = nav_next_line(&p);
         char *dup = *line ? nav_strdup(line) : nullptr;
         if (dup) g_bm_ptrs[g_bm_cnt++] = dup;
@@ -162,7 +169,7 @@ static void nav_frecency_load(void)
     char *blk = nav_read_state("frecency");
     if (!blk) return;
     nav_drop(g_fre_ptrs, &g_fre_cnt);
-    for (char *p = blk + PATH_MAX; *p && g_fre_cnt < NAV_FRE_MAX;) {
+    for (char *p = blk; *p && g_fre_cnt < NAV_FRE_MAX;) {
         char *q = nav_next_line(&p);
         uint32_t score = 0;
         for (; *q >= '0' && *q <= '9'; q++) score = score * 10 + (uint32_t)(*q - '0');

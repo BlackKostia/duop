@@ -3,6 +3,7 @@
 #pragma once
 #include "duop_keys.h"
 #include "duop_string.h"
+#include "duop_tui.h"
 
 /* key is a letter: no control character, no named key (they are numbers from 0x100000 on), no shortcut */
 static inline bool line_is_text(uint32_t key, int mods)
@@ -26,4 +27,12 @@ static inline bool line_key(uint8_t *buf, uint32_t *len, uint32_t max, uint32_t 
     buf[n] = 0;
     *len = n;
     return true;
+}
+
+/* the end of a typed text that fits in w columns: that is where the next letter goes */
+static inline const char *line_end(const char *s, int w)
+{
+    while (*s && utf8_display_width(s) > w)
+        do s++; while ((*s & 0xC0) == 0x80);
+    return s;
 }

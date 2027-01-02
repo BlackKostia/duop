@@ -78,6 +78,11 @@ void App_open_selected_entry(App *app, FilePane *pane)
     sc_put("call open_selected "); sc_num(app == &g_app); sc_put(" cur="); sc_num((int32_t)pane->cursor); sc_put("\n");
 }
 
+/* the assembly went to the top after another order, the C goes back to its entry (tests/test_pane_upkeep_ui.py): here the
+   top stands for that entry, and only for the number that was asked for before */
+uint32_t FilePane_cursor_entry(const FilePane *self) { (void)self; return 77; }
+void FilePane_cursor_to(FilePane *self, uint32_t entry) { if (entry == 77) self->cursor = self->scroll = 0; }
+
 #define sys_clock_ms fake_clock
 #define get_list_h fake_get_list_h
 #define scrub_scrollbar fake_scrub_scrollbar

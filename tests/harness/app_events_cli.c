@@ -91,7 +91,11 @@ void App_preview_fire(App *app) { sc_put("call App_preview_fire "); sc_num(app !
 
 /* sizes measured again: tests/test_pane_views_ui.py */
 int dir_du_populate(DirModel *m) { (void)m; return 1; }
-void FilePane_ensure_visible(FilePane *self) { (void)self; }
+uint32_t FilePane_cursor_entry(const FilePane *self) { (void)self; return 0; }
+void FilePane_cursor_to(FilePane *self, uint32_t entry) { (void)self; (void)entry; }
+/* a directory that has gone and comes back: tests/test_pane_upkeep_ui.py */
+bool dirwatch_renew(int slot) { (void)slot; return true; }
+bool dirwatch_lost(int slot) { (void)slot; return false; }
 #define term_caps_init fake_term_caps_init
 #define term_caps_query fake_term_caps_query
 #define term_caps_refresh fake_term_caps_refresh
@@ -172,6 +176,7 @@ static void init_state(void)
     g_pv.buf = (uint64_t)(uintptr_t)g_pv_buf;
     g_now_ms = 1000; g_dw_events = 0; g_caps_chg = 0; g_sel_cnt = 0;
     g_rep_cnt = 0; g_rep_pos = 0;
+    g_owed[0] = g_owed[1] = false;
 }
 
 int duop_main(int argc, char **argv, char **envp, const uintptr_t *auxv)
@@ -185,6 +190,10 @@ int duop_main(int argc, char **argv, char **envp, const uintptr_t *auxv)
         init_state();
         if (tag == 'I') {
             CALL(App_events_init, &g_app);
+            if (g_use_ref) {                                           /* the asm watched nothing before the first key */
+                fake_dirwatch_set(0, g_lm.path);
+                fake_dirwatch_set(1, g_rm.path);
+            }
         } else if (tag == 'S') {
             CALL(App_events_shutdown, &g_app);
         } else if (tag == 'O') {

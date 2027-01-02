@@ -88,6 +88,20 @@ FileEntry *FilePane_get_selected_entry(FilePane *self)
     return e;
 }
 
+uint32_t FilePane_cursor_entry(const FilePane *self)
+{
+    const DirModel *m = (const DirModel *)(uintptr_t)self->model;
+    return self->cursor < m->count ? m->order[self->cursor] : 0;
+}
+
+void FilePane_cursor_to(FilePane *self, uint32_t entry)
+{
+    const DirModel *m = (const DirModel *)(uintptr_t)self->model;
+    for (uint64_t i = 0; i < m->count; i++)
+        if (m->order[i] == entry) { self->cursor = (uint32_t)i; break; }
+    FilePane_ensure_visible(self);
+}
+
 void FilePane_reload_keep_cursor(FilePane *self, const char *focus_name)
 {
     DirModel *m = (DirModel *)(uintptr_t)self->model;

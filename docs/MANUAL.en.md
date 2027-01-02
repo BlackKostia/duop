@@ -133,7 +133,8 @@ copies the current entry's full path to the clipboard.
   `Ctrl+PgDn` / `Ctrl+PgUp` switch to the next / previous tab, wrapping around (each tab keeps its
   own path, cursor, sort order, and filter).
 - **Sorting**: click a column header, or from the keyboard `Ctrl+S` cycles the sort column
-  (`Name` → `Size` → `Modified` → `Permissions`) and `Alt+R` reverses the order.
+  (`Name` → `Size` → `Modified` → `Permissions`) and `Alt+R` reverses the order. The
+  cursor stays on its entry.
 - **History and jumps**:
   - `Alt+←` / `Alt+→` — back / forward through the active pane's directory history.
   - `Ctrl+G` — type a path (`Go to path`).

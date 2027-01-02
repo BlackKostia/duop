@@ -9,6 +9,8 @@
 typedef struct { uint64_t cp, len; } Utf8Dec;
 Utf8Dec utf8_decode(const char *s);
 
+static bool g_after_cr;                                    /* the byte before was a pasted CR: an LF behind it belongs to the same line end */
+
 static int key_event(Event *evt, int32_t key, int32_t mods)
 {
     evt->type = EVT_KEY;
@@ -73,6 +75,12 @@ int input_poll_event(Event *evt, int timeout_ms)
         if (r <= 0) return 0;
     }
     uint32_t c = in_buf[in_pos];
+    bool pair = g_after_cr && c == 0x0A;
+    g_after_cr = g_in_paste && c == 0x0D;
+    if (pair) {
+        in_pos++;
+        return input_poll_event(evt, timeout_ms);
+    }
     if (c != 0x1B) return plain_key(evt, c);
     if (in_len - in_pos <= 1) {
         wait_and_read(25);                                 /* a lone ESC, or the start of a sequence? */
