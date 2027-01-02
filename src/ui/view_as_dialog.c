@@ -125,7 +125,7 @@ static int ViewAsDialog_on_key(Widget *self, void *event)
         return 1;
     }
 
-    if (ev->key == KEY_LEFT) {
+    if (ev->key == KEY_LEFT || ev->key == KEY_BTAB) {
         d->base.focus_btn = (d->base.focus_btn + 2U) % 3U;
         app->need_redraw = 1;
         return 1;

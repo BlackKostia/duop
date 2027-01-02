@@ -59,6 +59,15 @@ PopupMenuDialog *PopupMenu_new(App *app, int x, int y)
     return d;
 }
 
+void PopupMenu_at_cursor(App *app)
+{
+    const FilePane *p = (const FilePane *)(uintptr_t)app->active_pane;
+    if (!((const DirModel *)(uintptr_t)p->model)->count) return;
+    int row = p->base.y + 3 + (int)(p->cursor - p->scroll);
+    PopupMenuDialog *d = PopupMenu_new(app, p->base.x + 6, row + 1);
+    if (d && d->base.base.y <= row && row >= d->base.base.h) d->base.base.y = row - d->base.base.h;      /* no room below: above the entry, not over it */
+}
+
 static void PopupMenu_layout(Widget *self, int x, int y, int w, int h)
 {
     (void)x; (void)y; (void)w; (void)h;

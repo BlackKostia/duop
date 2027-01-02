@@ -61,6 +61,7 @@ const char *fs_errno_message(int neg_errno)
     if (neg_errno == -EOPNOTSUPP) return "E_OPNOTSUPP";
     if (neg_errno == -EEXIST) return "E_EXIST";
     if (neg_errno == -EPERM) return "E_PERM";
+    if (neg_errno == -EACCES) return "E_ACCES";
     if (neg_errno == -ENOMEM) return "E_NOMEM";
     return "E_OTHER";
 }

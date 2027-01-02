@@ -3,7 +3,7 @@
 
 App_cmd_sort cycles the sort column and re-sorts; App_cmd_sort_rev flips the order;
 App_cmd_copy_path copies the current entry's path via OSC 52; App_cmd_preview_up/_down
-scroll the Preview pane only while it is shown.
+scroll the Preview pane only while it is shown; App_cmd_swap lets the panes change places.
 
 APC1 behaviour (x86_64 C, and qemu-aarch64 byte for byte)
 APC2 mutation check across src/app/app_pane_cmds.c
@@ -39,6 +39,9 @@ SCRIPT = "\n".join([
     "P n 1 5", # preview up, preview shown
     "P p 1 5", # preview down, preview shown
     "P n 0 5", # preview up, preview OFF -> no-op
+    "W 0 0",   # swap: the active pane goes to the right and stays active
+    "W 0 1",   # the same from the right
+    "W 1 0",   # beside the Preview the pane that comes out is the active one
 ]) + "\n"
 
 EXPECT = "\n".join([
@@ -51,6 +54,9 @@ EXPECT = "\n".join([
     "scroll d=-3", "R nr=1",
     "scroll d=3", "R nr=1",
     "R nr=0",
+    "events", "vfs", "layout l=2", "R l=2 r=1 a=1 hover=-1 -1 drag=0 nr=1",
+    "events", "vfs", "layout l=2", "R l=2 r=1 a=2 hover=-1 -1 drag=0 nr=1",
+    "events", "vfs", "layout l=2", "active 2", "R l=2 r=1 a=2 hover=-1 -1 drag=0 nr=1",
 ]) + "\n"
 
 
@@ -59,7 +65,7 @@ def test_behaviour(exe: Path) -> str:
     assert out.returncode == 0, out.stderr[-400:]
     got = out.stdout.decode()
     assert got == EXPECT, f"unexpected:\n{got}\nwant:\n{EXPECT}"
-    print("[PASS] APC1. sort, reverse, copy-path and preview scroll behave and guard correctly")
+    print("[PASS] APC1. sort, reverse, copy-path, preview scroll and swap behave and guard correctly")
     return got
 
 
@@ -76,6 +82,10 @@ def test_mutations(t: Path, baseline: str) -> None:
          "if (app->right_mode == RIGHT_MODE_PREVIEW) return;"),
         ("prev-up-delta", "void App_cmd_preview_up(App *app) { app_preview_scroll(app, -3); }",
          "void App_cmd_preview_up(App *app) { app_preview_scroll(app, 3); }"),
+        ("swap-left", "app->left_pane = app->right_pane;", ""),
+        ("swap-hover", "pane->hovered_row = pane->hovered_col_hdr = (uint32_t)-1;", ""),
+        ("swap-drag", "pane->dragging_scroll = 0;", ""),
+        ("swap-active", "if (app->right_mode == RIGHT_MODE_PREVIEW) App_set_active_pane", "if (0) App_set_active_pane"),
     ]
     survivors: list[str] = []
 

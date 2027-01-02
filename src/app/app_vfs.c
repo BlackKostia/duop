@@ -225,6 +225,13 @@ void App_vfs_again(App *app, const char *focus)
     (void)str_copy(g.again_focus, focus, sizeof g.again_focus);
 }
 
+void App_vfs_swap(void)
+{
+    bool left = g.again[0];
+    g.again[0] = g.again[1];
+    g.again[1] = left;
+}
+
 /* the panes that show a server, one after the other */
 static void next_again(App *app)
 {

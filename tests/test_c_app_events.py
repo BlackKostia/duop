@@ -107,6 +107,13 @@ def test_differential(exe: Path) -> str:
     return out
 
 
+def test_swap(exe: Path) -> None:
+    """Ctrl+U: everything that is kept per side changes sides (C only)"""
+    out = H.run_impl("x86_64", exe, "c", stdin=b"W\n").stdout.decode().splitlines()
+    assert out == ["call dirwatch_swap", "W 11 21 2 1", "W 10 20 1 0"], out
+    print("[PASS] AEV1b. App_events_swap: deadlines, kinds and what is owed go with their pane")
+
+
 def test_mutations(t: Path, baseline: str) -> None:
     src = (ROOT / SRC).read_text()
     muts = [
@@ -155,6 +162,7 @@ def main() -> None:
         t = Path(wd)
         exe = build("x86_64", t / "x86")
         out = test_differential(exe)
+        test_swap(exe)
         if H.available("aarch64"):
             exe_arm = build("aarch64", t / "arm64")
             r = H.run_impl("aarch64", exe_arm, "c", stdin=SCRIPT.encode())

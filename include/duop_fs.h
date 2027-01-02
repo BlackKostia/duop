@@ -276,6 +276,7 @@ int dirwatch_fd(void);                                         /* pollable watch
 void dirwatch_set(int slot, const char *path);                 /* slot 0 / 1 = left / right pane directory */
 bool dirwatch_renew(int slot);                                 /* watches what is at the path of the slot now; false: nothing is there */
 bool dirwatch_lost(int slot);                                  /* the directory has gone: renew from time to time */
+void dirwatch_swap(void);                                      /* the two panes have changed places: no event is lost */
 uint32_t dirwatch_poll(void);                                  /* 1/2 = slot 0 structural/content, 4/8 = slot 1 */
 void dirwatch_cleanup(void);
 

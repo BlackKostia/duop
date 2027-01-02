@@ -112,7 +112,7 @@ static int QuitDialog_on_key(Widget *self, void *event)
         if (d->focus_btn == QUIT_STAY) DIALOG_CALL(d, on_cancel);
         else DIALOG_CALL(d, on_confirm);
         break;
-    case KEY_UP: case KEY_LEFT: go(d, (int)d->focus_btn - 1); break;
+    case KEY_UP: case KEY_LEFT: case KEY_BTAB: go(d, (int)d->focus_btn - 1); break;
     case KEY_DOWN: case KEY_RIGHT: case KEY_TAB: go(d, (int)d->focus_btn + 1); break;
     default: break;
     }

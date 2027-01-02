@@ -51,6 +51,7 @@ int fake_term_caps_changed(void) { return g_caps_chg; }
 int fake_dirwatch_init(void) { sc_put("call dirwatch_init\n"); return 0; }
 int fake_dirwatch_fd(void) { return g_dw_fd; }
 void fake_dirwatch_set(int slot, const char *p) { sc_put("call dirwatch_set "); sc_num(slot); sc_put(" |"); sc_put(p); sc_put("|\n"); }
+void dirwatch_swap(void) { sc_put("call dirwatch_swap\n"); }
 bool App_pin_holds(const App *app) { (void)app; return false; }
 uint32_t fake_dirwatch_poll(void) { return g_dw_events; }
 void fake_input_set_aux_fd(int slot, int fd) { sc_put("call input_set_aux_fd "); sc_num(slot); sc_put(" "); sc_num(fd); sc_nl(); }
@@ -235,6 +236,12 @@ int duop_main(int argc, char **argv, char **envp, const uintptr_t *auxv)
             sc_put("TK wd0="); sc_num((int64_t)wd[0]); sc_put(" wd1="); sc_num((int64_t)wd[1]);
             sc_put(" wl0="); sc_num((int64_t)wl[0]); sc_put(" wk0="); sc_num(wk[0]);
             sc_put(" wk1="); sc_num(wk[1]); sc_put(" nr="); sc_num(g_app.need_redraw); sc_nl();
+        } else if (tag == 'W') {                                       /* App_events_swap, C only */
+            uint64_t *wd = (uint64_t *)(void *)g_app.watch_due, *wl = (uint64_t *)(void *)g_app.watch_last;
+            uint32_t *wk = (uint32_t *)(void *)&g_app.watch_kind;
+            for (int i = 0; i < 2; i++) { wd[i] = 10 + i; wl[i] = 20 + i; wk[i] = 1 + i; g_owed[i] = i; }
+            App_events_swap(&g_app);
+            for (int i = 0; i < 2; i++) { sc_put("W "); sc_num((int64_t)wd[i]); sc_put(" "); sc_num((int64_t)wl[i]); sc_put(" "); sc_num(wk[i]); sc_put(" "); sc_num(g_owed[i]); sc_nl(); }
         }
     }
     sc_flush();

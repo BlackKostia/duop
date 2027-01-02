@@ -176,6 +176,8 @@ int cli_arc_main(int argc, char **argv, char **envp) { (void)argc; (void)argv; (
 
 /* app_start.c: the keymap and what is wrong in duoprc (DUOP_TEST_DIAG problems, DUOP_TEST_BIG: the file was over-long) */
 int32_t g_cfg_warn;
+int32_t g_cfg_mouse = 1;                    /* tests/test_mouse_setting_ui.py */
+void term_mouse(bool on) { (void)on; }
 static const CfgDiag g_test_diag = {7, CFG_E_WORD, false, "w"};
 void keymap_load(char **envp) { (void)envp; g_cfg_warn = env_int("DUOP_TEST_BIG="); }
 int cfg_diag_count(void) { return env_int("DUOP_TEST_DIAG="); }

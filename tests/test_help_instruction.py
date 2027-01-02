@@ -33,7 +33,7 @@ def test_help_instruction_en_and_ua():
             sess.send(b"\x1b[6~")  # PgDn
             assert "◆ VIEWER" in sess.vt.full_text() or "Ctrl+K" in sess.vt.full_text(), "Instruction scroll failed"
             sess.send(b"\t")  # Tab back to Overview
-            assert "◆ AUTHOR & OPEN-SOURCE LICENSE" in sess.vt.full_text(), "Tab did not switch back to Overview"
+            assert "◆ DEVELOPERS & OPEN-SOURCE LICENSE" in sess.vt.full_text(), "Tab did not switch back to Overview"
             sess.send(b"\x1b")
             sess.send(b"\x1b[21~")  # F10 quit
             assert sess.wait_exit(timeout=3.0) == 0

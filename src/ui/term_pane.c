@@ -284,6 +284,7 @@ void term_start(App *app)
 void term_toggle(App *app)
 {
     g_term_visible ^= 1;
+    g_term_away = false;
     if (!g_term_visible) {
         app->need_redraw = 1;
         return;
@@ -308,6 +309,17 @@ void term_toggle(App *app)
     }
     term_blank(g_term_buf, TERM_CELLS);
     term_start(app);
+}
+
+void term_focus(App *app)
+{
+    if (!g_term_visible) {
+        term_toggle(app);
+        return;
+    }
+    g_term_away = false;
+    if (g_term_fd >= 0) term_sync_cwd(app);                            /* the pane may be in another folder now */
+    app->need_redraw = 1;
 }
 
 /* the shell has ended: what it wrote stays on show, and the next one starts below it */
@@ -357,7 +369,7 @@ void term_render(App *app, ScreenBuffer *scr, const Theme *theme)
 
     ScreenBuffer_set_pen(scr, theme->text, theme->surface, ATTR_NONE);
     ScreenBuffer_fill_rect(scr, 0, y0, (int)app->term_w, th, ' ');
-    ScreenBuffer_set_pen(scr, theme->border_active, theme->surface, ATTR_NONE);
+    ScreenBuffer_set_pen(scr, g_term_away ? theme->border_inactive : theme->border_active, theme->surface, ATTR_NONE);
     ScreenBuffer_draw_box(scr, 0, y0, (int)app->term_w, th, 1);
     (void)ScreenBuffer_draw_text(scr, 2, y0, i18n_get()->s[LS_term_title], 20);
     ScreenBuffer_set_pen(scr, theme->text, theme->surface, ATTR_NONE);
@@ -376,5 +388,5 @@ void term_render(App *app, ScreenBuffer *scr, const Theme *theme)
             ScreenBuffer_set_cell_pen(scr, x + 1, y0 + i + 1, cut ? ' ' : row[x]);
         }
     }
-    term_draw_cursor(scr, theme, y0, start_row, inner_h, (int)app->term_w - 1);
+    if (!g_term_away) term_draw_cursor(scr, theme, y0, start_row, inner_h, (int)app->term_w - 1);
 }

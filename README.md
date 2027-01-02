@@ -34,7 +34,7 @@ One static binary — no `libc`, no `ncurses`, no runtime dependencies. Opens a 
 ## Why Duop?
 
 - **Undo that is safe**: `Ctrl+Z` takes back a move, a copy, a rename (`F2` and bulk), a new folder or file, or the trash; a copy goes to the trash and only while nobody changed it, and nothing is ever overwritten.
-- **Drop-in anywhere (Containers, Servers, Rescue environments)**: single static ELF64 (`652,320` B / `637 KiB` on `x86_64`, `787,512` B / `769 KiB` on `aarch64`, NX-safe). Copy it with `scp` or `docker cp` into a minimal container or embedded board and it runs immediately.
+- **Drop-in anywhere (Containers, Servers, Rescue environments)**: single static ELF64 (`652,320` B / `637 KiB` on `x86_64`, `787,520` B / `769 KiB` on `aarch64`, NX-safe). Copy it with `scp` or `docker cp` into a minimal container or embedded board and it runs immediately.
 - **Careful with other people's files**: pictures, compressed text and whole archives (listing, unpacking, testing, changing) are decoded in a process that may only read that one file (seccomp + Landlock); a Git repository from elsewhere cannot start a program when you open its folder; names with control or direction-turning characters are shown harmlessly. The binary is a static PIE with RELRO and stack guards.
 - **On a server without installing anything**: `duop ssh user@host /var/log` copies this same binary into `~/.cache/duop/` of the server, checks it by SHA-256 and starts it there through your own `ssh` (keys, agent, `~/.ssh/config`, jump hosts). The next visit copies nothing; `--clean` removes it afterwards ([how it works](docs/MANUAL.en.md#duop-on-a-server-duop-ssh)).
 - **Built for extreme directories**:
@@ -48,7 +48,7 @@ One static binary — no `libc`, no `ncurses`, no runtime dependencies. Opens a 
   - Command Palette (`Ctrl+K`), Recursive Fuzzy Finder (`Alt+P`), Recursive Name/Grep Virtual Panel (`Ctrl+F`), Bookmarks (`Ctrl+D`), Frecency (`z`), Tabs (`Ctrl+T`/`Ctrl+W`), History (`Alt+Left`/`Alt+Right`), Package Manager (`Alt+K`) & User Menu (`Alt+U`).
   - Archive VFS and packer (browse, unpack `Alt+F9`, test `Alt+Shift+F9`, pack `Alt+F5`, change in place: `.tar`, `.zip`, `.7z`, `.iso`, `.rpm`, `.deb`, `.gz`, `.xz`, `.bz2`, `.zst` and the `.tar.*` forms; encrypted zip and 7z are read), Git branch/status badges, Disk Usage analyzer (`Alt+D`), Bulk Rename (`Alt+B`), Dir Diff (`Alt+=`), Right-click Context Menu + `OSC 52` clipboard.
   - Syntax highlighting (22 languages and formats: C, C++, Rust, Go, Python, JS/TS, Java, SQL, YAML, TOML, HTML, CSS, shell, asm, diff, logs…), ELF64 inspector, logs (only the lines that match an expression, only warnings and errors, whole lines in the colour of their level; `.gz`, `.zst`, `.xz`, `.bz2` shown unpacked while they are being unpacked), following a growing file (`F` in the `F3` viewer, like `tail -F`), wrapping long lines (`W`), Text editor (`F4`: undo, find and replace, highlighting, atomic saving; or your `$EDITOR`), In-place Hex editor (`e`, `Ctrl+Z`, `Ctrl+S`), Pixel-exact image preview — Kitty graphics (`f=32`) or Sixel (auto-detected via DA1, cell size from `TIOCGWINSZ` / `CSI 16 t`), 2×2 quadrant blocks elsewhere, `DUOP_IMG_MODE=kitty|sixel|blocks|halfblock` to force (PNG incl. palette/16-bit/Adam7, baseline JPEG, GIF, BMP, TGA, PNM, QOI; `Alt+V` and the `F3` "Open as" dialog switch Image / Hex / Text), and Embedded PTY Terminal (``Ctrl+` ``).
-- **Hybrid Zero-`libc` Architecture**: 100% portable freestanding C23 (`src/core/`, `src/tui/`, `src/fs/`, `src/ui/`, `src/app/`, 350 `.c` files) over a compile-time assembly PAL + SIMD layer (`src/os/`, 32 `.s` files across `linux/x86_64` and `linux/aarch64`), verified by **321 automated test suites**, fault-injection (`tools/faultlab/`), SEU bit-flip tests, and real PTY sessions ([HYBRID_PORTABILITY_PLAN.md](docs/HYBRID_PORTABILITY_PLAN.md)).
+- **Hybrid Zero-`libc` Architecture**: 100% portable freestanding C23 (`src/core/`, `src/tui/`, `src/fs/`, `src/ui/`, `src/app/`, 350 `.c` files) over a compile-time assembly PAL + SIMD layer (`src/os/`, 32 `.s` files across `linux/x86_64` and `linux/aarch64`), verified by **324 automated test suites**, fault-injection (`tools/faultlab/`), SEU bit-flip tests, and real PTY sessions ([HYBRID_PORTABILITY_PLAN.md](docs/HYBRID_PORTABILITY_PLAN.md)).
 
 ---
 
@@ -82,7 +82,7 @@ Requires Linux (`x86_64` or `aarch64`), `binutils`, `make`, `python3`, and `gcc 
 make release                        # Stripped static Linux x86-64 ELF64 (./duop)
 make ARCH=aarch64 release           # Cross-compile static Linux AArch64 ELF64 (clang + aarch64-linux-gnu-binutils)
 make ARCH=aarch64 AS=as LD=ld release  # Native build on an AArch64 host
-make verify                         # Run modularity, lean-gate, ELF hardening, and 321 test suites
+make verify                         # Run modularity, lean-gate, ELF hardening, and 324 test suites
 ```
 
 Optional shell integration: `dcd` starts Duop and leaves the shell in the last directory on exit:
@@ -128,7 +128,7 @@ Measured on Linux Mint 22.3 (`Linux 7.0.0-43-generic x86_64`, Intel Core 5 120U,
 
 | Benchmark | Result (`x86_64`) | Notes |
 | --- | ---: | --- |
-| Stripped static ELF size | **652,320 B (637 KiB)** | `aarch64`: **787,512 B (769 KiB)** |
+| Stripped static ELF size | **652,320 B (637 KiB)** | `aarch64`: **787,520 B (769 KiB)** |
 | Cold process spawn (`hyperfine -N './duop --version'`) | **0.5 ms** | Baseline `/bin/true`: `0.7 ms`; Peak RSS: `264 KiB` |
 | 100,000-file directory first frame (PTY) | **30 ms median** | [`scripts/bench_compare.py`](scripts/bench_compare.py) |
 | 4,798,976-file directory first frame (PTY) | **30 ms median** | RSS at the first frame `3.2 MiB`, before the whole list is read; the earlier report (15.4 MiB was the measuring script, not Duop): ([`docs/BENCHMARK_20M_2026-11-17.md`](docs/BENCHMARK_20M_2026-11-17.md)) |
@@ -140,7 +140,7 @@ Measured on Linux Mint 22.3 (`Linux 7.0.0-43-generic x86_64`, Intel Core 5 120U,
 
 | Key | Action | Key | Action |
 | --- | --- | --- | --- |
-| `Tab` | Switch active pane | `Space` | Mark / unmark entry |
+| `Tab` / `Ctrl+U` | Switch active pane / swap the panes | `Space` | Mark / unmark entry |
 | `F1`–`F10` | Help, Rename, View, Edit, Copy, Move, Mkdir, Delete for good (asks), Preview, Quit | `Alt+P` | Recursive Fuzzy Finder |
 | `Ctrl+K` | Command Palette | `Ctrl+F` | Recursive Search / Grep |
 | `Delete` | Move to the trash (`Ctrl+Z` brings it back) | `Ctrl+S` / `Alt+R` | Sort by the next column / reverse the order |
@@ -192,7 +192,8 @@ chars = ;ςερτυθιοπασδφγηξκλζχψωβνμ
 
 See [`CHANGELOG.md`](CHANGELOG.md), [`ROADMAP.md`](ROADMAP.md), [`docs/PRODUCT_STRATEGY_2026-11-20.md`](docs/PRODUCT_STRATEGY_2026-11-20.md), and [`docs/DEVELOPMENT_PLAN_2026-11-17.md`](docs/DEVELOPMENT_PLAN_2026-11-17.md). Contributions are welcome — read [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
-## Developer & License
+## Developers & License
 
 - **Author**: Kostiantyn Nedbailo (Недбайло Костянтин Геннадійович) — `<ChessPlayerSedoy@gmail.com>`
+- **Developer**: [zaza42](https://github.com/zaza42) — testing and debugging
 - **License**: [MIT License](LICENSE)

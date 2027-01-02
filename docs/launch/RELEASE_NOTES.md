@@ -1,23 +1,26 @@
-# Duop v3.14.0
+# Duop v3.15.0
 
 **Duop** (`duop`) is a dual-pane terminal file manager for Linux, one static binary without `libc`, `ncurses` or any shared library: `637 KiB` on `x86_64`, `769 KiB` on `aarch64`.
 
-Copies and other jobs go on after you quit Duop, close the terminal or lose the SSH connection, and the next Duop picks them up. **Please update from `v3.11.1` and older** in any case: there a Git repository from elsewhere could start a program when one of its folders was opened, which `v3.11.2` put right.
+The mouse can be switched off, and the permissions window (`Alt+A`) can set setuid, setgid and sticky. **Please update from `v3.11.1` and older** in any case: there a Git repository from elsewhere could start a program when one of its folders was opened, which `v3.11.2` put right.
 
-## What is new since `v3.13.0`
+## What is new since `v3.14.0`
 
-- **`F10` while something runs** offers three choices: stay in Duop (chosen first), quit and let the jobs go on in the background, or cancel them and quit. The jobs that wait in the queue go on too.
-- **A closed terminal or a broken SSH connection** no longer stops the jobs.
-- **The next Duop finds them.** `Alt+J` shows the progress, pauses and cancels. What ended meanwhile is told once, with the reason of a failure.
-- **Questions wait for you.** A file that exists is not overwritten by itself: the job waits, and the next Duop asks. The same goes for the password of a server, also after its connection broke, for root rights and for the password of an archive.
-- **Two small faults are gone**: a paused job could stay as a stopped process when Duop was killed, and a hidden `.duop-ovw.*` file when the terminal closed.
-- **The manual**, in English and Ukrainian, describes all this with an example.
+- **`mouse = off`** in `duoprc` leaves the mouse to the terminal: you select text without `Shift`, and a click does nothing.
+- **Nothing needs the mouse any more.** `Alt+M` opens the menu of the right click. `Alt+W` moves the keys between the terminal panel and the panes while both are on show.
+- **`Ctrl+U` swaps the panes**, as in Midnight Commander and FAR, with their tabs and marks. In the `vim` profile the key stays a page up; the palette (`Ctrl+K`) has the swap there.
+- **`Shift+Tab` chooses the button before** in every window. It did nothing in the confirmations, so that `Shift+Tab` and `Enter` after `F8` deleted the file instead of choosing "No".
+- **setuid, setgid and sticky** have a row of their own in `Alt+A`. Switch them with `u`, `g` and `t`, with the arrows and `Space`, or with the mouse.
+- **The owner and the group** are on `o` now, and a cursor shows where you type.
+- **setgid that Linux refuses without a word**, because the group of the file is not one of yours, is reported, or done with root rights if you agree.
+- **The manual**, in English and Ukrainian, names the new keys.
+- **[zaza42](https://github.com/zaza42)** is named among the developers, for testing and debugging.
 
 ## Before you update
 
-`Enter` in the window at `F10` stays in Duop now; it cancelled the job before. To let the jobs stop together with the terminal, as before, add `keep_jobs = off` to `duoprc`.
+`u` and `g` in `Alt+A` led to the owner and the group before; the key for that is `o`.
 
-Some servers end every program of a user at the logout (`KillUserProcesses=yes` of systemd), and the jobs of Duop with them; the window at `F10` warns about it, and the [manual](https://github.com/BlackKostia/duop/blob/main/docs/MANUAL.en.md#background-jobs) says what to do. A job with a password `sftp://` server whose connection breaks while Duop is closed waits until you start Duop and type the password again. The queue is not saved to the disk: a restart of the computer ends the jobs.
+If you come from a version before `v3.14.0`: copies and other jobs go on after you quit Duop, close the terminal or lose the SSH connection, and `Enter` in the window at `F10` stays in Duop. The [manual](https://github.com/BlackKostia/duop/blob/main/docs/MANUAL.en.md#background-jobs) has the details.
 
 ## Known limits
 

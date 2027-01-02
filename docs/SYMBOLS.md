@@ -7,7 +7,7 @@
 - **Structs (`.struct`)**: 16
 - **OOP Classes (`CLASS_BEGIN`)**: 25
 - **Vtable Contracts (`VTBL_*`)**: 3
-- **Exported `.global` Symbols**: 1328
+- **Exported `.global` Symbols**: 1335
 
 ## Structs (`include/*.inc`)
 
@@ -390,6 +390,7 @@
   - `sys_write_all` — `intptr_t sys_write_all(int fd, const void *buf, size_t len)`
   - `sys_read_retry` — `intptr_t sys_read_retry(int fd, void *buf, size_t len)`
   - `sys_fs_avail` — `intptr_t sys_fs_avail(int fd, uint64_t *avail)`
+  - `term_mouse` — `void term_mouse(bool on)`
   - `term_enter_raw` — `int term_enter_raw(void)`
   - `term_exit_raw` — `void term_exit_raw(void)`
   - `signals_install` — `void signals_install(void)`
@@ -751,6 +752,7 @@
   - `dirwatch_init` — `int dirwatch_init(void)`
   - `dirwatch_set` — `void dirwatch_set(int slot, const char *path)`
   - `dirwatch_renew` — `bool dirwatch_renew(int slot)`
+  - `dirwatch_swap` — `void dirwatch_swap(void)`
   - `dirwatch_poll` — `uint32_t dirwatch_poll(void)`
 - **`src/fs/disk_usage.c`**
   - `dir_du_populate` — `int dir_du_populate(DirModel *m)`
@@ -1398,6 +1400,7 @@
   - `App_pkg_install_confirm` — `void App_pkg_install_confirm(App *app, InputDialog *dlg)`
 - **`src/ui/popup_menu.c`**
   - `PopupMenu_new` — `PopupMenuDialog *PopupMenu_new(App *app, int x, int y)`
+  - `PopupMenu_at_cursor` — `void PopupMenu_at_cursor(App *app)`
   - `pane_mouse_ext` — `int pane_mouse_ext(App *app, Event *evt)`
 - **`src/ui/popup_osc52.c`**
   - `osc52_copy_text` — `void osc52_copy_text(const char *str)`
@@ -1446,6 +1449,7 @@
   - `term_resized` — `void term_resized(const App *app)`
   - `term_start` — `void term_start(App *app)`
   - `term_toggle` — `void term_toggle(App *app)`
+  - `term_focus` — `void term_focus(App *app)`
   - `term_poll_read` — `void term_poll_read(App *app)`
   - `term_render` — `void term_render(App *app, ScreenBuffer *scr, const Theme *theme)`
 - **`src/ui/term_pane_input.c`**
@@ -1587,6 +1591,7 @@
   - `App_events_init` — `void App_events_init(App *app)`
   - `App_events_shutdown` — `void App_events_shutdown(App *app)`
   - `App_events_timeout` — `int App_events_timeout(App *app)`
+  - `App_events_swap` — `void App_events_swap(App *app)`
   - `App_events_tick` — `void App_events_tick(App *app)`
 - **`src/app/app_ext.c`**
   - `app_jump_virtual_entry` — `void app_jump_virtual_entry(App *app, FilePane *pane, const char *full_path)`
@@ -1636,6 +1641,7 @@
   - `App_cmd_sort` — `void App_cmd_sort(App *app)`
   - `App_cmd_sort_rev` — `void App_cmd_sort_rev(App *app)`
   - `App_cmd_copy_path` — `void App_cmd_copy_path(App *app)`
+  - `App_cmd_swap` — `void App_cmd_swap(App *app)`
 - **`src/app/app_pin.c`**
   - `App_pin_tick` — `void App_pin_tick(App *app)`
   - `App_pin_holds` — `bool App_pin_holds(const App *app)`
@@ -1752,6 +1758,7 @@
   - `App_vfs_cancel` — `bool App_vfs_cancel(App *app)`
   - `App_vfs_login` — `void App_vfs_login(App *app)`
   - `App_vfs_again` — `void App_vfs_again(App *app, const char *focus)`
+  - `App_vfs_swap` — `void App_vfs_swap(void)`
   - `App_vfs_tick` — `void App_vfs_tick(App *app)`
   - `App_vfs_timeout` — `int App_vfs_timeout(App *app, int timeout_ms)`
   - `App_vfs_shutdown` — `void App_vfs_shutdown(void)`

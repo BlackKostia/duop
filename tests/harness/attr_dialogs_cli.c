@@ -119,9 +119,9 @@ int duop_main(int argc, char **argv, char **envp, const uintptr_t *auxv)
             if (fix_mode) {
                 ui_dump(scr, d->base.base.y, d->base.base.h);
             } else {
-                /* In diff mode skip rows y+4 (asm ScreenBuffer_set_cell bug) and y+h-2 (asm layout btn bug) */
+                /* In diff mode skip rows y+4 (asm ScreenBuffer_set_cell bug), y+5 (setuid, setgid, sticky: only in C) and y+h-2 (asm layout btn bug) */
                 ui_dump(scr, d->base.base.y, 4);
-                ui_dump(scr, d->base.base.y + 5, 3);
+                ui_dump(scr, d->base.base.y + 6, 2);
             }
             break;
         }

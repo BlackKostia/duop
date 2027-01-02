@@ -81,7 +81,7 @@ int Dialog_on_key(Widget *self, void *event)
     } else if (key == KEY_ENTER) {
         if (d->focus_btn == 0) DIALOG_CALL(d, on_confirm);
         else DIALOG_CALL(d, on_cancel);
-    } else if (key == KEY_TAB || key == KEY_LEFT || key == KEY_RIGHT) {
+    } else if (key == KEY_TAB || key == KEY_BTAB || key == KEY_LEFT || key == KEY_RIGHT) {
         if ((int32_t)d->btn_count > 1) {
             d->focus_btn ^= 1;
             ((App *)(uintptr_t)d->app)->need_redraw = 1;

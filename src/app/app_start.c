@@ -4,6 +4,7 @@
 #include "duop_app_int.h"
 #include "duop_classes.h"
 #include "duop_cli.h"
+#include "duop_config.h"
 #include "duop_keymap.h"
 #include "duop_fs.h"
 #include "duop_pal.h"
@@ -54,6 +55,7 @@ App *app_start(const char *left, const char *right, char **envp, int lang)
         start_refused(LS_start_nomem, envp, lang);
         return nullptr;
     }
+    term_mouse(g_cfg_mouse);                                           /* App_new has read duoprc */
     start_config(app, envp);
     start_listing(app, app->left_pane);
     start_listing(app, app->right_pane);

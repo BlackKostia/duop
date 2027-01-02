@@ -5,10 +5,10 @@
 AD1 differential (x86_64):
     - ChmodDialog_new: OOM, real file (chmod 0751), nonexistent file (default 0644), NULL app (80x24)
     - ChmodDialog_layout: wide (80x24 -> dw=56), medium (52x20 -> dw=48), narrow (36x18 -> dw=40)
-    - ChmodDialog_on_key: LEFT/RIGHT clamp 0..8, SPACE toggles bit, '1'..'9' toggle & move cursor,
-      'u'/'g' toggle edit_owner, edit_owner digits/':'/BS/30-char cap, ENTER confirms, ESC cancels
+    - ChmodDialog_on_key: LEFT clamp 0, RIGHT up to 8, SPACE toggles bit, '1'..'9' toggle & move cursor,
+      edit_owner ('o', in the frozen asm 'u'), digits/':'/BS/30-char cap, ENTER confirms, ESC cancels
     - ChmodDialog_on_mouse: left-click on each of the 9 rwx bit positions, gap miss, wrong row/btn
-    - Non-buggy render rows (title, basename, header, uid:gid) match frozen asm byte for byte
+    - Render rows that are the same in both (title, basename, header, uid:gid) match frozen asm byte for byte
 AD2 real asm bug fixes proven in C vs frozen asm:
     - Bug 1: ChmodDialog_layout in asm tail-jumped to dlg_layout_right_buttons with rsi=x, rdx=y
       (btn_count=1, zero-width button, Cancel missing). C passes OK/Cancel labels -> btn_count=2
@@ -17,6 +17,7 @@ AD2 real asm bug fixes proven in C vs frozen asm:
       ScreenBuffer_set_cell_pen, corrupting fg/bg of all 9 rwx bit cells. C renders exact
       text/cursor_active_bg a=1 and text/surface_alt a=0 cells + octal 0xxx.
 AD3 qemu-aarch64: matches x86_64 byte for byte (both diff & fix scripts)
+AD5 setuid, setgid and sticky: u / g / t in any case and layout, arrows, Space and mouse; o or Down shows the cursor in uid:gid
 AD4 mutation check across src/ui/attr_dialogs.c
 """
 
@@ -40,6 +41,8 @@ CORE = [
     "src/ui/dialog.c",
 ]
 
+KEY_UP = 0x100001
+KEY_DOWN = 0x100002
 KEY_LEFT = 0x100003
 KEY_RIGHT = 0x100004
 KEY_BACKSPACE = 0x10000B
@@ -79,22 +82,22 @@ def build_diff_script(sample: Path, missing: Path) -> str:
         "L 0 0 52 20",                     # dw=48
         "L 0 0 36 18",                     # dw=40
         "L 0 0 80 24",                     # back to 80x24
-        # Keys: LEFT clamp at 0, RIGHT x9 clamp at 8, SPACE toggle, digits 1 & 9
+        # Keys: LEFT clamp at 0, RIGHT x8, SPACE toggle, digits 1 & 9
         f"K 0x{KEY_LEFT:x} 0",
-        *[f"K 0x{KEY_RIGHT:x} 0" for _ in range(9)],
+        *[f"K 0x{KEY_RIGHT:x} 0" for _ in range(8)],
         f"K 0x{ord(' '):x} 0",
         f"K 0x{KEY_LEFT:x} 0",
         f"K 0x{ord('1'):x} 0",
         f"K 0x{ord('9'):x} 0",
-        # Toggle edit_owner with 'u', backspace & type digits/':', verify digits don't toggle mode
-        f"K 0x{ord('u'):x} 0",
+        # Toggle edit_owner with 'o', backspace & type digits/':', verify digits don't toggle mode
+        f"K 0x{ord('o'):x} 0",
         *[f"K 0x{KEY_BACKSPACE:x} 0" for _ in range(12)],
         f"K 0x{ord('5'):x} 0",
         f"K 0x{ord('0'):x} 0",
         f"K 0x{ord(':'):x} 0",
         f"K 0x{ord('9'):x} 0",
         f"K 0x{ord('x'):x} 0",             # non-digit ignored in edit_owner
-        f"K 0x{ord('g'):x} 0",             # exit edit_owner
+        f"K 0x{ord('o'):x} 0",             # exit edit_owner
         "R",
         # Mouse: click bit 0 (x=15), bit 4 (x=25), bit 8 (x=35), gap (x=21), wrong row (y=10), right btn
         "M 1 0 15 11",
@@ -122,9 +125,52 @@ def build_fix_script(sample: Path) -> str:
     ]) + "\n"
 
 
+def special_script(sample: Path) -> tuple[str, list[str]]:
+    """what is pressed, and the mode / cursor / edit_owner / owner text after it; 80x24: the cells are at 15, 26 and 37 on row 12"""
+    def key(c: int | str, mods: int = 0, lat: str = "") -> str:
+        return f"K {ord(c) if isinstance(c, str) else c} {mods}" + (f" {ord(lat)}" if lat else "")
+
+    own = f"{os.getuid()}:{os.getgid()}"
+    steps = [
+        (key("u"), 0o4751, 9, 0, own), (key("g"), 0o6751, 10, 0, own), (key("t"), 0o7751, 11, 0, own),
+        (key("U"), 0o3751, 9, 0, own), (key("\u0433", 0, "u"), 0o7751, 9, 0, own),      # Cyrillic layout
+        (key("u", 4), 0o7751, 9, 0, own), (key("t", 2), 0o7751, 9, 0, own),             # with Ctrl or Alt: nothing
+        (key(KEY_RIGHT), 0o7751, 10, 0, own), (key(" "), 0o5751, 10, 0, own),
+        (key(KEY_RIGHT), 0o5751, 11, 0, own), (key(KEY_RIGHT), 0o5751, 11, 0, own),
+        (key(KEY_UP), 0o5751, 6, 0, own), (key(KEY_UP), 0o5751, 6, 0, own), (key(KEY_DOWN), 0o5751, 11, 0, own),
+        (key(KEY_DOWN), 0o5751, 11, 1, own), (key("7"), 0o5751, 11, 1, own + "7"), (key(" "), 0o5751, 11, 1, own + "7"),
+        (key(KEY_LEFT), 0o5751, 11, 1, own + "7"), (key(KEY_BACKSPACE), 0o5751, 11, 1, own),
+        ("R", 0, 0, 0, ""),
+        (key(KEY_UP), 0o5751, 11, 0, own), (key("o"), 0o5751, 11, 1, own), (key("t"), 0o4751, 11, 0, own),
+        ("M 1 0 15 12", 0o0751, 9, 0, own), ("M 1 0 33 12", 0o2751, 10, 0, own), ("M 1 0 34 12", 0o2751, 10, 0, own),
+        ("M 1 0 37 12", 0o3751, 11, 0, own), ("M 1 0 24 13", 0o3751, 11, 1, own), ("M 1 0 15 11", 0o3351, 0, 0, own),
+        ("R", 0, 0, 0, ""),
+    ]
+    want = [f"mode={m} uid={os.getuid()} gid={os.getgid()} cur={c} eo={e} own={o} " for s, m, c, e, o in steps if s != "R"]
+    return "\n".join([f"N 0 80 24 0 {sample}", *[s[0] for s in steps]]) + "\n", want
+
+
+def test_special(exe: Path, sample: Path) -> str:
+    script, want = special_script(sample)
+    out = H.run_impl("x86_64", exe, "fix_c", stdin=script.encode()).stdout.decode()
+    got = [line for line in out.splitlines() if line[:2] in ("K ", "M ")]
+    assert len(got) == len(want), out
+    for line, w in zip(got, want):
+        assert w in line, f"want {w!r}\n got {line!r}"
+    first, second = out.split("\nR\n")[1:]
+    assert "setuid" in first and "setgid" in first and "sticky" in first, first
+    assert first.count("text/cursor_active_bg a=1") == second.count("text/cursor_active_bg a=1") == 1, "one cursor, in uid:gid or on a bit"
+    print(f"[PASS] AD5. setuid, setgid and sticky by key, arrow and mouse, and the cursor in uid:gid ({len(want)} steps)")
+    return out
+
+
 def test_differential(exe: Path, sample: Path, missing: Path) -> tuple[str, str]:
-    s = build_diff_script(sample, missing).encode()
-    out = H.diff_impls(exe, stdin=s).decode()
+    s = build_diff_script(sample, missing)
+    old = s.replace(f"K 0x{ord('o'):x} ", f"K 0x{ord('u'):x} ")         # the key for uid:gid was u, and g did the same
+    runs = [H.run_impl("x86_64", exe, impl, stdin=text.encode()) for impl, text in (("ref", old), ("c", s))]
+    assert not any(r.returncode for r in runs), runs
+    ref_out, out = (r.stdout.decode() for r in runs)
+    assert ref_out == out, H.unified_diff(ref_out, out)
     for needle in ("N ok=0\n", "mode=420", "mode=489", "own=50:9 olen=4",
                    "Owner   Group   Other     Octal:", "uid:gid: ",
                    "call App_close_dialog 1 1", "call App_close_dialog 1 2"):
@@ -149,9 +195,10 @@ def test_differential(exe: Path, sample: Path, missing: Path) -> tuple[str, str]
     return out, co
 
 
-def test_mutations(t: Path, sample: Path, missing: Path, base_diff: str, base_fix: str) -> None:
+def test_mutations(t: Path, sample: Path, missing: Path, base_diff: str, base_fix: str, base_sp: str) -> None:
     ds = build_diff_script(sample, missing).encode()
     fs = build_fix_script(sample).encode()
+    sp = special_script(sample)[0].encode()
     muts = [
         ("oom-null", "if (!d) return nullptr;", "if (0 && !d) return nullptr;", "c", ds, base_diff),
         ("def-mode", "d->mode = 0644U;", "d->mode = 0600U;", "c", ds, base_diff),
@@ -161,15 +208,21 @@ def test_mutations(t: Path, sample: Path, missing: Path, base_diff: str, base_fi
         ("lay-btns", "dlg_layout_right_buttons((Dialog *)self, ls->s[LS_dlg_btn_ok], ls->s[LS_dlg_btn_cancel]);",
                      "dlg_layout_right_buttons((Dialog *)self, ls->s[LS_dlg_btn_ok], nullptr);", "fix_c", fs, base_fix),
         ("oct-hi", "out[1] = (char)('0' + ((mode >> 6) & 7));", "out[1] = (char)('0' + ((mode >> 3) & 7));", "fix_c", fs, base_fix),
-        ("bit-pos", "int xpos = d->base.base.x + 3 + i * 2 + (i / 3) * 2;",
-                    "int xpos = d->base.base.x + 3 + i * 2;", "fix_c", fs, base_fix),
-        ("bit-cur", "if (i == (int)d->cursor)", "if (0 && i == (int)d->cursor)", "fix_c", fs, base_fix),
-        ("key-r8", "if (d->cursor < 8)", "if (d->cursor < 7)", "c", ds, base_diff),
-        ("key-19", "if (key >= '1' && key <= '9' && !d->edit_owner)", "if (0 && key >= '1' && key <= '9' && !d->edit_owner)", "c", ds, base_diff),
+        ("bit-pos", "i * 2 + (i / 3) * 2 :", "i * 2 :", "fix_c", fs, base_fix),
+        ("bit-cur", "if (i == (int)d->cursor &&", "if (0 && i == (int)d->cursor &&", "fix_c", fs, base_fix),
+        ("key-19", "if (key >= '1' && key <= '9')", "if (0 && key >= '1' && key <= '9')", "c", ds, base_diff),
+        ("sp-bit", "20 - cell", "19 - cell", "fix_c", sp, base_sp),
+        ("sp-right", "d->cursor < CD_CELLS - 1", "d->cursor < CD_CELLS - 2", "fix_c", sp, base_sp),
+        ("sp-mods", "ev->mods & (MOD_CTRL | MOD_ALT) ? 0 : ", "", "fix_c", sp, base_sp),
+        ("sp-lat", ": ev->lat | 0x20U", ": key | 0x20U", "fix_c", sp, base_sp),
+        ("sp-leave", "    d->edit_owner = 0;\n}", "}", "fix_c", sp, base_sp),
+        ("sp-one-cur", "&& !d->edit_owner)\n", ")\n", "fix_c", sp, base_sp),
+        ("sp-name", "CD_RWX ? 1 : 8;", "CD_RWX ? 1 : 1;", "fix_c", sp, base_sp),
+        ("sp-field", "if (row == 6 &&", "if (0 && row == 6 &&", "fix_c", sp, base_sp),
         ("key-own", "d->edit_owner ^= 1;", "d->edit_owner = 0;", "c", ds, base_diff),
         ("key-bs", "if (d->owner_len > 0)", "if (d->owner_len > 1)", "c", ds, base_diff),
-        ("mouse-y4", "ev->mouse_y == d->base.base.y + 4", "ev->mouse_y == d->base.base.y + 3", "c", ds, base_diff),
-        ("mouse-btn", "ev->mouse_btn == MOUSE_LEFT", "1", "c", ds, base_diff),
+        ("mouse-y4", "if (row != (i < CD_RWX ? 4 : 5)", "if (row != (i < CD_RWX ? 3 : 5)", "c", ds, base_diff),
+        ("mouse-btn", " || ev->mouse_btn != MOUSE_LEFT", "", "c", ds, base_diff),
     ]
     survivors: list[str] = []
     txt = (ROOT / SRC).read_text()
@@ -199,6 +252,7 @@ def main() -> None:
 
         exe = build("x86_64", t / "x86")
         out, fix_out = test_differential(exe, sample, missing)
+        sp_out = test_special(exe, sample)
         if H.available("aarch64"):
             exe_arm = build("aarch64", t / "arm64")
             r1 = H.run_impl("aarch64", exe_arm, "c", stdin=build_diff_script(sample, missing).encode())
@@ -206,7 +260,7 @@ def main() -> None:
             assert r1.returncode == 0 and r1.stdout.decode() == out, "aarch64 diff mismatch"
             assert r2.returncode == 0 and r2.stdout.decode() == fix_out, "aarch64 fix mismatch"
             print("[PASS] AD3. qemu-aarch64 matches x86_64 byte for byte (diff + fix)")
-        test_mutations(t, sample, missing, out, fix_out)
+        test_mutations(t, sample, missing, out, fix_out, sp_out)
 
 
 if __name__ == "__main__":

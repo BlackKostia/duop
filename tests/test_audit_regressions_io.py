@@ -300,7 +300,7 @@ def test_chmod_info_symlinks_and_chown_error() -> None:
             if os.geteuid() != 0:
                 sess.send(b"\x1b[B", wait=0.05)  # b_reg.txt
                 sess.send(b"\x1ba", wait=0.15)
-                sess.send(b"u" + b"\x7f" * 16 + b"0:0\r", wait=0.25)
+                sess.send(b"o" + b"\x7f" * 16 + b"0:0\r", wait=0.25)
                 txt = sess.vt.full_text().lower()
                 assert ("denied" in txt or "error" in txt or "failed" in txt), f"EPERM chown ignored:\n{txt}"
 

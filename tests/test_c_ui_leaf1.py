@@ -158,7 +158,7 @@ def test_mutations(t: Path, baseline: str) -> None:
         ("TKEYS_SRC", "alt-esc", "mods & MOD_ALT", "0 && (mods & MOD_ALT)"),
         ("TKEYS_SRC", "ctrl-lo", "key >= 0x20u", "key > 0x20u"),
         ("TKEYS_SRC", "ctrl-hi", "key <= 0x7Eu", "key < 0x7Eu"),
-        ("TINPUT_SRC", "vis-guard", "if (!g_term_visible) return 0;", "if (0 && !g_term_visible) return 0;"),
+        ("TINPUT_SRC", "vis-guard", "if (!g_term_visible || g_term_away) return 0;", "if (g_term_away) return 0;"),
         ("TINPUT_SRC", "toggle-mod", "e->mods == MOD_CTRL", "(e->mods & MOD_CTRL) != 0"),
         ("TINPUT_SRC", "fd-neg", "if (g_term_fd < 0) {", "if (g_term_fd <= 0) {"),
         ("TINPUT_SRC", "shut-inited", "if (!g_term_inited || g_term_fd < 0) return;", "if (g_term_fd < 0) return;"),

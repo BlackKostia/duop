@@ -1,6 +1,6 @@
 /* src/app/app_pane_cmds.c - pane commands that were reachable only with the mouse, now keyed too
  * (freestanding C23): sort by column (Ctrl+S) and reverse order (Alt+R), copy the path to the
- * clipboard (Ctrl+Y), and scroll the Preview pane (Alt+Up / Alt+Down). */
+ * clipboard (Ctrl+Y), and scroll the Preview pane (Alt+Up / Alt+Down); the panes change places (Ctrl+U). */
 #include "duop_app.h"
 #include "duop_app_int.h"
 #include "duop_classes.h"
@@ -60,3 +60,22 @@ static void app_preview_scroll(App *app, int delta)
 
 void App_cmd_preview_up(App *app) { app_preview_scroll(app, -3); }
 void App_cmd_preview_down(App *app) { app_preview_scroll(app, 3); }
+
+/* Each pane goes over with its tabs, marks and history, and the active one stays active. Beside the Preview only the left pane is seen: there the
+ * hidden one comes out and takes over. */
+void App_cmd_swap(App *app)
+{
+    uint64_t left = app->left_pane;
+    app->left_pane = app->right_pane;
+    app->right_pane = left;
+    for (int i = 0; i < 2; i++) {                                 /* the mouse points at what is there now */
+        FilePane *pane = (FilePane *)(uintptr_t)(i ? app->right_pane : app->left_pane);
+        pane->hovered_row = pane->hovered_col_hdr = (uint32_t)-1;
+        pane->dragging_scroll = 0;
+    }
+    App_events_swap(app);
+    App_vfs_swap();
+    App_layout(app);
+    if (app->right_mode == RIGHT_MODE_PREVIEW) App_set_active_pane(app, (FilePane *)(uintptr_t)app->left_pane);
+    app->need_redraw = 1;
+}

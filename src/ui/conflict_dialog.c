@@ -138,7 +138,8 @@ static int ConflictDialog_on_key(Widget *self, void *event)
         cd->action = CONFLICT_ACT_RENAME;
         Dialog_on_confirm(&cd->base);
         return 1;
-    case KEY_LEFT: {
+    case KEY_LEFT:
+    case KEY_BTAB: {
         int fb = (int)cd->base.focus_btn - 1;
         if (fb < 0) fb = 2;
         cd->base.focus_btn = (uint32_t)fb;

@@ -2,6 +2,26 @@
 
 All notable changes of Duop, newest first. Versions follow [SemVer](https://semver.org). The published ones are on the [releases page](https://github.com/BlackKostia/duop/releases); the other versions were steps of development.
 
+## 3.15.0 - 2027-01-02
+
+### Added
+- `Alt+A` sets setuid, setgid and sticky: they have a row of their own under `rwx`, for the arrows with `Space`, the mouse, and the keys `u`, `g` and `t`. Before, they were only shown in the octal number. Regression: `tests/test_c_attr_dialogs.py` (AD5), `tests/test_pane_upkeep_ui.py` (PU9).
+- `mouse = off` in `duoprc`: Duop leaves the mouse to the terminal, so text is selected without `Shift` and a click does nothing. Regression: `tests/test_mouse_setting_ui.py`.
+- `Alt+M` opens the menu of the right click for the entry under the cursor (`bind`: `context_menu`). Regression: `tests/test_no_mouse_ui.py` (NM1).
+- `Alt+W` moves the keys between the terminal panel and the panes while both are on show (`bind`: `terminal_focus`); only the mouse reached the panes then. The shell follows the pane on the way back. Regression: NM2.
+- `Ctrl+U` swaps the panes, as in Midnight Commander and FAR: each goes over with its folder, tabs, marks, filter and history, and the active one stays active. Beside the Preview the hidden pane comes out. It is in the palette (`Ctrl+K`) too, and `bind <key> swap_panes` gives it another key; in the `vim` profile `Ctrl+U` stays a page up. Regression: `tests/test_swap_ui.py`.
+
+### Changed
+- `o` in `Alt+A` goes to the numbers of the owner and the group, and a cursor shows it. Before, `u` and `g` did that and nothing on the screen changed, so that the digits typed next could change the group unnoticed.
+
+### Fixes
+- `Shift+Tab` chooses the button before in every window. It did nothing in the confirmations, so `Shift+Tab` and `Enter` after `F8` deleted the file. Regression: NM3.
+- The help said that a right click marks a file; it opens a menu.
+- setgid on a file whose group is not one of the user's: Linux drops the bit and reports success. Duop says that it was not allowed, or offers root rights as it does elsewhere. Regression: `tests/test_c_app_attr.py` (AAT6).
+
+### Documentation
+- `zaza42` is named among the developers, for testing and debugging.
+
 ## 3.14.0 - 2027-01-02
 
 ### Added

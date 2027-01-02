@@ -9,7 +9,7 @@ PU5 a new name that would be too long is refused by Alt+B, whole, and the others
 PU6 Ctrl+F finds an emoji; the end of a long text is on show in every field
 PU7 bookmarks stay inside a small window, the cursor on show, and a click beside the window opens nothing
 PU8 Alt+P: names with wide letters are whole, in a small window too
-PU9 Alt+A shows setuid, setgid and sticky, and keeps them
+PU9 Alt+A shows setuid, setgid and sticky, keeps them, and sets them with u, g and t; o goes to uid:gid, with a cursor
 PU10 CR LF pasted into the editor is one line end, also when it is cut between two reads; LF LF is two
 """
 
@@ -207,6 +207,10 @@ def test_rights(tmp: str) -> None:
         wait_for_text(d.s, "4755")
         keys(d, b"2", b"\r")
         wait_until(lambda: os.stat(f"{d.l}/a").st_mode & 0o7777 == 0o4555, "only the bit that was changed", sess=d.s)
+        keys(d, CHMOD, b"u", b"g", "е".encode())
+        wait_for_text(d.s, "3555")
+        keys(d, b"o", b"1", b"\x7f", b"\r")
+        wait_until(lambda: os.stat(f"{d.l}/a").st_mode & 0o7777 == 0o3555, "setgid and sticky set, setuid gone", sess=d.s)
     print("[PASS] PU9. setuid in Alt+A")
 
 

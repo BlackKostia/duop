@@ -262,8 +262,9 @@ def help_resize_quit(sess: PtySession) -> None:
     sess.send(b"\x1bOP")  # F1
     assert "Duop Help" in sess.vt.full_text(), "Help dialog did not open"
     for token in (
-        "◆ AUTHOR & OPEN-SOURCE LICENSE",
+        "◆ DEVELOPERS & OPEN-SOURCE LICENSE",
         "Kostiantyn Nedbailo (Недбайло Костянтин Геннадійович)",
+        "zaza42 (github.com/zaza42)",
         "ChessPlayerSedoy@gmail.com",
         "MIT License",
     ):
@@ -354,8 +355,9 @@ def run_ukrainian_session(binary: str, repo_root: str, left_dir: str, right_dir:
         assert f"v{ver_str}" in sess_ua.vt.full_text(), f"Version v{ver_str} missing in HelpDialog"
         assert "◆ НАВІГАЦІЯ З КЛАВІАТУРИ" in sess_ua.vt.full_text()
         for token in (
-            "◆ РОЗРОБНИК І ВІДКРИТА ЛІЦЕНЗІЯ",
+            "◆ РОЗРОБНИКИ І ВІДКРИТА ЛІЦЕНЗІЯ",
             "Недбайло Костянтин Геннадійович",
+            "zaza42 (github.com/zaza42)",
             "ChessPlayerSedoy@gmail.com",
             "MIT License",
         ):

@@ -64,6 +64,7 @@ int duop_main(int argc, char **argv, char **envp, const uintptr_t *auxv)
         else if (!str_cmp(op, "FD")) num((ref ? ref_dirwatch_fd() : dirwatch_fd()) >= 0);      /* the number itself differs between runs */
         else if (!str_cmp(op, "SET")) { if (ref) ref_dirwatch_set(to_int(a), b); else dirwatch_set(to_int(a), b); put("set"); }
         else if (!str_cmp(op, "POLL")) num(ref ? ref_dirwatch_poll() : dirwatch_poll());
+        else if (!str_cmp(op, "SWAP")) { dirwatch_swap(); put("swap"); }                          /* C only */
         else if (!str_cmp(op, "CLEAN")) { if (ref) ref_dirwatch_cleanup(); else dirwatch_cleanup(); put("clean"); }
         else if (!str_cmp(op, "W")) { intptr_t f = os_openat(AT_FDCWD, a, O_WRONLY | O_CREAT | O_APPEND, 0644); if (f >= 0) { (void)os_write((int)f, "x", 1); os_close((int)f); } put("w"); }
         else if (!str_cmp(op, "R")) { num(os_unlinkat(AT_FDCWD, a, 0)); }

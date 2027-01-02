@@ -55,12 +55,28 @@ intptr_t sys_fs_avail(int fd, uint64_t *avail)
 
 void sys_get_winsize(int *cols, int *rows) { os_get_winsize(cols, rows); }
 
+static bool g_mouse;                     /* the terminal is asked to report the mouse */
+
+/* off is said as well: a program that died may have left the reports on */
+static void mouse_reports(void)
+{
+    static const char on[] = "\x1b[?1000h\x1b[?1002h\x1b[?1003h\x1b[?1006h", off[] = "\x1b[?1006l\x1b[?1003l\x1b[?1002l\x1b[?1000l";
+    (void)sys_write_all(1, g_mouse ? on : off, sizeof on - 1);
+}
+
+void term_mouse(bool on)
+{
+    g_mouse = on;
+    mouse_reports();
+}
+
 int term_enter_raw(void)
 {
     /* 1036, 1039: xterm sends Alt + letter as ESC and the letter, not as another letter; how it was before is kept (s) and comes back (r) */
-    static const char seq[] = "\x1b[?1036;1039s\x1b[?1036;1039h\x1b[?1049h\x1b[?25l\x1b[?1000h\x1b[?1002h\x1b[?1003h\x1b[?1006h";
+    static const char seq[] = "\x1b[?1036;1039s\x1b[?1036;1039h\x1b[?1049h\x1b[?25l";
     int r = os_term_save_and_raw();
     (void)sys_write_all(1, seq, sizeof seq - 1);
+    mouse_reports();
     return r;
 }
 

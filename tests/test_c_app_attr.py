@@ -138,6 +138,23 @@ def test_setuid(exe: Path, t: Path) -> None:
     print("[PASS] AAT5. setuid and setgid set together with a new owner stay: the system drops them at the chown")
 
 
+def test_setgid_refused(exe: Path) -> None:
+    """a terminal is the user's, its group is not: chmod g+s there ends well and sets nothing"""
+    main_fd, tty_fd = os.openpty()
+    path = os.ttyname(tty_fd)
+    st = os.stat(path)
+    if os.geteuid() == 0 or st.st_gid in (os.getegid(), *os.getgroups()):
+        print("[SKIP] AAT6. needs a user outside the group of the terminals")
+    else:
+        line = f"A {path} {0o2620} {st.st_uid} {st.st_gid} {st.st_uid}:{st.st_gid}\n"
+        r = H.run_impl("x86_64", exe, "c", stdin=line.encode())
+        assert r.returncode == 0 and os.stat(path).st_mode & 0o7777 == 0o620, r.stdout
+        assert b"E_ACCES" in r.stdout, r.stdout
+        print("[PASS] AAT6. setgid that the system drops without a word is an error, not a success")
+    os.close(main_fd)
+    os.close(tty_fd)
+
+
 def test_mutations(t: Path, baseline: str) -> None:
     src = (ROOT / SRC).read_text()
     muts = [
@@ -192,6 +209,7 @@ def main() -> None:
         out = test_differential(exe, t)
         EXDEV_OUT[0] = test_exdev(exe)
         test_setuid(exe, t)
+        test_setgid_refused(exe)
         if H.available("aarch64"):
             exe_arm = build("aarch64", t / "arm64")
             arm_out = run_one("aarch64", exe_arm, "c", t / "d_arm")

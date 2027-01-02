@@ -150,7 +150,7 @@ def test_mutations(t: Path, base_out: str, base_fs: dict[str, str]) -> None:
         ("tok-ext", "if (dot >= 0) fits &=", "if (dot > 9) fits &="),
         ("find-repl", "if (d->flen > 0)", "if (0 && d->flen > 0)"),
         ("noreplace", "RENAME_NOREPLACE", "0"),
-        ("key-tab5", "d->focus = (d->focus + 1) % 5;", "d->focus = (d->focus + 1) % 4;"),
+        ("key-tab5", "(key == KEY_TAB ? 1 : 4)) % 5;", "(key == KEY_TAB ? 1 : 4)) % 4;"),
         ("key-ent4", "if (d->focus == 4) { Dialog_on_cancel(&d->base); return 1; }",
                      "if (d->focus == 9) { Dialog_on_cancel(&d->base); return 1; }"),
         ("key-foc3", "if (d->focus >= 3) return 0;", "if (d->focus >= 5) return 0;"),

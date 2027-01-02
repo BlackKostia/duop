@@ -69,12 +69,26 @@ def test_overflow(exe: Path, t: Path) -> None:
     print("[PASS] DWT2. queue overflow refreshes both panes (bits 1 and 4), identical to the asm")
 
 
+def test_swap(exe: Path, t: Path) -> None:
+    root = t / "swap"
+    for d in ("a", "b"):
+        (root / d).mkdir(parents=True)
+    steps = ["SWAP", "INIT", "SET\t0\t@/a", "SET\t1\t@/b", "W\t@/a/x", "SWAP", "POLL",              # made before the swap, read after it: slot 1 now
+             "SET\t0\t@/b", "SET\t1\t@/a", "W\t@/b/y", "POLL", "D\t@/b/none", "W\t@/a/x", "POLL",  # the paths went over too: setting them changes nothing
+             "SWAP", "W\t@/a/z", "POLL", "CLEAN"]
+    out = run(exe, "c", root, "\n".join(steps) + "\n")
+    polls = [int(o) for s, o in zip(steps, out) if s == "POLL"]
+    assert polls == [12, 3, 8, 3], polls
+    print("[PASS] DWT3. dirwatch_swap: the watches change slots, an event that was not read yet goes to the right one")
+
+
 def main() -> None:
     with H.workdir() as d:
         t = Path(d)
         exe = build(t)
         test_slots(exe, t)
         test_overflow(exe, t)
+        test_swap(exe, t)
     print("ALL C DIR WATCH TESTS PASSED.")
 
 

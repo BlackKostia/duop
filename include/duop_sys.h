@@ -19,6 +19,7 @@ uint64_t    sys_birth(int dirfd, const char *path);                    /* when t
 DUOP_NODISCARD intptr_t sys_fs_avail(int fd, uint64_t *avail);   /* bytes available to an unprivileged writer on the file system of fd: 0 or -errno */
 void        sys_get_winsize(int *cols, int *rows);
 int         term_enter_raw(void);
+void        term_mouse(bool on);                                       /* whether the terminal reports the mouse, from now on and after every term_enter_raw; off at first */
 void        term_exit_raw(void);
 void        signals_install(void);
 const char *env_getenv(char **envp, const char *name);                /* value after '=' or NULL */

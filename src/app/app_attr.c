@@ -183,6 +183,7 @@ void App_apply_chmod(App *app, ChmodDialog *dlg)
     intptr_t rc = is_lnk ? 0 : os_fchmodat(AT_FDCWD, target, dlg->mode);
     if (rc >= 0 && owner) rc = os_fchownat(AT_FDCWD, target, uid, gid, AT_SYMLINK_NOFOLLOW);
     if (rc >= 0 && owner && !is_lnk && (dlg->mode & 06000)) rc = os_fchmodat(AT_FDCWD, target, dlg->mode);     /* a new owner takes setuid and setgid away */
+    if (rc >= 0 && !is_lnk && (dlg->mode & 02000) && os_statat(AT_FDCWD, target, &st, 0) >= 0 && !(st.mode & 02000)) rc = -EACCES;   /* dropped without a word: not a group of the user */
     if (rc < 0) {
         const SftpRights want = {.mode = dlg->mode, .uid = uid, .gid = gid, .own = owner};
         rc = App_root_step(app, TASK_OP_SFTP + SFTP_OP_CHMOD, rc, target, &want, "");

@@ -78,6 +78,7 @@ static int handle_ctrl_key(App *app, int key)
     case 's': App_dispatch_action(app, ACT_SORT); return 1;
     case 'y': App_dispatch_action(app, ACT_COPY_PATH); return 1;
     case 'd': open_bookmarks(app, 0); return 1;
+    case 'u': App_dispatch_action(app, ACT_SWAP); return 1;
     default: return 0;
     }
 }

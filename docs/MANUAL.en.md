@@ -305,10 +305,12 @@ Check it with `duop --check-config`: it names the line and the reason of every m
 | click a column header | sort by it; Permissions sorts by extension |
 | double click | enter a folder or an archive, open a file |
 | drag a file to the other pane | open the copy window |
-| right click | a menu: view, copy, move, copy the path, delete for good (after a confirmation) |
+| right click (or `Alt+M`) | a menu: view, copy, move, copy the path, delete for good (after a confirmation) |
 | turn the wheel | scroll a list, a text, a picture |
 
 To select text on the screen with the terminal itself, hold `Shift` in most terminals.
+
+**To turn the mouse off,** add the line `mouse = off` to `duoprc` and start Duop again. Duop then ignores clicks and movements, and you select text with the terminal without `Shift`. Some terminals turn the wheel into `↑` `↓` themselves, so it still moves the cursor there; that is switched off in the settings of the terminal.
 
 ---
 
@@ -322,6 +324,7 @@ To select text on the screen with the terminal itself, hold `Shift` in most term
 | `Enter` / `Backspace` | enter / go up one level |
 | `~` | the home folder |
 | `Tab` | the other pane |
+| `Ctrl+U` | the panes change places, each with its tabs, marks, and filter; the active one stays active |
 | `Alt+←` / `Alt+→` | back / forward through the folders you visited, as in a browser |
 | `Ctrl+G` | type a path: `/etc`, `~/Photos`, or `sftp://server/` |
 | `Ctrl+D` | bookmarks: `Enter` goes there, `a` adds the current folder, `d` removes one |
@@ -366,7 +369,7 @@ To select text on the screen with the terminal itself, hold `Shift` in most term
 | `F5` / `F6` | copy / move, folders with everything in them |
 | `F7` / `Ctrl+N` | new folder / new empty file; a name, `/a/whole/path`, or `~/path` |
 | `Delete` / `F8` | to the trash / for good |
-| `Alt+A` | permissions: digits or `Space` switch the bits, `u` and `g` the owner and the group |
+| `Alt+A` | permissions: the digits `1`–`9` or `Space` switch the `rwx` bits, `u`, `g` and `t` setuid, setgid and sticky, `o` goes to the numbers of the owner and the group (`uid:gid`) |
 | `Alt+S` / `Alt+H` | symbolic / hard link |
 | `Alt+I` | details: size, inode, permissions, times, checksums |
 | `Alt+O` | which program holds the file |
@@ -772,7 +775,7 @@ Shows the programs that have the file, or something in the folder, open: the pro
 
 ### Terminal
 
-- **The terminal panel (``Ctrl+` ``)** opens a shell at the bottom of Duop, in the folder of the active pane. When you go to another folder, the terminal follows, unless something runs or is half typed in it. After `exit`, `Enter` starts a new shell.
+- **The terminal panel (``Ctrl+` ``)** opens a shell at the bottom of Duop, in the folder of the active pane. When you go to another folder, the terminal follows, unless something runs or is half typed in it. After `exit`, `Enter` starts a new shell. `Alt+W` gives the keys to the file panes and back without hiding the terminal: the bright frame shows who gets them.
 - **Full screen (`Ctrl+O`)** hands the terminal to your shell for a while. `exit` returns to Duop.
 
 ### Your own menu: `Alt+U`
@@ -864,6 +867,7 @@ bind Alt+N parent
 | `wrap_lines` | `on` / `off` — the `F3` viewer starts with long lines wrapped | `off` |
 | `verify_copy` | `on` / `off` — compare every copy by SHA-256 | `off` |
 | `parallel_jobs` | `1`…`4` — how many jobs run at the same time | `3` |
+| `mouse` | `on` / `off` — react to the mouse | `on` |
 | `keep_jobs` | `on` / `off` — jobs go on when the terminal is closed or `ssh` breaks off | `on` |
 | `open <extension> <command>` | what `Enter` opens files of this extension with, except archives; up to 32 rules | the `F3` viewer |
 | `menu "<label>" <command>` | an entry of the user menu (`Alt+U`); up to 24 | — |
@@ -1084,6 +1088,7 @@ Write on the [project page](https://github.com/BlackKostia/duop/issues). Add the
 | `Backspace` | Parent directory (`..`) |
 | `~` | Home directory (`$HOME`) |
 | `Tab` / `Shift+Tab` | Switch the active pane |
+| `Ctrl+U` | Swap the panes (in the `vim` profile: a page up; `bind <key> swap_panes` gives it a key there) |
 | `Ctrl+T` / `Ctrl+W` | New / close tab |
 | `Ctrl+PgDn` / `Ctrl+PgUp` | Next / previous tab (wraps) |
 | `Alt+1` … `Alt+9` | The tab with that number |
@@ -1114,6 +1119,7 @@ Write on the [project page](https://github.com/BlackKostia/duop/issues). Add the
 | `Ctrl+G` / `Ctrl+D` | Go to path / Bookmarks |
 | `Ctrl+N` / `Ctrl+R` / `Ctrl+Z` | New file / Refresh / Undo |
 | `Ctrl+O` / ``Ctrl+` `` / `Ctrl+P` | External `$SHELL` / Embedded terminal / Preview |
+| `Alt+M` / `Alt+W` | Menu of the entry / Keys: terminal or panes |
 | `Ctrl+Q` / `Ctrl+C` / `q` | Quit |
 | `Alt+T` / `Alt+L` / `Alt+V` | Cycle Theme / Language / Preview mode |
 | `Alt+D` / `Alt+=` / `Alt+Y` | Disk Usage / Dir Diff / Sync |

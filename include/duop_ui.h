@@ -77,6 +77,8 @@ void fp_draw_du_pane(FilePane *fp, ScreenBuffer *sb, const Theme *th);
 typedef struct App App;
 int term_height(int main_h);
 void term_toggle(App *app);
+extern bool g_term_away;                                         /* the panel is on show and the keys go to the panes: Alt+W */
+void term_focus(App *app);                                       /* the keys go to the panel again; one that was away comes on show */
 void term_poll_read(App *app);
 void term_resized(const App *app);                               /* the window has another size: so have the lines of the shell */
 void term_render(App *app, ScreenBuffer *scr, const Theme *theme);
@@ -113,6 +115,7 @@ int FilePane_on_mouse(Widget *self, void *event);
 typedef struct PopupMenuDialog PopupMenuDialog;
 typedef struct Event Event;
 PopupMenuDialog *PopupMenu_new(App *app, int x, int y);
+void PopupMenu_at_cursor(App *app);                              /* Alt+M: the menu of the right click, for the entry under the cursor */
 int pane_mouse_ext(App *app, Event *evt);
 #define CH_BOX_LT 0x251Cu
 #define CH_BOX_RT 0x2524u
@@ -233,7 +236,7 @@ enum {
     ACT_THEME = 12, ACT_LANG = 13, ACT_FILTER = 14, ACT_GOTO = 15, ACT_NEWFILE = 16,
     ACT_SHELL = 17, ACT_REFRESH = 18, ACT_USERMENU = 19, ACT_DIFF_FILES = 20, ACT_LOCKS = 21, ACT_SYNC = 22,
     ACT_TAB_NEXT = 23, ACT_TAB_PREV = 24, ACT_SORT = 25, ACT_SORT_REV = 26, ACT_COPY_PATH = 27,
-    ACT_PREVIEW_UP = 28, ACT_PREVIEW_DOWN = 29,
+    ACT_PREVIEW_UP = 28, ACT_PREVIEW_DOWN = 29, ACT_SWAP = 30,
 };
 
 extern const DialogVtbl ConfirmDialog_vtbl;

@@ -60,6 +60,7 @@ void App_dispatch_action(App *app, int act_id)
     case ACT_COPY_PATH: App_cmd_copy_path(app); break;
     case ACT_PREVIEW_UP: App_cmd_preview_up(app); break;
     case ACT_PREVIEW_DOWN: App_cmd_preview_down(app); break;
+    case ACT_SWAP: App_cmd_swap(app); break;
     default: break;
     }
 }

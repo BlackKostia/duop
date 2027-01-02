@@ -109,6 +109,22 @@ static void ev_refresh_pane(App *app, int slot, uint64_t now)
     app->need_redraw = 1;
 }
 
+void App_events_swap(App *app)
+{
+    uint64_t due = watch_due(app)[0], last = watch_last(app)[0];
+    uint32_t kind = watch_kind(app)[0];
+    bool owed = g_owed[0];
+    watch_due(app)[0] = watch_due(app)[1];
+    watch_last(app)[0] = watch_last(app)[1];
+    watch_kind(app)[0] = watch_kind(app)[1];
+    g_owed[0] = g_owed[1];
+    watch_due(app)[1] = due;
+    watch_last(app)[1] = last;
+    watch_kind(app)[1] = kind;
+    g_owed[1] = owed;
+    dirwatch_swap();
+}
+
 /* what no event tells: a directory that is there again, a mark that was the last one */
 static void ev_look_again(App *app, int slot, DirModel *m, uint64_t now)
 {

@@ -74,6 +74,7 @@ LangStrings.sync_deleted:       .space 8
 LangStrings.sync_changed:       .space 8
 LangStrings.sync_failed:        .space 8
 LangStrings.pal_sync:           .space 8
+LangStrings.pal_swap:           .space 8
 LangStrings.sftp_e_part:        .space 8
 LangStrings.remote_mixed:       .space 8
 LangStrings.root_title:         .space 8

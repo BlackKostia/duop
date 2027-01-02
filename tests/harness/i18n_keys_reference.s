@@ -519,6 +519,7 @@ i18n_keys:
     LK sync_changed, LangStrings.sync_changed
     LK sync_failed, LangStrings.sync_failed
     LK pal_sync, LangStrings.pal_sync
+    LK pal_swap, LangStrings.pal_swap
     LK sftp_e_part, LangStrings.sftp_e_part
     LK remote_mixed, LangStrings.remote_mixed
     LK root_title, LangStrings.root_title

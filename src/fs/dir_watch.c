@@ -75,6 +75,22 @@ bool dirwatch_renew(int slot)
 
 bool dirwatch_lost(int slot) { return g_dw_lost[slot & 1]; }
 
+/* the panes have changed places: the watches stay as they are, so events not read yet go to the right pane */
+void dirwatch_swap(void)
+{
+    if (!g_dw_fd1) return;
+    DWState *st = g_dw_state;
+    mem_copy(st->buf, st->path[0], PATH_MAX);                /* nothing lies in it between two polls */
+    mem_copy(st->path[0], st->path[1], PATH_MAX);
+    mem_copy(st->path[1], st->buf, PATH_MAX);
+    int32_t wd = g_dw_wd[0];
+    g_dw_wd[0] = g_dw_wd[1];
+    g_dw_wd[1] = wd;
+    bool lost = g_dw_lost[0];
+    g_dw_lost[0] = g_dw_lost[1];
+    g_dw_lost[1] = lost;
+}
+
 /* Drains all pending events. Bits: 1 = slot 0 structural, 2 = slot 0 content, 4 = slot 1 structural, 8 = slot 1 content. */
 uint32_t dirwatch_poll(void)
 {

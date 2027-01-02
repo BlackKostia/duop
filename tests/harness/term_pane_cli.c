@@ -19,6 +19,7 @@ static int g_spawn_fd = 7;
 static const char *g_read_chunks[8];
 static int g_read_idx, g_read_cnt;
 static bool g_ref;
+bool g_term_away;                                                      /* src/ui/term_pane_input.c */
 
 void App_set_status(App *app, const char *msg, int kind)
 {

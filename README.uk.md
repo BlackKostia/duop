@@ -63,7 +63,7 @@ curl -fsSL https://raw.githubusercontent.com/BlackKostia/duop/main/scripts/insta
 make                        # Зібрати ./duop для Linux x86-64 (з DWARF debug-інформацією)
 make release                # Зібрати оптимізований stripped-бінарник x86-64 (637 КіБ)
 make ARCH=aarch64 release   # Крос-компіляція статичного бінарника Linux AArch64 (769 КіБ)
-make test                   # Запустити всі 321 тестових сюїт (PTY, диференційні, AArch64, ФС)
+make test                   # Запустити всі 324 тестових сюїт (PTY, диференційні, AArch64, ФС)
 make verify                 # Повна перевірка (модульність + release + debug + аудит ELF + PTY)
 make hooks                  # Активувати Git-хуки з .githooks/
 ```
@@ -99,7 +99,7 @@ make hooks                  # Активувати Git-хуки з .githooks/
 
 ## Чому гібрид (Asm PAL + Freestanding C23)
 
-> **Архітектура та статус платформ:** Поетапну міграцію з чистого x86-64 GNU Assembler на гібрид **Asm PAL + freestanding `no-libc` C23** ([HYBRID_PORTABILITY_PLAN.md](docs/HYBRID_PORTABILITY_PLAN.md)) **завершено** (`v2.6.90+`, поза `src/os/` не лишилося жодного `.s`-файлу). І **Linux x86-64**, і **Linux AArch64** збирають повний статичний ELF64-бінарник `duop` (NX-safe), перевірений **321 тестовими сюїтами** включно з реальними PTY-сесіями на x86-64 та під `qemu-aarch64`.
+> **Архітектура та статус платформ:** Поетапну міграцію з чистого x86-64 GNU Assembler на гібрид **Asm PAL + freestanding `no-libc` C23** ([HYBRID_PORTABILITY_PLAN.md](docs/HYBRID_PORTABILITY_PLAN.md)) **завершено** (`v2.6.90+`, поза `src/os/` не лишилося жодного `.s`-файлу). І **Linux x86-64**, і **Linux AArch64** збирають повний статичний ELF64-бінарник `duop` (NX-safe), перевірений **324 тестовими сюїтами** включно з реальними PTY-сесіями на x86-64 та під `qemu-aarch64`.
 
 - **Мінімальний статичний ELF64 без `libc`**: у C23 використовується режим `-ffreestanding -nostdlib` (лише компіляторні заголовки `stdint.h`/`stddef.h` та `include/duop_abi.h`), без динамічних чи сторонніх бібліотек.
 - **Низькорівнева швидкість там, де вона критична**: прямі системні виклики, `io_uring`, обробники сигналів (`SIGBUS`), PTY та SSE2/NEON SIMD залишаються на чистому асемблері у `src/os/<os>/<arch>/` (`32` файли `.s` під `344` файлами `.c`).
@@ -123,7 +123,7 @@ Object
 ## Керування
 
 ### Клавіатура
-- `↑` / `↓`, `j` / `k`, `PgUp` / `PgDn`, `Home` / `End` — навігація по списку; `Tab` — перемикання панелі; `Enter` — увійти в теку / відкрити файл; `Backspace` / `~` — на рівень вище / у `$HOME`
+- `↑` / `↓`, `j` / `k`, `PgUp` / `PgDn`, `Home` / `End` — навігація по списку; `Tab` — перемикання панелі; `Ctrl+U` — поміняти панелі місцями; `Enter` — увійти в теку / відкрити файл; `Backspace` / `~` — на рівень вище / у `$HOME`
 - `Space` / `Insert` / `*` / `Ctrl+A` — позначити файл або перемкнути виділення всіх; `/` — швидкий фільтр; `.` — приховані файли
 - `Alt+T` — перемикання теми (`Tokyo Night`, `Catppuccin`, `Emerald`); `Alt+L` — наступна мова інтерфейсу (`*.lang` пакети без перекомпіляції; працюють у будь-якій розкладці завдяки `layouts/*.layout`)
 - `F1` — довідка, `F2` — перейменування, `F3` — перегляд (`F` — стежити за файлом, що росте, `/` — фільтр рядків, `L` — лише помилки, `W` — перенести довгі рядки; Текст / HEX / Зображення: Kitty, Sixel, блоки 2×2 для PNG, JPEG, GIF, BMP, TGA, PNM, QOI), `F4` — редактор (власний або `$EDITOR`), `F5` — копіювання, `F6` — переміщення, `F7` — створити каталог, `F8` — видалення назавжди (питає), `Delete` — у кошик (XDG Trash), `F9` / `Ctrl+P` — Live Preview, `F10` / `q` — вихід
@@ -159,7 +159,8 @@ Object
 - Дорожня карта та продуктова стратегія: [`ROADMAP.md`](ROADMAP.md), [`docs/PRODUCT_STRATEGY_2026-11-20.md`](docs/PRODUCT_STRATEGY_2026-11-20.md), [`docs/DEVELOPMENT_PLAN_2026-11-17.md`](docs/DEVELOPMENT_PLAN_2026-11-17.md)
 - Як долучитися (переклади `*.lang`, теми, пакети, C23-модулі): [`CONTRIBUTING.md`](CONTRIBUTING.md)
 
-## Розробник та ліцензія
+## Розробники та ліцензія
 
 - **Автор**: Недбайло Костянтин Геннадійович (`Kostiantyn Nedbailo`) — [ChessPlayerSedoy@gmail.com](mailto:ChessPlayerSedoy@gmail.com)
+- **Розробник**: [zaza42](https://github.com/zaza42) — тестування та налагодження
 - **Ліцензія**: [**MIT License**](LICENSE)

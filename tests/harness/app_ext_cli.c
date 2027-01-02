@@ -186,6 +186,8 @@ int App_cmd_packages(App *app) { sc_put("call App_cmd_packages "); sc_num(app !=
 void du_toggle(App *app) { sc_put("call du_toggle "); sc_num(app != nullptr); sc_nl(); }
 int arc_handle_enter(App *app) { sc_put("call arc_handle_enter "); sc_num(app != nullptr); sc_nl(); return g_arc_rc; }
 void term_toggle(App *app) { sc_put("call term_toggle "); sc_num(app != nullptr); sc_nl(); }
+void term_focus(App *app) { sc_put("call term_focus "); sc_num(app != nullptr); sc_nl(); }               /* tests/test_no_mouse_ui.py */
+void PopupMenu_at_cursor(App *app) { sc_put("call PopupMenu_at_cursor "); sc_num(app != nullptr); sc_nl(); }
 void App_layout(App *app) { sc_put("call App_layout "); sc_num(app != nullptr); sc_nl(); }
 
 #define FilePane_nav_to fake_FilePane_nav_to

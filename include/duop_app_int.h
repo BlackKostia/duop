@@ -68,6 +68,7 @@ void App_vfs_login(App *app);                                 /* yes to the ques
 void App_vfs_tick(App *app);
 int App_vfs_timeout(App *app, int timeout_ms);
 void App_vfs_shutdown(void);
+void App_vfs_swap(void);                                      /* the panes have changed places */
 void App_vfs_again(App *app, const char *focus);             /* something changed on a server: its panes are listed again, soon; focus: "" or the entry for the cursor */
 
 /* app_remote.c: changes on a server */
@@ -121,6 +122,7 @@ void App_cmd_sort_rev(App *app);                              /* Alt+R: reverse 
 void App_cmd_copy_path(App *app);                             /* Ctrl+Y: copy the current entry's full path (OSC 52) */
 void App_cmd_preview_up(App *app);                            /* Alt+Up: scroll the Preview pane up */
 void App_cmd_preview_down(App *app);                          /* Alt+Down: scroll the Preview pane down */
+void App_cmd_swap(App *app);                                  /* Ctrl+U: the panes change places, each with its tabs */
 
 /* app_toggles.c / app_cmds.s / app_layout.s / app_task_tick.s */
 void App_layout(App *app);
@@ -265,6 +267,7 @@ void App_events_init(App *app);
 int App_events_timeout(App *app);
 void App_events_tick(App *app);
 void App_events_shutdown(App *app);
+void App_events_swap(App *app);                               /* the panes have changed places: what is kept per side goes with them */
 
 /* app_loop.c */
 void App_run(App *app);

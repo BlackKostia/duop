@@ -131,7 +131,7 @@ static int SearchDialog_on_key(Widget *self, void *event)
     const Event *ev = event;
     uint32_t key = ev->key;
 
-    if (key == KEY_TAB || key == KEY_UP || key == KEY_DOWN) {
+    if (key == KEY_TAB || key == KEY_BTAB || key == KEY_UP || key == KEY_DOWN) {
         d->focus_field ^= 1;
         app->need_redraw = 1;
     } else if (key == KEY_ENTER) {

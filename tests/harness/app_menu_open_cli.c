@@ -91,6 +91,7 @@ STUB_CMD(App_cmd_locks)
 STUB_CMD(App_cmd_sync)
 STUB_CMD(App_cmd_diff_files)      /* C only: the frozen asm has no such action */
 STUB_CMD(App_cmd_tab_next)        /* C only */
+STUB_CMD(App_cmd_swap)            /* C only */
 STUB_CMD(App_cmd_tab_prev)        /* C only */
 STUB_CMD(App_cmd_sort)            /* C only */
 STUB_CMD(App_cmd_sort_rev)        /* C only */

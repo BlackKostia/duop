@@ -333,8 +333,8 @@ static int BulkRenameDialog_on_key(Widget *self, void *event)
     uint32_t key = ((const Event *)event)->key;
 
     if (key == KEY_ESC) { Dialog_on_cancel(&d->base); return 1; }
-    if (key == KEY_TAB) {
-        d->focus = (d->focus + 1) % 5;
+    if (key == KEY_TAB || key == KEY_BTAB) {
+        d->focus = (d->focus + (key == KEY_TAB ? 1 : 4)) % 5;
         app->need_redraw = 1;
         return 1;
     }

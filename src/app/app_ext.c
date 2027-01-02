@@ -215,6 +215,8 @@ static int handle_ext_alt(App *app, int key, int mods)
         return 1;
     }
     if (lc == 'k') return App_cmd_packages(app);
+    if (lc == 'm') { PopupMenu_at_cursor(app); return 1; }
+    if (lc == 'w') { term_focus(app); App_layout(app); return 1; }
     if (key == '=') return app_cmd_diff(app);
     if (key == KEY_LEFT) return app_hist_move(app, 0);
     if (key == KEY_RIGHT) return app_hist_move(app, 1);

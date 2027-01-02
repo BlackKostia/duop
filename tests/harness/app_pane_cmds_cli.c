@@ -3,7 +3,8 @@
  *   S <sort_mode> <sort_desc>              -> App_cmd_sort
  *   R <sort_desc>                          -> App_cmd_sort_rev
  *   Y <count>                              -> App_cmd_copy_path
- *   P <n|p> <right_mode> <scroll>          -> App_cmd_preview_up / _down */
+ *   P <n|p> <right_mode> <scroll>          -> App_cmd_preview_up / _down
+ *   W <right_mode> <active: 0 left, 1 right> -> App_cmd_swap */
 #include "duop_app.h"
 #include "duop_app_int.h"
 #include "duop_classes.h"
@@ -27,7 +28,7 @@ static int64_t tok(char **pp)
 }
 
 static App g_app;
-static FilePane g_pane;
+static FilePane g_pane, g_other;
 static DirModel g_m;
 static PreviewPane g_prv;
 static FileEntry g_entries[1];
@@ -43,6 +44,10 @@ void osc52_copy_text(const char *s) { sc_put("osc |"); sc_put(s ? s : "-"); sc_p
 void App_set_status(App *app, const char *m, int k) { (void)app; (void)m; (void)k; sc_put("status\n"); }
 void App_sync_preview(App *app) { (void)app; sc_put("sync\n"); }
 void PreviewPane_scroll(PreviewPane *p, int delta) { (void)p; sc_put("scroll d="); sc_num(delta); sc_nl(); }
+void App_events_swap(App *app) { (void)app; sc_put("events\n"); }
+void App_vfs_swap(void) { sc_put("vfs\n"); }
+void App_layout(App *app) { sc_put("layout l="); sc_num(app->left_pane == (uint64_t)(uintptr_t)&g_pane ? 1 : 2); sc_nl(); }
+void App_set_active_pane(App *app, FilePane *p) { app->active_pane = (uint64_t)(uintptr_t)p; sc_put("active "); sc_num(p == &g_pane ? 1 : 2); sc_nl(); }
 const LangStrings *i18n_get(void) { return &g_ls; }
 
 #include APP_PANE_SRC
@@ -92,6 +97,21 @@ int duop_main(int argc, char **argv, char **envp, const uintptr_t *auxv)
             if (dir == 'n') App_cmd_preview_up(&g_app);
             else App_cmd_preview_down(&g_app);
             sc_put("R nr="); sc_num(g_app.need_redraw); sc_nl();
+        } else if (tag == 'W') {
+            g_app.right_mode = (uint32_t)tok(&p);
+            bool right = tok(&p) != 0;
+            g_app.left_pane = (uint64_t)(uintptr_t)&g_pane;
+            g_app.right_pane = (uint64_t)(uintptr_t)&g_other;
+            g_app.active_pane = right ? g_app.right_pane : g_app.left_pane;
+            g_pane.hovered_row = g_other.hovered_col_hdr = 3;
+            g_pane.dragging_scroll = g_other.dragging_scroll = 1;
+            App_cmd_swap(&g_app);
+            sc_put("R l="); sc_num(g_app.left_pane == (uint64_t)(uintptr_t)&g_pane ? 1 : 2);
+            sc_put(" r="); sc_num(g_app.right_pane == (uint64_t)(uintptr_t)&g_pane ? 1 : 2);
+            sc_put(" a="); sc_num(g_app.active_pane == (uint64_t)(uintptr_t)&g_pane ? 1 : 2);
+            sc_put(" hover="); sc_num((int32_t)g_pane.hovered_row); sc_put(" "); sc_num((int32_t)g_other.hovered_col_hdr);
+            sc_put(" drag="); sc_num(g_pane.dragging_scroll + g_other.dragging_scroll);
+            sc_put(" nr="); sc_num(g_app.need_redraw); sc_nl();
         }
     }
     sc_flush();

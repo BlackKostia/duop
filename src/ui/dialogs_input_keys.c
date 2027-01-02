@@ -61,7 +61,7 @@ static int idk_insert(InputDialog *dlg, uint32_t key)
 static int idk_nav(InputDialog *dlg, uint32_t key)
 {
     switch (key) {
-    case KEY_TAB:   dlg->base.focus_btn ^= 1; return 1;
+    case KEY_TAB: case KEY_BTAB: dlg->base.focus_btn ^= 1; return 1;
     case KEY_HOME:  dlg->cursor = 0; return 1;
     case KEY_END:   dlg->cursor = dlg->len; return 1;
     case KEY_LEFT:
