@@ -39,6 +39,7 @@ extern int32_t g_cfg_warn;                     /* 1 when duoprc exceeded CFG_FIL
 extern int32_t g_cfg_editor;                   /* editor = internal | external; 0: not said, $EDITOR when there is one (src/app/app_edit.c) */
 extern int32_t g_cfg_parallel_jobs;            /* parallel_jobs = 1..4: how many jobs run at once at most (include/duop_lane.h) */
 extern int32_t g_cfg_verify_copy;              /* verify_copy = on: copied files are read back and compared (src/fs/file_verify.c) */
+extern int32_t g_cfg_wrap_lines;               /* wrap_lines = on: the F3 viewer begins with long lines wrapped (src/ui/viewer_wrap.c) */
 
 typedef struct { char *tok; char *next; } CfgToken;
 typedef struct { uint32_t key, mods; } CfgKey;

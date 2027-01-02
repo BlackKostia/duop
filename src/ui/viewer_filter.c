@@ -35,6 +35,7 @@ static struct {
 
     Found *found;
     size_t n, cap, top;
+    uint64_t in;                                                       /* the first row begins this far inside its line: viewer_wrap.c */
     bool full, done;
     bool stick, waits, moved;                                          /* at the end; the place `from` is not reached yet; scrolled since the filter began */
     uint64_t from;
@@ -55,11 +56,12 @@ static void redraw(const ViewerDialog *v) { ((App *)(uintptr_t)v->base.app)->nee
 /* from the start; begins: there was no filter before */
 static void again(const ViewerDialog *v, bool begins)
 {
-    if (begins) g.from = v->top_off;
+    if (begins) g.from = viewer_wrap_line(v);
     else if (g.moved && g.n) g.from = g.found[g.top].off;
     g.moved = false;
     g.waits = !g.stick;
     g.n = g.top = 0;
+    g.in = 0;
     g.off = g.line = 0;
     g.last = 0;
     g.tail = g.full = g.done = false;
@@ -148,12 +150,54 @@ static void read_on(const ViewerDialog *v)
     g.done = true;
 }
 
-static size_t last_page(const ViewerDialog *v) { return g.n > v->vis_rows ? g.n - v->vis_rows : 0; }
+/* one row up or down, when a line may take more than one */
+static bool row_on(const ViewerDialog *v, bool down)
+{
+    const uint8_t *data = (const uint8_t *)(uintptr_t)v->data;
+    bool other = false;
+    uint64_t begin = g.top < g.n ? g.found[g.top].off : 0, off = begin + g.in;
+    if (down) {
+        if (g.top >= g.n) return false;
+        if (viewer_wrap_down(v, &off, &other) && !other) {
+            g.in = off - begin;
+            return true;
+        }
+        if (g.top + 1 >= g.n) return false;
+        g.top++;
+        g.in = 0;
+        return true;
+    }
+    if (!g.in) {
+        if (!g.top) return false;
+        begin = g.found[--g.top].off;
+        if (begin >= v->data_len) return true;
+        off = begin + os_mem_find_byte(data + begin, (size_t)(v->data_len - begin), '\n');
+        if (off == begin) return true;                                 /* an empty line */
+    }
+    (void)viewer_wrap_up(v, &off, &other);
+    g.in = off > begin ? off - begin : 0;
+    return true;
+}
+
+/* the last rows, or the line `most` if it comes before them */
+static void go_last(const ViewerDialog *v, size_t most)
+{
+    g.in = 0;
+    g.top = g.n > v->vis_rows ? g.n - v->vis_rows : 0;
+    if (viewer_wrap_on() && g.n) {
+        viewer_wrap_width(v, g.found[g.n - 1].line + 1);
+        g.top = g.n;
+        for (uint32_t i = 0; i < v->vis_rows && row_on(v, false); i++) {}
+    }
+    if (most > g.top) return;
+    g.top = most;
+    g.in = 0;
+}
 
 static void place(const ViewerDialog *v)
 {
     if (g.stick) {
-        g.top = last_page(v);
+        go_last(v, g.n);
     } else if (g.waits && (g.done || g.off > g.from)) {
         size_t lo = 0, hi = g.n;
         while (lo < hi) {
@@ -161,7 +205,7 @@ static void place(const ViewerDialog *v)
             if (g.found[mid].off < g.from) lo = mid + 1; else hi = mid;
         }
         if (lo < g.n || g.done) {
-            g.top = lo < last_page(v) ? lo : last_page(v);
+            go_last(v, lo);
             g.waits = false;
         }
     }
@@ -199,22 +243,41 @@ void viewer_filter_data(const ViewerDialog *v, bool more)
 
 void viewer_filter_scroll(ViewerDialog *v, int64_t delta)
 {
-    int64_t to = (int64_t)g.top + delta, max = (int64_t)(g.n ? g.n - 1 : 0);
-    g.top = (size_t)(to < 0 ? 0 : to > max ? max : to);
+    if (viewer_wrap_on()) {
+        while (delta > 0 && row_on(v, true)) delta--;
+        for (int64_t i = delta; i < 0 && row_on(v, false); i++) {}
+    } else {
+        int64_t to = (int64_t)g.top + delta, max = (int64_t)(g.n ? g.n - 1 : 0);
+        g.top = (size_t)(to < 0 ? 0 : to > max ? max : to);
+    }
     g.waits = false;
     g.moved = true;
     if (delta < 0) g.stick = false;
     redraw(v);
 }
 
-void viewer_filter_home(ViewerDialog *v) { viewer_filter_scroll(v, -(int64_t)g.n - 1); }
+void viewer_filter_home(ViewerDialog *v)
+{
+    g.top = 0;
+    g.in = 0;
+    viewer_filter_scroll(v, -1);
+}
 
 void viewer_filter_end(ViewerDialog *v)
 {
     g.stick = g.moved = true;
     g.waits = false;
-    g.top = last_page(v);
+    go_last(v, g.n);
     redraw(v);
+}
+
+uint64_t viewer_filter_inside(const ViewerDialog *v) { return g.v == v ? g.in : 0; }
+
+void viewer_filter_wrapped(const ViewerDialog *v)
+{
+    if (g.v != v) return;
+    g.in = 0;
+    if (g.stick) go_last(v, g.n);
 }
 
 bool viewer_filter_row(const ViewerDialog *v, int row, uint64_t *off, uint64_t *line)
@@ -229,7 +292,7 @@ bool viewer_filter_row(const ViewerDialog *v, int row, uint64_t *off, uint64_t *
 void viewer_filter_leave(ViewerDialog *v)
 {
     if (g.v != v || !active() || !g.n || g.waits) return;
-    v->top_off = g.found[g.top].off;
+    v->top_off = g.found[g.top].off + g.in;
     v->top_line = g.found[g.top].line;
 }
 

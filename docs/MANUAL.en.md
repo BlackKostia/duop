@@ -2,7 +2,7 @@
 
 **Duop** is a fast dual-pane terminal file manager (TUI) written in freestanding C23 over a
 compile-time assembly PAL layer (Linux `x86_64` and `aarch64`), with **no `libc` and no
-third-party libraries**. It ships as a single static ELF binary (≈613 KiB on `x86_64`,
+third-party libraries**. It ships as a single static ELF binary (≈617 KiB on `x86_64`,
 ≈705 KiB on `aarch64`) with zero runtime dependencies.
 
 The full key reference is in [HOTKEYS.md](HOTKEYS.md) or inside the program via
@@ -221,6 +221,8 @@ copies the current entry's full path to the clipboard.
 - **Text viewer**:
   - Large files are shown through a read-only `mmap` without loading the whole file into RAM
     (instant open and `Home`/`End`/`PgDn` jumps). `←`/`→` show the rest of long lines.
+  - **Wrap lines (`W`)**: long lines go on in the next row, broken between words; only the beginning of
+    a line has a number. The choice lasts until you leave Duop; `wrap_lines = on` in `duoprc` starts with it.
   - **Follow (`F`)**, like `tail -F`: jump to the end, show a `[FOLLOW]` marker, and show appended
     text as it arrives (at most 10 times a second; no wake-ups while idle). Scrolling up pauses
     (`[PAUSED]`), `End` resumes. After a rotation the viewer moves to the new file.
@@ -450,6 +452,7 @@ copies the current entry's full path to the clipboard.
 | `PgUp`, `PgDn` / `Space` | Scroll one page |
 | `Home` / `End` | Start / end of the file |
 | `←` / `→` | Long lines: half a window to the left / right |
+| `W` | Wrap long lines on / off (`wrap_lines = on` in `duoprc`: on from the start) |
 | `H` | Toggle `Text ↔ Hex` |
 | `/` / `&` | Filter lines by a regular expression (`!` inverts) |
 | `L` | Warnings and errors → errors only → everything |

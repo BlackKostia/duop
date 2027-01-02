@@ -34,8 +34,7 @@ void viewer_sideways_begin(const ViewerDialog *v)
     g.more = false;
 }
 
-/* one letter of s into out, what cannot be shown replaced; *w: its columns. The bytes read */
-static size_t letter(const uint8_t *s, size_t len, char out[8], size_t *n, int *w)
+size_t viewer_letter(const uint8_t *s, size_t len, char out[8], size_t *n, int *w)
 {
     uint8_t c = s[0];
     *n = *w = 0;
@@ -66,7 +65,7 @@ void viewer_sideways_line(const uint8_t *src, size_t len, int cols, char line[VI
         char one[8];
         size_t n;
         int w;
-        i += letter(src + i, len - i, one, &n, &w);
+        i += viewer_letter(src + i, len - i, one, &n, &w);
         if (col >= g.left) {
             mem_copy(line + at, one, n);
             at += n;

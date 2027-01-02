@@ -173,6 +173,8 @@ void viewer_follow_toggle(ViewerDialog *v)
 
 void viewer_follow_pause(const ViewerDialog *v) { if (g.v == v) g.paused = true; }
 
+bool viewer_follow_live(const ViewerDialog *v) { return g.v == v && g.on && !g.paused; }
+
 void viewer_follow_resume(const ViewerDialog *v)
 {
     if (g.v != v || !g.on || !g.paused) return;

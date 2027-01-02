@@ -4,6 +4,7 @@
  *   bind <key> <action>                        open <.ext> <command>   menu "<label>" <command>
  *   arc_open_max_mb = <MiB>   arc_mem_limit_mb = <MiB>   arc_bomb_ratio = <n>      the archive limits (0 or absent: the default)
  *   verify_copy = on|off|1|0|true|false|yes|no                                       every copied file is read back and compared (off)
+ *   wrap_lines = on|off|1|0|true|false|yes|no                                        F3 begins with long lines wrapped (off)
  *   parallel_jobs = 1..4                                           how many jobs run at the same time, on different disks or hosts (3)
  *   editor = internal|external                                       what F4 opens ($EDITOR when it is set)
  *   keymap = NAME                                                    more binds from NAME.keymap (src/tui/keymap_load.c)
@@ -54,11 +55,12 @@ static bool set_hidden(Config *c, const char *v)
 }
 
 int32_t g_cfg_verify_copy;                     /* verify_copy: 1 = every copied file is read back and compared with its source */
+int32_t g_cfg_wrap_lines;                      /* wrap_lines: 1 = the F3 viewer begins with long lines wrapped */
 
-static bool set_verify(const char *v)
+static bool set_switch(int32_t *to, const char *v)
 {
-    if (v[0] == '1' || is(v, "on") || is(v, "true") || is(v, "yes")) g_cfg_verify_copy = 1;
-    else if (v[0] == '0' || is(v, "off") || is(v, "false") || is(v, "no")) g_cfg_verify_copy = 0;
+    if (v[0] == '1' || is(v, "on") || is(v, "true") || is(v, "yes")) *to = 1;
+    else if (v[0] == '0' || is(v, "off") || is(v, "false") || is(v, "no")) *to = 0;
     else return false;
     return true;
 }
@@ -187,7 +189,8 @@ static bool set_value(Config *c, const char *kw, const char *v, bool *known)
     if (is(kw, "arc_open_max_mb")) return set_uint(&c->arc_open_max_mb, v);
     if (is(kw, "arc_mem_limit_mb")) return set_uint(&c->arc_mem_limit_mb, v);
     if (is(kw, "arc_bomb_ratio")) return set_uint(&c->arc_bomb_ratio, v);
-    if (is(kw, "verify_copy")) return set_verify(v);
+    if (is(kw, "verify_copy")) return set_switch(&g_cfg_verify_copy, v);
+    if (is(kw, "wrap_lines")) return set_switch(&g_cfg_wrap_lines, v);
     if (is(kw, "parallel_jobs")) return set_parallel(v);
     if (is(kw, "editor")) return set_editor(v);
     if (is(kw, "keymap")) return set_keymap(v);

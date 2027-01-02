@@ -2,6 +2,11 @@
 
 All notable changes of Duop, newest first. Versions follow [SemVer](https://semver.org); every version is a Git tag. The published releases are `v2.7.0`, `v2.11.0`, `v3.0.0`, `v3.1.0` and `v3.9.0`: the versions between them were steps of development.
 
+## 3.12.0 - 2027-01-02
+
+### Added
+- `W` in the `F3` viewer wraps long lines: they go on in the next row, broken between words, and only the beginning of a line has a number. It works with the filter, the levels, a followed file and the colours, and a file that is one endless line stays quick. The choice lasts until Duop ends; `wrap_lines = on` in `duoprc` starts with it. Regression: `tests/test_viewer_wrap_ui.py` (WR1-WR8).
+
 ## 3.11.4 - 2027-01-02
 
 ### Fixes

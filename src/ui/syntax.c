@@ -125,12 +125,18 @@ int syntax_detect(const char *path)
     return by_name(name, e) == L_LOG ? L_LOG : L_NONE;                 /* app.log.1, syslog-20261224: put aside by logrotate */
 }
 
-typedef struct Pen { ScreenBuffer *scr; const Theme *th; int x, y, left; uint32_t bg; } Pen;
+typedef struct Pen { ScreenBuffer *scr; const Theme *th; int x, y, left; uint32_t bg; size_t skip, take; } Pen;   /* bytes not drawn, then those that are */
 
 /* n bytes in one colour, cut at the width that is left; in pieces that end between characters */
 static void span(Pen *p, const char *s, size_t n, uint32_t fg, int attr)
 {
     char buf[132];
+    size_t off = n < p->skip ? n : p->skip;
+    p->skip -= off;
+    s += off;
+    n -= off;
+    if (n > p->take) n = p->take;
+    p->take -= n;
     ScreenBuffer_set_pen(p->scr, fg, p->bg, attr);
     while (n && p->left > 0) {
         size_t k = n < sizeof buf - 1 ? n : sizeof buf - 1;
@@ -295,11 +301,11 @@ static size_t draw_token(Pen *p, int id, const char *s, const char *start)
     return n;
 }
 
-void syntax_draw_line(ScreenBuffer *scr, int x, int y, const char *line, int max_w,
+void syntax_draw_part(ScreenBuffer *scr, int x, int y, const char *line, size_t from, size_t len, int max_w,
                       const char *path, const Theme *theme, uint32_t bg)
 {
     int id = syntax_detect(path);
-    Pen p = {scr, theme, x, y, max_w, bg};
+    Pen p = {scr, theme, x, y, max_w, bg, from, len};
     size_t n = 0;
     if (id == L_NONE) { span(&p, line, str_len(line), theme->text, ATTR_NONE); return; }
     if (id == L_DIFF) { draw_diff(&p, line, str_len(line)); return; }
@@ -307,5 +313,11 @@ void syntax_draw_line(ScreenBuffer *scr, int x, int y, const char *line, int max
     while (line[n] == ' ') n++;
     span(&p, line, n, theme->text, ATTR_NONE);
     n += draw_head(&p, id, line + n);
-    while (line[n] && p.left > 0) n += draw_token(&p, id, line + n, line);
+    while (line[n] && p.left > 0 && p.take) n += draw_token(&p, id, line + n, line);
+}
+
+void syntax_draw_line(ScreenBuffer *scr, int x, int y, const char *line, int max_w,
+                      const char *path, const Theme *theme, uint32_t bg)
+{
+    syntax_draw_part(scr, x, y, line, 0, SIZE_MAX, max_w, path, theme, bg);
 }

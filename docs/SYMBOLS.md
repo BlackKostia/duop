@@ -7,7 +7,7 @@
 - **Structs (`.struct`)**: 16
 - **OOP Classes (`CLASS_BEGIN`)**: 25
 - **Vtable Contracts (`VTBL_*`)**: 3
-- **Exported `.global` Symbols**: 1277
+- **Exported `.global` Symbols**: 1287
 
 ## Structs (`include/*.inc`)
 
@@ -1437,7 +1437,9 @@
   - `viewer_filter_tick` — `void viewer_filter_tick(void)`
   - `viewer_filter_data` — `void viewer_filter_data(const ViewerDialog *v, bool more)`
   - `viewer_filter_scroll` — `void viewer_filter_scroll(ViewerDialog *v, int64_t delta)`
+  - `viewer_filter_home` — `void viewer_filter_home(ViewerDialog *v)`
   - `viewer_filter_end` — `void viewer_filter_end(ViewerDialog *v)`
+  - `viewer_filter_wrapped` — `void viewer_filter_wrapped(const ViewerDialog *v)`
   - `viewer_filter_row` — `bool viewer_filter_row(const ViewerDialog *v, int row, uint64_t *off, uint64_t *line)`
   - `viewer_filter_leave` — `void viewer_filter_leave(ViewerDialog *v)`
   - `viewer_filter_stop` — `void viewer_filter_stop(const ViewerDialog *v)`
@@ -1468,6 +1470,7 @@
   - `viewer_sideways` — `void viewer_sideways(ViewerDialog *v, bool right)`
   - `viewer_sideways_home` — `void viewer_sideways_home(const ViewerDialog *v)`
   - `viewer_sideways_begin` — `void viewer_sideways_begin(const ViewerDialog *v)`
+  - `viewer_letter` — `size_t viewer_letter(const uint8_t *s, size_t len, char out[8], size_t *n, int *w)`
   - `viewer_sideways_line` — `void viewer_sideways_line(const uint8_t *src, size_t len, int cols, char line[VIEWER_LINE])`
 - **`src/ui/viewer_unpack.c`**
   - `viewer_unpack_start` — `bool viewer_unpack_start(ViewerDialog *v, const char *path)`
@@ -1475,6 +1478,14 @@
   - `viewer_unpack_tick` — `void viewer_unpack_tick(void)`
   - `viewer_unpack_key` — `bool viewer_unpack_key(ViewerDialog *v, const Event *e)`
   - `viewer_unpack_draw` — `void viewer_unpack_draw(const ViewerDialog *v, ScreenBuffer *scr, const Theme *th)`
+- **`src/ui/viewer_wrap.c`**
+  - `viewer_wrap_width` — `void viewer_wrap_width(const ViewerDialog *v, uint64_t last_line)`
+  - `viewer_wrap_down` — `bool viewer_wrap_down(const ViewerDialog *v, uint64_t *off, bool *other)`
+  - `viewer_wrap_up` — `bool viewer_wrap_up(const ViewerDialog *v, uint64_t *off, bool *other)`
+  - `viewer_wrap_scroll` — `bool viewer_wrap_scroll(ViewerDialog *v, bool down)`
+  - `viewer_wrap_end` — `void viewer_wrap_end(ViewerDialog *v)`
+  - `viewer_wrap_toggle` — `void viewer_wrap_toggle(ViewerDialog *v)`
+  - `viewer_wrap_render` — `int64_t viewer_wrap_render(ViewerDialog *v, ScreenBuffer *scr, const Theme *th, int rows)`
 - **`src/ui/viewer_zoom.c`**
   - `vz_invalidate` — `void vz_invalidate(ViewerDialog *v)`
   - `vim_zoom_key` — `int vim_zoom_key(ViewerDialog *v, Event *e)`

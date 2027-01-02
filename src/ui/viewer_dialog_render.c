@@ -111,7 +111,7 @@ void ViewerDialog_render(Widget *self, void *screen, void *theme)
     int64_t end_off = 0;
     if (rows >= 1 && v->data != 0) {
         if (v->hex_mode == 0)
-            end_off = vw_render_text(self, v, scr, th, rows);
+            end_off = viewer_wrap_on() ? viewer_wrap_render(v, scr, th, rows) : vw_render_text(self, v, scr, th, rows);
         else
             end_off = vw_render_hex(self, v, scr, th, rows);
     }

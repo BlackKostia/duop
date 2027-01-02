@@ -60,6 +60,8 @@ typedef struct Theme Theme;
 typedef struct PreviewPane PreviewPane;
 void PreviewPane_scroll(PreviewPane *p, int delta);            /* keyboard scroll (Alt+Up/Down), clamped like the wheel */
 int syntax_detect(const char *path);
+void syntax_draw_part(ScreenBuffer *scr, int x, int y, const char *line, size_t from, size_t len, int max_w,
+                      const char *path, const Theme *theme, uint32_t bg);     /* only these bytes of the line, in the colours they have in it */
 void syntax_draw_line(ScreenBuffer *scr, int x, int y, const char *line, int max_w,
                       const char *path, const Theme *theme, uint32_t bg);
 int elf_preview_try_render(PreviewPane *pv, ScreenBuffer *scr, const Theme *theme);
@@ -183,6 +185,7 @@ void viewer_follow_toggle(ViewerDialog *v);
 void viewer_follow_stop(const ViewerDialog *v);
 void viewer_follow_pause(const ViewerDialog *v);
 void viewer_follow_resume(const ViewerDialog *v);
+bool viewer_follow_live(const ViewerDialog *v);                /* the end of the file is on the screen and stays there */
 void viewer_follow_draw(const ViewerDialog *v, ScreenBuffer *scr, const Theme *th);
 void viewer_follow_tick(void);
 int viewer_follow_timeout(int timeout_ms);                     /* the wait of the event loop (-1 = none), shortened while a refresh is due */

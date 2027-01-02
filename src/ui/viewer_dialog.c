@@ -158,8 +158,9 @@ static void vw_scroll(ViewerDialog *v, int64_t delta)
             viewer_filter_scroll(v, delta);
             return;
         }
-        while (delta > 0 && vw_line_down(v)) delta--;
-        while (delta < 0 && vw_line_up(v)) delta++;
+        bool wrap = viewer_wrap_on();
+        while (delta > 0 && (wrap ? viewer_wrap_scroll(v, true) : vw_line_down(v))) delta--;
+        while (delta < 0 && (wrap ? viewer_wrap_scroll(v, false) : vw_line_up(v))) delta++;
     } else {
         int64_t row = (int64_t)v->hex_row + delta;
         if (row < 0) row = 0;
@@ -205,6 +206,11 @@ void viewer_end(ViewerDialog *v)
             uint64_t total = os_mem_count_byte(data, (size_t)len, '\n');
             if (data[len - 1] != '\n') total++;
             v->total_lines = total;
+        }
+        if (viewer_wrap_on()) {
+            viewer_wrap_end(v);
+            ((App *)(uintptr_t)v->base.app)->need_redraw = 1;
+            return;
         }
         int64_t p = (int64_t)len - 1;
         if (data[p] == '\n') p--;
@@ -259,6 +265,9 @@ static int ViewerDialog_on_key(Widget *self, void *event)
     case KEY_END:
         viewer_end(v);
         viewer_follow_resume(v);
+        break;
+    case 'w': case 'W':
+        if (!v->hex_mode && !(ev->mods & (MOD_CTRL | MOD_ALT))) viewer_wrap_toggle(v);
         break;
     case 'f': case 'F':
         if (!v->hex_mode) viewer_follow_toggle(v);

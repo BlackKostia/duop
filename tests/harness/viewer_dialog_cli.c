@@ -59,6 +59,8 @@ void hex_edit_scrolled(const ViewerDialog *v) { (void)v; }
 /* following a file (tests/test_c_viewer_follow.py covers it) */
 void viewer_follow_toggle(ViewerDialog *v) { (void)v; }
 void viewer_follow_stop(const ViewerDialog *v) { (void)v; }
+bool viewer_follow_live(const ViewerDialog *v) { (void)v; return false; }
+int32_t g_cfg_wrap_lines;                                              /* off: the frozen assembly has no wrapping (tests/test_viewer_wrap_ui.py) */
 void viewer_follow_pause(const ViewerDialog *v) { (void)v; }
 void viewer_follow_resume(const ViewerDialog *v) { (void)v; }
 void viewer_follow_draw(const ViewerDialog *v, ScreenBuffer *scr, const Theme *th) { (void)v; (void)scr; (void)th; }
@@ -70,6 +72,8 @@ void viewer_filter_scroll(ViewerDialog *v, int64_t delta) { (void)v; (void)delta
 void viewer_filter_home(ViewerDialog *v) { (void)v; }
 void viewer_filter_end(ViewerDialog *v) { (void)v; }
 bool viewer_filter_row(const ViewerDialog *v, int row, uint64_t *off, uint64_t *line) { (void)v; (void)row; (void)off; (void)line; return false; }
+uint64_t viewer_filter_inside(const ViewerDialog *v) { (void)v; return 0; }
+void viewer_filter_wrapped(const ViewerDialog *v) { (void)v; }
 void viewer_filter_data(const ViewerDialog *v, bool more) { (void)v; (void)more; }
 void viewer_filter_leave(ViewerDialog *v) { (void)v; }
 void viewer_filter_stop(const ViewerDialog *v) { (void)v; }

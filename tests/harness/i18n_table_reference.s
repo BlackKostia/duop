@@ -77,7 +77,7 @@ en_dlg_title_help:
     DUOP_VER_ASCII
     .asciz ")"
 en_dlg_title_view:  .asciz "File Viewer"
-en_dlg_vw_hint:     .asciz "↑↓←→: Scroll   /: Filter   L: Errors   H: Text/Hex   F: Follow   Esc/Q: Close"
+en_dlg_vw_hint:     .asciz "↑↓←→: Scroll   /: Filter   L: Errors   H: Text/Hex   W: Wrap   F: Follow   Esc/Q: Close"
 en_dlg_hlp_hint:    .asciz "↑↓/Wheel: Scroll   Esc/Enter: Close"
 
 en_hl_0:  .asciz "◆ KEYBOARD NAVIGATION"
@@ -288,7 +288,7 @@ en_hi_29: .asciz "  Alt+U / J / X / Z         User Menu / Tasks / Stack: add, op
 en_hi_30: .asciz "  Alt+A / Alt+I             chmod / File Info"
 en_hi_31: .asciz "  Alt+S / Alt+H             Create symlink / hardlink"
 en_hi_32: .asciz "◆ VIEWER (F3) & HEX EDITOR"
-en_hi_33: .asciz "  Up/Dn/PgUp/PgDn/Space     Scroll; Home/End: top/bottom; H: Text/Hex; F: Follow; /: Filter; L: Errors"
+en_hi_33: .asciz "  Up/Dn/PgUp/PgDn/Space     Scroll; Home/End: top/bottom; H: Text/Hex; W: Wrap; F: Follow; /: Filter; L: Errors"
 en_hi_34: .asciz "  Image: +/-, 1(100%), 0/f(Fit), Arrows(Pan), B(Braille), O(Open)"
 en_hi_35: .asciz "  Hex Edit: E(Toggle edit), 0-9a-f(Nibbles), Ctrl+Z(Undo), Ctrl+S(Save)"
 en_hi_36: .asciz "  Esc / q / F3 / F10        Close viewer (Tab/Arrows switch Help tabs)"

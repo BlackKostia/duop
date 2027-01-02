@@ -249,7 +249,7 @@ PATH_TEST_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("src/fs/text_diff*", ("tests/test_c_text_diff.py", "tests/test_diff_ui.py")),
     ("src/ui/diff_dialog*", ("tests/test_diff_ui.py",)),
     ("src/app/app_diff*", ("tests/test_diff_ui.py", "tests/test_vfs_async.py")),
-    ("src/ui/viewer_filter*", ("tests/test_viewer_filter_ui.py", "tests/test_c_viewer_dialog.py")),
+    ("src/ui/viewer_[fw][ir][la]*", ("tests/test_viewer_filter_ui.py", "tests/test_viewer_wrap_ui.py", "tests/test_c_viewer_dialog.py")),
     ("src/ui/viewer_unpack*", ("tests/test_viewer_unpack_ui.py", "tests/test_c_viewer_dialog.py")),
     ("src/fs/isolate*", ("tests/test_isolate.py", "tests/test_arc_isolate.py", "tests/test_c_preview.py", "tests/test_img_preview.py", "tests/test_arc_preview_ui.py", "tests/test_viewer_unpack_ui.py", "tests/test_viewer_pro.py")),
     ("src/fs/arc_flow*", ("tests/test_viewer_unpack_ui.py",)),

@@ -322,6 +322,7 @@ C_SRCS := \
 	src/ui/viewer_image.c \
 	src/ui/hex_edit.c \
 	src/ui/viewer_sideways.c \
+	src/ui/viewer_wrap.c \
 	src/ui/viewer_dialog.c \
 	src/ui/viewer_follow.c \
 	src/ui/viewer_filter.c \
@@ -815,6 +816,7 @@ test-serial: $(TARGET)
 	python3 tests/test_c_edit_text.py
 	python3 tests/test_c_log_level.py
 	python3 tests/test_viewer_filter_ui.py
+	python3 tests/test_viewer_wrap_ui.py
 	python3 tests/test_viewer_unpack_ui.py
 	python3 tests/test_viewer_follow_ui.py
 	python3 tests/test_c_text_diff.py
