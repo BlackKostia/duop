@@ -106,10 +106,10 @@ def quit_app(s: flab.Session, notes: list):
     # A background op still running (its progress never completed, or the quit-confirm is up) legitimately answers F10 with a
     # task/quit modal rather than exiting at once -- that is responsive, and cancelling it takes extra keys by design. An idle UI
     # that needs extra keys, by contrast, swallowed F10 and is scored UNRESPONSIVE.
-    busy = "no_completion_message" in notes or s.on_screen("Cancel it and quit")
+    busy = "no_completion_message" in notes or s.on_screen("Cancel the jobs and quit")
     if not busy:
         notes.append("needed_extra_keys")
-    for keys in (K_ESC, K_F10, b"\r", K_ESC, K_ESC, K_F10, b"\r", K_ESC + K_F10, b"q", b"\x11"):
+    for keys in (K_ESC, K_F10, b"\x1b[A", b"\r", K_ESC, K_ESC, K_F10, b"\x1b[A", b"\r", K_ESC + K_F10, b"q", b"\x11"):
         s.send(keys, 0.25)
         if s.wait_exit(0.6):
             if busy:

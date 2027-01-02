@@ -3,11 +3,11 @@
 [![CI](https://github.com/BlackKostia/duop/actions/workflows/ci.yml/badge.svg)](https://github.com/BlackKostia/duop/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/BlackKostia/duop?label=release)](https://github.com/BlackKostia/duop/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Static ELF](https://img.shields.io/badge/static_ELF-617_KiB_(x86__64)_%7C_705_KiB_(aarch64)-success)](#benchmarks)
+[![Static ELF](https://img.shields.io/badge/static_ELF-637_KiB_(x86__64)_%7C_769_KiB_(aarch64)-success)](#benchmarks)
 
 **English** | [Українська](README.uk.md)
 
-**A ~620 KiB zero-`libc` dual-pane terminal file manager for Linux (`x86_64` & `aarch64`).**
+**A ~640 KiB zero-`libc` dual-pane terminal file manager for Linux (`x86_64` & `aarch64`).**
 One static binary — no `libc`, no `ncurses`, no runtime dependencies. Opens a 4.8-million-file directory in **30 ms** (3.2 MiB of memory at the first frame) and packs fuzzy search, pixel-exact image preview, git badges, hex/ELF inspection, a text editor, an archive VFS that unpacks and packs, `sftp://` panes with folder sync, and an embedded PTY terminal out of the box.
 
 ![Duop in half a minute: preview, viewer, an archive as a folder, command palette, themes, languages](docs/media/demo.svg)
@@ -34,13 +34,13 @@ One static binary — no `libc`, no `ncurses`, no runtime dependencies. Opens a 
 ## Why Duop?
 
 - **Undo that is safe**: `Ctrl+Z` takes back a move, a copy, a rename (`F2` and bulk), a new folder or file, or the trash; a copy goes to the trash and only while nobody changed it, and nothing is ever overwritten.
-- **Drop-in anywhere (Containers, Servers, Rescue environments)**: single static ELF64 (`631,840` B / `617 KiB` on `x86_64`, `721,976` B / `705 KiB` on `aarch64`, NX-safe). Copy it with `scp` or `docker cp` into a minimal container or embedded board and it runs immediately.
+- **Drop-in anywhere (Containers, Servers, Rescue environments)**: single static ELF64 (`652,320` B / `637 KiB` on `x86_64`, `787,512` B / `769 KiB` on `aarch64`, NX-safe). Copy it with `scp` or `docker cp` into a minimal container or embedded board and it runs immediately.
 - **Careful with other people's files**: pictures, compressed text and whole archives (listing, unpacking, testing, changing) are decoded in a process that may only read that one file (seccomp + Landlock); a Git repository from elsewhere cannot start a program when you open its folder; names with control or direction-turning characters are shown harmlessly. The binary is a static PIE with RELRO and stack guards.
 - **On a server without installing anything**: `duop ssh user@host /var/log` copies this same binary into `~/.cache/duop/` of the server, checks it by SHA-256 and starts it there through your own `ssh` (keys, agent, `~/.ssh/config`, jump hosts). The next visit copies nothing; `--clean` removes it afterwards ([how it works](docs/MANUAL.en.md#duop-on-a-server-duop-ssh)).
 - **Built for extreme directories**:
   - Compact 32-byte `FileEntry` + contiguous `name_pool` + 4-byte `order[]` index sorting (Introsort + LSD Radix Sort).
   - Lazy `d_type` open + rolling `io_uring` (`IORING_OP_STATX`) batch statting + `copy_file_range` / `FICLONE` fast-path copy.
-  - Non-blocking background tasks (`fork` + `MAP_SHARED` atomic progress, Pause/Resume/Background, Conflict resolution); jobs on different disks or servers run at the same time (three by default, `parallel_jobs` in `duoprc`).
+  - Non-blocking background tasks (`fork` + `MAP_SHARED` atomic progress, Pause/Resume/Background, Conflict resolution); jobs on different disks or servers run at the same time (three by default, `parallel_jobs` in `duoprc`). They go on when you quit or the SSH connection breaks, and the next Duop shows them.
   - After "Permission denied" Duop asks and repeats exactly that operation as root through `sudo` or `doas`; the interface never runs as root.
   - Event-driven main loop (`ppoll` with infinite idle timeout — **0 wake-ups when idle**, `inotify` live refresh, debounced async preview, `DEC 2026` synchronized frames).
 - **Rich TUI & Developer Tooling**:
@@ -48,7 +48,7 @@ One static binary — no `libc`, no `ncurses`, no runtime dependencies. Opens a 
   - Command Palette (`Ctrl+K`), Recursive Fuzzy Finder (`Alt+P`), Recursive Name/Grep Virtual Panel (`Ctrl+F`), Bookmarks (`Ctrl+D`), Frecency (`z`), Tabs (`Ctrl+T`/`Ctrl+W`), History (`Alt+Left`/`Alt+Right`), Package Manager (`Alt+K`) & User Menu (`Alt+U`).
   - Archive VFS and packer (browse, unpack `Alt+F9`, test `Alt+Shift+F9`, pack `Alt+F5`, change in place: `.tar`, `.zip`, `.7z`, `.iso`, `.rpm`, `.deb`, `.gz`, `.xz`, `.bz2`, `.zst` and the `.tar.*` forms; encrypted zip and 7z are read), Git branch/status badges, Disk Usage analyzer (`Alt+D`), Bulk Rename (`Alt+B`), Dir Diff (`Alt+=`), Right-click Context Menu + `OSC 52` clipboard.
   - Syntax highlighting (22 languages and formats: C, C++, Rust, Go, Python, JS/TS, Java, SQL, YAML, TOML, HTML, CSS, shell, asm, diff, logs…), ELF64 inspector, logs (only the lines that match an expression, only warnings and errors, whole lines in the colour of their level; `.gz`, `.zst`, `.xz`, `.bz2` shown unpacked while they are being unpacked), following a growing file (`F` in the `F3` viewer, like `tail -F`), wrapping long lines (`W`), Text editor (`F4`: undo, find and replace, highlighting, atomic saving; or your `$EDITOR`), In-place Hex editor (`e`, `Ctrl+Z`, `Ctrl+S`), Pixel-exact image preview — Kitty graphics (`f=32`) or Sixel (auto-detected via DA1, cell size from `TIOCGWINSZ` / `CSI 16 t`), 2×2 quadrant blocks elsewhere, `DUOP_IMG_MODE=kitty|sixel|blocks|halfblock` to force (PNG incl. palette/16-bit/Adam7, baseline JPEG, GIF, BMP, TGA, PNM, QOI; `Alt+V` and the `F3` "Open as" dialog switch Image / Hex / Text), and Embedded PTY Terminal (``Ctrl+` ``).
-- **Hybrid Zero-`libc` Architecture**: 100% portable freestanding C23 (`src/core/`, `src/tui/`, `src/fs/`, `src/ui/`, `src/app/`, 344 `.c` files) over a compile-time assembly PAL + SIMD layer (`src/os/`, 32 `.s` files across `linux/x86_64` and `linux/aarch64`), verified by **319 automated test suites**, fault-injection (`tools/faultlab/`), SEU bit-flip tests, and real PTY sessions ([HYBRID_PORTABILITY_PLAN.md](docs/HYBRID_PORTABILITY_PLAN.md)).
+- **Hybrid Zero-`libc` Architecture**: 100% portable freestanding C23 (`src/core/`, `src/tui/`, `src/fs/`, `src/ui/`, `src/app/`, 350 `.c` files) over a compile-time assembly PAL + SIMD layer (`src/os/`, 32 `.s` files across `linux/x86_64` and `linux/aarch64`), verified by **321 automated test suites**, fault-injection (`tools/faultlab/`), SEU bit-flip tests, and real PTY sessions ([HYBRID_PORTABILITY_PLAN.md](docs/HYBRID_PORTABILITY_PLAN.md)).
 
 ---
 
@@ -82,7 +82,7 @@ Requires Linux (`x86_64` or `aarch64`), `binutils`, `make`, `python3`, and `gcc 
 make release                        # Stripped static Linux x86-64 ELF64 (./duop)
 make ARCH=aarch64 release           # Cross-compile static Linux AArch64 ELF64 (clang + aarch64-linux-gnu-binutils)
 make ARCH=aarch64 AS=as LD=ld release  # Native build on an AArch64 host
-make verify                         # Run modularity, lean-gate, ELF hardening, and 319 test suites
+make verify                         # Run modularity, lean-gate, ELF hardening, and 321 test suites
 ```
 
 Optional shell integration: `dcd` starts Duop and leaves the shell in the last directory on exit:
@@ -99,7 +99,7 @@ source /usr/local/share/duop/duop-cd.sh
 
 | Feature / Metric | **Duop** | `mc` 4.8.30 | `yazi` 26.9.1 | `lf` 31 | `nnn` 4.9 | `far2l` 2.9 |
 | --- | --- | --- | --- | --- | --- | --- |
-| **Binary (`x86_64`)** | **617 KiB**, static | 1.1 MiB + libs | 23 MiB, static | 3.5 MiB | 126 KiB + libs | not measured |
+| **Binary (`x86_64`)** | **637 KiB**, static | 1.1 MiB + libs | 23 MiB, static | 3.5 MiB | 126 KiB + libs | not measured |
 | **Runtime dependencies** | **none** | `glib2`, `slang` / `ncurses` | none; optional helpers for previews and archives | `libc` | `libc`, `ncurses`, `readline` | several, more for the GUI |
 | **Layout** | Two panes, tabs, preview | Two panes | Miller columns, tabs | Miller columns | One pane, contexts | Two panes |
 | **4,798,976 files, first frame** | **30 ms** | > 60 s | > 60 s | > 60 s | > 60 s | not measured |
@@ -128,7 +128,7 @@ Measured on Linux Mint 22.3 (`Linux 7.0.0-43-generic x86_64`, Intel Core 5 120U,
 
 | Benchmark | Result (`x86_64`) | Notes |
 | --- | ---: | --- |
-| Stripped static ELF size | **631,840 B (617 KiB)** | `aarch64`: **721,976 B (705 KiB)** |
+| Stripped static ELF size | **652,320 B (637 KiB)** | `aarch64`: **787,512 B (769 KiB)** |
 | Cold process spawn (`hyperfine -N './duop --version'`) | **0.5 ms** | Baseline `/bin/true`: `0.7 ms`; Peak RSS: `264 KiB` |
 | 100,000-file directory first frame (PTY) | **30 ms median** | [`scripts/bench_compare.py`](scripts/bench_compare.py) |
 | 4,798,976-file directory first frame (PTY) | **30 ms median** | RSS at the first frame `3.2 MiB`, before the whole list is read; the earlier report (15.4 MiB was the measuring script, not Duop): ([`docs/BENCHMARK_20M_2026-11-17.md`](docs/BENCHMARK_20M_2026-11-17.md)) |

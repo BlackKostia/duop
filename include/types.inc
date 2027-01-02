@@ -359,6 +359,15 @@ LangStrings.arc_only_copies:    .space 8
 LangStrings.arc_no_new:         .space 8
 LangStrings.vw_copy_ro:         .space 8
 LangStrings.pkg_ask:            .space 8
+LangStrings.quit_stay:          .space 8
+LangStrings.quit_keep:          .space 8
+LangStrings.quit_stop:          .space 8
+LangStrings.quit_waiting:       .space 8
+LangStrings.quit_kills:         .space 8
+LangStrings.quit_kills2:        .space 8
+LangStrings.keep_running:       .space 8
+LangStrings.keep_done:          .space 8
+LangStrings.keep_failed:        .space 8
 .include "lang_remote.inc"
 LangStrings._size:
 .section .text

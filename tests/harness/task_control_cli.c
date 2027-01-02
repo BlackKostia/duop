@@ -8,6 +8,7 @@
  *   W <kind> [result]   forks a fake worker on a fresh page: d = waits for the cancel flag, then publishes -ECANCELED;
  *                       r = publishes result and exits; n = exits without a result; i = ignores every cancel (SIGTERM included);
  *                       c = ignores the flag but counts the SIGTERMs that interrupt its sleep (in total_files)
+ *                       (the asm stops the process, the C worker reads the flag of the page: both are "stop" here)
  *   R                   the harness reaps the worker itself (fs_task_poll then sees ECHILD)
  *   P                   fs_task_poll;  X  fs_task_toggle_pause (and the worker's process state);  K  fs_task_cancel;
  *   D                   fs_task_shutdown;  Z <ms>  real sleep */
@@ -21,6 +22,8 @@ int64_t tc_clock(void) { int64_t v = g_now; g_now += g_step; return v; }
 
 int g_task_wake_fd = -1, g_task_op;
 int64_t g_task_start_ms;
+
+void task_page_drop(TaskShared *s) { (void)os_munmap_raw(s, TASK_SHM_SIZE); }        /* the pages here have no file */
 
 #define os_clock_ms tc_clock
 #include TC_SRC
@@ -159,7 +162,7 @@ int duop_main(int argc, char **argv, char **envp, const uintptr_t *auxv)
         case 'P': { int64_t res = 777; int r = CALL(fs_task_poll, &res); sc_put("P "); sc_num(r); sc_put(" res="); sc_num(res);
                     sc_put(" pid="); sc_num(V(g_task_pid) != 0); sc_put(" shm="); sc_num(V(g_task_shm) != nullptr); sc_put(" wfd="); sc_num(g_task_wake_fd); break; }
         case 'X': { int pid = V(g_task_pid); int r = CALL(fs_task_toggle_pause); (void)os_poll_in(-1, 30); char st[2] = {pid ? proc_state(pid) : '-', 0};
-                    sc_put("X "); sc_num(r); sc_put(" state="); sc_put(st[0] == 'S' || st[0] == 'R' ? "run" : st[0] == 'T' || st[0] == 't' ? "stop" : st);
+                    sc_put("X "); sc_num(r); sc_put(" state="); sc_put(!g_ref && g_task_pid && g_task_shm->paused ? "stop" : st[0] == 'S' || st[0] == 'R' ? "run" : st[0] == 'T' || st[0] == 't' ? "stop" : st);
                     sc_put(" pms="); sc_num(V(g_task_pause_ms)); break; }
         case 'K': CALL(fs_task_cancel); sc_put("K cx="); sc_num(V(g_task_cancel_at)); sc_put(" flag="); sc_num(V(g_task_shm) ? (int64_t)V(g_task_shm)->cancel : -1);
                   sc_put(" paused="); sc_num(V(g_task_paused)); break;

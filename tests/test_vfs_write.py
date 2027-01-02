@@ -279,7 +279,6 @@ MUTANTS = (
     ("vfs_file", "saving over somebody's work", "if (original) why = same_bytes(uri, original);", "", "save"),
     ("vfs_file", "a skipped file is moved", "if (!why && !skip) why", "if (!why) why", "conflicts"),
     ("vfs_file", "an unfinished file stays", "if (t->tmp[0]) (void)os_unlinkat(AT_FDCWD, t->tmp, 0);", "", "trouble"),
-    ("sftp_task", "a worker makes a folder of its own", "(void)tmp_ensure_dir(nullptr, 0);", "", "moves"),
     ("vfs_file", "the copy read back stays", "(void)os_unlinkat(AT_FDCWD, back, 0);", "", "moves"),
     ("vfs_task", "an empty folder is lost", "&& files == g_fs_progress->done_files", "&& false", "changes"),
     ("vfs_task", "a folder that is gone counts", "if (!t->from || !gone(t->src)) t->left++;", "t->left++;", "changes"),

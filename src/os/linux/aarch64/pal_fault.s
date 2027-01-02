@@ -17,6 +17,8 @@ g_pf_slot_ptr:   .space 8
 g_main_pid:      .space 4
 g_try_owner_pid: .space 4
 g_try_main_tid:  .space 4
+.global g_hup_state
+g_hup_state:     .space 4          // 0: SIGHUP ends the process, 1: it is only noted, 2: noted
 .equ PF_MMAP_SLOTS, 64
 .align 4
 g_pf_mmap_tab:   .space PF_MMAP_SLOTS * 16
@@ -190,8 +192,16 @@ pf_sigbus_fallback:
     ldp x29, x30, [sp], #32
     ret
 
-pf_term_handler:
-    b pf_fatal_default
+pf_term_handler:                          // a SIGHUP that the program wants to answer itself is only noted
+    cmp w0, #SIGHUP
+    b.ne pf_fatal_default
+    adrp x9, g_hup_state
+    add x9, x9, :lo12:g_hup_state
+    ldr w10, [x9]
+    cbz w10, pf_fatal_default
+    mov w10, #2
+    str w10, [x9]
+    ret
 
 // int os_try_begin(TryFrame *f): setjmp-like. Saves x19..x30, sp and the return address in the TRY frame, links it into the chain behind
 // g_pf_slot_ptr and returns 0. The fault handler below resumes here a second time (sp restored, pc = the return address, x0 = signal).

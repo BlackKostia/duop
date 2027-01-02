@@ -149,7 +149,7 @@ en_task_sb_hint:      .asciz "Alt+J: details"
 en_err_canceled:      .asciz "Operation canceled"
 en_err_busy:          .asciz "Another background operation is running"
 en_app_title_quit_tk: .asciz "Background Operation"
-en_app_msg_quit_tk:   .asciz "An operation is still running. Cancel it and quit?"
+en_app_msg_quit_tk:   .asciz "An operation is still running."
 en_dlg_title_usermenu: .asciz "User Menu"
 en_um_hint:           .asciz "Enter: Run  •  Esc: Close"
 en_dlg_title_bm:      .asciz "Bookmarks (Hotlist)"
@@ -589,6 +589,15 @@ en_arc_only_copies: .asciz "An open archive only takes copies: F5 from a folder 
 en_arc_no_new: .asciz "Nothing new can be made inside an archive: make it in a folder and add it with F5"
 en_vw_copy_ro: .asciz "Only a copy of the file is open here: it cannot be changed"
 en_pkg_ask: .asciz "Remove the package "
+en_quit_stay: .asciz "Stay in Duop"
+en_quit_keep: .asciz "Quit, the jobs go on in the background"
+en_quit_stop: .asciz "Cancel the jobs and quit"
+en_quit_waiting: .asciz "   waiting: "
+en_quit_kills: .asciz "This system may end your programs when you log out:"
+en_quit_kills2: .asciz "jobs in the background would stop with them."
+en_keep_running: .asciz "Background jobs from before (Alt+J): "
+en_keep_done: .asciz "finished without Duop: "
+en_keep_failed: .asciz "failed: "
 en_sftp_e_part: .asciz "The connection ended, what has arrived is kept: repeat to go on from there. %1"
 en_pal_sync: .asciz "Synchronise the folders of both panes"
 
@@ -669,6 +678,7 @@ lang_en_table:
     .quad en_cfg_e_twice, en_cfg_e_missing, en_cfg_e_keymap, en_cfg_ok, en_cfg_see_check
     .quad en_term_busy, en_term_ended, en_search_not_here, en_search_runs, en_search_found, en_search_stopped, en_search_full, en_search_partly, en_fuz_cut, en_link_arc
     .quad en_arc_only_copies, en_arc_no_new, en_vw_copy_ro, en_pkg_ask
+    .quad en_quit_stay, en_quit_keep, en_quit_stop, en_quit_waiting, en_quit_kills, en_quit_kills2, en_keep_running, en_keep_done, en_keep_failed
     .quad en_ssh_usage, en_ssh_bad_use, en_ssh_no_program, en_ssh_copying, en_ssh_ask
     .quad en_ssh_download_bad, en_ssh_need_binary, en_ssh_binary_bad, en_ssh_e_system, en_ssh_no_answer
     .quad en_ssh_e_write, en_ssh_e_differs, en_ssh_e_tool, en_ssh_e_exec, en_ssh_e_owner

@@ -81,13 +81,14 @@ def test_quit_drops_queue() -> None:
             sess.send(KEY_ESC, wait=0.05)
             sess.send(b"q", wait=0.1)
             wait_for_text(sess, "An operation is still running")
+            sess.send(b"\x1b[A", wait=0.1)            # "Cancel the jobs and quit"
             sess.send(b"\r", wait=0.2)
             assert sess.wait_exit(timeout=5.0) == 0
             time.sleep(0.3)
             assert not os.path.exists(os.path.join(right, "a.txt")), "a queued task ran after quitting"
         finally:
             safe_close(wfd)
-    print("[PASS] TQU2. quitting while a task runs drops the queued tasks")
+    print("[PASS] TQU2. cancelling the jobs at the exit drops the queued ones too")
 
 
 def main() -> None:

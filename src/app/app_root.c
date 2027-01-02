@@ -42,7 +42,7 @@ void App_root_keep(const TaskJob *job)
 {
     mem_free(g.last);
     g.last = nullptr;
-    if (job->op > TASK_OP_DELETE) return;
+    if (!job || job->op > TASK_OP_DELETE) return;
     size_t n = sizeof *job + job->names_len;
     if ((g.last = mem_alloc(n))) mem_copy(g.last, job, n);
 }
@@ -59,6 +59,9 @@ static void ask_rest(void)
     g.last = nullptr;
     g.focus[0] = 0;
     g.state = WANTS;
+    if (!g_keeper) return;
+    (void)App_keep_hand_back(job);                                     /* without room it has failed, and that is said */
+    forget();
 }
 
 intptr_t App_root_step(App *app, uint32_t op, intptr_t err, const char *src, const void *dst, const char *focus)
@@ -93,6 +96,13 @@ bool App_root_done(App *app, int64_t result)
     }
     forget();
     return true;
+}
+
+void App_root_hand_back(void)
+{
+    if (!App_root_asking()) return;
+    if (g.job->op <= TASK_OP_DELETE) (void)App_keep_hand_back(g.job);  /* a single step is done with two keys again */
+    forget();
 }
 
 bool App_root_asking(void) { return g.state == WANTS || g.state == ASKED; }

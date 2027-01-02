@@ -2,6 +2,23 @@
 
 All notable changes of Duop, newest first. Versions follow [SemVer](https://semver.org). The published ones are on the [releases page](https://github.com/BlackKostia/duop/releases); the other versions were steps of development.
 
+## 3.14.0 - 2027-01-02
+
+### Added
+- Jobs go on after Duop has ended. `F10` while something runs offers three choices: stay (chosen first), quit and let the jobs go on in the background, or cancel them and quit. The queue goes on too. Regression: `tests/test_keep_jobs_ui.py` (KJ1, KJ7).
+- A closed terminal or a broken SSH connection no longer stops the jobs. `keep_jobs = off` in `duoprc` brings the old way back. Regression: KJ2.
+- The next Duop finds these jobs: it says how many run, `Alt+J` shows their progress, pauses and cancels them. What ended meanwhile is told once, with the reason of a failure. Regression: KJ3, KJ6.
+- A question that comes while no Duop is open waits for the next one: a file that exists (nothing is overwritten by itself), the login of an `sftp://` server, also after its connection broke, root rights, the password of an archive. Regression: KJ4, KJ6, KJ8.
+- The window at `F10` warns when the system ends the programs of a user at the logout (`KillUserProcesses` of systemd). Regression: `tests/test_c_logout_kills.py`.
+
+### Fixes
+- A paused job stayed as a stopped process with its unfinished file when Duop was killed. A pause is now kept by the job itself, which sees the end of Duop. Regression: KJ5.
+- A hidden `.duop-ovw.*` file could stay when the terminal closed during a copy over an existing file. Regression: KJ2.
+- What a killed Duop left of its jobs in `/tmp/duop-*` is removed by the next one.
+
+### Documentation
+- Both manuals describe the window at `F10`, how to come back to the jobs, what waits for an answer, and two warnings: servers that end everything at the logout, and a password `sftp://` server whose connection breaks. Both PDFs are made again.
+
 ## 3.13.0 - 2027-01-02
 
 ### Added

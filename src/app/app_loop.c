@@ -3,6 +3,7 @@
 #include "duop_app.h"
 #include "duop_app_int.h"
 #include "duop_classes.h"
+#include "duop_config.h"
 #include "duop_edit.h"
 #include "duop_fs.h"
 #include "duop_keys.h"
@@ -83,6 +84,7 @@ static void drain_queued_events(App *app)
 static void stream_step(App *app, uint64_t *last_ms)
 {
     App_pin_tick(app);
+    App_keep_tick(app);
     App_task_tick(app);
     App_events_tick(app);
     viewer_follow_tick();
@@ -132,8 +134,11 @@ void App_run(App *app)
     (void)git_refresh(rm);
     if (lm->git_ctx || rm->git_ctx) App_render(app);
 
-    while (app->running && !g_sigterm) {
-        int to = (lm->is_loading || rm->is_loading) ? 0 : App_vfs_timeout(app, locks_timeout(viewer_filter_timeout(viewer_follow_timeout(App_events_timeout(app)))));
+    App_keep_look(app);
+    if (app->need_redraw) App_render(app);
+    while (app->running && !g_sigterm && !App_keep_hangup()) {
+        App_keep_arm(app);
+        int to = (lm->is_loading || rm->is_loading) ? 0 : App_vfs_timeout(app, locks_timeout(viewer_filter_timeout(viewer_follow_timeout(App_keep_timeout(App_events_timeout(app))))));
         Event evt;
         int er = input_next_event(&evt, to);
 
@@ -154,6 +159,7 @@ void App_run(App *app)
         if (app->need_redraw) App_render(app);
     }
 
+    if (App_keep_hangup() && g_cfg_keep_jobs) (void)App_keep_start(app);      /* without a keeper the jobs are cancelled below */
     App_edit_end(app);
     App_vfs_shutdown();
     App_task_shutdown(app);

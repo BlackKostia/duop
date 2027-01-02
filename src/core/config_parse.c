@@ -5,6 +5,7 @@
  *   arc_open_max_mb = <MiB>   arc_mem_limit_mb = <MiB>   arc_bomb_ratio = <n>      the archive limits (0 or absent: the default)
  *   verify_copy = on|off|1|0|true|false|yes|no                                       every copied file is read back and compared (off)
  *   wrap_lines = on|off|1|0|true|false|yes|no                                        F3 begins with long lines wrapped (off)
+ *   keep_jobs = on|off                                            jobs go on when the terminal closes or SSH breaks off (on)
  *   parallel_jobs = 1..4                                           how many jobs run at the same time, on different disks or hosts (3)
  *   editor = internal|external                                       what F4 opens ($EDITOR when it is set)
  *   keymap = NAME                                                    more binds from NAME.keymap (src/tui/keymap_load.c)
@@ -66,6 +67,7 @@ static bool set_switch(int32_t *to, const char *v)
 }
 
 int32_t g_cfg_parallel_jobs = 3;
+int32_t g_cfg_keep_jobs = 1;
 
 static bool set_parallel(const char *v)
 {
@@ -192,6 +194,7 @@ static bool set_value(Config *c, const char *kw, const char *v, bool *known)
     if (is(kw, "verify_copy")) return set_switch(&g_cfg_verify_copy, v);
     if (is(kw, "wrap_lines")) return set_switch(&g_cfg_wrap_lines, v);
     if (is(kw, "parallel_jobs")) return set_parallel(v);
+    if (is(kw, "keep_jobs")) return set_switch(&g_cfg_keep_jobs, v);
     if (is(kw, "editor")) return set_editor(v);
     if (is(kw, "keymap")) return set_keymap(v);
     *known = false;

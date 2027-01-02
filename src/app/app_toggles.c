@@ -76,7 +76,7 @@ void App_cmd_toggle_lang(App *app)
 
 void App_cmd_quit(App *app)
 {
-    if (app->task_active) { App_task_confirm_quit(app); return; }
+    if (app->task_active || App_keep_waiting()) { App_task_confirm_quit(app); return; }
     app->running = 0;
 }
 

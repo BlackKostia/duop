@@ -133,6 +133,8 @@ void arc_nest_cleanup_all(void)
     }
 }
 
+void arc_nest_forget(void) { mem_zero(g_nest_open, sizeof g_nest_open); }
+
 /* the archive of the pane and every archive it is nested in */
 void arc_free_ctx(DirModel *m)
 {

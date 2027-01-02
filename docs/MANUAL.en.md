@@ -1,6 +1,6 @@
 # Duop — User Manual
 
-**Duop** is a dual-pane file manager for the Linux terminal (`x86_64` and `aarch64`). It is a single static file (617 KiB on `x86_64`, 705 KiB on `aarch64`) that needs neither `libc` nor any other library. It copies and moves files, shows and edits them, opens archives as folders, works with servers over `ssh`, and synchronises folders.
+**Duop** is a dual-pane file manager for the Linux terminal (`x86_64` and `aarch64`). It is a single static file (637 KiB on `x86_64`, 769 KiB on `aarch64`) that needs neither `libc` nor any other library. It copies and moves files, shows and edits them, opens archives as folders, works with servers over `ssh`, and synchronises folders.
 
 **How to read this manual**
 
@@ -380,32 +380,62 @@ An action applies to the marked files, and if nothing is marked, to the file und
 - **Queue.** A job for the same disk, or one that touches the same files, waits and starts by itself (up to 64 may wait). The status line shows how many run and how many wait.
 - These always run alone: moving to a trash on another disk, changing an archive, synchronising, saving to a server, undo (`Ctrl+Z`), and root actions. Archive jobs run one at a time.
 
-**Jobs live only while Duop is open.** "In the background" means "while you go on working in Duop", not after you quit.
+**Jobs do not stop together with Duop.** You can close Duop and the copy goes on. The next Duop finds it by itself.
 
 | What happened | What becomes of the jobs |
 | :-- | :-- |
-| `F10` while something is being copied | Duop asks whether to cancel the operation and quit. Yes is already picked, so `Enter` stops the copy; No keeps both Duop and the job |
-| the terminal window was closed, or `ssh` broke off | the job stops without a question |
-| the queue | it is gone together with Duop: it is not saved to the disk |
+| `F10` while something is being copied | a window with three choices, see below |
+| the terminal window was closed, or `ssh` broke off | the jobs and the queue go on in the background |
+| `keep_jobs = off` in `duoprc`, and the terminal was closed | the job stops and the queue is gone |
+| the computer was switched off or restarted, or Duop was ended with `kill` | the job stops and the queue is gone: it is not saved to the disk |
 
-Start a **long copy** in `tmux`: you can close the terminal and the work goes on.
+**The `F10` window:**
 
-```bash
-tmux new -s files duop     # start Duop in tmux
-                           # Ctrl+B, then D: detach, the copy goes on
-tmux attach -t files       # come back to it
-```
+![The window "Background Operation" with three choices; "Stay in Duop" is picked](media/manual/en-quit.svg)
 
-> **Warning: some servers stop `tmux` too.** If `systemd` is set to `KillUserProcesses=yes`, the system ends every program of your session when you log out, `tmux` and `screen` included. The sign: you connect again and `tmux attach` finds no session. Then start `tmux` outside the login session:
+| Choice | What happens |
+| :-- | :-- |
+| "Stay in Duop" | nothing; this one is already picked, so an accidental `Enter` stops nothing |
+| "Quit, the jobs go on in the background" | Duop closes; the running jobs and the queue are finished without it |
+| "Cancel the jobs and quit" | everything stops, a half-written file is removed |
+
+Choose with `↑` `↓` and `Enter`, or with the mouse; `Esc` closes the window.
+
+**Coming back to the jobs.** Start Duop again. The status line says "Background jobs from before (Alt+J): 2", and `Alt+J` shows the progress; pause and cancel work as before. If everything has ended already, Duop says once how many jobs are finished, how many failed, and why. The details are in the journal `~/.local/state/duop/ops.log`.
+
+Example: you copy 200 GB on a server over `ssh`.
+
+1. `F5`, `Enter`, then `Esc`: the window is hidden, the copy goes on.
+2. `F10`, `↓`, `Enter`: Duop is closed, you can disconnect from the server.
+3. In the evening connect again, start `duop`, and press `Alt+J`.
+
+**What waits for you.** Without an open Duop nobody can answer a question, so the job stops at it and waits, and the next Duop asks at once:
+
+- **a file with that name exists** — nothing is overwritten until you choose;
+- **an `sftp://` server wants a password**, also after the connection broke;
+- **root rights or the password of an archive are needed.**
+
+Jobs on other disks go on meanwhile.
+
+> **Warning: some servers stop everything when you log out.** If `systemd` is set to `KillUserProcesses=yes`, the system ends every program of your session at logout: the background jobs of Duop, and `tmux` and `screen` too. The `F10` window warns you when Duop sees this setting. The sign: you connect again, the jobs are gone, and not all files were copied. Then start Duop outside the login session:
 >
 > ```bash
-> loginctl enable-linger                                  # once: let your programs run after you log out
-> systemd-run --scope --user tmux new -s files duop       # each time, when tmux is not running yet
+> loginctl enable-linger                   # once: let your programs run after you log out
+> systemd-run --scope --user duop          # each time, instead of duop
 > ```
 >
-> You need both commands. If the server refuses the first one, ask its administrator.
+> You need both commands. If the server refuses the first one, ask its administrator. Whether the setting is on is written in the file `/etc/systemd/logind.conf`.
 
-> **Warning: a broken `sftp://` connection.** The job does not wait for the connection; it stops with the message "The connection ended, what has arrived is kept". Repeat the same copy: if the server asks for a password, Duop offers to log in again, and the interrupted file goes on from there. No to the login drops the job. So for a long copy with a password it is better to set up a key, and to check now and then that it is still running.
+> **Warning: `sftp://` with a password.** If the connection breaks while Duop is closed, the job waits until you start Duop again and type the password; the interrupted file goes on from there. It cannot type the password itself, because Duop neither sees nor stores it. So for a long copy it is better to set up a key, and to check now and then that it is still running. While Duop is open, the job stops with the message "The connection ended, what has arrived is kept": repeat the same copy and it goes on.
+
+> **To let the jobs stop together with the terminal,** as in versions before 3.14.0, add the line `keep_jobs = off` to `duoprc`. It does not change the `F10` window: there the choice is yours.
+
+**Good to know:**
+
+- `Ctrl+Z` undoes a job that ended after Duop was open again. What ended without it cannot be undone with `Ctrl+Z`.
+- One Duop shows the jobs: if several are open, the one that found them first. `F10` in it offers the three choices again.
+- A Duop started by another user, or with another state folder (`XDG_STATE_HOME`), does not see these jobs. If you update Duop in the middle of a copy, the jobs are finished too, but the new version does not show them.
+- In `tmux` everything works as before: there Duop is not closed at all.
 
 **If a copy was cut off,** the files already copied are whole. Press `F5` again and, when asked about a conflict, press `a` ("For all") and `s` (Skip): only what is missing is copied. Skip does not compare contents, so files changed since then are better updated by synchronising (`Alt+Y`).
 
@@ -654,7 +684,7 @@ sftp://anna@192.168.1.10:2222/home/anna
 - `Esc` cancels a request, `Ctrl+R` reads the folder again.
 - **There is no trash:** `Delete` and `F8` ask and delete for good.
 - A file gets its name only when it is complete. `F6` first reads the copy back and compares it, and only then deletes the source; for `F5`, `verify_copy` turns this on.
-- **The connection broke?** The job stops. Repeat the same copy, type the password if asked, and it goes on from there. A cancelled one (`c`) leaves nothing.
+- **The connection broke?** The job stops. Repeat the same copy, type the password if asked, and it goes on from there. If Duop was closed meanwhile, the job [waits for you](#background-jobs): the next Duop asks for the password and goes on. A cancelled one (`c`) leaves nothing.
 - **Editing (`F4`):** after saving, the file goes back to the server. If it has changed there meanwhile, Duop asks. If it cannot be saved, your version stays in `/tmp/duop-…/edit_…/`, and the status line shows the path. A graphical editor has to wait until the file is closed: `EDITOR="code --wait"`.
 
 ### Duop on a server: `duop ssh`
@@ -804,6 +834,7 @@ show_hidden = off
 editor = internal
 verify_copy = on
 parallel_jobs = 2
+keep_jobs = on
 wrap_lines = on
 
 # What Enter opens files with
@@ -833,6 +864,7 @@ bind Alt+N parent
 | `wrap_lines` | `on` / `off` — the `F3` viewer starts with long lines wrapped | `off` |
 | `verify_copy` | `on` / `off` — compare every copy by SHA-256 | `off` |
 | `parallel_jobs` | `1`…`4` — how many jobs run at the same time | `3` |
+| `keep_jobs` | `on` / `off` — jobs go on when the terminal is closed or `ssh` breaks off | `on` |
 | `open <extension> <command>` | what `Enter` opens files of this extension with, except archives; up to 32 rules | the `F3` viewer |
 | `menu "<label>" <command>` | an entry of the user menu (`Alt+U`); up to 24 | — |
 | `keymap` | `default`, `mc`, `vim`, or the name of your own profile | `default` |
@@ -985,7 +1017,7 @@ Most such problems are in the terminal: it keeps a key for itself or sends anoth
 | The terminal stays in its folder | something runs or is half typed in it; finish the command |
 | Command too long: not executed | too many files are marked for the menu entry; mark fewer |
 | The connection ended, what has arrived is kept | the job has stopped; repeat the same copy, it goes on from there |
-| `tmux attach` finds no session after you log in to the server again | the server ends programs at logout: [what to do](#background-jobs) |
+| After you log in to the server again the jobs are gone, or `tmux attach` finds no session | the server ends programs at logout: [what to do](#background-jobs) |
 | This server cannot replace a file in one step | nothing was overwritten; delete the old file yourself and repeat |
 | The server gave no SFTP answer | `.bashrc` on the server prints something at login; remove that output for non-interactive logins |
 | Programs in … are not allowed to start (`duop ssh`) | name another folder: `duop ssh --dir /path server` |
@@ -1004,7 +1036,7 @@ Write on the [project page](https://github.com/BlackKostia/duop/issues). Add the
 
 **Why does `Delete` not ask?** Because the file goes to the trash and `Ctrl+Z` brings it back at once. Only `F8` deletes for good, and it asks.
 
-**Can I close the terminal while files are being copied?** No, the jobs stop together with Duop, without a question. For long work, run Duop in `tmux`: [how to do it](#background-jobs).
+**Can I close the terminal while files are being copied?** Yes, the copy and the queue go on, and the next Duop shows them with `Alt+J`. On some servers two more commands are needed for that: [which ones](#background-jobs).
 
 **Where does Duop keep its files?**
 

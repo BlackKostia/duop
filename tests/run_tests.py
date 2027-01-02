@@ -78,7 +78,11 @@ def setup_scratch() -> None:
 
 def child_env(rel: str) -> dict[str, str]:
     kind = "exdev" if rel.endswith(EXDEV_TESTS) else "fast"
-    return {**os.environ, **CHILD_ENV, **({"TMPDIR": SCRATCH[kind]} if kind in SCRATCH else {})}
+    env = {**os.environ, **CHILD_ENV, **({"TMPDIR": SCRATCH[kind]} if kind in SCRATCH else {})}
+    if "XDG_STATE_HOME" in CHILD_ENV:                                              # one for each: a Duop shows the jobs that another with the same one left behind
+        env["XDG_STATE_HOME"] = f"{CHILD_ENV['XDG_STATE_HOME']}/{Path(rel).stem}"
+        os.makedirs(env["XDG_STATE_HOME"], exist_ok=True)
+    return env
 
 
 CHILD_ENV: dict[str, str] = {}

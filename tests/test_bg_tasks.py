@@ -245,7 +245,7 @@ def test_streaming_progress_pause_resume(tmp: str) -> None:
         sess.send(b"p", wait=0.1)
         wait_for_text(sess, " Pause ")
         wait_until(lambda: partial_size(right, dst) == len(chunk1) + 11, "copy resumed after pause")
-        print("[PASS] B6. Pause (SIGSTOP) freezes worker, Resume continues exactly where it stopped")
+        print("[PASS] B6. Pause freezes worker, Resume continues exactly where it stopped")
 
         os.close(wfd)
         wfd = -1
@@ -333,17 +333,18 @@ def test_busy_quit_and_bulk(tmp: str) -> None:
         assert os.path.isfile(p["small"]), "The queued delete ran while the first operation was still running"
         print("[PASS] B10. Concurrent second operation is queued and leaves the data untouched while the first runs")
 
-        # Quit while running: confirmation; 'No' keeps running, 'Yes' cancels worker & exits 0
+        # Quit while running: confirmation; 'Stay' keeps running, 'Cancel' cancels worker & exits 0
         sess.send(KEY_ESC, wait=0.05)
         sess.send(b"q", wait=0.1)
-        wait_for_text(sess, "Cancel it and quit?")
+        wait_for_text(sess, "Cancel the jobs and quit")
         sess.send(KEY_ESC, wait=0.1)
-        wait_for_gone(sess, "Cancel it and quit?")
+        wait_for_gone(sess, "Cancel the jobs and quit")
         # (the queue notice may still occupy the status bar for its 3.5 s lifetime)
         wait_until(lambda: "Copying" in sess.vt.row_text(STATUS_ROW),
                    "task progress back in status bar after declining quit", timeout=5.0, sess=sess)
         sess.send(b"q", wait=0.1)
-        wait_for_text(sess, "Cancel it and quit?")
+        wait_for_text(sess, "Cancel the jobs and quit")
+        sess.send(b"\x1b[A", wait=0.05)            # from "Stay" up to the last line
         sess.send(b"\r", wait=0.05)
         rc = sess.wait_exit(timeout=3.0)
         assert rc == 0, f"Unexpected exit code {rc}"

@@ -45,7 +45,7 @@ void App_undo_recording(bool started)
 /* a record without entries is worth nothing */
 static void push_or_close(const UndoGroup *g)
 {
-    if (os_lseek(g->fd, 0, SEEK_END) > 0) undo_push_group(g);
+    if (!g_keeper && os_lseek(g->fd, 0, SEEK_END) > 0) undo_push_group(g);
     else (void)os_close(g->fd);
 }
 
@@ -54,6 +54,29 @@ void App_undo_recorded(void)
     if (g_recording) push_or_close(&g_rec);
     g_recording = false;
 }
+
+void App_undo_adopt(int fd, uint32_t op, uint32_t count, const char *name)
+{
+    g_recording = fd >= 0;
+    if (fd < 0) return;
+    g_rec = (UndoGroup){.fd = fd, .op = op, .count = count};
+    (void)str_copy(g_rec.name, name, sizeof g_rec.name);
+}
+
+int App_undo_fd(int lane, uint32_t *count, const char **name)
+{
+    *count = g_recs[lane].count;
+    *name = g_recs[lane].name;
+    return g_records[lane] ? g_recs[lane].fd : -1;
+}
+
+void App_undo_dropped(void)
+{
+    if (g_recording) (void)os_close(g_rec.fd);
+    g_recording = false;
+}
+
+int App_undo_back_fd(void) { return g_back.fd ? g_back.fd : -1; }
 
 void App_undo_group(App *app)
 {

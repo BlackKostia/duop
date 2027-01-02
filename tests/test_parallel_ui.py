@@ -201,7 +201,7 @@ def test_quit(top: Path, shm: Path) -> None:
             ui.keys(b"q")
             ui.wait("still running")
             assert "(+1)" in ui.screen(), ui.screen()
-            ui.keys(ENTER)
+            ui.keys(UP, ENTER)                # from "Stay" up to "Cancel the jobs and quit"
             assert ui.s.wait_exit(timeout=8) == 0
         else:
             ui.end()

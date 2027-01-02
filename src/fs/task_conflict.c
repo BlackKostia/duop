@@ -56,7 +56,7 @@ static int wait_conflict_reply(const TaskShared *s)
     for (;;) {
         if (__atomic_load_n(&s->cancel, __ATOMIC_ACQUIRE)) return -1;
         if (__atomic_load_n(&s->conflict_state, __ATOMIC_ACQUIRE) == 2) return 0;
-        if (g_task_parent_pid && !os_parent_alive(g_task_parent_pid)) return -1;
+        if (task_boss_gone(s)) return -1;
         (void)os_poll_in(-1, 50);
     }
 }

@@ -1,7 +1,7 @@
 /* src/fs/task_control.c - the UI side of the background task: reaping, progress snapshots, pause, cancel and shutdown
  * (freestanding C23; replaces task_control.s, kept as tests/harness/task_control_reference.s).
  *
- * Pause is SIGSTOP / SIGCONT (the paused time is excluded from speed and ETA); cancel sets the cooperative flag and sends SIGTERM,
+ * Pause is a flag that the worker waits on (the paused time is excluded from speed and ETA); cancel sets the cooperative flag and sends SIGTERM,
  * which the worker handles without SA_RESTART, so a blocking open() / read() returns -EINTR; while a cancel is pending every poll
  * re-sends it. On exit the worker is cancelled and, after TASK_KILL_GRACE_MS, killed: no orphan keeps writing files. */
 #include "duop_task.h"
@@ -22,7 +22,7 @@ int g_task_pid, g_task_paused;
 static void task_release(void)
 {
     (void)os_close(g_task_wake_fd);
-    (void)os_munmap_raw(g_task_shm, TASK_SHM_SIZE);
+    task_page_drop(g_task_shm);
     g_task_pid = 0;
     g_task_shm = nullptr;
     g_task_paused = 0;
@@ -38,6 +38,7 @@ int fs_task_poll(int64_t *out_result)
     int status;
     intptr_t r;
     while ((r = os_wait4(g_task_pid, &status, WNOHANG, nullptr)) == -EINTR) {}
+    if (r == -ECHILD && g_task_wake_fd >= 0 && os_poll_in(g_task_wake_fd, 0) <= 0) r = 0;       /* a worker that another process started: it holds its end of the pipe */
     if (r > 0 || r == -ECHILD) {
         int64_t res = __atomic_load_n(&g_task_shm->phase, __ATOMIC_ACQUIRE) == TASK_PHASE_DONE ? g_task_shm->result : -EIO;
         g_task_skipped = g_task_shm->skipped;
@@ -118,13 +119,12 @@ void fs_task_snapshot(TaskSnap *out)
     out->eta_sec = (tc_muldiv(total - done, elapsed, done) + 999) / 1000;
 }
 
-static void task_resume(int64_t now)                               /* SIGCONT a paused worker, account the pause */
+static void task_resume(int64_t now)                               /* a paused worker goes on, the pause is accounted */
 {
     if (!g_task_paused) return;
     g_task_pause_ms += now - g_task_pause_at;
     g_task_paused = 0;
-    g_task_shm->paused = 0;
-    (void)os_kill(g_task_pid, SIGCONT);
+    __atomic_store_n(&g_task_shm->paused, 0, __ATOMIC_RELEASE);
 }
 
 /* the new paused state (a cancelling worker must keep running to stop) */
@@ -133,16 +133,16 @@ int fs_task_toggle_pause(void)
     if (g_task_pid && !g_task_cancel_at) {
         int64_t now = os_clock_ms();
         if (g_task_paused) task_resume(now);
-        else if (os_kill(g_task_pid, SIGSTOP) >= 0) {
+        else {
             g_task_pause_at = now;
             g_task_paused = 1;
-            g_task_shm->paused = 1;
+            __atomic_store_n(&g_task_shm->paused, 1, __ATOMIC_RELEASE);
         }
     }
     return g_task_paused;
 }
 
-/* the cooperative flag, SIGCONT (a paused worker must see it) and SIGTERM (interrupts blocking I/O) */
+/* the cooperative flag and SIGTERM (interrupts blocking I/O) */
 void fs_task_cancel(void)
 {
     if (!g_task_pid) return;
@@ -169,3 +169,5 @@ void fs_task_shutdown(void)
         (void)os_poll_in(g_task_wake_fd, 50);                          /* returns early when the worker exits (pipe hang-up) */
     }
 }
+
+void fs_task_forget(void) { if (g_task_pid) task_release(); }

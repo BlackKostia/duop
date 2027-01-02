@@ -7,6 +7,7 @@
 #include "duop_classes.h"
 #include "duop_config.h"
 #include "duop_fs.h"
+#include "duop_keep.h"
 #include "duop_lane.h"
 #include "duop_oop.h"
 #include "duop_pal.h"
@@ -236,6 +237,7 @@ static void task_finalize(App *app, int64_t result, bool front)
     }
     uint32_t op = app_snap(app)->op;
     App_undo_recorded();
+    if (App_keep_finished(app)) return;
     if (op == TASK_OP_UNDO) {                                      /* app_undo.c: what could not be undone yet stays on the stack */
         App_reload_panes(app, nullptr);
         App_undo_done(app, result);
@@ -292,6 +294,7 @@ static bool reap(App *app)
         int64_t res = 0;
         if (!fs_task_poll(&res)) continue;
         task_finalize(app, res, i == front);
+        App_keep_ended(app, res);
         ended = true;
     }
     App_lane_front(app, front);
@@ -344,6 +347,7 @@ void App_task_tick(App *app)
 
 void App_task_show(App *app)
 {
+    if (!app->task_active) App_keep_look(app);                       /* perhaps another Duop has left some meanwhile */
     if (!app->task_active || app->active_dialog != 0) return;
     fs_task_snapshot(app_snap(app));
     app->active_dialog = (uint64_t)(uintptr_t)ProgressDialog_new(app);
@@ -383,14 +387,13 @@ void App_task_confirm_quit(App *app)
         num[4] = (char)('0' + more);
         (void)str_cat(detail, num, sizeof detail);
     }
-    const LangStrings *lang = i18n_get();
-    app->active_dialog = (uint64_t)(uintptr_t)ConfirmDialog_new(
-        app, lang->s[LS_app_title_quit_task], lang->s[LS_app_msg_quit_task], detail, OP_QUIT);
+    app->active_dialog = (uint64_t)(uintptr_t)QuitDialog_new(app, detail, task_queue_count() + App_keep_waiting(), logout_kills((char **)(uintptr_t)app->envp));
     app->need_redraw = 1;
 }
 
 void App_task_shutdown(App *app)
 {
+    App_keep_leave(app, false);                                     /* those of a keeper are not ours to stop */
     task_queue_clear();
     arc_nest_cleanup_all();                                         /* the temp files of nested archives still open (archive_vfs.c) */
     int front = task_lane();

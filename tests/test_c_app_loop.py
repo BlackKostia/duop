@@ -82,8 +82,8 @@ def test_mutations(t: Path, baseline: str) -> None:
     muts = [
         ("git-def", "g_git_defer = 0;", "g_git_defer = 1;"),
         ("git-rnd", "if (lm->git_ctx || rm->git_ctx) App_render(app);", ""),
-        ("sigterm", "while (app->running && !g_sigterm) {", "while (app->running) {"),
-        ("load-to", "int to = (lm->is_loading || rm->is_loading) ? 0 : App_vfs_timeout(app, locks_timeout(viewer_filter_timeout(viewer_follow_timeout(App_events_timeout(app)))));",
+        ("sigterm", "while (app->running && !g_sigterm && !App_keep_hangup()) {", "while (app->running) {"),
+        ("load-to", "int to = (lm->is_loading || rm->is_loading) ? 0 : App_vfs_timeout(app, locks_timeout(viewer_filter_timeout(viewer_follow_timeout(App_keep_timeout(App_events_timeout(app))))));",
          "int to = App_events_timeout(app);"),
         ("msg-exp", "if (sb->msg_expire_ms && (uint64_t)sys_clock_ms() >= sb->msg_expire_ms) {",
          "if (sb->msg_expire_ms && (uint64_t)sys_clock_ms() > sb->msg_expire_ms) {"),

@@ -1,23 +1,23 @@
-# Duop v3.13.0
+# Duop v3.14.0
 
-**Duop** (`duop`) is a dual-pane terminal file manager for Linux, one static binary without `libc`, `ncurses` or any shared library: `617 KiB` on `x86_64`, `705 KiB` on `aarch64`.
+**Duop** (`duop`) is a dual-pane terminal file manager for Linux, one static binary without `libc`, `ncurses` or any shared library: `637 KiB` on `x86_64`, `769 KiB` on `aarch64`.
 
-`Alt+1` to `Alt+9` go to a tab, all keys work in `rxvt-unicode`, and hidden files can be hidden on servers and in archives. Thanks to the user who wrote about all three. **Please update from `v3.11.1` and older** in any case: there a Git repository from elsewhere could start a program when one of its folders was opened, which `v3.11.2` put right.
+Copies and other jobs go on after you quit Duop, close the terminal or lose the SSH connection, and the next Duop picks them up. **Please update from `v3.11.1` and older** in any case: there a Git repository from elsewhere could start a program when one of its folders was opened, which `v3.11.2` put right.
 
-## What is new since `v3.12.0`
+## What is new since `v3.13.0`
 
-- **`Alt+1` to `Alt+9`** open the first, second, third tab and so on, as in a browser. The commands for `bind` are `tab_1` to `tab_9`.
-- **`rxvt-unicode`**: `Ctrl+PgUp` and `Ctrl+PgDn` change the tab, `Shift` with the arrows, `Home` and `End` selects text in the editor, and `Ctrl`, `Alt` and the function keys work together.
-- **`st`, the Linux console and `xterm`** with its own settings: `Delete`, `Insert`, `F1`-`F5` and `Alt` with a letter work there.
-- **Hidden files** are hidden on servers and in archives too; `.` shows and hides them everywhere.
-- **In an archive** `Delete` asks and deletes, as `F8` does, and a command that does not work in an archive or on a server says so.
-- **`Alt+F5`** puts the cursor in the right place in a Cyrillic name.
-- **The help** no longer names `Ctrl+H` for hidden files: most terminals send `Backspace` for it. The key is `.`.
-- **A longer manual**, in English and Ukrainian: a quick start, 14 worked examples with pictures, the reference in tables, and answers to common troubles. It also says that jobs end together with Duop, and how to keep a long copy running with `tmux`.
+- **`F10` while something runs** offers three choices: stay in Duop (chosen first), quit and let the jobs go on in the background, or cancel them and quit. The jobs that wait in the queue go on too.
+- **A closed terminal or a broken SSH connection** no longer stops the jobs.
+- **The next Duop finds them.** `Alt+J` shows the progress, pauses and cancels. What ended meanwhile is told once, with the reason of a failure.
+- **Questions wait for you.** A file that exists is not overwritten by itself: the job waits, and the next Duop asks. The same goes for the password of a server, also after its connection broke, for root rights and for the password of an archive.
+- **Two small faults are gone**: a paused job could stay as a stopped process when Duop was killed, and a hidden `.duop-ovw.*` file when the terminal closed.
+- **The manual**, in English and Ukrainian, describes all this with an example.
 
 ## Before you update
 
-`Alt` with a digit opened `F1`-`F10` before. Now `Alt+1` to `Alt+9` go to a tab and `Alt+0` does nothing; for a function key press `Esc`, then the digit, with up to three seconds between them. Panes on servers and in archives follow `show_hidden` now, so a file that begins with a dot may be out of sight: press `.`. Everything else keeps working.
+`Enter` in the window at `F10` stays in Duop now; it cancelled the job before. To let the jobs stop together with the terminal, as before, add `keep_jobs = off` to `duoprc`.
+
+Some servers end every program of a user at the logout (`KillUserProcesses=yes` of systemd), and the jobs of Duop with them; the window at `F10` warns about it, and the [manual](https://github.com/BlackKostia/duop/blob/main/docs/MANUAL.en.md#background-jobs) says what to do. A job with a password `sftp://` server whose connection breaks while Duop is closed waits until you start Duop and type the password again. The queue is not saved to the disk: a restart of the computer ends the jobs.
 
 ## Known limits
 

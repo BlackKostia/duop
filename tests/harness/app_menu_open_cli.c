@@ -251,6 +251,7 @@ const char *fake_config_lookup_open(const char *name)
 }
 
 /* app_vfs.c asks in the background (tests/test_vfs_async.py); here the answer comes at once, with the effects the asm had */
+bool g_keeper;
 void App_vfs_refresh(App *app) { (void)app; }
 void App_vfs_list(App *app, FilePane *pane, const char *uri, const char *focus)
 {

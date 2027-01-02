@@ -102,6 +102,14 @@ void App_events_init(App *a) { sc_put("call App_events_init "); sc_num(a != null
 void App_events_shutdown(App *a) { sc_put("call App_events_shutdown "); sc_num(a != nullptr); sc_nl(); }
 void App_task_shutdown(App *a) { sc_put("call App_task_shutdown "); sc_num(a != nullptr); sc_nl(); }
 void App_pin_tick(App *app) { (void)app; }
+/* the keeper (app_keep.c, app_keep_view.c: tests/test_keep_jobs_ui.py) */
+int g_cfg_keep_jobs = 1;
+void App_keep_tick(App *a) { (void)a; }
+void App_keep_look(App *a) { (void)a; }
+void App_keep_arm(const App *a) { (void)a; }
+bool App_keep_hangup(void) { return false; }
+int App_keep_timeout(int ms) { return ms; }
+intptr_t App_keep_start(App *a) { (void)a; return 0; }
 void App_task_tick(App *a) { sc_put("call App_task_tick "); sc_num(a != nullptr); sc_nl(); }
 void App_events_tick(App *a) { sc_put("call App_events_tick "); sc_num(a != nullptr); sc_nl(); }
 void App_task_show(App *a) { sc_put("call App_task_show "); sc_num(a != nullptr); sc_nl(); }

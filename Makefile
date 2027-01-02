@@ -243,6 +243,9 @@ C_SRCS := \
 	src/fs/ops_log.c \
 	src/fs/task_control.c \
 	src/fs/task_lane.c \
+	src/fs/task_page.c \
+	src/fs/task_keep.c \
+	src/fs/logout_kills.c \
 	src/fs/task_claim.c \
 	src/fs/task_conflict.c \
 	src/fs/pkg_verify.c \
@@ -305,6 +308,7 @@ C_SRCS := \
 	src/ui/dialog_confirm.c \
 	src/ui/dialog_input.c \
 	src/ui/conflict_dialog.c \
+	src/ui/quit_dialog.c \
 	src/ui/attr_dialogs.c \
 	src/ui/info_dialog.c \
 	src/ui/view_as_dialog.c \
@@ -374,6 +378,8 @@ C_SRCS := \
 	src/app/app_task.c \
 	src/app/app_task_queue.c \
 	src/app/app_task_lane.c \
+	src/app/app_keep.c \
+	src/app/app_keep_view.c \
 	src/app/app_trash.c \
 	src/app/app_search.c \
 	src/app/app_undo.c \
@@ -753,6 +759,8 @@ test-serial: $(TARGET)
 	python3 tests/test_c_app_task.py
 	python3 tests/test_c_task_queue.py
 	python3 tests/test_task_queue_ui.py
+	python3 tests/test_keep_jobs_ui.py
+	python3 tests/test_c_logout_kills.py
 	python3 tests/test_copy_verify_ui.py
 	python3 tests/test_c_ops_log.py
 	python3 tests/test_ops_log_ui.py

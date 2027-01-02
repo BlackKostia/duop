@@ -15,15 +15,15 @@ from pathlib import Path
 import screenshot_svg as S
 
 ENTER, ESC, SPACE, TAB, DOWN, LEFT, RIGHT = b"\r", b"\x1b", b" ", b"\t", b"\x1b[B", b"\x1b[D", b"\x1b[C"
-F3, F4, F5, HOME, END, CTRL_F = b"\x1b[13~", b"\x1b[14~", b"\x1b[15~", b"\x1b[H", b"\x1b[F", b"\x06"
+F3, F4, F5, F10, HOME, END, CTRL_F = b"\x1b[13~", b"\x1b[14~", b"\x1b[15~", b"\x1b[21~", b"\x1b[H", b"\x1b[F", b"\x06"
 ALT_B, ALT_D, ALT_Y, ALT_F5 = b"\x1bb", b"\x1bd", b"\x1by", b"\x1b[15;3~"
 
 NAMES = {
     "uk": {"docs": "Документи", "disk": "Флешка", "report": "звіт.txt", "plan": "план.md", "budget": "бюджет.csv", "photos": "Фото", "notes": "нотатки.txt",
-           "contract": "договір", "photo": "Карпати", "word": "бюджет", "find": "звіт", "filter": "error|помилка",
+           "contract": "договір", "photo": "Карпати", "word": "бюджет", "find": "звіт", "film": "фільм.mkv", "filter": "error|помилка",
            "text": "Звіт за грудень\n\nБюджет проєкту: 12 000 грн.\nВитрачено: 9 450 грн.\n", "other": "Звіт за листопад\n\nБюджет: 10 000 грн.\n"},
     "en": {"docs": "Documents", "disk": "Stick", "report": "report.txt", "plan": "plan.md", "budget": "budget.csv", "photos": "Photos", "notes": "notes.txt",
-           "contract": "contract", "photo": "Carpathians", "word": "budget", "find": "report", "filter": "error|failed",
+           "contract": "contract", "photo": "Carpathians", "word": "budget", "find": "report", "film": "film.mkv", "filter": "error|failed",
            "text": "Report for December\n\nProject budget: 12 000.\nSpent: 9 450.\n", "other": "Report for November\n\nBudget: 10 000.\n"},
 }
 LOG = "".join(f"2026-12-24 10:{m:02}:07 {level} {text}\n" for m, level, text in (
@@ -67,6 +67,7 @@ def scenes(n: dict) -> dict:
         "editor": [(b"/", 0.3), *text(n["find"]), (ENTER, 0.4), (HOME + DOWN, 0.3), (F4, 0.8)],
         "disk": [(ALT_D, 1.5)],
         "conflict": [(b"/", 0.3), *text(n["find"]), (ENTER, 0.4), (HOME + DOWN, 0.3), (F5, 0.6), (ENTER, 1.0)],
+        "quit": [(b"/", 0.3), *text("mkv"), (ENTER, 0.4), (HOME + DOWN, 0.3), (F5, 0.6), (ENTER, 0.8), (ESC, 0.5), (F10, 0.5)],
     }
 
 
@@ -104,6 +105,9 @@ def main() -> None:
                 continue
             shutil.rmtree(base, ignore_errors=True)
             build(base, n)
+            if scene == "quit":                                       # a copy that never ends: nobody writes into the pipe
+                os.mkfifo(base / n["docs"] / n["film"])
+                os.utime(base / n["docs"] / n["film"], (S.EPOCH, S.EPOCH))
             vt = capture(os.path.abspath(args.bin), base, lang, keys)
             path = out / f"{lang}-{scene}.svg"
             path.write_text(S.to_svg(vt, f"Duop — {scene}"), encoding="utf-8")

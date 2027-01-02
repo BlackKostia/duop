@@ -10,6 +10,7 @@
 #include "duop_task.h"
 #include "duop_tui.h"
 #include "duop_ui.h"
+#include "i18n_slots.h"
 #include "script_cli.h"
 
 uint64_t g_task_skipped;                         /* TaskShared.skipped of the worker reaped last: read by the archive messages */
@@ -241,6 +242,23 @@ ConfirmDialog *ConfirmDialog_new(App *app, const char *title, const char *msg, c
     sc_put("| tag="); sc_num(tag); sc_nl();
     return (ConfirmDialog *)make_dlg(tag);
 }
+
+/* the window with the three choices has the words of the old one in its head (src/ui/quit_dialog.c: tests/test_keep_jobs_ui.py) */
+Dialog *QuitDialog_new(App *app, const char *detail, uint32_t waiting, bool kills)
+{
+    (void)waiting;
+    (void)kills;
+    return (Dialog *)ConfirmDialog_new(app, lang_en_table.s[LS_app_title_quit_task], lang_en_table.s[LS_app_msg_quit_task], detail, OP_QUIT);
+}
+
+/* no jobs of a keeper here (app_keep.c, app_keep_view.c: the same test) */
+void App_keep_look(App *app) { (void)app; }
+void App_keep_leave(App *app, bool stop) { (void)app; (void)stop; }
+bool App_keep_finished(App *app) { (void)app; return false; }
+void App_keep_ended(App *app, int64_t result) { (void)app; (void)result; }
+uint32_t App_keep_waiting(void) { return 0; }
+bool logout_kills(char **envp) { (void)envp; return false; }
+uint32_t task_queue_count(void) { return 0; }
 
 /* the queue of tasks started while one runs (app_task_queue.c, task_queue.c: not part of the frozen assembly): an enqueue is reported, the
  * other two only counted (the asm never calls them, so the differential output must not change); "Q" prints the counts */

@@ -31,7 +31,10 @@ typedef struct TaskShared {
     char cur_name[TASK_NAME_MAX];
     char conflict_name[TASK_NAME_MAX];
     uint32_t item;                       /* the entry of the job in work, from 0: where a failed job stopped */
-    uint32_t paused;                     /* for the worker of root, which the UI cannot signal (task_root_main.c) */
+    uint32_t paused;                     /* the worker waits while it is set; that of root is stopped by its guard as well (task_root_main.c) */
+    int32_t boss;                        /* the process that looks after the job: the UI, later perhaps a keeper (duop_keep.h). The job ends with it */
+    uint32_t loose;                      /* 1: the worker has seen a new boss and does not end with the process that started it */
+    char file[64];                       /* the page as a file, where another Duop finds it; "" for none */
 } TaskShared;
 _Static_assert(sizeof(TaskShared) <= TASK_SHM_SIZE, "TaskShared must fit in one shared page");
 
@@ -71,6 +74,15 @@ extern TaskShared *g_task_shm;
 extern uint32_t g_task_item;             /* UI: TaskShared.item of it */
 extern uint64_t g_task_skipped;          /* UI: TaskShared.skipped of the worker reaped last (valid after fs_task_poll returned 1) */
 
+extern int g_task_keepable;              /* worker: its boss may change (task.c) */
+
+/* task_page.c: the shared page of a job */
+TaskShared *task_page_new(intptr_t *err);                      /* zeroed, its boss is this process; NULL: *err */
+void task_page_own(TaskShared *s, const char *path);           /* this process is its boss; path: its file */
+void task_page_drop(TaskShared *s);                            /* unmapped; the file goes when the job is that of this process */
+bool task_boss_gone(const TaskShared *s);                      /* worker: nobody looks after the job any more */
+void task_quiet(void);                                         /* a child that works in the background: a session of its own, nothing to do with the terminal */
+
 /* worker-side progress hooks (task.c): no-ops in the UI process */
 void fs_progress_begin(const char *path);                      /* basename -> cur_name under the seqlock */
 int task_measure(const char *path);                            /* adds the tree's entries / bytes to the totals: 0 or -ECANCELED */
@@ -81,6 +93,7 @@ void fs_task_snapshot(TaskSnap *out);
 int fs_task_toggle_pause(void);                                /* the new paused state */
 void fs_task_cancel(void);
 void fs_task_shutdown(void);                                   /* cancel, reap, SIGKILL after the grace time */
+void fs_task_forget(void);                                     /* the job goes on without this process */
 
 /* conflicts (task_conflict.c) */
 #define CONFLICT_ACT_OVERWRITE 1

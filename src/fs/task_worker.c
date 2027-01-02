@@ -137,7 +137,9 @@ intptr_t task_run_items(const TaskJob *job, TaskShared *shm)
     os_mark_child_forked();
     os_uring_atfork_reset();
     os_signals_worker_mode();
-    (void)os_set_pdeathsig(g_task_parent_pid, SIGTERM);
+    (void)os_set_pdeathsig(g_task_parent_pid, SIGTERM);               /* until it has another boss (task_boss_gone) */
+    g_task_keepable = 1;
+    task_quiet();
     os_raise_nofile(4096);
     if (job != g_tw_job) task_worker_exit(shm, -EIO);
     g_measure_bytes = job->op != TASK_OP_DELETE;
@@ -168,7 +170,9 @@ static intptr_t tw_fork(uint32_t op, const TaskJob *job, TaskShared *shm, int li
         if (job) task_worker_main(job, shm);
         os_mark_child_forked();
         os_signals_worker_mode();
-        if (os_set_pdeathsig(g_task_parent_pid, SIGKILL)) watch(line);        /* it ends with the UI, also while it is stopped */
+        g_fs_progress = shm;
+        task_quiet();
+        watch(line);                                                  /* it ends with the job, or with whoever looks after it */
         os_exit(0);                                                   /* fault-checked: watcher process exit */
     }
     if (pid < 0) {
@@ -178,6 +182,7 @@ static intptr_t tw_fork(uint32_t op, const TaskJob *job, TaskShared *shm, int li
     }
     g_task_pid = (int)pid;
     g_task_shm = shm;
+    if (!job && shm->boss == g_task_parent_pid) shm->loose = 1;       /* its child asks for the boss itself */
     (void)os_close(g_task_pipe[1]);                                   /* only the worker holds the write end */
     g_task_wake_fd = g_task_pipe[0];
     return 0;
@@ -191,12 +196,12 @@ intptr_t fs_task_adopt(uint32_t op, TaskShared *shm, int line, void (*watch)(int
 intptr_t fs_task_start(const TaskJob *job)
 {
     if (g_task_pid) return -EBUSY;
-    intptr_t m = os_mmap(nullptr, TASK_SHM_SIZE, PROT_RW, MAP_SHARED_ANON, -1, 0);
-    if (m < 0 && m >= -4095) return m;
-    TaskShared *shm = (TaskShared *)m;                                /* zero-filled shared page */
+    intptr_t r = 0;
+    TaskShared *shm = task_page_new(&r);
+    if (!shm) return r;
     shm->phase = TASK_PHASE_SCAN;
-    intptr_t r = tw_fork(job->op, job, shm, -1, nullptr);
-    if (r < 0) (void)os_munmap_raw(shm, TASK_SHM_SIZE);
+    r = tw_fork(job->op, job, shm, -1, nullptr);
+    if (r < 0) task_page_drop(shm);
     return r;
 }
 

@@ -9,6 +9,7 @@
 #include "duop_pal.h"
 #include "duop_string.h"
 #include "duop_sys.h"
+#include "duop_task.h"
 #include "duop_tui.h"
 #include "i18n_slots.h"
 
@@ -96,6 +97,7 @@ static intptr_t copy_rw(int sfd, int dfd, uint64_t left)
             continue;
         }
         if (r <= 0) return r;
+        if (g_fs_progress && g_fs_progress->paused && fs_progress_cancelled()) return -ECANCELED;      /* what a source gave during a pause waits for its end */
         intptr_t w = sys_write_all(dfd, g_copy_buf, (size_t)r);
         if (w < 0) return w;
         fs_progress_bytes((uint64_t)w);

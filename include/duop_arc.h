@@ -30,6 +30,7 @@ bool arc_unsupported_format(const char *name);                 /* a known archiv
 /* the virtual folder (archive_vfs.c on arc_source.c / arc_index.c / arc_tar.c / arc_zip.c: include/duop_arcvfs.h) */
 void arc_populate(DirModel *m);                                /* the entries of ctx->sub as a listing */
 void arc_free_ctx(DirModel *m);
+void arc_nest_forget(void);                                       /* they belong to another process now (app_keep.c) */
 void arc_nest_cleanup_all(void);                                  /* quitting: the temp files of the nested archives still open */
 int arc_nav_up_model(DirModel *m);                             /* -1: not in an archive; else the cursor */
 int arc_enter_model(DirModel *m, const FileEntry *ent);        /* 0 not an archive, 1 entered, 2 "..", 3 entered but damaged / incomplete, 4 an archive that cannot be read,

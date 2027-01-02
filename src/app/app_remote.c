@@ -289,6 +289,32 @@ static uint16_t done_text(uint32_t op)
     }
 }
 
+/* keeper: the job waits for a user, without the entries that are done */
+static bool hand_back(void)
+{
+    TaskJob *job = g.job;
+    size_t at = 0;
+    if (job->op <= TASK_OP_SFTP + TASK_OP_DELETE) {
+        for (uint32_t i = 0; i < g_task_item && job->count > 1; i++, job->count--) at += str_len(job->names + at) + 1;
+        job->names_len -= at;
+        mem_move(job->names, job->names + at, (size_t)job->names_len);
+    }
+    bool kept = App_keep_hand_back(job);
+    if (kept) forget();
+    return kept;
+}
+
+void App_remote_hand_back(void)
+{
+    int was = task_lane();
+    for (int i = 0; i < TASK_LANES; i++) {
+        task_lane_select(i);
+        if (g.state != CALM && g.job && !App_keep_hand_back(g.job)) continue;
+        if (g.state != CALM) forget();
+    }
+    task_lane_select(was);
+}
+
 bool App_remote_done(App *app, uint32_t op, int64_t result)
 {
     if (op < TASK_OP_SFTP) return false;
@@ -307,6 +333,7 @@ bool App_remote_done(App *app, uint32_t op, int64_t result)
         forget();
         return true;
     }
+    if (g_keeper && result && (why == SFTP_LOGIN || why == SFTP_ENDED || why == SFTP_PART || save) && hand_back()) return true;
     if (result && (why == SFTP_LOGIN || save)) {
         g.other = why != SFTP_LOGIN;
         g.state = WANTS;

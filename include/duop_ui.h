@@ -270,6 +270,10 @@ void Dialog_draw_frame(Dialog *self, ScreenBuffer *scr, const Theme *theme, cons
 void dlg_layout_center_buttons(Dialog *self, const char *btn0, const char *btn1);
 void dlg_layout_right_buttons(Dialog *self, const char *btn0, const char *btn1);
 ConfirmDialog *ConfirmDialog_new(App *app, const char *title, const char *message, const char *detail, uint32_t op_tag);
+/* quit_dialog.c: F10 while jobs run. kills: the system ends at the logout what is left behind */
+enum { QUIT_STAY, QUIT_KEEP, QUIT_STOP };
+Dialog *QuitDialog_new(App *app, const char *detail, uint32_t waiting, bool kills);
+uint32_t QuitDialog_choice(const Dialog *d);                   /* QUIT_* of a window that was confirmed */
 void ConfirmDialog_layout(Widget *self, int x, int y, int w, int h);
 void ConfirmDialog_render(Widget *self, void *screen, void *theme);
 void InputDialog_draw_field(InputDialog *id, ScreenBuffer *scr, const Theme *th, int fx, int fy, int field_w, bool focused);

@@ -138,7 +138,7 @@ def test_mutations(t: Path, baseline: str) -> None:
         ("tg", "prev-act", "if (app->right_mode == RIGHT_MODE_PREVIEW)", "if (0)"),
         ("tg", "hid-sync", "show_hidden(rp, on);", "show_hidden(rp, 0);"),
         ("tg", "lang-wrap", "if (next >= (uint32_t)cnt) next = 0;", "if (next > (uint32_t)cnt) next = 0;"),
-        ("tg", "quit-task", "if (app->task_active) { App_task_confirm_quit(app); return; }", ""),
+        ("tg", "quit-task", "if (app->task_active || App_keep_waiting()) { App_task_confirm_quit(app); return; }", ""),
         ("tg", "f-act", "case 7: App_cmd_delete(app); break;", "case 7: App_cmd_copy(app); break;"),
     ]
     survivors: list[str] = []

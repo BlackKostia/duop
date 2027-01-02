@@ -13,6 +13,7 @@
 
 TaskShared *g_fs_progress, *g_task_shm;
 int g_task_parent_pid;
+bool task_boss_gone(const TaskShared *s) { (void)s; return g_task_parent_pid && !os_parent_alive(g_task_parent_pid); }
 
 #include TCF_SRC
 

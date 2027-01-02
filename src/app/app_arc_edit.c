@@ -207,7 +207,7 @@ static void done_status(App *app, int64_t result)
 
 void App_arc_edit_done(App *app, int64_t result)
 {
-    for (int k = 0; k < 2; k++) {
+    for (int k = 0; k < 2 && !g_keeper; k++) {
         FilePane *p = k ? (FilePane *)(uintptr_t)app->right_pane : (FilePane *)(uintptr_t)app->left_pane;
         DirModel *m = model_of(p);
         bool nested;

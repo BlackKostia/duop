@@ -3,16 +3,19 @@
  *
  * The UI forks one worker per batch (task_worker.c); it publishes progress into a MAP_SHARED page (TaskShared). Every hook is a
  * no-op in the UI process, where g_fs_progress is NULL. Cancellation is cooperative (TaskShared.cancel, polled per chunk / entry)
- * and also follows the death of the UI process. */
+ * and also follows the death of the process that looks after the job. */
 #include "duop_task.h"
 #include "duop_pal.h"
 #include "duop_string.h"
 
 #define MAX_DIR_DEPTH 512
 #define DENTS_CAP 32752
+#define PAUSE_MS 50
+#define PR_SET_PDEATHSIG 1
 
 TaskShared *g_fs_progress;
 int g_measure_bytes;
+int g_task_keepable;
 
 /* basename(path) becomes the current item: seq odd while writing, even when stable */
 void fs_progress_begin(const char *path)
@@ -35,13 +38,33 @@ void fs_progress_item(void)
     if (g_fs_progress) g_fs_progress->done_files++;
 }
 
-/* 1 when the UI asked for a cancel or has died */
+/* A job never runs alone. Its boss is the process that answers its conflicts and starts what waits behind it: the interface, or a keeper that the
+ * interface left behind (duop_keep.h). When the boss is gone without a successor, the worker stops as after a cancel and cleans up. */
+bool task_boss_gone(const TaskShared *s)
+{
+    int boss = s ? __atomic_load_n(&s->boss, __ATOMIC_ACQUIRE) : 0;
+    if (!g_task_parent_pid) return false;
+    if (!boss || boss == g_task_parent_pid) return !os_parent_alive(g_task_parent_pid);
+    if (g_task_keepable && !s->loose) {                                /* handed over: the end of the first boss does not matter any more */
+        (void)os_prctl(PR_SET_PDEATHSIG, 0, 0, 0, 0);                  /* fault-checked: cannot fail with 0 */
+        __atomic_store_n(&((TaskShared *)(uintptr_t)s)->loose, 1, __ATOMIC_RELEASE);
+    }
+    return os_kill(boss, 0) < 0;
+}
+
+/* 1 when the user asked for a cancel or nobody looks after the job. A pause is spent here: a stopped process could not see either */
 int fs_progress_cancelled(void)
 {
     const TaskShared *s = g_fs_progress;
     if (!s) return 0;
     if (__atomic_load_n(&s->cancel, __ATOMIC_RELAXED)) return 1;
-    return g_task_parent_pid && !os_parent_alive(g_task_parent_pid);
+    bool gone = task_boss_gone(s);
+    while (__atomic_load_n(&s->paused, __ATOMIC_ACQUIRE) && !gone) {
+        (void)os_poll_in(-1, PAUSE_MS);
+        if (__atomic_load_n(&s->cancel, __ATOMIC_RELAXED)) return 1;
+        gone = task_boss_gone(s);
+    }
+    return gone;
 }
 
 /* d_type driven, fd-relative: entries counted, regular-file sizes added when the job copies; unreadable parts skipped */

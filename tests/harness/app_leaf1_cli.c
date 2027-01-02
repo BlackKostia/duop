@@ -246,6 +246,8 @@ static void init_state(void)
     g_app.running = 1;
 }
 
+uint32_t App_keep_waiting(void) { return 0; }
+
 int duop_main(int argc, char **argv, char **envp, const uintptr_t *auxv)
 {
     (void)envp; (void)auxv;

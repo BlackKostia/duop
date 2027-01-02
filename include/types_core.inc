@@ -80,7 +80,10 @@ TaskShared.skipped:     .space 8   # members the worker could not process but we
 TaskShared.cur_name:    .space 256      # == NAME_MAX (asserted in src/fs/task.s)
 TaskShared.conflict_name: .space 256    # == NAME_MAX
 TaskShared.item:        .space 4      # the entry of the job in work
-TaskShared.paused:      .space 4      # for the worker of root, which the UI cannot signal
+TaskShared.paused:      .space 4      # the worker waits while it is set
+TaskShared.boss:        .space 4      # the process that looks after the job
+TaskShared.loose:       .space 4      # the worker no longer ends with the process that started it
+TaskShared.file:        .space 64     # the page as a file, "" for none
 TaskShared._size:
 # --- TaskSnap (UI-side consistent snapshot of the running task) ---
 .struct 0

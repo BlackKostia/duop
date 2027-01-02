@@ -20,6 +20,8 @@ g_pf_slot_ptr:   .space 8
 g_main_pid:      .space 4
 g_try_owner_pid: .space 4
 g_try_main_tid:  .space 4
+.global g_hup_state
+g_hup_state:     .space 4          # 0: SIGHUP ends the process, 1: it is only noted, 2: noted
 .equ PF_MMAP_SLOTS, 64
 g_pf_mmap_tab:   .space PF_MMAP_SLOTS * 16
 .align 16
@@ -103,9 +105,14 @@ pf_is_mmap_addr:
 .Lpim_no:
     xor eax, eax; ret
 
-# Fatal non-TRY terminating signals: restore TTY and re-raise SIG_DFL
+# Fatal non-TRY terminating signals: restore TTY and re-raise SIG_DFL. A SIGHUP that the program wants to answer itself is noted
 pf_term_handler:
-    jmp pf_fatal_default
+    cmp edi, SIGHUP
+    jne pf_fatal_default
+    cmp dword ptr [rip + g_hup_state], 0
+    je pf_fatal_default
+    mov dword ptr [rip + g_hup_state], 2
+    ret
 
 # SIGBUS fallback: patch only registered file mappings, else default action
 pf_sigbus_fallback:

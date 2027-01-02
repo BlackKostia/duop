@@ -11,6 +11,7 @@
 #include "duop_sys.h"
 
 #define SELF "/proc/self/exe"
+#define WATCH_MS 200
 
 static bool find_tool(char **envp, char *out) { return proc_find(envp, "sudo", out) || proc_find(envp, "doas", out); }
 
@@ -32,19 +33,18 @@ static void own_path(char *out)
     (void)str_copy(out + at, "/exe", PATH_MAX - at);
 }
 
-/* the unnamed file with an empty page and the job: its descriptor or -errno */
-static intptr_t box(const TaskJob *job)
+/* the file with an empty page and the job: its descriptor or -errno */
+static intptr_t box(const TaskJob *job, char *path)
 {
     static const char page[TASK_SHM_SIZE];
-    char path[PATH_MAX];
     RootHead h = {.magic = ROOT_MAGIC, .len = sizeof *job + job->names_len, .verify = g_copy_verify != nullptr};
     intptr_t fd = tmp_open_unique("root", "", path, PATH_MAX);
     if (fd < 0) return -EIO;
-    (void)os_unlinkat(AT_FDCWD, path, 0);                              /* fault-checked: a leftover holds no secret and goes with the folder */
     intptr_t r = sys_write_all((int)fd, page, sizeof page);
     if (r >= 0) r = sys_write_all((int)fd, &h, sizeof h);
     if (r >= 0) r = sys_write_all((int)fd, job, (size_t)h.len);
     if (r >= 0) return fd;
+    (void)os_unlinkat(AT_FDCWD, path, 0);                              /* fault-checked: holds no secret */
     (void)os_close((int)fd);
     return r;
 }
@@ -52,6 +52,8 @@ static intptr_t box(const TaskJob *job)
 static bool read_full(int fd, void *to, size_t n)
 {
     for (size_t at = 0; at < n;) {
+        while (os_poll_in(fd, WATCH_MS) <= 0)
+            if (task_boss_gone(g_fs_progress)) return false;           /* the end of the pipe that this child holds goes, and root stops */
         intptr_t r = sys_read_retry(fd, (char *)to + at, n - at);
         if (r <= 0) return false;
         at += (size_t)r;
@@ -70,22 +72,23 @@ static void watch(int line)
         src[l.src_n - 1] = dst[l.dst_n - 1] = 0;
         (void)ops_log_item(l.op, l.result, l.bytes, src, dst);         /* best effort */
     }
-    while (sys_read_retry(line, src, sizeof src) > 0) {}               /* something else was printed: no journal, but the end is still to be waited for */
+    while (read_full(line, src, 1)) {}               /* something else was printed: no journal, but the end is still to be waited for */
 }
 
 intptr_t root_start(const TaskJob *job, char **envp, const char *bye)
 {
-    static char tool[PATH_MAX], self[PATH_MAX];
+    static char tool[PATH_MAX], self[PATH_MAX], path[PATH_MAX];
     int line[2];
     if (fs_task_is_active()) return -EBUSY;
     if (!find_tool(envp, tool)) return -ENOENT;
     own_path(self);
-    intptr_t fd = box(job);
+    intptr_t fd = box(job, path);
     if (fd < 0) return fd;
     intptr_t m = os_mmap(nullptr, TASK_SHM_SIZE, PROT_RW, MAP_SHARED, (int)fd, 0);
     intptr_t r = m < 0 && m >= -4095 ? m : os_pipe_cloexec(line);
     if (r >= 0) {
         TaskShared *shm = (TaskShared *)m;
+        task_page_own(shm, path);
         const char *argv[] = {path_basename(tool), self, ROOT_FLAG, nullptr};
         const SysIo io = {(int)fd, line[1], bye};
         (void)sys_exec_argv_io(tool, (char **)(uintptr_t)argv, envp, &io);     /* fault-checked: the page says whether the job runs */
@@ -93,7 +96,8 @@ intptr_t root_start(const TaskJob *job, char **envp, const char *bye)
         r = __atomic_load_n(&shm->phase, __ATOMIC_ACQUIRE) ? fs_task_adopt(job->op, shm, line[0], watch) : -EPERM;
         (void)os_close(line[0]);                                       /* after a failure this ends the process of root */
     }
-    if (r < 0 && !(m < 0 && m >= -4095)) (void)os_munmap_raw((void *)m, TASK_SHM_SIZE);
+    if (r < 0 && !(m < 0 && m >= -4095)) task_page_drop((TaskShared *)m);
+    else if (r < 0) (void)os_unlinkat(AT_FDCWD, path, 0);               /* fault-checked: a leftover holds no secret */
     (void)os_close((int)fd);
     return r;
 }

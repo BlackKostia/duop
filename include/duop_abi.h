@@ -157,6 +157,7 @@ int       os_poll_out(int fd, int timeout_ms);     /* >0 writable, 0 timeout, -e
 void      os_sig_reset_pipe(void);                  /* SIG_DFL for SIGPIPE in a forked child */
 int       os_sandbox_enter(int file_fd, int out1, int out2, int out3);   /* gives up every right for good (pal_sandbox.s): bit 0 Landlock holds, bit 1 seccomp holds */
 DUOP_NORETURN void __stack_chk_fail(void);           /* a broken -fstack-protector guard: restores the terminal and ends the process by SIGABRT */
+extern volatile int32_t g_hup_state;                /* SIGHUP: 0 ends the process, 1 is only noted, 2 was noted (pal_fault.s) */
 void      os_mark_child_forked(void);               /* reset the child's TRY owner and inherited slot */
 int       os_set_pdeathsig(int expected_ppid, int sig);   /* 1 parent alive, 0 it died in the race (the child then exits) */
 int       os_parent_alive(int expected_ppid);       /* 1 while getppid() == expected_ppid */

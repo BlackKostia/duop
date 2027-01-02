@@ -68,9 +68,19 @@ bool App_secret_task_done(App *app, int64_t rc)
     TaskJob *j = g_ran;
     g_ran = nullptr;
     if (!rc && g_task_skipped) secret_forget();        /* perhaps a wrong password that passed the check: ask the next time */
+    if (j && g_keeper && (rc == -ENOKEY || rc == -EKEYREJECTED) && App_keep_hand_back(j)) {
+        mem_free(j);
+        return true;
+    }
     if (j && ask(app, rc, nullptr, j)) return true;
     mem_free(j);
     return false;
+}
+
+void App_secret_hand_back(void)
+{
+    if (g_wait) (void)App_keep_hand_back(g_wait);
+    drop(&g_wait);
 }
 
 void App_secret_confirm(App *app, const InputDialog *d)

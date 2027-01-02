@@ -227,6 +227,10 @@ static void init_state(void)
 
 const char *cfg_getenv(char **envp, const char *key) { (void)envp; (void)key; return nullptr; }       /* "~": tests/test_tabs_places_ui.py */
 
+/* the choice of the window at the exit is for app_keep.c; the asm knew only the end */
+uint32_t QuitDialog_choice(const Dialog *d) { (void)d; return QUIT_STOP; }
+void App_quit_done(App *app, uint32_t how) { app->running = how == QUIT_STAY; }
+
 int duop_main(int argc, char **argv, char **envp, const uintptr_t *auxv)
 {
     (void)envp; (void)auxv;

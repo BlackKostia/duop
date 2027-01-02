@@ -27,7 +27,6 @@ const SftpReport *sftp_task_prepare(char **envp)
         g_report = (SftpReport *)m;
     }
     g_env = sftp_env(envp);
-    (void)tmp_ensure_dir(nullptr, 0);                                  /* before the fork: a worker with a folder of its own would leave it behind */
     g_task_remote_hook = sftp_task_run;
     return g_report;
 }
@@ -153,6 +152,7 @@ static SftpWhy items(const TaskJob *job, uint32_t op, TaskShared *shm)
     const char *name = job->names;
     for (uint32_t i = 0; i < job->count && !why; i++, name += str_len(name) + 1) {
         uint64_t before = shm->done_bytes;
+        shm->item = i;
         g_copy_meta_err = 0;
         why = fs_progress_cancelled() ? SFTP_CANCELLED : item(job, op, name);
         note(job, op, name, why ? result_of(why) : g_copy_meta_err, shm->done_bytes - before);

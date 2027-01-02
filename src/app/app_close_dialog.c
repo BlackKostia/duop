@@ -145,7 +145,7 @@ static intptr_t cd_dispatch_ok(App *app, Dialog *dlg, int result)
     case OP_COPY: App_task_start(app, TASK_OP_COPY, buf); break;
     case OP_MOVE: App_task_start(app, TASK_OP_MOVE, buf); break;
     case OP_DELETE: App_task_start(app, TASK_OP_DELETE, nullptr); break;
-    case OP_QUIT: app->running = 0; break;
+    case OP_QUIT: App_quit_done(app, QuitDialog_choice(dlg)); break;
     case 25: App_pkg_install_confirm(app, idlg); break;
     case OP_FILTER: cd_filter(app, pane, m, buf); break;
     case OP_GOTO: return cd_goto(app, pane, buf);

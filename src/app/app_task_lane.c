@@ -39,6 +39,10 @@ void App_lane_claim(const TaskJob *job)
     else c->all = true;
 }
 
+void App_lane_claimed(const TaskClaim *c) { mem_copy(&g_claim[task_lane()], c, sizeof *c); }
+
+const TaskClaim *App_lane_claim_of(int lane) { return &g_claim[lane]; }
+
 /* the window that is open is about the chosen lane: another job that starts may not take its place under the hands of the user */
 static bool pinned(const App *app)
 {
@@ -91,6 +95,8 @@ static int free_lane(void)
         if (!task_lane_active(i) && !App_remote_holds(i)) return i;
     return -1;
 }
+
+int App_lane_free(void) { return free_lane(); }
 
 static bool fits(const TaskClaim *c)
 {

@@ -10,6 +10,7 @@ typedef struct Event Event;
 typedef struct FilePane FilePane;
 typedef struct ViewAsDialog ViewAsDialog;
 struct TaskJob;
+struct TaskClaim;
 typedef struct Dialog Dialog;
 typedef struct InputDialog InputDialog;
 struct FileEntry;
@@ -205,6 +206,32 @@ void App_arc_rename_confirm(App *app, const char *text);
 void App_arc_add_confirm(App *app);
 void App_arc_edit_done(App *app, int64_t result);
 void App_task_launch(App *app, const struct TaskJob *job);           /* fs_task_start + the UI state of a running task (app_task.c) */
+/* app_keep.c: jobs that go on without this Duop (include/duop_keep.h) */
+extern bool g_keeper;                                                /* this process is a keeper: it has no panes and no windows */
+intptr_t App_keep_start(App *app);                                   /* what runs and waits goes to a keeper: 0 (nothing is left here), or -errno (nothing has changed) */
+void App_keep_arm(const App *app);                                   /* before a wait: shall a closed terminal leave the jobs to a keeper? */
+bool App_keep_hangup(void);                                          /* the terminal is gone */
+bool App_keep_hand_back(const struct TaskJob *job);                  /* keeper: only a user can answer what this job needs; true: it waits for one */
+void App_keep_ended(App *app, int64_t result);                       /* keeper: a job was reaped and reported */
+void App_remote_hand_back(void);                                     /* keeper: the questions that were open when the interface ended */
+void App_root_hand_back(void);
+void App_secret_hand_back(void);
+/* app_keep_view.c: the jobs of a keeper in this Duop */
+void App_keep_look(App *app);                                        /* looks for keepers, and says what ended since the last time */
+void App_keep_tick(App *app);
+int App_keep_timeout(int timeout_ms);
+bool App_keep_foreign(int lane);                                     /* the job of this lane is that of a keeper */
+bool App_keep_finished(App *app);                                    /* the job of the chosen lane has ended: true when it was one of a keeper and is reported */
+uint32_t App_keep_waiting(void);                                     /* how many jobs wait at keepers */
+void App_keep_leave(App *app, bool stop);                            /* they are left alone, or told to cancel everything */
+void App_lane_claimed(const struct TaskClaim *c);                    /* app_task_lane.c: what the job of the chosen lane needs, known already */
+const struct TaskClaim *App_lane_claim_of(int lane);
+int App_lane_free(void);                                             /* a lane for another job, or -1 */
+void App_undo_adopt(int fd, uint32_t op, uint32_t count, const char *name);  /* app_undo.c: the record of the job in the chosen lane */
+int App_undo_fd(int lane, uint32_t *count, const char **name);       /* that of a job that runs, or -1 */
+int App_undo_back_fd(void);
+void App_undo_dropped(void);                                         /* the record of the job in the chosen lane is not ours */
+void App_quit_done(App *app, uint32_t how);                          /* the window of F10: QUIT_* (duop_ui.h) */
 void App_task_enqueue(App *app, const struct TaskJob *job);          /* a job started while one runs waits its turn (app_task_queue.c) */
 bool App_task_run(App *app, const struct TaskJob *job, int lane);     /* starts it in this lane, which is free; false: the status line says why not */
 void App_lane_go(App *app, int lane);                                /* app_task_lane.c: choose a lane, for a moment */

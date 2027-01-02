@@ -435,6 +435,15 @@ i18n_keys:
     LK arc_no_new, LangStrings.arc_no_new
     LK vw_copy_ro, LangStrings.vw_copy_ro
     LK pkg_ask, LangStrings.pkg_ask
+    LK quit_stay, LangStrings.quit_stay
+    LK quit_keep, LangStrings.quit_keep
+    LK quit_stop, LangStrings.quit_stop
+    LK quit_waiting, LangStrings.quit_waiting
+    LK quit_kills, LangStrings.quit_kills
+    LK quit_kills2, LangStrings.quit_kills2
+    LK keep_running, LangStrings.keep_running
+    LK keep_done, LangStrings.keep_done
+    LK keep_failed, LangStrings.keep_failed
     LK ssh_usage, LangStrings.ssh_usage
     LK ssh_bad_use, LangStrings.ssh_bad_use
     LK ssh_no_program, LangStrings.ssh_no_program
